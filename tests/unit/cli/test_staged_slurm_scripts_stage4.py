@@ -39,6 +39,7 @@ from tests._tiny_run import (
     STAGED_V2,
     dino_pipeline_path,
     output_manager_for,
+    pipeline_sha,
     pipeline_with_dino,
     read_job_metadata,
     staged_script_kwargs,
@@ -199,6 +200,7 @@ def test_a_no_detector_submission_writes_the_two_phase_plan(tmp_path, monkeypatc
     assert metadata["embed_stage"] == "gpu"
     config = _load_controller_config(Path(load_orchestration_state(out)["controller_config"]))
     assert config["phases"] == ["stage3", "stage4"] and config["n_shards"] == 3
+    assert config["pipeline_sha256"] == pipeline_sha(dino_pipeline_path(tmp_path))
     state = load_orchestration_state(out)
     assert state["phase"] == "stage3"
     # Stage-3 markers are this run's completion contract too (review I2): the
@@ -355,6 +357,24 @@ def test_the_submitter_reuses_precomputed_entries(make_exec_config, tmp_path, mo
         [Dataset(name="ds", images=[image], input_dir=image.parent, output_dir=out)], out)
     manifest = load_staged_manifest(out / ".phenotypic" / "slurm_scripts" / "staged_manifest.json")
     assert [e.work_id for e in manifest] == ["w-precomputed"]
+
+
+def test_manifest_work_id_uses_submitted_pipeline_bytes(make_exec_config, tmp_path):
+    from phenotypic._cli._cli_staged_slurm import staged_manifest_entry
+    from phenotypic._core._provenance import pipeline_source_identity
+
+    config = _slurm_config(make_exec_config, tmp_path)
+    config.embed_stage = "gpu"
+    config.pipeline_identity = pipeline_source_identity(config.pipeline_json)
+    image = config.input_path / "plate.tif"
+    image.parent.mkdir(parents=True, exist_ok=True)
+    image.write_bytes(b"image")
+    before = staged_manifest_entry(config, "dataset", image)
+    with config.pipeline_json.open("ab") as handle:
+        handle.write(b"\n")
+    after = staged_manifest_entry(config, "dataset", image)
+
+    assert after.work_id == before.work_id
 
 
 def test_the_submitter_hashes_the_missing_entries_on_threads(make_exec_config, tmp_path, monkeypatch, submissions):

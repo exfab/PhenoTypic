@@ -1394,11 +1394,9 @@ def run_stage4(
         republish_epoch: The epoch a republished record is stamped with:
             the SLURM generation on SLURM; ``None`` (locally) keeps the
             record's own.
-        pipeline_sha256: Republish only: the pass's one recorded sha256 of
-            the measure pipeline (review M6), the submitter's on SLURM, the
-            CLI's ``pipeline_identity`` locally. When given, a pipeline file
-            that no longer hashes to it raises :class:`Stage4ShardError`
-            before any load; ``None`` hashes the file.
+        pipeline_sha256: The recorded digest of the submitted pipeline.
+            When given, a pipeline parsed from different bytes raises
+            :class:`Stage4ShardError` before inference or publication.
         revisions: ``{hf_id: commit}`` for unpinned embedders, resolved once
             at the run's first submission (U5, P5 T2).
         num_workers: DataLoader workers; 0 prepares in this process.
@@ -1428,16 +1426,16 @@ def run_stage4(
     outcome = Stage4Outcome()
     if not items:
         return outcome
-    if republish:
-        file_sha256 = _measure_pipeline_sha256(pipeline_path)
-        if pipeline_sha256 is not None and file_sha256 != pipeline_sha256:
-            raise Stage4ShardError(
-                f"the measure pipeline {pipeline_path} changed since this pass began "
-                f"(sha256 {str(file_sha256)[:12]}, recorded {pipeline_sha256[:12]}); "
-                "restore it, or re-run the measure with the new file"
-            )
-        pipeline_sha256 = file_sha256
-    plan = plan_stage4(ImagePipeline.from_json(pipeline_path), revisions=revisions)
+    pipeline = ImagePipeline.from_json(pipeline_path)
+    actual_sha256 = (pipeline._provenance_pipeline or {}).get("sha256")
+    if pipeline_sha256 is not None and actual_sha256 != pipeline_sha256:
+        label = "measure pipeline" if republish else "pipeline"
+        raise Stage4ShardError(
+            f"the {label} {pipeline_path} changed since this pass began "
+            f"(sha256 {actual_sha256}, recorded {pipeline_sha256}); "
+            "restore the submitted bytes before resuming"
+        )
+    plan = plan_stage4(pipeline, revisions=revisions)
     embedders = {
         embedder.payload_key(): embedder for _, group in plan for _, embedder in group
     }
@@ -1452,7 +1450,7 @@ def run_stage4(
         commit_guard=commit_guard,
         record_lock=record_lock,
         republish=republish,
-        pipeline_sha256=pipeline_sha256 if republish else None,
+        pipeline_sha256=actual_sha256 if republish else None,
         republish_epoch=republish_epoch,
     )
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stage4-commit")
@@ -1872,12 +1870,10 @@ def run_local_stage4(
     from ._cli_staged_resume import forward_published
     from ._cli_utils import resolve_local_worker_count
 
-    # The pass's one pipeline digest (review M6): the CLI's, else the file's.
-    pipeline_sha256 = (
-        (recorded_pipeline_sha256(config) or _measure_pipeline_sha256(config.pipeline_json))
-        if republish
-        else None
-    )
+    # The pass's submitted digest is shared with the per-image workers.
+    pipeline_sha256 = recorded_pipeline_sha256(config)
+    if pipeline_sha256 is None and republish:
+        pipeline_sha256 = _measure_pipeline_sha256(config.pipeline_json)
     if not republish:
         # Republish mode sweeps nothing locally (review M1): the forward
         # sweep asks the forward record, which a same-pipeline measure

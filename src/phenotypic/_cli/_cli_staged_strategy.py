@@ -20,7 +20,6 @@ from uuid import uuid4
 
 from joblib import Parallel, delayed
 
-from phenotypic import ImagePipeline
 from phenotypic._core._provenance import continuing_provenance_application
 from phenotypic.sdk_ import (
     event_log_path,
@@ -98,9 +97,14 @@ class StagedGpuStrategy(ExecutionStrategy):
     ) -> ExecutionResults:
         start = datetime.now()
         cfg = self.config
-        plan = split_pipeline_at_gpu(
-            ImagePipeline.from_json(cfg.pipeline_json)
+        deferring = defers_embeddings(cfg)
+        from ._cli_staged_orchestration import load_staged_pipeline
+
+        expected = (
+            (getattr(cfg, "pipeline_identity", None) or {}).get("sha256")
+            if deferring else None
         )
+        plan = split_pipeline_at_gpu(load_staged_pipeline(cfg.pipeline_json, expected))
         # One slot for the whole run: the pipeline is fixed, so the Stage-2
         # signal's key is too. Derived once here rather than per image, so no
         # probe in the three stages below can drift onto a different slot than
@@ -112,8 +116,6 @@ class StagedGpuStrategy(ExecutionStrategy):
         read_kwargs = input_read_settings(cfg.bit_depth, cfg.detect_mode)
         # One fact for every gate below (#282 P4 T2): under deferral Stage 3
         # writes no record and no embeddings, and Stage 4 owns the image.
-        deferring = defers_embeddings(cfg)
-
         def _has_measurement_table(ds_name: str, stem: str) -> bool:
             """Whether the store holds the table its own Stage-3 save wrote."""
             return (

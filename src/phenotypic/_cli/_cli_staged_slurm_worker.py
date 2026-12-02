@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any, Iterator, Mapping, Sequence
 from uuid import uuid4
 
-from phenotypic import ImagePipeline
 from phenotypic._startup_perf import load_runtime_dependencies
 from phenotypic.sdk_ import (
     CommitGuard,
@@ -256,6 +255,23 @@ def _recorded_defers_embeddings(output_dir: Path) -> bool:
     return metadata.get(JobMetadataKey.EMBED_STAGE) == "gpu"
 
 
+def _load_forward_pipeline(
+    pipeline_path: Path, output_dir: Path, epoch: str | None
+):
+    """Load a detector stage's pipeline under the forward Stage-4 digest."""
+    from ._cli_staged_orchestration import (
+        load_staged_pipeline,
+        recorded_staged_pipeline_sha256,
+    )
+
+    expected = (
+        recorded_staged_pipeline_sha256(output_dir, epoch=epoch)
+        if epoch is not None and _recorded_defers_embeddings(output_dir)
+        else None
+    )
+    return load_staged_pipeline(pipeline_path, expected)
+
+
 def _waiting_on_stage4(
     output_dir: Path, item: StagedManifestEntry, *, deferring: bool
 ) -> bool:
@@ -302,7 +318,7 @@ def run_stage1_step(
     # Before anything is cleared or written: a run with no recorded flags
     # must not touch the image at all.
     read_kwargs, cli_nrows, cli_ncols = _recorded_image_read(output_dir)
-    plan = split_pipeline_at_gpu(ImagePipeline.from_json(pipeline_path))
+    plan = split_pipeline_at_gpu(_load_forward_pipeline(pipeline_path, output_dir, epoch))
     if resume:
         clear_downstream_artifacts_for_stage1(
             output_dir,
@@ -381,7 +397,7 @@ def run_stage2_shard(
     # fully done; the *model* load stays below the `pending` check, so the
     # full-dataset-sweep-with-resident-model invariant (spec §13.4) is
     # untouched -- nothing here rebuilds a model per image.
-    plan = split_pipeline_at_gpu(ImagePipeline.from_json(pipeline_path))
+    plan = split_pipeline_at_gpu(_load_forward_pipeline(pipeline_path, output_dir, epoch))
     slot = detector_slot(plan.gpu_path)
     terminal = {
         record.work_id
@@ -589,7 +605,7 @@ def run_stage3_step(
         check()
     log = event_log_path(output_dir)
     # Hoisted above the prereq probe, which now needs the slot.
-    plan = split_pipeline_at_gpu(ImagePipeline.from_json(pipeline_path))
+    plan = split_pipeline_at_gpu(_load_forward_pipeline(pipeline_path, output_dir, epoch))
     slot = detector_slot(plan.gpu_path)
     # BOTH halves. The token is only a flag; Stage 3's input is the raw .npy,
     # and a token-present/raw-missing image would otherwise raise
@@ -758,6 +774,13 @@ def run_single_pass_step(
     commit_guard = _commit_guard(output_dir, epoch)
     if check is not None:
         check()
+    if epoch is not None and pipeline_identity is None:
+        from ._cli_staged_orchestration import recorded_staged_pipeline_sha256
+
+        pipeline_identity = {
+            "source_path": str(pipeline_path.resolve()),
+            "sha256": recorded_staged_pipeline_sha256(output_dir, epoch=epoch),
+        }
     # Before anything is written: the input is read as Stage 1 reads it.
     read_kwargs, cli_nrows, cli_ncols = _recorded_image_read(output_dir)
     output_manager = OutputManager.from_config(
@@ -994,6 +1017,7 @@ def run_stage4_shard(
     from ._cli_staged_orchestration import (
         load_stage4_worklist,
         recorded_measure_pipeline_sha256,
+        recorded_staged_pipeline_sha256,
         staged_manifest_republishes,
     )
     from ._cli_utils import resolve_local_worker_count
@@ -1025,7 +1049,11 @@ def run_stage4_shard(
             republish=republish,
             republish_epoch=epoch if republish else None,
             # The submitter's sha (review M6), never a re-hash of the file.
-            pipeline_sha256=recorded_measure_pipeline_sha256(output_dir) if republish else None,
+            pipeline_sha256=(
+                recorded_measure_pipeline_sha256(output_dir)
+                if republish
+                else recorded_staged_pipeline_sha256(output_dir, epoch=epoch)
+            ),
             # The one reader of the recorded revisions (review M15): the
             # state first, then the job metadata, as a continuation reads them.
             # A measure submission's are its own (job metadata only).

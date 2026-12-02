@@ -538,7 +538,14 @@ def work_identity_for_image(
         if config.process_only_layer is not None
         else "full"
     )
-    pipeline_fingerprint = file_sha256(config.pipeline_json)
+    pipeline_identity = getattr(config, "pipeline_identity", None)
+    submitted_digest = (
+        pipeline_identity.get("sha256")
+        if getattr(config, "embed_stage", None) == "gpu"
+        and isinstance(pipeline_identity, dict)
+        else None
+    )
+    pipeline_fingerprint = submitted_digest or file_sha256(config.pipeline_json)
     reference_digest = image_reference_digest(
         getattr(config, "output_dir", None), dataset, image_path, mode
     )

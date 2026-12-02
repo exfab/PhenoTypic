@@ -3461,12 +3461,14 @@ def stage4_slurm_tree(tmp_path: Path, tiny_inputs: Path, stage4_cpu) -> Stage4Sl
         write_stage4_worklist,
         write_staged_manifest,
     )
-    from phenotypic.sdk_ import JobMetadataKey
+    from phenotypic.sdk_ import JobMetadataKey, atomic_write_json
 
     waiting = _built_staged_tree(tmp_path, tiny_inputs, with_stage4_dino_objects(tmp_path))
     epoch = "c14-epoch"
+    controller = waiting.out / "controller.json"
+    atomic_write_json(controller, {"epoch": epoch, "pipeline_sha256": pipeline_sha(waiting.pipeline)})
     initialize_orchestration(
-        waiting.out, epoch=epoch, mode="fresh", controller_config_path=waiting.out / "controller.json"
+        waiting.out, epoch=epoch, mode="fresh", controller_config_path=controller
     )
     record_slurm_job_metadata(
         waiting.out,

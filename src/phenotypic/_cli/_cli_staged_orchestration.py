@@ -242,21 +242,69 @@ def recorded_measure_pipeline_sha256(output_dir: Path) -> str:
         RuntimeError: No readable orchestration state or controller config,
             or the config records no measure pipeline.
     """
+    return recorded_staged_pipeline_sha256(output_dir, measure=True)
+
+
+def recorded_staged_pipeline_sha256(
+    output_dir: Path, *, epoch: str | None = None, measure: bool = False
+) -> str:
+    """Read the staged submission's digest, with a guarded legacy forward fallback."""
     state = load_orchestration_state(output_dir)
+    if epoch is not None and (state is None or state.get("epoch") != epoch):
+        raise RuntimeError(f"No staged controller for epoch {epoch}")
     path = None if state is None else state.get("controller_config")
     try:
         config = json.loads(Path(str(path)).read_text(encoding="utf-8"))
     except (OSError, ValueError, TypeError) as exc:
         raise RuntimeError(
-            f"Staged controller config {path!r} is unreadable; cannot tell which "
-            "measure pipeline this pass runs"
+            f"Staged controller config {path!r} is unreadable; cannot verify the "
+            "submitted pipeline"
         ) from exc
     sha = config.get("pipeline_sha256") if isinstance(config, dict) else None
-    if not isinstance(sha, str) or not sha:
-        raise RuntimeError(
-            f"Staged controller config {path} records no measure pipeline sha256"
+    if isinstance(sha, str) and sha:
+        return sha
+    if not measure and epoch is not None:
+        from phenotypic.sdk_ import (
+            JobMetadataKey,
+            ProcessingStateKey,
+            resolve_processing_state_path,
         )
-    return sha
+        from ._cli_utils import load_job_metadata
+
+        metadata = load_job_metadata(progress_dir(output_dir))
+        if isinstance(metadata, dict) and metadata.get(JobMetadataKey.ORCHESTRATION_EPOCH) == epoch:
+            generation = metadata.get(JobMetadataKey.PROCESSING_GENERATION)
+            try:
+                payload = json.loads(resolve_processing_state_path(output_dir).read_text(encoding="utf-8"))
+                saved = payload[ProcessingStateKey.CONFIG]
+                if generation and saved.get("processing_generation") == generation:
+                    sha = saved.get("pipeline_sha256")
+                    if isinstance(sha, str) and sha:
+                        return sha
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+    label = "measure pipeline" if measure else "pipeline"
+    raise RuntimeError(f"Staged controller config {path} records no {label} sha256")
+
+
+class StagedPipelineChangedError(RuntimeError):
+    """The parsed staged pipeline differs from the submitted bytes."""
+
+
+def load_staged_pipeline(path: Path, expected_sha256: str | None):
+    """Load once and verify the digest captured by the pipeline parser."""
+    from phenotypic import ImagePipeline
+
+    pipeline = ImagePipeline.from_json(path)
+    if expected_sha256 is not None:
+        actual_sha256 = (pipeline._provenance_pipeline or {}).get("sha256")
+        if actual_sha256 != expected_sha256:
+            raise StagedPipelineChangedError(
+                f"the pipeline {path} changed since this pass began "
+                f"(sha256 {actual_sha256}, recorded {expected_sha256}); "
+                "restore the submitted bytes before resuming"
+            )
+    return pipeline
 
 
 def load_orchestration_state(output_dir: Path) -> dict[str, Any] | None:

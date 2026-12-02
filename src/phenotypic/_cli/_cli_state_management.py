@@ -392,9 +392,10 @@ def create_initial_state(
             "save_overlays": config.save_overlays,
             "no_qc": config.no_qc,
             "pipeline_sha256": (
-                pipeline_content_digest(config.pipeline_json)
-                if config.pipeline_json.is_file()
-                else None
+                (getattr(config, "pipeline_identity", None) or {}).get("sha256")
+                if config.embed_stage == "gpu" and config.pipeline_identity
+                else pipeline_content_digest(config.pipeline_json)
+                if config.pipeline_json.is_file() else None
             ),
             "image_manifest_digest": _image_manifest_digest_for(config),
             "staged_stage3_markers": config.staged_stage3_markers,
@@ -507,7 +508,12 @@ def validate_resume_compatibility(
     """
     saved_digest = state.config.get("pipeline_sha256")
     if saved_digest is not None:
-        current_digest = pipeline_content_digest(config.pipeline_json)
+        submitted = (
+            (getattr(config, "pipeline_identity", None) or {}).get("sha256")
+            if getattr(config, "embed_stage", None) == "gpu"
+            else None
+        )
+        current_digest = submitted or pipeline_content_digest(config.pipeline_json)
         if saved_digest != current_digest:
             return False, "Pipeline contents changed since the original run"
     else:

@@ -276,7 +276,13 @@ def process_single_image_core(
     store = zarr_store_path(output_dir, dataset_name, image_stem)
     image: Image | GridImage | None = None
     checkpoint_ready = False
+    pipeline = None
     if defer_embeddings:
+        from ._cli_staged_orchestration import load_staged_pipeline
+
+        pipeline = load_staged_pipeline(
+            pipeline_path, (pipeline_identity or {}).get("sha256")
+        )
         # Before the first write: from here until the final stages.stage3,
         # the image is not done (#282 P4 T2, plan re-review Minor).
         _check_active(active_check)
@@ -315,7 +321,8 @@ def process_single_image_core(
     try:
         # Load, decode, and run the configured scientific computation. Output
         # publication intentionally occurs after this boundary.
-        pipeline = ImagePipeline.from_json(pipeline_path)
+        if pipeline is None:
+            pipeline = ImagePipeline.from_json(pipeline_path)
         image_cls = GridImage if image_type == "GridImage" else Image
 
         read_kwargs = image_read_kwargs(
@@ -330,7 +337,8 @@ def process_single_image_core(
         # The input's table runs, referenced rather than copied (spec D8).
         upstream = upstream_entries_for_input(image_path, input_root)
         resolved_pipeline_identity = (
-            pipeline_source_identity(pipeline_path)
+            getattr(pipeline, "_provenance_pipeline", None)
+            or pipeline_source_identity(pipeline_path)
             if pipeline_identity is None
             else pipeline_identity
         )
@@ -675,7 +683,7 @@ def process_single_store_measure_core(
     # Load pipeline. Its digest names the run folder this call writes, so it
     # is checked against the pass's recorded one before anything is read.
     pipeline = ImagePipeline.from_json(pipeline_path)
-    pipeline_sha256 = pipeline_source_identity(pipeline_path)["sha256"]
+    pipeline_sha256 = (getattr(pipeline, "_provenance_pipeline", None) or {}).get("sha256")
     if expected_pipeline_sha256 is not None and pipeline_sha256 != expected_pipeline_sha256:
         raise MeasurePipelineChangedError(
             f"the measure pipeline {pipeline_path} changed since this pass began "

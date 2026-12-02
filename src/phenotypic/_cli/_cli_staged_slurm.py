@@ -867,12 +867,11 @@ class StagedSlurmStrategy(ExecutionStrategy):
                 "processing_generation",
                 None,
             ),
-            # The measure pipeline's sha256, as the measure core computes it,
-            # so the controller and every Stage-4 shard name the run folder the
-            # measure step wrote (P6 T2); a forward run records none.
+            # A Stage-4 shard verifies the digest used by the submitter and,
+            # in measure mode, uses it to find the table folder Stage 3 wrote.
             pipeline_sha256=(
                 _measure_pipeline_sha256(cfg)
-                if stage3_role == "measure"
+                if "stage4" in phases
                 else None
             ),
         )

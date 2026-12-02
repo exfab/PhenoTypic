@@ -57,6 +57,26 @@ def test_a_shard_publishes_its_image_under_the_real_epoch(stage4_slurm_tree, sta
     assert signal_files(tree.out, first) == []
 
 
+def test_a_shard_refuses_an_edited_pipeline_and_resumes_after_restore(
+    stage4_slurm_tree, stage4_cpu, capsys
+):
+    tree = stage4_slurm_tree
+    original = tree.pipeline.read_bytes()
+    item = tree.items[0]
+    tree.pipeline.write_bytes(original + b"\n")
+
+    assert run_stage4_shard(**tree.shard_kwargs(shard_index=0)) == 1
+    assert "changed since this pass began" in capsys.readouterr().err
+    assert not record_is_valid(tree.out, item)
+    assert not store_has_embeddings(tree.out, item)
+    assert signal_files(tree.out, item) == []
+    assert stage4_cpu.load_calls == []
+
+    tree.pipeline.write_bytes(original)
+    assert run_stage4_shard(**tree.shard_kwargs(shard_index=0)) == 0
+    assert record_is_valid(tree.out, item)
+
+
 def test_an_unset_cpu_count_does_not_raise(stage4_slurm_tree, stage4_cpu, monkeypatch):
     monkeypatch.delenv("SLURM_CPUS_PER_TASK", raising=False)
     assert run_stage4_shard(**stage4_slurm_tree.shard_kwargs(shard_index=0)) == 0
