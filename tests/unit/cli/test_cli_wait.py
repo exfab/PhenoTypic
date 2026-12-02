@@ -1935,3 +1935,93 @@ def _processing_state_path(out):
     from phenotypic.sdk_ import resolve_processing_state_path
 
     return resolve_processing_state_path(out)
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 review I-2: the exit-5 variant under a **bound** generation. Every
+# test above that reaches the variant binds ``generation is None``, where "any
+# marker counts" is the spec'd reading, so ``_proof_published_by``'s
+# generation filter and the variant's precedence over ``cancelled`` were
+# never exercised (review mutants MA and ME). These bind a real fence, and
+# leave ``_published``, ``_cancelled`` and ``_proof_published_by`` unstubbed.
+# ---------------------------------------------------------------------------
+
+
+def test_an_earlier_generations_marker_is_not_this_submissions(
+    monkeypatch, tmp_path, capsys
+):  # review I-2, mutant MA
+    """G1 published; G2, a ``--retry-failures`` resubmission, published nothing.
+
+    G2's finalizer was killed after its array verified image ``c``, so the
+    verified set grew past G1's aggregate proof, and G2's fence is still
+    active (an OOM kill closes nothing). The marker on disk is G1's. The
+    line must send the user to the finalizer's log, not tell them G2
+    published.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, late_stems=("c",))
+    publish_aggregate_snapshot(
+        out, source_work_ids=["work-a"], execution_epoch="g1"
+    )
+    assert _aggregate_proof(out)["execution_epoch"] == "g1"
+    initialize_slurm_lifecycle(out, generation="g2", mode="full")
+
+    code = wait_for_run(out, **no_live_jobs(monkeypatch))
+
+    text = capsys.readouterr().out
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert "published nothing" in text
+    assert "no longer cover the run" not in text
+    assert "leave out" not in text
+
+
+@pytest.mark.parametrize("closed_by", ["finalizer", "cancel"])
+def test_the_variant_under_a_bound_generation_names_the_excluded_store(
+    monkeypatch, tmp_path, capsys, closed_by
+):  # review I-2: N3 under G; mutant ME on the "cancel" row
+    """The realistic N3 shape: G's finalizer excluded unprojectable ``c``.
+
+    It published an aggregate proof stamped G that leaves ``c`` out, so the
+    verdict is ``None`` and the run exits 5. The fence is then closed by the
+    finalizer's own closer, or by a cancel that raced it after the proof
+    was published. Either way G **did** publish, so the published line wins
+    over "cancelled before it published", which would be false: the
+    precedence the code has, pinned (spec PA4 prints the variant whenever
+    this generation published a proof and the verdict is ``None``).
+    """
+    import subprocess
+
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    initialize_slurm_lifecycle(out, generation="g", mode="full")
+    publish_aggregate_snapshot(
+        out, source_work_ids=["work-a"], execution_epoch="g"
+    )
+    if closed_by == "finalizer":
+        assert _publish_run_completion_marker(out, "g") is False
+        assert load_slurm_lifecycle(out)["closed_by"] == (
+            FENCE_CLOSED_BY_FINALIZER
+        )
+    else:
+        cancel_generation(
+            out,
+            "g",
+            run_command=lambda c, **k: subprocess.CompletedProcess(
+                c, 0, "", ""
+            ),
+        )
+        assert _cli_wait._cancelled(out, "g") is True
+
+    code = wait_for_run(out, **no_live_jobs(monkeypatch))
+
+    text = capsys.readouterr().out
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert "leave out plate/c" in text
+    assert "cancelled before it published" not in text
