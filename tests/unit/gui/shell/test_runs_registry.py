@@ -2263,6 +2263,73 @@ def test_a_retry_that_fixes_every_image_clears_failed_images(
     assert status_label(got.status, got.failed_images) == "complete"
 
 
+def test_a_relaunch_that_fixes_the_last_image_reads_complete_everywhere(
+    tmp_path: Path,
+) -> None:
+    """Review Focus 4 as a flow (PR A final review Minor 9).
+
+    A confirmed ``complete_with_failures`` output is claimed by a **new**
+    generation (D10); the relaunch (``--retry-failures``) verifies the image
+    that failed, re-finalizes over both images and publishes the run proof;
+    its clean exit ``0`` then lands as ``complete`` with no N, Recent Runs
+    reads ``complete``, and the viewer's badge reads ``Current``.
+    """
+    import polars as pl
+
+    from phenotypic._cli._cli_completion import (
+        publish_aggregate_snapshot,
+        publish_run_completion_evidence,
+    )
+    from phenotypic._gui._snapshot_status import snapshot_refresh_status
+    from phenotypic._gui.results_viewer._output_root import OutputRoot
+    from phenotypic._gui.shell._runs_registry import status_label
+    from phenotypic.sdk_ import resolve_run_state
+    from tests._output_layout import (
+        FIXTURE_DATASET,
+        _fixture_measurements_frame,
+        publish_verified_image,
+        write_master,
+        write_measurements_mirror,
+    )
+
+    reg, first, output = _observe_exit_3(tmp_path, viewer_bindable=True)
+    assert (first.status, first.failed_images) == ("complete_with_failures", 1)
+
+    relaunch = reg.allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="retry-failures",
+        status="running",
+    )
+    assert relaunch.generation is not None
+    assert relaunch.generation != first.generation
+
+    # The relaunch verifies b and re-finalizes over a and b.
+    publish_verified_image(output, "b")
+    work_ids = {"a.tif": "work-a", "b.tif": "work-b"}
+    frame = _fixture_measurements_frame(
+        {FIXTURE_DATASET: work_ids}, viewer_bindable=True
+    )
+    assert isinstance(frame, pl.DataFrame)
+    write_master(output, frame)
+    write_measurements_mirror(output, frame)
+    publish_aggregate_snapshot(output, source_work_ids=list(work_ids.values()))
+    publish_run_completion_evidence(output, execution_epoch="local")
+    assert resolve_run_state(output, depth="deep").completion == "complete"
+
+    assert reg.observe_local_exit(relaunch.run_id, relaunch.generation, 0)
+    got = reg.get(relaunch.run_id)
+    assert got is not None
+    assert got.generation == relaunch.generation
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert status_label(got.status, got.failed_images) == "complete"
+    assert _persisted_owner(output)["failed_images"] is None
+
+    root = OutputRoot.discover(output, cache_root=tmp_path / "viewer-cache")
+    assert snapshot_refresh_status(root, refresh_supported=True)[0] == "Current"
+
+
 def test_update_status_also_drops_n(tmp_path: Path) -> None:
     """The legacy unguarded accessor keeps the same invariant as the CAS."""
     reg, record, _ = _observe_exit_3(tmp_path)

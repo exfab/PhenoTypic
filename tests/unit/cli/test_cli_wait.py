@@ -1854,6 +1854,41 @@ def test_an_all_failed_slurm_run_exits_3(tmp_path):  # D16 on SLURM, R2-M3
     ) == _cli_wait.FinishedRunOutcome(RunExitCode.COMPLETE_WITH_FAILURES, 2)
 
 
+def test_an_all_failed_restart_beside_an_old_master_exits_5_naming_the_real_remedy(
+    monkeypatch, tmp_path, capsys
+):  # PR A final review I-1, R3-I2
+    """``--restart``, every image fails, and an earlier generation's master
+    survives in ``deliverables/``: the finalizer did its job, so the line
+    must not blame it, and a plain re-run leaves the tree so (spec PA4 step
+    4). The remedy is the claim gate's: ``--retry-failures`` until an image
+    verifies, or ``--overwrite``."""
+    from phenotypic.sdk_ import master_measurements_parquet_path
+    from tests._output_layout import (
+        build_run_with_failures,
+        restart_and_fail_everything,
+    )
+
+    out = build_run_with_failures(tmp_path)  # a once-published tree
+    restart_and_fail_everything(out)  # clears .phenotypic/, keeps deliverables/
+    gen = finish_slurm_generation_all_failed(out)
+    assert master_measurements_parquet_path(out).exists()
+    assert _cli_wait._published(out, gen) is True
+
+    assert _cli_wait.finished_run_outcome(
+        out, gen
+    ) == _cli_wait.FinishedRunOutcome(RunExitCode.ENDED_UNPUBLISHED, None)
+    assert (
+        wait_for_run(out, **no_live_jobs(monkeypatch))
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+    text = capsys.readouterr().out
+    assert "earlier run" in text
+    assert "--retry-failures" in text and "--overwrite" in text
+    assert "Re-run the same command" not in text
+    assert "published nothing" not in text
+    assert "finalizer failed" not in text
+
+
 def test_a_cancelled_slurm_then_local_all_failed_run_waiter_binds_the_stale_fence(
     monkeypatch, tmp_path, capsys
 ):  # R15
@@ -1915,6 +1950,48 @@ def test_a_plain_pipeline_keeps_the_measure_remedy(
     text = capsys.readouterr().out
     assert "Re-measure those stores with `--mode measure`" in text
     assert "with `--restart`" not in text
+
+
+def test_a_reference_metadata_pipeline_under_a_deep_output_gets_the_restart_remedy(
+    monkeypatch, tmp_path, capsys
+):  # PR A final review Minor 8
+    """``ImagePipeline.from_json(Path)`` reads a path of 256 characters or
+    more as JSON text, so a deep output used to fail the load, read as "not
+    refused", and print the remedy measure mode refuses."""
+    from phenotypic.sdk_ import resolve_pipeline_config_path
+    from tests._output_layout import build_run_with_failures
+
+    deep = tmp_path / ("d" * 100) / ("e" * 100)
+    out = build_run_with_failures(deep, unprojectable_stems=("c",))
+    write_run_pipeline(out, with_reference_measurer=True)
+    assert len(str(resolve_pipeline_config_path(out))) >= 256
+    wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert "with `--restart`" in text and "cannot be re-measured" in text
+    assert "Re-measure those stores with `--mode measure`" not in text
+
+
+@pytest.mark.parametrize("damage", ["unparseable", "missing"])
+def test_an_unloadable_pipeline_names_both_remedies(
+    monkeypatch, tmp_path, capsys, damage
+):  # PR A final review Minor 8: fail closed
+    """With no pipeline to ask, the waiter cannot tell whether measure mode
+    would refuse, so it names both remedies rather than guessing one."""
+    from phenotypic.sdk_ import resolve_pipeline_config_path
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    write_run_pipeline(out, with_reference_measurer=False)
+    config = resolve_pipeline_config_path(out)
+    if damage == "unparseable":
+        config.write_text("{not json", encoding="utf-8")
+    else:
+        config.unlink()
+    wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert "leave out plate/c" in text
+    assert "`--mode measure`" in text and "`--restart`" in text
+    assert "could not be loaded" in text
 
 
 def test_accept_failures_stays_strict(monkeypatch, tmp_path):  # D15

@@ -21,7 +21,11 @@ returned locally (spec C10):
   unprojectable, which the line names, or a change after it), or some images
   were never attempted. The run state cannot say why a finalizer failed, so
   the waiter names the folder of its log (``slurm_logs_dir``). Re-run the
-  same command once the cause is fixed;
+  same command once the cause is fixed. One ``5`` is not a failed finalizer:
+  every image failed beside an earlier generation's master (a ``--restart``
+  keeps ``deliverables/``), which a re-run leaves as it is; its line says to
+  re-run with ``--retry-failures`` until an image verifies, or to start over
+  with ``--overwrite``;
 * ``6`` (``WAIT_TIMEOUT``) after ``--timeout-seconds``;
 * ``1`` (``ERROR``) when polling itself kept failing, and ``130`` when the
   waiter is interrupted. Neither cancels anything.
@@ -335,13 +339,23 @@ def _proof_published_by(
     return marker
 
 
-def _measure_refused(output_dir: Path) -> bool:
+def _measure_refused(output_dir: Path) -> bool | None:
     """Return whether ``--mode measure`` would refuse the run's pipeline.
 
     It refuses, un-skippably, a pipeline whose measurers read reference
     metadata (``_refuse_measuring_reference_pipeline``), so the exit-5 line
-    must not send the user there. ``False`` when the run's pipeline config
-    cannot be loaded: the line then names the usual remedy.
+    must not send the user there.
+
+    **``None`` when the run's pipeline config cannot be read or loaded**, and
+    the line then names both remedies (PR A final review Minor 8). Failing
+    open -- ``False``, so the line names ``--mode measure`` alone -- picked
+    the remedy measure mode refuses for every reference-metadata pipeline the
+    waiter could not load.
+
+    The config is read here and its **text** handed to
+    :meth:`ImagePipeline.from_json`, never the path: ``from_json`` reads a
+    path of 256 characters or more as JSON text, and a deep output root
+    reaches that length.
     """
     try:
         from phenotypic import ImagePipeline
@@ -349,12 +363,38 @@ def _measure_refused(output_dir: Path) -> bool:
 
         from ._cli_reference import reference_operation_paths
 
-        pipeline = ImagePipeline.from_json(
-            resolve_pipeline_config_path(output_dir)
+        text = resolve_pipeline_config_path(output_dir).read_text(
+            encoding="utf-8"
         )
+        pipeline = ImagePipeline.from_json(text)
         return bool(reference_operation_paths(pipeline, "measure"))
-    except Exception:  # noqa: BLE001 -- an unloadable pipeline names no refusal
-        return False
+    except Exception:  # noqa: BLE001 -- unknown, so the line names both remedies
+        return None
+
+
+def _stale_all_failed(output_dir: Path, snapshot: RunSnapshot) -> int | None:
+    """Return the failed count when every image failed beside old deliverables.
+
+    The R3-I2 state (spec PA4 step 4): every accepted image's verdict is
+    ``failed`` and a master or mirror Parquet is on disk. An all-failed
+    finalize writes no deliverable, so one there was left by an earlier
+    generation, and ``--restart`` keeps ``deliverables/``. The verdict
+    refuses such a run, so it ends ``5`` although its finalizer published.
+    The counts come from the poll's own snapshot and the existence check is
+    the claim gate's, ``measurement_deliverable_exists``, so the waiter and
+    the GUI name the same remedy for the same tree. ``None`` otherwise.
+    """
+    if not (
+        snapshot.completion == "failed"
+        and snapshot.accepted > 0
+        and snapshot.failed == snapshot.accepted
+    ):
+        return None
+    from phenotypic.sdk_ import measurement_deliverable_exists
+
+    if not measurement_deliverable_exists(output_dir):
+        return None
+    return snapshot.failed
 
 
 def _is_process_run(output_dir: Path) -> bool:
@@ -491,7 +531,8 @@ def _unpublished_line(
     cancelled: bool,
     published_proof: Mapping[str, object] | None = None,
     excluded_stores: tuple[str, ...] = (),
-    measure_refused: bool = False,
+    measure_refused: bool | None = False,
+    stale_failed: int | None = None,
 ) -> str:
     """Why an ``ENDED_UNPUBLISHED`` run with every image resolved ended.
 
@@ -507,20 +548,39 @@ def _unpublished_line(
     ``excluded_store_names`` -- names one, never from "verified minus
     sources", which a rolling input reaches with nothing wrong (R2-C1). The
     remedy is ``--mode measure``, or ``--restart`` when *measure_refused*
-    (the pipeline reads reference metadata, which measure mode refuses).
+    (the pipeline reads reference metadata, which measure mode refuses), or
+    both when it is ``None`` (the pipeline could not be loaded to ask).
+
+    **When every accepted image failed beside an earlier generation's
+    master or mirror** (*stale_failed*, the failed count; spec PA4 step 4,
+    plan re-review R3-I2), the finalizer did publish as it should, and a
+    plain re-run leaves the tree as it is, so the line names neither the
+    finalizer nor a re-run. It gives the claim gate's remedy instead (PR A
+    final review I-1).
     """
     from phenotypic.sdk_ import slurm_logs_dir
 
     if published_proof is not None:
         if excluded_stores:
-            remedy = (
-                "Re-run those stores' images with `--restart`; a pipeline "
-                "that reads reference metadata cannot be re-measured with "
-                "`--mode measure`."
-                if measure_refused
-                else "Re-measure those stores with `--mode measure`; its "
-                "finalize republishes the outputs."
-            )
+            if measure_refused is None:
+                remedy = (
+                    "Re-measure those stores with `--mode measure`; its "
+                    "finalize republishes the outputs. The run's pipeline "
+                    "could not be loaded to check: if it reads reference "
+                    "metadata, which `--mode measure` refuses, re-run those "
+                    "stores' images with `--restart` instead."
+                )
+            elif measure_refused:
+                remedy = (
+                    "Re-run those stores' images with `--restart`; a "
+                    "pipeline that reads reference metadata cannot be "
+                    "re-measured with `--mode measure`."
+                )
+            else:
+                remedy = (
+                    "Re-measure those stores with `--mode measure`; its "
+                    "finalize republishes the outputs."
+                )
             return (
                 "phenotypic-wait: the published outputs leave out "
                 f"{', '.join(excluded_stores)}, because their stores declare "
@@ -532,6 +592,13 @@ def _unpublished_line(
             "outputs no longer cover the run: images verified after it "
             "published, or the metadata, pipeline or input set changed. "
             "Re-run the same command."
+        )
+    if stale_failed is not None:
+        return (
+            f"phenotypic-wait: output has {stale_failed} failed image(s) and "
+            "a master from an earlier run, so it cannot be read as finished; "
+            "re-run with --retry-failures until an image verifies, or start "
+            "over with --overwrite."
         )
     if cancelled:
         return (
@@ -591,6 +658,7 @@ def _report_outcome(
                 published_proof=published_proof,
                 excluded_stores=snapshot.excluded_stores,
                 measure_refused=names_stores and _measure_refused(output_dir),
+                stale_failed=_stale_all_failed(output_dir, snapshot),
             )
         )
     echo(f"phenotypic-wait: {outcome.name} (exit {int(outcome)})")
@@ -1115,7 +1183,9 @@ def main(
     ended without finishing (nothing was published, images were never
     attempted, or the published outputs no longer cover the run, for example
     because a store the finalizer could not project was left out): re-run the
-    same command, or re-measure the stores the message names;
+    same command, or re-measure the stores the message names; when every
+    image failed beside an earlier run's master (after --restart), re-run
+    with --retry-failures until an image verifies, or use --overwrite;
     6 --timeout-seconds elapsed (it bounds the wait, never the submit);
     1 polling kept failing; 130 interrupted.
 

@@ -1061,6 +1061,46 @@ def build_run_with_failures(
     return output
 
 
+def restart_and_fail_everything(
+    root: Path, *, clear_deliverables: bool = False
+) -> None:
+    """``--restart`` over a once-published tree, then every image fails.
+
+    ``clear_machine_state`` is the restart's own clearing function: it removes
+    ``.phenotypic/`` (records and marker included) except the append-only
+    failure journal, and keeps ``deliverables/`` -- so an earlier
+    generation's master and mirror survive beside zero verified images (spec
+    PA4 step 4, plan re-review R3-I2). Each image without a journal row then
+    fails through :func:`record_terminal_failure`.
+
+    Args:
+        root: An output tree :func:`build_run_with_failures` built.
+        clear_deliverables: Also remove ``deliverables/``, the state an
+            all-failed run with no earlier generation leaves.
+    """
+    import shutil
+
+    from phenotypic._cli._cli_failure_tracker import read_terminal_failures
+    from phenotypic.sdk_ import (
+        clear_machine_state,
+        deliverables_dir,
+        resolve_processing_state_path,
+    )
+
+    work_ids = json.loads(
+        resolve_processing_state_path(root).read_text(encoding="utf-8")
+    )["config"]["work_ids"]
+    failed = {record.work_id for record in read_terminal_failures(root)}
+    assert clear_machine_state(root)
+    if clear_deliverables:
+        shutil.rmtree(deliverables_dir(root))
+    write_processing_state(root, work_ids=work_ids)
+    for image in work_ids[FIXTURE_DATASET]:
+        stem = image.removesuffix(".tif")
+        if f"work-{stem}" not in failed:
+            record_terminal_failure(root, stem)
+
+
 
 def enforced_descriptors_match(root: Path, names: set[str]) -> bool:
     """Whether each named aggregate-proof descriptor still fences its bytes.

@@ -660,7 +660,7 @@ site, never a bare literal.
 | `2` | — | a refused option: a `click.UsageError`, Click's own code. Includes an option value the CLI checks after parsing (`--slurm`/`--gpu-slurm` `KEY=VALUE` pairs and `time=`, `--ext`) |
 | `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
 | `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out; #283 D14); re-run the same command (spec C3/C10, fork F5) |
+| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out; #283 D14); re-run the same command (spec C3/C10, fork F5). Every image failed beside an earlier generation's master (a `--restart` that kept `deliverables/`): `--retry-failures` until an image verifies, or `--overwrite` |
 | `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
 
 - **Every SLURM submission exits `4`**: full, measure, staged and process
@@ -721,7 +721,16 @@ site, never a bare literal.
   (`excluded_store_names`) and says to re-measure them with `--mode measure`
   (or, for a pipeline that reads reference metadata, to re-run them with
   `--restart`), and otherwise it names no cause. An all-failed run, which
-  published nothing, stays `3` (D16).
+  published nothing, stays `3` (D16). **An all-failed run beside an earlier
+  generation's master or mirror** (`--restart` clears `.phenotypic/` but keeps
+  `deliverables/`, spec PA4 step 4, R3-I2) is `5`: the verdict refuses it, so
+  rule 3 fails although the finalizer published as it should. Its line is its
+  own (PR A final review I-1), in the claim gate's terms: re-run with
+  `--retry-failures` until an image verifies, or start over with
+  `--overwrite`. It never says the finalizer failed or to re-run the same
+  command, which leaves the tree as it is. `_report_outcome` decides it from
+  the snapshot (every accepted image failed) and
+  `measurement_deliverable_exists`, the claim gate's own check.
   A SLURM `--mode measure` resubmission's failures sit outside the forward
   inventory, so `_generation_failures` counts distinct work ids in the
   terminal journal whose `lifecycle_epoch` is the bound generation; published

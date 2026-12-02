@@ -88,8 +88,9 @@ plots:
   the TSV tables.
 
 The tables are TSV, and curation in the GUI rewrites both `measurements.parquet`
-and `measurements.tsv`, so a curated edit reaches the TSV you plot. Three
-points follow:
+and `measurements.tsv`, so a curated edit reaches the TSV you plot. Excel
+opens a `.tsv` through its import dialog (Data > From Text/CSV, or File > Open
+with "All Files"), not by double-click on every platform. Three points follow:
 
 - **`measurements.csv` is retired.** No run or curation writes it. A tree
   written before this change keeps its old `measurements.csv` until its next
@@ -223,8 +224,12 @@ have returned locally:
   cover the run**. The usual cause of the last is a finalize that left out a
   store it could not project; the waiter then names the stores and says to
   re-measure them with `--mode measure` (or, for a pipeline that reads reference
-  metadata, to re-run them with `--restart`). Otherwise re-run the same
-  command;
+  metadata, to re-run them with `--restart`). **Every image failed after a
+  `--restart` that kept an earlier run's results** is a fourth case: the
+  finalizer ran, but the earlier master in `deliverables/` means the run cannot
+  be read as finished, and a plain re-run leaves it so. The waiter says to
+  re-run with `--retry-failures` until an image verifies, or to start over with
+  `--overwrite`. Otherwise re-run the same command;
 - `6` after `--timeout-seconds` (default: wait indefinitely). Nothing is
   cancelled;
 - `1` when the poll itself fails five times in a row (an unreadable state file,
@@ -411,7 +416,7 @@ values are `phenotypic.sdk_.RunExitCode`.
 | `2` | none | a usage error: Click's own code, for a refused option combination |
 | `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
 | `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job is alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out); re-run the same command, or re-measure the stores the message names |
+| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job is alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out); re-run the same command, or re-measure the stores the message names. Every image failed beside an earlier run's master (after `--restart`): re-run with `--retry-failures` until an image verifies, or start over with `--overwrite` |
 | `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
 
 `phenotypic-wait --output out -- <submit>` returns the submit's own code

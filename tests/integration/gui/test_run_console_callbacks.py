@@ -886,6 +886,49 @@ def test_stale_cancel_receipt_cannot_stop_replacement_generation(
         )
 
 
+def test_cancelling_a_finished_run_names_its_status_label(
+    tmp_path: Path,
+) -> None:
+    """The Cancel toast reads "complete · 2 failed", not the raw literal.
+
+    PR A final review Minor 5: the toast printed ``record.status`` and so
+    rendered ``complete_with_failures``; ``status_label`` is the one spelling.
+    """
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    record = registry.allocate(
+        mode="local",
+        output_dir=output_dir,
+        rel_path="out",
+        command_digest="digest",
+        status="running",
+    )
+    assert record.generation is not None
+    registry.compare_and_set(
+        record.run_id,
+        record.generation,
+        expected_statuses={"running"},
+        status="complete_with_failures",
+        failed_images=2,
+    )
+    app = create_app(
+        sandbox,
+        registry=registry,
+        start_slurm_observer=False,
+    )
+
+    response = _callback_by_name(app, "click_cancel")(
+        1,
+        _run_receipt(record),
+        0,
+    )
+
+    assert f"{record.run_id} is already complete · 2 failed" in response[1]
+    assert "complete_with_failures" not in response[1]
+
+
 def test_cancel_disabled_tracks_exact_generation_terminal_state(
     tmp_path: Path,
 ) -> None:

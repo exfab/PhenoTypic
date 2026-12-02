@@ -1518,6 +1518,80 @@ def test_an_all_failed_finalizer_closed_fence_is_complete_with_failures(
     )
 
 
+def test_a_slurm_relaunch_that_submits_a_recompile_reads_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """PR A final review Minor 9 and I-3, spec §3.1 (review C4).
+
+    Relaunching a finished SLURM run with failures and a verified image has
+    nothing left to process, so the CLI submits a recompile (exit ``4``),
+    whose fence is ``recompile``-mode. Its finalizer republishes the aggregate
+    proof under its own generation and closes the fence
+    ``closed_by: "finalizer"`` (``_cli_recompile_worker.py``); no run proof,
+    since an image failed. The relaunch's record must then read
+    ``complete_with_failures`` with the same N, as the first generation did.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        deactivate_generation,
+        load_slurm_lifecycle,
+    )
+
+    registry, first = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(first)
+    _bound_observer(
+        registry,
+        first,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+    landed = registry.get(first.run_id)
+    assert landed is not None
+    assert (landed.status, landed.failed_images) == ("complete_with_failures", 1)
+
+    # The relaunch passes the claim gate (D10) on a new GUI generation.
+    relaunch = registry.allocate(
+        mode="slurm",
+        output_dir=first.output_dir,
+        rel_path=first.rel_path,
+        command_digest="relaunch",
+        status="submitting",
+    )
+    assert relaunch.generation is not None
+    assert relaunch.generation != first.generation
+    generation = relaunch.generation.hex
+    initialize_slurm_lifecycle(
+        relaunch.output_dir, generation=generation, mode="recompile"
+    )
+    _write_jobs(relaunch, {"finalizer": ("903", "finalizer")})
+    # The recompile finalizer: finalize_run republishes the proof under this
+    # generation, then the worker closes the fence as the finalizer.
+    publish_aggregate_snapshot(
+        relaunch.output_dir,
+        source_work_ids=["work-a"],
+        execution_epoch=generation,
+    )
+    deactivate_generation(
+        relaunch.output_dir, generation, closed_by=FENCE_CLOSED_BY_FINALIZER
+    )
+    lifecycle = load_slurm_lifecycle(relaunch.output_dir)
+    assert lifecycle is not None
+    assert (lifecycle["mode"], lifecycle["active"]) == ("recompile", False)
+    assert not run_completion_marker_path(relaunch.output_dir).exists()
+
+    _bound_observer(
+        registry, relaunch, FakeScheduler({"903": "COMPLETED"})
+    ).observe_once()
+
+    updated = registry.get(relaunch.run_id)
+    assert updated is not None
+    assert updated.generation == relaunch.generation
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+
+
 @pytest.mark.parametrize("failed_stems", [("b",), ("a", "b")])
 def test_a_cancelled_fence_with_failures_stays_failed(
     tmp_path: Path,

@@ -37,6 +37,7 @@ from tests._output_layout import (
     bump_scientific_config_digest,
     publish_verified_image,
     record_terminal_failure,
+    restart_and_fail_everything,
     write_master,
     write_measurements_mirror,
     write_processing_state,
@@ -157,30 +158,6 @@ def write_marker(out, *, kind):
         raise ValueError(kind)
     marker_path.write_text(json.dumps(marker), encoding="utf-8")
     assert run_state_module._valid_aggregate_proof(out) is None
-
-
-def restart_and_fail_everything(out, *, clear_deliverables=False):
-    """``--restart`` over a once-published tree, then every image fails.
-
-    ``clear_machine_state`` is the restart's own clearing function: it removes
-    ``.phenotypic/`` (records and marker included) except the append-only
-    failure journal, and keeps ``deliverables/``.
-    """
-    import shutil
-
-    from phenotypic._cli._cli_failure_tracker import read_terminal_failures
-    from phenotypic.sdk_ import clear_machine_state, deliverables_dir
-
-    work_ids = _work_ids(out)
-    failed = {record.work_id for record in read_terminal_failures(out)}
-    assert clear_machine_state(out)
-    if clear_deliverables:
-        shutil.rmtree(deliverables_dir(out))
-    write_processing_state(out, work_ids=work_ids)
-    for image in work_ids[FIXTURE_DATASET]:
-        stem = image.removesuffix(".tif")
-        if f"work-{stem}" not in failed:
-            record_terminal_failure(out, stem)
 
 
 def close_fence(out, *, how):

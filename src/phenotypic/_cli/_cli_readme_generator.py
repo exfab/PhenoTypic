@@ -146,6 +146,9 @@ wrote `.csv` for the per-feature and per-category splits and for
 once the `.tsv` is written. Two CSVs stay: `metadata.csv`
 (or `metadata.tsv`; the byte-for-byte copy of the table you passed to
 `--metadata`) and `error_analysis.csv` (written by the results viewer).
+Excel opens a `.tsv` through its import dialog (Data > From Text/CSV, or File >
+Open with "All Files"); a double-click does not open it in Excel on every
+platform.
 `--metadata` must now be a `.csv` or `.tsv` table (the
 delimiter follows the suffix); any other suffix, such as a comma-separated
 `.txt` that earlier releases read, is refused, so rename it.

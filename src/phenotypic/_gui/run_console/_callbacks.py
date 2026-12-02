@@ -2479,7 +2479,8 @@ def register_callbacks(
             if record.status in _TERMINAL_RUN_STATUSES:
                 return (
                     *_toast(
-                        f"{run_id} is already {record.status}",
+                        f"{run_id} is already "
+                        f"{status_label(record.status, record.failed_images)}",
                         ok=False,
                     ),
                     no_update,
