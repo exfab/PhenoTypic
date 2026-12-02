@@ -421,7 +421,7 @@ literal codes appear in GUI code.
 | `SUBMITTED` (4) | queued | The normal path. No `ambiguous_error`. Read `read_submitted_job_set(output_dir)`. When `None`, call `_reconcile_submission(output_dir, cancel_inactive=False)` once; an inactive fence then returns "no jobs" without reconciling (N2). If that also finds nothing, raise one error naming "SUBMITTED". Return `reconciled=False` unless reconciliation found the jobs. |
 | `COMPLETE` (0) / `COMPLETE_WITH_FAILURES` (3) | the CLI finished in-process; nothing was submitted (§3.1) | Return a new `SlurmFinishedWithoutSubmission(returncode, output_dir, stdout, stderr)`. Read no job set, bind no generation, never reconcile or cancel. |
 | `2` (usage error) | refused before anything was submitted | **Does not reconcile.** Raise the refusal with the CLI's stderr; never cancel, never bind. A usage error is raised in the CLI's read-only half, before any submission (`_cli/CLAUDE.md`, "The run preflight, and the read-only/mutating split"), so there is no job of this generation to attach. **[call]** (review Minor 15, N2) |
-| `-1` (timeout), stream error, any other code | ambiguous | Unchanged: reconcile with `cancel_inactive=True`, then raise unless durable jobs prove a submission. |
+| `-1` (timeout), stream error, any other code | ambiguous | Reconcile with `cancel_inactive=True`, then raise unless durable jobs prove a submission. **Only a generation this launch created is reconciled** (review-pa1 I-1, below): one already on disk before the submitter was spawned is never bound, cancelled or reconciled, active or not. |
 
 **The no-cancel flag (I5, N2).** `_reconcile_submission` gains a keyword `cancel_inactive: bool`.
 - **`True`** (the timeout and stream-error arms only): an inactive fence is cancelled as today
@@ -435,6 +435,29 @@ literal codes appear in GUI code.
 
 Today the inactive→cancel branch is reached from every caller, including the clean-exit arm
 (`:837-841`); with the flag, exit `4` and exit `2` can never reach it, and neither can bind.
+
+**No ambiguous exit touches a generation from before the launch (review-pa1 I-1, lead's
+call, 2026-12-02).** Before spawning the submitter, `submit_slurm` snapshots the lifecycle
+fence's generation, if a fence exists (`_generation_before_launch`). `_reconcile_submission`
+takes it as `before_launch`. A fence still naming that generation after the exit returns "no
+jobs" at once: it is never cancelled, its ledger and scheduler comments are never read, and no
+`SlurmSubmitPending` is raised for it, **whether that fence is active or not**. Every SLURM
+submission mints a new generation (`new_slurm_generation`), so a generation on disk before
+the launch is never this launch's.
+- **Why.** The CLI's live-run refusal (`_refuse_live_slurm_run`) exits `1`, not `2`, as do
+  "Cannot continue - Pipeline contents changed" and the unledgered-fence refusal. Before
+  this, exit `1` beside another run's **active** fence returned that run's job set, and the
+  callback bound the GUI record to it, so the observer reported the other run's completion as
+  this launch's (review probe P3). Beside an **inactive** one it called `cancel_generation` on
+  it, which marks a finished run cancelled.
+- **What is kept.** A generation this launch created is reconciled exactly as before: bound
+  while its fence is open, cancelled once closed (the timeout arm's recovery).
+- So "the GUI never binds or cancels a stale generation" holds for every exit, not only for
+  `2` and `4`.
+- **Only the fence is snapshotted.** Exit `0`/`3` reads no job set, and
+  `read_submitted_job_set` takes its generation from the fence whenever one exists. The one
+  case left is a pre-fence legacy tree (scheduler metadata, no fence): an ambiguous exit there
+  still reconciles the metadata's job set, as before.
 
 **The 0/3 result (I6).**
 - **Type.** `SlurmFinishedWithoutSubmission` is its own frozen dataclass, **not** a subclass
@@ -490,6 +513,12 @@ earlier generation's job set is still on disk (§3.1).
 - **No stale binding (N2).** An inactive previous generation with an unresolved `intent` row,
   plus exit 2 or exit 4 with no job set: `SlurmSubmitPending` is never raised, and the GUI
   record is never bound to that generation.
+- **No ambiguous exit touches a pre-launch generation (I-1).** Exit 1, a timeout and a stream
+  error, each beside another run's fence, active or inactive, with a `submitted` or an
+  `intent` row: no result, no `SlurmSubmitPending`, no cancel, no comment query. A generation
+  this launch fenced
+  over an older inactive one is still bound (exit 1, fence open) or cancelled (timeout, fence
+  closed), and the older one never is.
 - **Exit 2.** `test_submit_slurm_raises_on_non_zero_exit` keeps its message assertions.
   `test_abnormal_exit_cancels_recovered_inactive_generation` is changed to pin the opposite:
   exit 2 never calls `cancel_generation`. A new test pins the cancel on the **timeout** arm,
@@ -562,7 +591,8 @@ zero/non-zero, but it can differ in value: the CLI uses this invocation's count 
 (review Minor 4).
 
 It is shown in four places:
-- **Recent Runs:** `complete · N failed`.
+- **Recent Runs:** `complete · N failed`, or `complete · some images failed` when the record
+  carries no N (see the observer below).
 - **The status banner** (`update_log_tail`, `run_console/_callbacks.py:2581-2622`): the same
   text.
 - **The no-dashboard message** (`:2549-2560`): the same text.
@@ -571,7 +601,8 @@ It is shown in four places:
   check, as the unfinished arm does (`:84-91`). It falls through to `snapshot_is_current`
   (`:92-98`). A confirmed run with a current snapshot reads "Run complete · N images failed"
   (warning); one that is not current reads "Changed on disk", as a complete run does (review
-  I4). This keeps the module's CAN-18 rule (`:3-9`). `_UNFINISHED_BADGE` (`:47-50`) keeps its
+  I4). The label is total: with no N it reads "Run complete · some images failed"
+  (review-pa1 I-3), although the badge's only N, the verdict's, is never `None` on this arm. This keeps the module's CAN-18 rule (`:3-9`). `_UNFINISHED_BADGE` (`:47-50`) keeps its
   two literals, so `test_every_completion_literal_has_a_badge` still binds it.
 
 **The verdict: one sdk_ function, the failed-run twin of rule 1 (C1, I1).**
@@ -752,12 +783,22 @@ arms call both, so they cannot drift. **[call]**
 
   It changes what #281's exit `3` promises in one edge case; D14 adopts it.
 - **The SLURM observer, generation-bound.** A thin wrapper,
-  `finished_run_outcome(output_dir, generation) -> RunExitCode | None`, in `_cli/_cli_wait.py`.
+  `finished_run_outcome(output_dir, generation) -> FinishedRunOutcome`, in `_cli/_cli_wait.py`.
+  `FinishedRunOutcome(code, failed_images)` carries the code and N from the same snapshot, so
+  the observer records N without a second resolve (C4's change, approved during PA1 T5).
   It is `decide_wait_outcome` over one `_run_snapshot` and the other existing seams, with the
   live-jobs check left to the caller. Only the SLURM observer calls it; it already imports lifecycle readers from `_cli`
   (`run_console/_slurm_observer.py:27-29`). At the "inactive, no marker" branch (`:661-671`),
   the outcome maps as follows:
-  - `COMPLETE_WITH_FAILURES` gives `complete_with_failures` with N;
+  - `COMPLETE_WITH_FAILURES` gives `complete_with_failures` with N. **N may be unknown**
+    (review-pa1 I-3, lead's call): the waiter reaches `3` on rule 2 (a `--mode measure`
+    resubmission that journalled failures under this generation) and rule 4 (a process run),
+    and neither carries a run-level count, since the verdict returns `None` for a `complete`
+    run and for a process run. The record is then still `complete_with_failures`, with
+    `failed_images=None`, and its detail reads "SLURM run finished; some images failed". Every
+    surface renders it without a number: Recent Runs, the banner and the no-dashboard message
+    read "complete · some images failed" (`status_label`), and never print `None`. PB5 and D13
+    may later supply a measure count;
   - `COMPLETE` gives `complete`;
   - `ENDED_UNPUBLISHED` gives `failed`, with PB5's measure detail where it applies;
   - `None` keeps observing.
@@ -1866,9 +1907,10 @@ FEATURES row:
    (§3.3).
 2. **SLURM exit `0`/`3` means "finished without submitting"**, and is never bound to an
    earlier generation's job set (PA1 b).
-3. **Exit `2` and exit `4` never cancel or bind an old generation.** Exit 2 does not reconcile;
+3. **No exit cancels or binds an old generation.** Exit 2 does not reconcile;
    exit 4 reconciles with `cancel_inactive=False`, under which an inactive fence returns no
-   jobs. Only the timeout and stream-error arms pass `True` (PA1).
+   jobs. Only the ambiguous arms (a timeout, a stream error, any other code) pass `True`, and
+   they never touch a generation that was on disk before the launch (PA1; review-pa1 I-1).
 4. **The 0/3 result is its own type**, not a `SlurmSubmitResult` subclass. A `cancelling`
    record meeting it becomes `cancelled` (PA1).
 5. **PR A leaves the 60-second submitter timeout alone** (PA1, R12).
@@ -2077,3 +2119,12 @@ that changed the spec:
 |---|---|
 | **Item 1** The waiter exits `5`, not `3`, for a cancelled-SLURM-then-local all-failed run | PA4 step 4 corrected; new risk R15; PA8 adds the docs line. The verdict (confirmed) and the claim gate (claimable) are unchanged |
 | **Item 3** `--mode measure` refuses reference-metadata pipelines | PA4: the line names `--restart` for such a pipeline, decided by `reference_operation_paths` over the run's pipeline |
+
+**PA1 deep review** (`reports/2026-11-24-gui-dvc-followups/review-pa1.md`; fixes in
+`review-pa1-fixes.md`), the findings that changed the spec:
+
+| Finding | Fix |
+|---|---|
+| **I-1** Exit 1 bound the GUI record to another run's generation | PA1: `submit_slurm` snapshots the fence generation before spawning the submitter; an ambiguous exit never binds, cancels or reconciles that generation, active or not. A generation this launch created is reconciled as before. §9 call 3 now covers every exit |
+| **I-3** A SLURM `3` with no run-level N printed `None` | PA4: the record is `complete_with_failures` with `failed_images=None`; Recent Runs, the banner and the no-dashboard message read "complete · some images failed", the badge "Run complete · some images failed", the observer's detail "SLURM run finished; some images failed" |
+| **C4** (approved in PA1 T5) | PA4: `finished_run_outcome` returns `FinishedRunOutcome(code, failed_images)` |

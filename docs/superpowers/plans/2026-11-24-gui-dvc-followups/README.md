@@ -450,3 +450,19 @@ uv run --no-project python ~/.claude/tools/render_md_artifact.py \
   --title "GUI Follow-ups Plan" \
   --eyebrow "Build plan · PhenoTypic #283 / #282 · 2026-11-24"
 ```
+
+## Execution amendments
+
+Changes made during execution that alter what this plan, or the spec, states. Each names
+its authority. The finding-by-finding record, with commits, tests and mutation results, is
+`reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md`.
+
+| Amendment | Authority | What changed |
+|---|---|---|
+| `finished_run_outcome` returns `FinishedRunOutcome(code, failed_images)`, not `RunExitCode \| None` | C4, approved by the lead in PA1 T5 | The observer records N from the same snapshot as the code, with no second resolve. Spec PA4 updated |
+| No ambiguous SLURM exit binds, cancels or reconciles a generation from before the launch | review-pa1 I-1, the lead's call (2026-12-02) | `submit_slurm` snapshots the fence generation before spawning the submitter (`_generation_before_launch`) and passes it to `_reconcile_submission(before_launch=...)`. Spec PA1 and §9 call 3 updated. The five `test_slurm.py` tests that pre-seeded a fence or job set before a timeout or stream error now write it during the launch (`_launching`), since a generation already on disk is no longer this launch's. Residual: a pre-fence legacy tree (metadata only) is not snapshotted, because exit `0`/`3` reads no job set |
+| A `complete_with_failures` record may carry no N | review-pa1 I-3, the lead's call | Rule 2 and rule 4 of the waiter carry no run-level count. Recent Runs, the banner and the no-dashboard message read "complete · some images failed" (`status_label`); the badge "Run complete · some images failed" (`finished_with_failures_label`); the observer's detail "SLURM run finished; some images failed". Spec PA4 updated |
+| `run_finished_with_failures` never returns `0` | review-pa1 Minor 1 | `failed == 0` returns `None` |
+| `measurement_deliverable_exists(output_dir)` in `phenotypic.sdk_` | review-pa1 Minor 4 | The verdict's no-proof arm and the claim gate share one existence check |
+| The PA1 deep-review report is `review-pa1.md` | review-pa1 Minor 9 | `pa1-verdict-and-exit-codes.md`'s gate named `pa1-review.md`; PA6's index should point at `review-pa1.md` and `review-pa1-fixes.md` |
+| Left for later | the lead's call | Minor 2 (the verdict runs under the registry lock) is noted, not restructured. Minor 3 (N goes stale across a CLI continuation of a GUI-owned run) belongs in PA7's tutorial text beside D17. Minor 7's `_gui/CLAUDE.md` readers table stays with PA6 T1; its `tracked_state.md` row is corrected |

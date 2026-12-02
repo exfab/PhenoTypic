@@ -509,7 +509,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="even">
 <td><code>-1</code> (timeout), stream error, any other code</td>
 <td>ambiguous</td>
-<td>Unchanged: reconcile with <code>cancel_inactive=True</code>, then raise unless durable jobs prove a submission.</td>
+<td>Reconcile with <code>cancel_inactive=True</code>, then raise unless durable jobs prove a submission. <strong>Only a generation this launch created is reconciled</strong> (review-pa1 I-1, below): one already on disk before the submitter was spawned is never bound, cancelled or reconciled, active or not.</td>
 </tr>
 </tbody>
 </table></div>
@@ -520,6 +520,13 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Exit <code>2</code></strong> never calls <code>_reconcile_submission</code>.</li>
 </ul>
 <p>Today the inactive→cancel branch is reached from every caller, including the clean-exit arm (<code>:837-841</code>); with the flag, exit <code>4</code> and exit <code>2</code> can never reach it, and neither can bind.</p>
+<p><strong>No ambiguous exit touches a generation from before the launch (review-pa1 I-1, lead's call, 2026-12-02).</strong> Before spawning the submitter, <code>submit_slurm</code> snapshots the lifecycle fence's generation, if a fence exists (<code>_generation_before_launch</code>). <code>_reconcile_submission</code> takes it as <code>before_launch</code>. A fence still naming that generation after the exit returns "no jobs" at once: it is never cancelled, its ledger and scheduler comments are never read, and no <code>SlurmSubmitPending</code> is raised for it, <strong>whether that fence is active or not</strong>. Every SLURM submission mints a new generation (<code>new_slurm_generation</code>), so a generation on disk before the launch is never this launch's.</p>
+<ul>
+<li><strong>Why.</strong> The CLI's live-run refusal (<code>_refuse_live_slurm_run</code>) exits <code>1</code>, not <code>2</code>, as do "Cannot continue - Pipeline contents changed" and the unledgered-fence refusal. Before this, exit <code>1</code> beside another run's <strong>active</strong> fence returned that run's job set, and the callback bound the GUI record to it, so the observer reported the other run's completion as this launch's (review probe P3). Beside an <strong>inactive</strong> one it called <code>cancel_generation</code> on it, which marks a finished run cancelled.</li>
+<li><strong>What is kept.</strong> A generation this launch created is reconciled exactly as before: bound while its fence is open, cancelled once closed (the timeout arm's recovery).</li>
+<li>So "the GUI never binds or cancels a stale generation" holds for every exit, not only for <code>2</code> and <code>4</code>.</li>
+<li><strong>Only the fence is snapshotted.</strong> Exit <code>0</code>/<code>3</code> reads no job set, and <code>read_submitted_job_set</code> takes its generation from the fence whenever one exists. The one case left is a pre-fence legacy tree (scheduler metadata, no fence): an ambiguous exit there still reconciles the metadata's job set, as before.</li>
+</ul>
 <p><strong>The 0/3 result (I6).</strong></p>
 <ul>
 <li><strong>Type.</strong> <code>SlurmFinishedWithoutSubmission</code> is its own frozen dataclass, <strong>not</strong> a subclass of <code>SlurmSubmitResult</code>. A subclass carrying no job id would pass every downstream <code>isinstance(SlurmSubmitResult)</code> check and be bound. <strong>[call]</strong> These sites change to accept the union:
@@ -577,6 +584,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Exit 0 and 3</strong>, with a previous generation's job set on disk: no binding, no cancel, and a terminal record (<code>complete</code> / <code>complete_with_failures</code>). One synthetic exit-3 test is enough, because the GUI rarely reaches it (§3.1; review Minor 9).</li>
 <li>A <code>cancelling</code> record meeting a 0/3 result becomes <code>cancelled</code>.</li>
 <li><strong>No stale binding (N2).</strong> An inactive previous generation with an unresolved <code>intent</code> row, plus exit 2 or exit 4 with no job set: <code>SlurmSubmitPending</code> is never raised, and the GUI record is never bound to that generation.</li>
+<li><strong>No ambiguous exit touches a pre-launch generation (I-1).</strong> Exit 1, a timeout and a stream error, each beside another run's fence, active or inactive, with a <code>submitted</code> or an <code>intent</code> row: no result, no <code>SlurmSubmitPending</code>, no cancel, no comment query. A generation this launch fenced over an older inactive one is still bound (exit 1, fence open) or cancelled (timeout, fence closed), and the older one never is.</li>
 <li><strong>Exit 2.</strong> <code>test_submit_slurm_raises_on_non_zero_exit</code> keeps its message assertions. <code>test_abnormal_exit_cancels_recovered_inactive_generation</code> is changed to pin the opposite: exit 2 never calls <code>cancel_generation</code>. A new test pins the cancel on the <strong>timeout</strong> arm, which keeps it. This is a deliberate behaviour change, so the commit says so.</li>
 <li><strong>A probe that cannot pass vacuously.</strong> Every mock-based test asserts the <code>cancel_generation</code> mock's call count, so a regression to (a) fails.</li>
 <li><strong>Live lane:</strong> <code>tests/integration/gui/test_run_console_slurm_live.py</code> (<code>PHENOTYPIC_RUN_LIVE_SLURM=1</code>, <code>slow</code>) is the only end-to-end proof that a real exit 4 lands <code>queued</code>. Run it once before PR A is opened, after the rebase.</li>
@@ -613,10 +621,10 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <p>N is the number of <code>failed</code> verdicts in <code>state.images</code> (the count <code>diagnostics.failed</code> reports, which nothing branches on). It agrees with the CLI's exit code on zero/non-zero, but it can differ in value: the CLI uses this invocation's count when positive (<code>_run_failure_count</code>, <code>phenotypicCLI.py:1493-1518</code>). The GUI shows the <strong>run's</strong> count (review Minor 4).</p>
 <p>It is shown in four places:</p>
 <ul>
-<li><strong>Recent Runs:</strong> <code>complete · N failed</code>.</li>
+<li><strong>Recent Runs:</strong> <code>complete · N failed</code>, or <code>complete · some images failed</code> when the record carries no N (see the observer below).</li>
 <li><strong>The status banner</strong> (<code>update_log_tail</code>, <code>run_console/_callbacks.py:2581-2622</code>): the same text.</li>
 <li><strong>The no-dashboard message</strong> (<code>:2549-2560</code>): the same text.</li>
-<li><strong>The results-viewer and analysis snapshot badge (D3).</strong> In <code>snapshot_refresh_status</code> (<code>_gui/_snapshot_status.py:53-98</code>) the new arm does <strong>not</strong> return before the currency check, as the unfinished arm does (<code>:84-91</code>). It falls through to <code>snapshot_is_current</code> (<code>:92-98</code>). A confirmed run with a current snapshot reads "Run complete · N images failed" (warning); one that is not current reads "Changed on disk", as a complete run does (review I4). This keeps the module's CAN-18 rule (<code>:3-9</code>). <code>_UNFINISHED_BADGE</code> (<code>:47-50</code>) keeps its two literals, so <code>test_every_completion_literal_has_a_badge</code> still binds it.</li>
+<li><strong>The results-viewer and analysis snapshot badge (D3).</strong> In <code>snapshot_refresh_status</code> (<code>_gui/_snapshot_status.py:53-98</code>) the new arm does <strong>not</strong> return before the currency check, as the unfinished arm does (<code>:84-91</code>). It falls through to <code>snapshot_is_current</code> (<code>:92-98</code>). A confirmed run with a current snapshot reads "Run complete · N images failed" (warning); one that is not current reads "Changed on disk", as a complete run does (review I4). The label is total: with no N it reads "Run complete · some images failed" (review-pa1 I-3), although the badge's only N, the verdict's, is never <code>None</code> on this arm. This keeps the module's CAN-18 rule (<code>:3-9</code>). <code>_UNFINISHED_BADGE</code> (<code>:47-50</code>) keeps its two literals, so <code>test_every_completion_literal_has_a_badge</code> still binds it.</li>
 </ul>
 <p><strong>The verdict: one sdk_ function, the failed-run twin of rule 1 (C1, I1).</strong> <code>run_finished_with_failures(state: RunState, output_dir: Path) -&gt; int | None</code>, in <code>sdk_/_run_state.py</code> beside <code>_run_proof_covers_current_inventory</code> (<code>:1464-1541</code>) and exported from <code>phenotypic.sdk_</code> (N1). It returns N, or <code>None</code>, from <strong>the caller's own <code>RunState</code></strong> and the aggregate proof beside it. It does no <code>resolve_run_state</code> of its own, so each caller judges the state it already resolved, at its own depth:</p>
 <ol type="1">
@@ -675,9 +683,9 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </ul></li>
 </ul>
 <p>It changes what #281's exit <code>3</code> promises in one edge case; D14 adopts it.</p></li>
-<li><p><strong>The SLURM observer, generation-bound.</strong> A thin wrapper, <code>finished_run_outcome(output_dir, generation) -&gt; RunExitCode | None</code>, in <code>_cli/_cli_wait.py</code>. It is <code>decide_wait_outcome</code> over one <code>_run_snapshot</code> and the other existing seams, with the live-jobs check left to the caller. Only the SLURM observer calls it; it already imports lifecycle readers from <code>_cli</code> (<code>run_console/_slurm_observer.py:27-29</code>). At the "inactive, no marker" branch (<code>:661-671</code>), the outcome maps as follows:</p>
+<li><p><strong>The SLURM observer, generation-bound.</strong> A thin wrapper, <code>finished_run_outcome(output_dir, generation) -&gt; FinishedRunOutcome</code>, in <code>_cli/_cli_wait.py</code>. <code>FinishedRunOutcome(code, failed_images)</code> carries the code and N from the same snapshot, so the observer records N without a second resolve (C4's change, approved during PA1 T5). It is <code>decide_wait_outcome</code> over one <code>_run_snapshot</code> and the other existing seams, with the live-jobs check left to the caller. Only the SLURM observer calls it; it already imports lifecycle readers from <code>_cli</code> (<code>run_console/_slurm_observer.py:27-29</code>). At the "inactive, no marker" branch (<code>:661-671</code>), the outcome maps as follows:</p>
 <ul>
-<li><code>COMPLETE_WITH_FAILURES</code> gives <code>complete_with_failures</code> with N;</li>
+<li><code>COMPLETE_WITH_FAILURES</code> gives <code>complete_with_failures</code> with N. <strong>N may be unknown</strong> (review-pa1 I-3, lead's call): the waiter reaches <code>3</code> on rule 2 (a <code>--mode measure</code> resubmission that journalled failures under this generation) and rule 4 (a process run), and neither carries a run-level count, since the verdict returns <code>None</code> for a <code>complete</code> run and for a process run. The record is then still <code>complete_with_failures</code>, with <code>failed_images=None</code>, and its detail reads "SLURM run finished; some images failed". Every surface renders it without a number: Recent Runs, the banner and the no-dashboard message read "complete · some images failed" (<code>status_label</code>), and never print <code>None</code>. PB5 and D13 may later supply a measure count;</li>
 <li><code>COMPLETE</code> gives <code>complete</code>;</li>
 <li><code>ENDED_UNPUBLISHED</code> gives <code>failed</code>, with PB5's measure detail where it applies;</li>
 <li><code>None</code> keeps observing.</li>
@@ -1849,7 +1857,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <ol type="1">
 <li><strong>The two stale tests.</strong> #7 and #8 are fixed by test edits that keep each test's property (§3.3).</li>
 <li><strong>SLURM exit <code>0</code>/<code>3</code> means "finished without submitting"</strong>, and is never bound to an earlier generation's job set (PA1 b).</li>
-<li><strong>Exit <code>2</code> and exit <code>4</code> never cancel or bind an old generation.</strong> Exit 2 does not reconcile; exit 4 reconciles with <code>cancel_inactive=False</code>, under which an inactive fence returns no jobs. Only the timeout and stream-error arms pass <code>True</code> (PA1).</li>
+<li><strong>No exit cancels or binds an old generation.</strong> Exit 2 does not reconcile; exit 4 reconciles with <code>cancel_inactive=False</code>, under which an inactive fence returns no jobs. Only the ambiguous arms (a timeout, a stream error, any other code) pass <code>True</code>, and they never touch a generation that was on disk before the launch (PA1; review-pa1 I-1).</li>
 <li><strong>The 0/3 result is its own type</strong>, not a <code>SlurmSubmitResult</code> subclass. A <code>cancelling</code> record meeting it becomes <code>cancelled</code> (PA1).</li>
 <li><strong>PR A leaves the 60-second submitter timeout alone</strong> (PA1, R12).</li>
 <li><strong>The verdict <code>run_finished_with_failures(state, output_dir)</code> lives in <code>sdk_/_run_state.py</code></strong>, as the failed-run twin of rule 1. It takes the caller's <code>RunState</code>, and shares one private helper with <code>_run_proof_covers_current_inventory</code>. The waiter computes it inside <code>_run_snapshot</code> and passes a value to the pure <code>decide_wait_outcome</code>; a thin <code>finished_run_outcome</code> wrapper in <code>_cli_wait.py</code> serves only the SLURM observer (PA4).</li>
@@ -2210,6 +2218,29 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="even">
 <td><strong>Item 3</strong> <code>--mode measure</code> refuses reference-metadata pipelines</td>
 <td>PA4: the line names <code>--restart</code> for such a pipeline, decided by <code>reference_operation_paths</code> over the run's pipeline</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PA1 deep review</strong> (<code>reports/2026-11-24-gui-dvc-followups/review-pa1.md</code>; fixes in <code>review-pa1-fixes.md</code>), the findings that changed the spec:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>I-1</strong> Exit 1 bound the GUI record to another run's generation</td>
+<td>PA1: <code>submit_slurm</code> snapshots the fence generation before spawning the submitter; an ambiguous exit never binds, cancels or reconciles that generation, active or not. A generation this launch created is reconciled as before. §9 call 3 now covers every exit</td>
+</tr>
+<tr class="even">
+<td><strong>I-3</strong> A SLURM <code>3</code> with no run-level N printed <code>None</code></td>
+<td>PA4: the record is <code>complete_with_failures</code> with <code>failed_images=None</code>; Recent Runs, the banner and the no-dashboard message read "complete · some images failed", the badge "Run complete · some images failed", the observer's detail "SLURM run finished; some images failed"</td>
+</tr>
+<tr class="odd">
+<td><strong>C4</strong> (approved in PA1 T5)</td>
+<td>PA4: <code>finished_run_outcome</code> returns <code>FinishedRunOutcome(code, failed_images)</code></td>
 </tr>
 </tbody>
 </table></div>

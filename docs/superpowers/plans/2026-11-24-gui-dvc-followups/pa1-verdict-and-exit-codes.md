@@ -687,4 +687,5 @@ Keep `test_every_completion_literal_has_a_badge` (`:187`) and
   subset of the 13 inherited reds.
 - **Deep review** (`implementation-test-reviewer`, Opus) over PA1's combined diff, with the
   mutation tables from T1, T2, T4. Report:
-  `reports/2026-11-24-gui-dvc-followups/pa1-review.md`.
+  `reports/2026-11-24-gui-dvc-followups/review-pa1.md` (its fixes:
+  `review-pa1-fixes.md`; see the README's Execution amendments).
