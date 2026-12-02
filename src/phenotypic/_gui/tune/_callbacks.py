@@ -72,6 +72,7 @@ from phenotypic._gui.tune._monitor import (
 )
 from phenotypic._gui.tune._run_image_source import resolve_run_images
 from phenotypic._gui.tune._setup_authoring import (
+    SETUP_METADATA_SUFFIXES,
     SetupDraft,
     SetupDraftCache,
     SetupPathResolution,
@@ -1251,7 +1252,7 @@ def _register_setup_picker_callbacks(app, sandbox) -> None:  # type: ignore[no-u
             ids.TUNE_SETUP_METADATA_MODAL_BODY,
             ids.TUNE_SETUP_METADATA_ENTRY,
             ids.TUNE_SETUP_METADATA_PICKER_STORE,
-            frozenset({".csv", ".parquet"}),
+            SETUP_METADATA_SUFFIXES,
         ),
     )
 

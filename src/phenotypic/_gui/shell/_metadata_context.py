@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     import polars as pl
 
 from phenotypic.sdk_ import (
+    INPUT_TABLE_SUFFIXES,
+    delimiter_for,
     ensure_metadata_prefix,
     is_metadata_header,
     metadata_member_for_header,
@@ -719,8 +721,10 @@ def _resolve_candidate_csv(sandbox: SandboxRoot, path: Path | str) -> Path | Non
     except (OSError, RuntimeError):
         logger.warning("metadata CSV stat failed: %s", resolved)
         return None
-    if resolved.suffix.lower() != ".csv":
-        logger.warning("metadata CSV does not use .csv suffix: %s", resolved)
+    if resolved.suffix.lower() not in INPUT_TABLE_SUFFIXES:
+        logger.warning(
+            "metadata table must be a .csv or .tsv table: %s", resolved
+        )
         return None
     try:
         resolved.relative_to(sandbox.root)
@@ -747,7 +751,7 @@ def _legacy_metadata_csv_label(payload: object) -> str:
 
 
 def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    """Return ``(column_names, rows)`` for a metadata CSV.
+    """Return ``(column_names, rows)`` for a metadata ``.csv`` or ``.tsv`` table.
 
     Decoded with ``utf-8-sig`` so an Excel-authored BOM is stripped and never
     prefixes a ``﻿`` onto the first column name (which would silently
@@ -755,7 +759,8 @@ def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]
     the shared metadata boundary before it is returned.
 
     Args:
-        path: Path to the metadata CSV (already sandbox-resolved by the caller).
+        path: Path to the metadata table (already sandbox-resolved by the
+            caller). The delimiter follows the suffix.
 
     Returns:
         ``(columns, rows)`` where ``columns`` is the header order and each row
@@ -764,7 +769,7 @@ def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]
     import pandas as pd
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        raw_rows = list(csv.reader(handle))
+        raw_rows = list(csv.reader(handle, delimiter=delimiter_for(path)))
     if not raw_rows:
         return [], []
     columns = [str(column) for column in raw_rows[0]]

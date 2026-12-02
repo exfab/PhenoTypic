@@ -31,6 +31,7 @@ from phenotypic._gui.shell._metadata_context import (
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic._gui.shell._source_context import sandbox_fingerprint
 from phenotypic.sdk_ import (
+    INPUT_TABLE_SUFFIXES,
     STORE_SUFFIX,
     store_revision_identity,
 )
@@ -355,6 +356,23 @@ def _request_fingerprint(fields: dict[str, object]) -> str:
     return f"sha256:{hashlib.sha256(encoded).hexdigest()}"
 
 
+def _ambient_metadata_descriptor_warning(state: str, payload: object) -> str:
+    """The warning for an ambient descriptor that did not resolve to a table.
+
+    A path whose suffix is neither ``.csv`` nor ``.tsv`` is refused by the
+    resolver with no detail, so the allowed suffixes are named here, as the
+    CLI's own refusal does.
+    """
+    if isinstance(payload, dict):
+        raw = payload.get("relative_path", payload.get("rel_path"))
+        if isinstance(raw, str) and Path(raw).suffix.lower() not in INPUT_TABLE_SUFFIXES:
+            return (
+                f"Ambient metadata {Path(raw).name!r} must be a .csv or .tsv table "
+                f"(got suffix {Path(raw).suffix!r})."
+            )
+    return f"Ambient metadata descriptor is {state}."
+
+
 def build_metadata_preflight(
     sandbox: SandboxRoot,
     input_dir: object,
@@ -390,9 +408,9 @@ def build_metadata_preflight(
         compatibility: MetadataCompatibilityState = "absent"
     elif metadata_path is None:
         compatibility = "blocked"
-        warnings.append(
-            f"Ambient metadata descriptor is {metadata_resolution.state}."
-        )
+        warnings.append(_ambient_metadata_descriptor_warning(
+            metadata_resolution.state, metadata_payload
+        ))
     else:
         try:
             metadata_hash = _fingerprint_file(metadata_path)
@@ -411,7 +429,7 @@ def build_metadata_preflight(
             pl.exceptions.PolarsError,
         ):
             compatibility = "blocked"
-            warnings.append("Ambient metadata CSV cannot be read.")
+            warnings.append("Ambient metadata table cannot be read.")
         else:
             if source_state != "resolved":
                 compatibility = "pending"

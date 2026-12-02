@@ -270,6 +270,8 @@ def _build_setup_picker_modals(
     sandbox: "SandboxRoot",
 ) -> list[dbc.Modal]:
     """Build the pipeline/spec and metadata file pickers."""
+    from phenotypic._gui.tune._setup_authoring import SETUP_METADATA_SUFFIXES
+
     pipeline_suffixes = PIPELINE_CONFIG_SUFFIXES | frozenset(
         {CONFIG_SUFFIX_TUNING}
     )
@@ -327,7 +329,7 @@ def _build_setup_picker_modals(
             browse_id=ids.TUNE_SETUP_METADATA_BROWSE_DIR,
             cancel_id=ids.TUNE_SETUP_METADATA_CANCEL,
             title="Choose metadata",
-            extensions=frozenset({".csv", ".parquet"}),
+            extensions=SETUP_METADATA_SUFFIXES,
             entry_type=ids.TUNE_SETUP_METADATA_ENTRY,
         ),
     ]

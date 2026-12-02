@@ -108,7 +108,7 @@ from phenotypic._gui.shell._source_context import (
 )
 from phenotypic.sdk_ import (
     is_pipeline_config_path,
-    metadata_csv_deliverable_path,
+    resolve_metadata_snapshot_path,
 )
 
 logger = logging.getLogger(__name__)
@@ -313,7 +313,7 @@ def reference_metadata_requirement(
     """Why Run must wait for a metadata table, or ``None`` when it need not.
 
     An output that already holds a full run's ``deliverables/metadata.csv``
-    meets the requirement: the console launches ``--mode full``, which falls
+    or ``metadata.tsv`` meets the requirement: the console launches ``--mode full``, which falls
     back to that snapshot when no ``--metadata`` is given. Its existence is
     checked on every call, never cached. An unreadable pipeline is not
     reported here: the CLI's pipeline validation owns that message.
@@ -328,8 +328,13 @@ def reference_metadata_requirement(
         return None
     if isinstance(metadata_csv, str) and metadata_csv:
         return None
-    if output_dir is not None and metadata_csv_deliverable_path(output_dir).is_file():
-        return None
+    if output_dir is not None:
+        try:
+            if resolve_metadata_snapshot_path(output_dir) is not None:
+                return None
+        except ValueError as exc:
+            # Both snapshot suffixes exist: the resolver's text is the alert.
+            return str(exc)
     try:
         stat = Path(pipeline_path).stat()
         needs = _pipeline_reference_columns(
@@ -344,7 +349,7 @@ def reference_metadata_requirement(
     )
     return (
         f"This pipeline reads reference metadata ({reads}). Include a "
-        f"metadata CSV with those columns before running."
+        f"metadata table (.csv or .tsv) with those columns before running."
     )
 
 
