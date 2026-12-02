@@ -25,8 +25,8 @@ from phenotypic._gui.results_viewer._measurement_source import (
 from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.schema import IMAGE, OBJECT
 from phenotypic.sdk_ import (
-    MEASUREMENT_TABLE_RELATIVE_PATH,
     PreparedImageTables,
+    declared_measurement_table_path,
     zarr_store_path,
 )
 
@@ -245,9 +245,10 @@ def test_a_rewritten_table_is_read_fresh(run: Path) -> None:
     )
     assert first[(DATASET, MEASURED, 1)] == 12.0
 
-    payload = zarr_store_path(run, DATASET, MEASURED) / (
-        MEASUREMENT_TABLE_RELATIVE_PATH
+    payload = declared_measurement_table_path(
+        zarr_store_path(run, DATASET, MEASURED)
     )
+    assert payload is not None
     table = pq.read_table(payload)
     rewritten = table.set_column(
         table.column_names.index("Size_Area"),
@@ -260,3 +261,131 @@ def test_a_rewritten_table_is_read_fresh(run: Path) -> None:
         output_root, [(DATASET, MEASURED)], "Size_Area"
     )
     assert second[(DATASET, MEASURED, 1)] == 99.0
+
+
+# ---------------------------------------------------------------------------
+# Per-pipeline table layout (v2 stores, and the v1 fallback)
+# ---------------------------------------------------------------------------
+
+_V1_FIXTURE = (
+    Path(__file__).resolve().parents[3] / "fixtures" / "tables_v1" / "v1_run"
+)
+
+
+def add_second_measuring_run(
+    run: Path, stem: str, pipeline_file: Path, *, extra_column: str
+) -> None:
+    """Re-save *stem*'s store under a new pipeline, with one more column."""
+    from phenotypic._core._provenance import initialize_cli_provenance
+    from tests._tiny_run import _close_open_application
+
+    store = zarr_store_path(run, DATASET, stem)
+    image = Image.load_zarr(store)
+    _close_open_application(image)
+    initialize_cli_provenance(
+        image, pipeline_file, kind="full", input_filename="plate.tif"
+    )
+    base = _table()
+    table = PreparedImageTables(
+        measurements=base.measurements.assign(**{extra_column: [1.0, 2.0]}),
+        metadata=None,
+        measurement_columns=(*base.measurement_columns, extra_column),
+        join_status="not_requested",
+        join_keys=(),
+        metadata_snapshot_sha256="",
+    )
+    image.save2zarr(store, measurement_table=table)
+
+
+def add_grid_only_run(store: Path) -> str:
+    """Add a newer run with no ``measurements``, through a real store rewrite."""
+    from phenotypic.sdk_ import ngff_
+    from phenotypic.sdk_._measurement_tables import (
+        _rewrite_store_tables,
+        write_run_entry,
+    )
+    from phenotypic.sdk_._table_runs import next_table_run_order, table_run_id
+
+    sha = "c0ffee" + "0" * 58
+    block = ngff_.require_readable_store(store)
+    order = next_table_run_order(block)
+    run_id = table_run_id(order, sha)
+
+    def _plan(phenotypic: dict):
+        def _populate(part: Path) -> None:
+            entry = write_run_entry(
+                part, run_id, order=order, pipeline_sha256=sha
+            )
+            tables = phenotypic.setdefault(
+                ngff_.PhenotypicAttr.TABLES,
+                {
+                    "schema_version": ngff_.TABLES_SCHEMA_VERSION,
+                    "runs": {},
+                    "upstream": {},
+                },
+            )
+            tables["runs"][run_id] = entry
+
+        return _populate
+
+    _rewrite_store_tables(
+        store,
+        plan=_plan,
+        durable=False,
+        commit_guard=None,
+        clear_table_run=run_id,
+    )
+    return run_id
+
+
+def rewrite_latest_table_with_zero_rows(run: Path, stem: str) -> None:
+    """Replace the latest payload in place with a zero-row table, same schema."""
+    import pyarrow.parquet as pq
+
+    payload = declared_measurement_table_path(zarr_store_path(run, DATASET, stem))
+    assert payload is not None
+    table = pq.read_table(payload)
+    pq.write_table(table.slice(0, 0), payload)
+
+
+def test_the_picker_reads_the_highest_order_measuring_run(
+    run: Path, pipeline_file_b: Path
+) -> None:
+    add_second_measuring_run(
+        run, MEASURED, pipeline_file_b, extra_column="Bbox_CenterRR"
+    )
+    columns = displayable_measurement_columns(
+        _output_root(run), [(DATASET, MEASURED)]
+    )
+    # Only the second run declares it; the master frame supplies its scale.
+    assert "Bbox_CenterRR" in columns
+
+
+def test_a_newer_grid_only_run_is_skipped(run: Path) -> None:
+    add_grid_only_run(zarr_store_path(run, DATASET, MEASURED))
+    columns = displayable_measurement_columns(
+        _output_root(run), [(DATASET, MEASURED)]
+    )
+    assert "Size_Area" in columns
+
+
+def test_a_v1_store_still_reads(tmp_path: Path) -> None:
+    root = tmp_path / "v1_run"
+    shutil.copytree(_V1_FIXTURE, root, symlinks=True)
+    stores = sorted((root / "results").glob("*/zarr/*.ome.zarr"))
+    assert stores, "the v1 fixture carries a store"
+    store = stores[0]
+    pairs = [(store.parent.parent.name, store.name.removesuffix(".ome.zarr"))]
+    assert displayable_measurement_columns(_output_root(root), pairs)
+
+
+def test_an_empty_latest_table_offers_nothing_and_does_not_raise(
+    run: Path,
+) -> None:
+    rewrite_latest_table_with_zero_rows(run, MEASURED)
+    assert (
+        measurement_values_for(
+            _output_root(run), [(DATASET, MEASURED)], "Size_Area"
+        )
+        == {}
+    )

@@ -983,7 +983,7 @@ def resolve_within_root(
       than a two-component route's because the tail is arbitrary depth.
     * ``allowed_roots`` is tested on the RESOLVED path, not on the URL
       segments. Testing the unresolved head lets a symlink inside a readable
-      root (``<root>/rgb/x -> ../tables/measurements/table.parquet``) satisfy
+      root (``<root>/rgb/x -> ../tables/<run>/measurements/table.parquet``) satisfy
       both the head check and containment, and the file is served.
 
     Only the FIRST resolved component is restricted. Restricting every
@@ -998,7 +998,7 @@ def resolve_within_root(
         allowed_roots: First-component allow-list. **Required, and there is
             no permissive value.** A security primitive whose default is "no
             restriction" is one forgotten keyword from serving
-            ``tables/measurements/table.parquet``, and the omission would
+            ``tables/<run>/measurements/table.parquet``, and the omission would
             read as ordinary code at review. An empty ``frozenset()`` rejects
             everything, which is the correct fail-closed shape.
 

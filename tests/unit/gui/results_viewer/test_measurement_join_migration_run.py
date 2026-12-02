@@ -25,7 +25,7 @@ from pathlib import Path
 import pytest
 
 from phenotypic._gui.results_viewer._output_root import core_readable
-from phenotypic.sdk_ import MEASUREMENT_TABLE_RELATIVE_PATH, BundleLayout
+from phenotypic.sdk_ import BundleLayout, declared_measurement_table_path
 
 #: A real migrated run. Not a repo fixture -- see the module docstring.
 MIGRATION_RUN = Path(
@@ -102,7 +102,7 @@ def expected_areas(store: Path) -> dict[int, float]:
     """
     import pyarrow.parquet as pq
 
-    table = pq.read_table(store / MEASUREMENT_TABLE_RELATIVE_PATH).to_pandas()
+    table = pq.read_table(declared_measurement_table_path(store)).to_pandas()
     return {
         int(label): float(area)
         for label, area in zip(
@@ -206,7 +206,7 @@ def test_the_four_table_less_stores_contribute_nothing_and_raise_nothing(
     table_less = [
         candidate.name.removesuffix(".ome.zarr")
         for candidate in sorted(zarr_dir.glob("*.ome.zarr"))
-        if not (candidate / MEASUREMENT_TABLE_RELATIVE_PATH).is_file()
+        if not (declared_measurement_table_path(candidate) or Path()).is_file()
     ]
     assert table_less, "expected at least one store with no embedded table"
 

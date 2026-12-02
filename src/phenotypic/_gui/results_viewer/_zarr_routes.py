@@ -28,7 +28,7 @@ set it is given is derived per store from the store's own
 detect_mat}``. ``_write_store_part`` appends ``"original"`` to
 ``series_names`` whenever the image carries one, so a hard-coded set makes
 the Layers panel offer a series this route would 404. The set is what keeps
-``tables/measurements/table.parquet`` -- the authoritative per-object
+``tables/<run>/measurements/table.parquet`` -- the authoritative per-object
 measurements, which now live *inside* the store -- off the wire.
 
 **Every URL carries a generation token.** ``promote_store`` republishes by

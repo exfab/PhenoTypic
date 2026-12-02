@@ -268,6 +268,17 @@ def test_the_measurements_table_is_never_served(route: RouteFixture) -> None:
     assert route.get("tables/measurements/table.parquet").status_code == 404
 
 
+def test_a_v2_table_path_is_never_served(route: RouteFixture) -> None:
+    """A per-pipeline payload stays off the wire exactly as the v1 path did."""
+    tail = "tables/1-unknown/measurements/table.parquet"
+    table = route.store / tail
+    table.parent.mkdir(parents=True)
+    table.write_bytes(b"secret")
+    response = route.get(tail)
+    assert response.status_code in (400, 404)
+    assert b"secret" not in response.data
+
+
 def test_a_reserved_series_alias_cannot_expose_the_measurements_table(
     tmp_path: Path,
 ) -> None:

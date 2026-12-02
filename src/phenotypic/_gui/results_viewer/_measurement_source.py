@@ -35,7 +35,7 @@ from pathlib import Path
 
 from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.sdk_ import (
-    MEASUREMENT_TABLE_RELATIVE_PATH,
+    declared_measurement_table_path,
     embedded_measurement_columns,
     read_embedded_measurement_column,
 )
@@ -57,7 +57,8 @@ def _payload_identity(payload: Path) -> tuple[int, int, int, int]:
     """Identify one generation of a store's Parquet payload.
 
     Args:
-        payload: Path to ``tables/measurements/table.parquet``.
+        payload: Path to the store's latest measurements payload
+            (``tables/<run>/measurements/table.parquet`` in a v2 store).
 
     Returns:
         Inode, size and both timestamps.
@@ -103,10 +104,11 @@ def _store_and_identity(
     store = output_root.store_path(dataset, stem)
     if store is None or not store.is_dir():
         return None
+    payload = declared_measurement_table_path(store)
+    if payload is None:
+        return None
     try:
-        return store, _payload_identity(
-            store / MEASUREMENT_TABLE_RELATIVE_PATH
-        )
+        return store, _payload_identity(payload)
     except OSError:
         return None
 
