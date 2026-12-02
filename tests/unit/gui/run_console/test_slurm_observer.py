@@ -1396,3 +1396,204 @@ def test_log_discovery_fences_generation_scoped_submitter_logs(
     assert current_log in discovered
     assert legacy_log in discovered
     assert previous_log not in discovered
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 Task 5: the "inactive, no marker" branch asks the waiter's
+# ``finished_run_outcome`` (spec PA4). Every tree is built by the real
+# publishers (``build_run_with_failures``), and every fence is closed by the
+# real closer: the finalizer's own, or a cancel that leaves ``closed_by``
+# unset.
+# ---------------------------------------------------------------------------
+
+
+def _registered_slurm_run_with_failures(
+    tmp_path: Path,
+    *,
+    failed_stems: Sequence[str] = ("b",),
+) -> tuple[RunRegistry, RunRecord]:
+    """Register a SLURM record, fenced at its generation, over a failed run.
+
+    The tree is the one a run that ended with terminal failures leaves: no
+    run proof, and, when an image verified, an aggregate proof over it.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    output_dir = build_run_with_failures(tmp_path, failed_stems=failed_stems)
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    initialize_slurm_lifecycle(
+        output_dir,
+        generation=record.generation.hex,
+        mode="ordinary",
+    )
+    _write_jobs(
+        record,
+        {
+            "chunk-0": ("901", "chunk"),
+            "finalizer": ("902", "finalizer"),
+        },
+    )
+    return registry, record
+
+
+def _close_fence_as_the_finalizer(record: RunRecord) -> None:
+    """The ordinary finalizer over a run with failures: no run proof, and
+    the fence closed ``closed_by: "finalizer"``, terminal-incomplete."""
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        load_slurm_lifecycle,
+    )
+
+    assert record.generation is not None
+    assert (
+        _publish_run_completion_marker(
+            record.output_dir, record.generation.hex
+        )
+        is False
+    )
+    lifecycle = load_slurm_lifecycle(record.output_dir)
+    assert lifecycle is not None
+    assert lifecycle["active"] is False
+    assert lifecycle["closed_by"] == FENCE_CLOSED_BY_FINALIZER
+    assert not run_completion_marker_path(record.output_dir).exists()
+
+
+def test_a_finalizer_closed_fence_with_failures_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """Spec PA4: ``COMPLETE_WITH_FAILURES`` gives the new status and its N."""
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(record)
+    observer = _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    )
+
+    observer.observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+    # Terminal: the observer stops tracking the generation.
+    assert observer.tracked_generation_counts == (0, 0)
+
+
+def test_an_all_failed_finalizer_closed_fence_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """D16 on SLURM, seen live: N is every accepted image."""
+    registry, record = _registered_slurm_run_with_failures(
+        tmp_path, failed_stems=("a", "b")
+    )
+    _close_fence_as_the_finalizer(record)
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        2,
+    )
+
+
+@pytest.mark.parametrize("failed_stems", [("b",), ("a", "b")])
+def test_a_cancelled_fence_with_failures_stays_failed(
+    tmp_path: Path,
+    failed_stems: tuple[str, ...],
+) -> None:
+    """R2-M4, pinned: the live reading reports the cancel.
+
+    A cancel closes the fence with ``closed_by`` unset, so this generation
+    did not publish and ``finished_run_outcome`` is ``ENDED_UNPUBLISHED``.
+    The all-failed row is the accepted disagreement: after a GUI restart the
+    bare verdict reads the same tree ``complete_with_failures``
+    (``test_rehydration_confirms_a_cancelled_all_failed_slurm_run``).
+    """
+    from phenotypic._cli._cli_slurm_lifecycle import load_slurm_lifecycle
+
+    registry, record = _registered_slurm_run_with_failures(
+        tmp_path, failed_stems=failed_stems
+    )
+    lifecycle = load_slurm_lifecycle(record.output_dir)
+    assert lifecycle is not None
+    lifecycle["active"] = False
+    atomic_write_json(lifecycle_state_path(record.output_dir), lifecycle)
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "CANCELLED", "902": "CANCELLED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == ("failed", None)
+    assert "terminal-incomplete" in (updated.status_detail or "")
+
+
+def test_a_staged_terminal_incomplete_reaches_the_hook(
+    tmp_path: Path,
+) -> None:
+    """Minor 16: the staged finalizer's close phase is not a failure phase.
+
+    ``_cli_checkpoint_handler.py`` closes a staged run with failures through
+    ``deactivate_orchestration(..., "terminal_incomplete",
+    closed_by=FENCE_CLOSED_BY_FINALIZER)``. Were that phase in
+    ``_STAGED_FAILURE_PHASES``, ``_staged_terminal_observation`` would return
+    ``failed`` before the hook is reached.
+    """
+    from phenotypic._cli._cli_slurm_lifecycle import FENCE_CLOSED_BY_FINALIZER
+    from phenotypic._cli._cli_staged_orchestration import (
+        deactivate_orchestration,
+        load_orchestration_state,
+    )
+
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    assert record.generation is not None
+    atomic_write_json(
+        orchestration_state_path(record.output_dir),
+        {"epoch": record.generation.hex, "phase": "stage3"},
+    )
+    assert deactivate_orchestration(
+        record.output_dir,
+        "terminal_incomplete",
+        closed_by=FENCE_CLOSED_BY_FINALIZER,
+    )
+    orchestration = load_orchestration_state(record.output_dir)
+    assert orchestration is not None
+    assert orchestration["phase"] == "terminal_incomplete"
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )

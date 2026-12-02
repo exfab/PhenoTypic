@@ -73,6 +73,7 @@ if TYPE_CHECKING:
     from ._cli_staged_orchestration import LiveSlurmJobs
 
 __all__ = [
+    "FinishedRunOutcome",
     "RunSnapshot",
     "check_submit_argv",
     "decide_wait_outcome",
@@ -623,10 +624,25 @@ def _ended_outcome(
     return outcome, failures, cancelled
 
 
+class FinishedRunOutcome(NamedTuple):
+    """What :func:`finished_run_outcome` decided, from one snapshot.
+
+    Attributes:
+        code: The exit code the run ended with (``None`` only for a live
+            job, which :func:`finished_run_outcome` never passes).
+        failed_images: :attr:`RunSnapshot.finished_with_failures` from the
+            same snapshot the code was decided on: the run's N when the
+            verdict confirms it finished with failures, else ``None``.
+    """
+
+    code: RunExitCode | None
+    failed_images: int | None
+
+
 def finished_run_outcome(
     output_dir: Path, generation: str | None
-) -> RunExitCode | None:
-    """Return the exit code the run under *generation* ended with.
+) -> FinishedRunOutcome:
+    """Return the exit code the run under *generation* ended with, and its N.
 
     :func:`decide_wait_outcome` over one :func:`_run_snapshot` and the other
     seams, with the live-jobs check left to the caller: the SLURM observer
@@ -634,19 +650,23 @@ def finished_run_outcome(
     (#283 PA4). The observer's one ``_cli`` reader of this question, so the
     GUI and ``phenotypic-wait`` cannot disagree about a run's code.
 
+    The failed-image count rides on the result from the same snapshot (#283
+    PA1 T5), so the observer can record N without a second
+    ``resolve_run_state`` of its own, and the code and N describe one instant.
+
     Args:
         output_dir: The run's ``--output`` root.
         generation: The generation the caller is bound to, or ``None``.
 
     Returns:
-        The :class:`RunExitCode`; never ``None`` in practice, since no live
-        job is passed.
+        A :class:`FinishedRunOutcome`; its ``code`` is never ``None`` in
+        practice, since no live job is passed.
     """
     from ._cli_staged_orchestration import LiveSlurmJobs
 
-    return _ended_outcome(
-        output_dir, generation, _run_snapshot(output_dir), LiveSlurmJobs()
-    )[0]
+    snapshot = _run_snapshot(output_dir)
+    code = _ended_outcome(output_dir, generation, snapshot, LiveSlurmJobs())[0]
+    return FinishedRunOutcome(code, snapshot.finished_with_failures)
 
 
 def wait_for_run(

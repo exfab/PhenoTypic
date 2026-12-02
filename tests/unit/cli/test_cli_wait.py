@@ -1834,10 +1834,9 @@ def test_an_all_failed_run_exits_3(monkeypatch, tmp_path):  # D16, RF 1
     from tests._output_layout import build_run_with_failures
 
     out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
-    assert (
-        _cli_wait.finished_run_outcome(out, None)
-        is RunExitCode.COMPLETE_WITH_FAILURES
-    )
+    assert _cli_wait.finished_run_outcome(
+        out, None
+    ) == _cli_wait.FinishedRunOutcome(RunExitCode.COMPLETE_WITH_FAILURES, 2)
     assert (
         wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
         is RunExitCode.COMPLETE_WITH_FAILURES
@@ -1850,10 +1849,9 @@ def test_an_all_failed_slurm_run_exits_3(tmp_path):  # D16 on SLURM, R2-M3
     out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
     gen = finish_slurm_generation_all_failed(out)
     assert _cli_wait._published(out, gen) is True
-    assert (
-        _cli_wait.finished_run_outcome(out, gen)
-        is RunExitCode.COMPLETE_WITH_FAILURES
-    )
+    assert _cli_wait.finished_run_outcome(
+        out, gen
+    ) == _cli_wait.FinishedRunOutcome(RunExitCode.COMPLETE_WITH_FAILURES, 2)
 
 
 def test_a_cancelled_slurm_then_local_all_failed_run_waiter_binds_the_stale_fence(
