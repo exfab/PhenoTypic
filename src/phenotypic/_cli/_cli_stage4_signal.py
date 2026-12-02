@@ -239,6 +239,7 @@ def _checked_footer(
         or not names
         or len(names) != len(set(names))
         or names[-1] != EMBEDDING_COLUMN
+        or footer["descriptor"].get("key") not in names[:-1]
         or schema.field(names[-1]).type != pa.list_(pa.float16(), dim)
         or any(schema.field(name).type != pa.int64() for name in names[:-1])
     ):
@@ -261,6 +262,8 @@ def _payload_from_table(table: pa.Table, footer: dict[str, Any]) -> EmbeddingPay
     if vectors.null_count:
         return f"its {EMBEDDING_COLUMN!r} column contains null rows"
     keys = names[:-1]
+    if any(table.column(name).null_count for name in keys):
+        return "a key column contains null rows"
     flat = vectors.combine_chunks().flatten().to_numpy(zero_copy_only=False)
     rows = np.asarray(flat, dtype=np.float16).reshape(table.num_rows, dim)
     if not np.isfinite(rows).all():

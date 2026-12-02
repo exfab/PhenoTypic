@@ -248,6 +248,29 @@ def test_a_footer_whose_dim_disagrees_with_the_vectors_is_refused(tmp_path, imag
     assert read_stage4_signal(path, work_id="w", run_id="1-x") is None
 
 
+def test_a_footer_whose_key_column_is_absent_is_stale(tmp_path, image_with_objects_payload):
+    payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
+    path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
+    _rewrite_footer(path, descriptor={**payload.descriptor, "key": "absent"})
+
+    assert _classify(tmp_path, [payload.key], live="r").stale == {payload.key}
+    assert read_stage4_signal(path, work_id="w", run_id="1-x") is None
+
+
+def test_a_null_key_is_rejected_when_loading_signal_rows(tmp_path, image_with_objects_payload):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
+    path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
+    table = pq.read_table(path)
+    table = table.set_column(0, table.schema.field(0), pa.nulls(table.num_rows, type=pa.int64()))
+    pq.write_table(table, path)
+
+    assert _classify(tmp_path, [payload.key], live="r").valid == {payload.key}
+    assert read_stage4_signal(path, work_id="w", run_id="1-x") is None
+
+
 def test_a_rewrite_replaces_the_signal(tmp_path, image_with_objects_payload):
     payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
     write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="old")
