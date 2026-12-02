@@ -135,6 +135,9 @@ def _submit_from_gui(
         record_generation=record.generation,
         timeout=120.0,
     )
+    # A live launch into a fresh output must submit (exit 4); an exit 0/3
+    # result would mean the CLI finished in-process (#283 PA1).
+    assert isinstance(result, SlurmSubmitResult), result
     jobs = _require_job_set(result)
     future: Future[SlurmSubmitResult] = Future()
     future.set_result(result)

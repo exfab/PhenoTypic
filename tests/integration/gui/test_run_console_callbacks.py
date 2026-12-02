@@ -44,6 +44,7 @@ from phenotypic._gui.run_console._callbacks import (
 from phenotypic._gui.run_console._state import RunConsoleState
 from phenotypic._gui.run_console._slurm import SlurmSubmitResult
 from phenotypic._gui.run_console._slurm import (
+    SlurmFinishedWithoutSubmission,
     SlurmSubmitPending,
     SubmittedJobSet,
 )
@@ -60,6 +61,8 @@ from phenotypic._cli._cli_slurm_lifecycle import (
     CancellationResult,
     append_lifecycle_entry,
     initialize_slurm_lifecycle,
+    lifecycle_state_path,
+    load_slurm_lifecycle,
 )
 from phenotypic.sdk_ import atomic_write_json, job_metadata_path
 
@@ -479,6 +482,139 @@ def test_pending_timeout_binds_generation_and_remains_nonterminal(
     assert updated.terminal_at is None
     assert "remains recoverable" in (updated.status_detail or "")
     assert (record.run_id, record.generation) in observer._bindings  # noqa: SLF001
+
+
+# #283 PA1 T4: the submitter finished in-process (exit 0/3), nothing queued.
+
+
+def _finish_without_submission(
+    tmp_path: Path,
+    *,
+    build: str,
+    returncode: int,
+    cancelling: bool = False,
+) -> tuple[RunRegistry, RunRecord, SubmittedJobSet, Any]:
+    """Launch a SLURM record, let the "CLI" write its tree, then land 0/3.
+
+    A previous, finished generation's durable job set and its inactive fence
+    are on disk beside the tree, so a callback that bound or cancelled it
+    would be visible.
+    """
+    from tests._output_layout import build_complete_run, build_run_with_failures
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    output_dir = tmp_path / "run"
+    record = registry.allocate(
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path="run",
+        command_digest="digest",
+        status="submitting",
+    )
+    assert record.generation is not None
+    if build == "complete":
+        build_complete_run(tmp_path)
+    else:
+        build_run_with_failures(tmp_path)
+    previous = _durable_submission(output_dir, job_id="777")
+    fence = load_slurm_lifecycle(output_dir)
+    assert fence is not None
+    atomic_write_json(lifecycle_state_path(output_dir), {**fence, "active": False})
+    if cancelling:
+        assert registry.compare_and_set(
+            record.run_id, record.generation, status="cancelling"
+        )
+    app = create_app(
+        sandbox,
+        registry=registry,
+        start_slurm_observer=False,
+    )
+    observer = SlurmLifecycleObserver(registry)
+    cancel_calls: list[tuple[Any, ...]] = []
+
+    def canceller(*args: Any) -> CancellationResult:
+        cancel_calls.append(args)
+        raise AssertionError("a finished-in-process launch cancels nothing")
+
+    future: Future[Any] = Future()
+    _track_pending_slurm(
+        record.run_id,
+        record.generation,
+        future,
+        registry=registry,
+        observer=observer,
+        slurm_canceller=canceller,
+    )
+    future.set_result(
+        SlurmFinishedWithoutSubmission(
+            returncode=returncode,
+            output_dir=output_dir,
+            stdout="",
+            stderr="",
+        )
+    )
+    landed = registry.get(record.run_id)
+    assert landed is not None
+    assert cancel_calls == []
+    assert (record.run_id, record.generation) not in observer._bindings  # noqa: SLF001
+    assert landed.scheduler_ids == ()
+    assert landed.lifecycle_epoch == record.lifecycle_epoch
+    assert landed.lifecycle_epoch != previous.generation.hex
+    banner = _callback_by_name(app, "resolve_pending_slurm")(
+        1, _run_receipt(record), 0
+    )
+    return registry, landed, previous, banner
+
+
+def test_a_0_result_lands_terminal_and_says_so(tmp_path: Path) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+
+    _, landed, _, banner = _finish_without_submission(
+        tmp_path, build="complete", returncode=0
+    )
+
+    assert landed.status == "complete"
+    assert landed.returncode == 0
+    is_open, children, icon, _header, _refresh = banner
+    assert is_open is True
+    assert FINISHED_WITHOUT_SUBMISSION_DETAIL in children
+    assert icon == "primary"
+
+
+def test_a_3_result_lands_complete_with_failures(tmp_path: Path) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+
+    _, landed, _, banner = _finish_without_submission(
+        tmp_path, build="with_failures", returncode=3
+    )
+
+    assert (landed.status, landed.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+    _is_open, children, _icon, _header, _refresh = banner
+    assert FINISHED_WITHOUT_SUBMISSION_DETAIL in children
+    assert "complete · 1 failed" in children
+
+
+@pytest.mark.parametrize("returncode", [0, 3])
+def test_a_cancelling_record_meeting_a_0_3_result_is_cancelled(
+    tmp_path: Path, returncode: int
+) -> None:
+    _, landed, _, _ = _finish_without_submission(
+        tmp_path,
+        build="with_failures",
+        returncode=returncode,
+        cancelling=True,
+    )
+
+    assert landed.status == "cancelled"
+    assert landed.terminal_at is not None
 
 
 @pytest.mark.parametrize("lifecycle_mode", ["ordinary", "staged"])

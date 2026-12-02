@@ -22,7 +22,7 @@ import time
 from pathlib import Path
 from typing import Any
 from unittest import mock
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -32,22 +32,27 @@ from phenotypic._cli._cli_slurm_lifecycle import (
     lifecycle_state_path,
 )
 from phenotypic._gui.run_console._slurm import (
+    SlurmFinishedWithoutSubmission,
     SlurmSubmitError,
     SlurmSubmitPending,
     SlurmSubmitResult,
     _StreamedProcessResult,
     _build_subprocess_argv,
+    _reconcile_submission,
     _run_submitter_streamed,
     read_submitted_job_set,
     submit_slurm,
     wait_for_job_id,
 )
 from phenotypic._gui.run_console._state import RunConsoleState
-from phenotypic.sdk_ import atomic_write_json, job_metadata_path
+from phenotypic.sdk_ import RunExitCode, atomic_write_json, job_metadata_path
 
 _STREAM_TARGET = (
     "phenotypic._gui.run_console._slurm._run_submitter_streamed"
 )
+_SLURM_MODULE = "phenotypic._gui.run_console._slurm"
+_CANCEL_TARGET = f"{_SLURM_MODULE}.cancel_generation"
+_COMMENTS_TARGET = f"{_SLURM_MODULE}.query_scheduler_comments"
 
 
 def _state_for(output_dir: Path) -> RunConsoleState:
@@ -82,7 +87,9 @@ def _completed(returncode: int = 0, stdout: str = "", stderr: str = "") -> Any:
 
 
 def _streamed(
-    returncode: int = 0,
+    # The CLI's normal SLURM exit is SUBMITTED (#281 C10); since #283 PA1 an
+    # exit 0 in SLURM mode means "finished in-process, nothing submitted".
+    returncode: int = int(RunExitCode.SUBMITTED),
     stdout: str = "",
     stderr: str = "",
     *,
@@ -122,7 +129,8 @@ def test_submit_slurm_returns_array_job_id(tmp_path: Path) -> None:
     assert isinstance(result, SlurmSubmitResult)
     assert result.job_id == "45678901"
     assert result.output_dir == output_dir
-    assert result.returncode == 0
+    assert result.returncode == RunExitCode.SUBMITTED
+    assert result.reconciled is False
     # Subprocess called exactly once with the expected argv tail.
     run_mock.assert_called_once()
     argv = run_mock.call_args.args[0]
@@ -812,30 +820,287 @@ def test_timeout_with_unresolved_intent_remains_recoverable(
     assert exc.value.returncode == -1
 
 
-def test_abnormal_exit_cancels_recovered_inactive_generation(
-    tmp_path: Path,
-) -> None:
-    output_dir = tmp_path / "out"
-    generation = uuid4()
-    state_path = initialize_slurm_lifecycle(
+# ---------------------------------------------------------------------------
+# #283 PA1 T4: the submitter's exit is classified by ``RunExitCode``
+# ---------------------------------------------------------------------------
+#
+# Every test here asserts the ``cancel_generation`` mock's call count (plan
+# review Minor 5), so a regression to "any non-zero exit is ambiguous" cannot
+# pass vacuously. ``query_scheduler_comments`` is mocked to report nothing, so
+# no test reaches the real ``squeue`` on the node it runs on.
+
+
+def _seed_lifecycle(
+    output_dir: Path,
+    *,
+    active: bool,
+    generation: UUID | None = None,
+) -> UUID:
+    """Write a lifecycle fence for ``generation``, optionally deactivated."""
+    generation = generation or uuid4()
+    state = initialize_slurm_lifecycle(
         output_dir, generation=generation.hex, mode="ordinary"
     )
-    state_path["active"] = False
-    atomic_write_json(lifecycle_state_path(output_dir), state_path)
-    _write_manifest(output_dir, {"0": "9911_0"})
+    if not active:
+        state["active"] = False
+        atomic_write_json(lifecycle_state_path(output_dir), state)
+    return generation
 
+
+def _ledger_row(
+    output_dir: Path,
+    generation: UUID,
+    *,
+    status: str,
+    job_id: str | None = None,
+    token: str = "chunk-0",
+) -> None:
+    append_lifecycle_entry(
+        output_dir,
+        generation=generation.hex,
+        token=token,
+        role="chunk",
+        status=status,
+        job_id=job_id,
+    )
+
+
+def _submit(
+    tmp_path: Path,
+    output_dir: Path,
+    *,
+    rc: int,
+    timed_out: bool = False,
+    stderr: str = "",
+) -> tuple[Any, BaseException | None, mock.MagicMock, mock.MagicMock]:
+    """Run ``submit_slurm`` with the scheduler-touching seams mocked.
+
+    Returns ``(result, error, cancel_mock, comments_mock)``; exactly one of
+    ``result`` and ``error`` is set.
+    """
     with (
         mock.patch(
             _STREAM_TARGET,
-            return_value=_streamed(returncode=2),
+            return_value=_streamed(
+                returncode=rc, stderr=stderr, timed_out=timed_out
+            ),
         ),
-        mock.patch(
-            "phenotypic._gui.run_console._slurm.cancel_generation"
-        ) as cancel,
+        mock.patch(_CANCEL_TARGET) as cancel,
+        mock.patch(_COMMENTS_TARGET, return_value={}) as comments,
     ):
-        with pytest.raises(SlurmSubmitError, match="exited with code 2"):
-            submit_slurm(_state_for(output_dir), sandbox_root=tmp_path)
+        try:
+            result = submit_slurm(
+                _state_for(output_dir), sandbox_root=tmp_path, timeout=0.5
+            )
+        except SlurmSubmitError as exc:
+            return None, exc, cancel, comments
+    return result, None, cancel, comments
 
+
+def test_exit_4_with_a_durable_job_set_is_not_reconciled(
+    tmp_path: Path,
+) -> None:
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    _write_manifest(output_dir, {"0": "45_0"})
+
+    result, error, cancel, _ = _submit(
+        tmp_path, output_dir, rc=RunExitCode.SUBMITTED
+    )
+
+    assert error is None
+    assert isinstance(result, SlurmSubmitResult)
+    assert result.reconciled is False
+    assert result.job_id == "45"
+    assert result.returncode == RunExitCode.SUBMITTED
+    assert cancel.call_count == 0
+
+
+@pytest.mark.parametrize("jobs", ["durable", "none"])
+def test_exit_4_with_an_inactive_fence_never_cancels(
+    tmp_path: Path, jobs: str
+) -> None:
+    """Spec I5: exit 4 can never reach the inactive-fence cancel.
+
+    The durable case also carries a stale *versioned* job set from an older
+    generation in the metadata, so binding it would be visible (Minor 4).
+    """
+    output_dir = tmp_path / "out"
+    this_generation = _seed_lifecycle(output_dir, active=False)
+    if jobs == "durable":
+        old_generation = uuid4()
+        atomic_write_json(
+            job_metadata_path(output_dir),
+            {
+                "slurm_generation": old_generation.hex,
+                "slurm_job_ids": {
+                    "chunk-0": {
+                        "job_id": "3301",
+                        "role": "chunk",
+                        "generation": old_generation.hex,
+                    }
+                },
+                "chunk_job_ids": {"0": "3301"},
+            },
+        )
+        _ledger_row(
+            output_dir, this_generation, status="submitted", job_id="4501"
+        )
+
+    result, error, cancel, comments = _submit(
+        tmp_path, output_dir, rc=RunExitCode.SUBMITTED
+    )
+
+    assert cancel.call_count == 0
+    assert comments.call_count == 0
+    if jobs == "durable":
+        assert error is None
+        assert isinstance(result, SlurmSubmitResult)
+        assert result.submitted_jobs is not None
+        assert result.submitted_jobs.generation == this_generation
+        assert result.submitted_jobs.all_ids == ("4501",)
+        assert result.reconciled is False
+    else:
+        assert isinstance(error, SlurmSubmitError)
+        assert not isinstance(error, SlurmSubmitPending)
+        assert "SUBMITTED" in str(error)
+
+
+def test_exit_4_with_no_job_names_submitted(tmp_path: Path) -> None:
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+
+    result, error, cancel, _ = _submit(
+        tmp_path, output_dir, rc=RunExitCode.SUBMITTED
+    )
+
+    assert result is None
+    assert isinstance(error, SlurmSubmitError)
+    assert not isinstance(error, SlurmSubmitPending)
+    assert "SUBMITTED" in str(error)
+    assert cancel.call_count == 0
+
+
+@pytest.mark.parametrize("rc", [2, int(RunExitCode.SUBMITTED)])
+def test_no_stale_binding_to_an_inactive_generation(
+    tmp_path: Path, rc: int
+) -> None:
+    """Spec N2: an old inactive generation's unresolved intent never binds.
+
+    Reconciling its ledger would return the intent token, raise
+    ``SlurmSubmitPending`` for the OLD generation, and let the callback bind
+    the GUI record to it.
+    """
+    output_dir = tmp_path / "out"
+    old_generation = _seed_lifecycle(output_dir, active=False)
+    _ledger_row(output_dir, old_generation, status="intent")
+
+    result, error, cancel, comments = _submit(tmp_path, output_dir, rc=rc)
+
+    assert result is None
+    assert isinstance(error, SlurmSubmitError)
+    assert not isinstance(error, SlurmSubmitPending)
+    assert cancel.call_count == 0
+    assert comments.call_count == 0
+
+
+def test_exit_2_never_reconciles(tmp_path: Path) -> None:
+    """Spec PA1, review Minor 15: a usage error is refused before submission."""
+    output_dir = tmp_path / "out"
+    _seed_lifecycle(output_dir, active=False)
+    _write_manifest(output_dir, {"0": "9911_0"})
+
+    with mock.patch(
+        f"{_SLURM_MODULE}._reconcile_submission",
+        wraps=_reconcile_submission,
+    ) as reconcile:
+        result, error, cancel, _ = _submit(
+            tmp_path,
+            output_dir,
+            rc=2,
+            stderr="Error: --embed-stage gpu needs a GPU detector",
+        )
+
+    assert result is None
+    assert isinstance(error, SlurmSubmitError)
+    assert "exited with code 2" in str(error)
+    assert "--embed-stage gpu" in str(error)
+    assert reconcile.call_count == 0
+    assert cancel.call_count == 0
+
+
+def test_usage_error_exit_never_cancels_an_inactive_generation(
+    tmp_path: Path,
+) -> None:
+    """Formerly ``test_abnormal_exit_cancels_recovered_inactive_generation``.
+
+    It pinned a ``cancel_generation`` call on exit 2. #283 PA1 (spec R1)
+    reverses that deliberately: a usage error is raised in the CLI's
+    read-only half, so there is no job of this generation to cancel, and the
+    inactive fence on disk belongs to an earlier one.
+    """
+    output_dir = tmp_path / "out"
+    _seed_lifecycle(output_dir, active=False)
+    _write_manifest(output_dir, {"0": "9911_0"})
+
+    _, error, cancel, _ = _submit(tmp_path, output_dir, rc=2)
+
+    assert isinstance(error, SlurmSubmitError)
+    assert "exited with code 2" in str(error)
+    assert cancel.call_count == 0
+
+
+@pytest.mark.parametrize(
+    "rc",
+    [int(RunExitCode.COMPLETE), int(RunExitCode.COMPLETE_WITH_FAILURES)],
+)
+def test_finished_without_submitting_binds_nothing(
+    tmp_path: Path, rc: int
+) -> None:
+    """Spec §3.1: exit 0/3 in SLURM mode queued nothing, whatever is on disk.
+
+    The previous generation's job set and its inactive fence are both still
+    there; the result names neither, and nothing is cancelled.
+    """
+    output_dir = tmp_path / "out"
+    previous = _seed_lifecycle(output_dir, active=False)
+    _ledger_row(output_dir, previous, status="submitted", job_id="5101")
+    _write_manifest(output_dir, {"0": "5101_0"})
+
+    with mock.patch(
+        f"{_SLURM_MODULE}.read_submitted_job_set"
+    ) as reader:
+        result, error, cancel, comments = _submit(
+            tmp_path, output_dir, rc=rc, stderr="nothing to do"
+        )
+
+    assert error is None
+    assert isinstance(result, SlurmFinishedWithoutSubmission)
+    assert not isinstance(result, SlurmSubmitResult)
+    assert result.returncode == rc
+    assert result.output_dir == output_dir
+    assert result.stderr == "nothing to do"
+    assert reader.call_count == 0
+    assert cancel.call_count == 0
+    assert comments.call_count == 0
+
+
+def test_the_timeout_arm_still_cancels_an_inactive_generation(
+    tmp_path: Path,
+) -> None:
+    """The cancel the exit-2 test no longer pins lives on the timeout arm."""
+    output_dir = tmp_path / "out"
+    generation = _seed_lifecycle(output_dir, active=False)
+    _ledger_row(output_dir, generation, status="submitted", job_id="6101")
+
+    result, error, cancel, _ = _submit(
+        tmp_path, output_dir, rc=-1, timed_out=True
+    )
+
+    assert result is None
+    assert isinstance(error, SlurmSubmitError)
+    assert "timed out" in str(error)
+    assert cancel.call_count == 1
     cancel.assert_called_once_with(output_dir, generation.hex)
 
 

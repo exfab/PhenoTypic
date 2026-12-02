@@ -79,6 +79,7 @@ from phenotypic._gui.shell._sandbox import SandboxRoot
 logger = logging.getLogger(__name__)
 
 __all__ = [
+    "FINISHED_WITHOUT_SUBMISSION_DETAIL",
     "RunMode",
     "RunStatus",
     "RunRecord",
@@ -148,6 +149,18 @@ _TERMINAL_STATUSES: frozenset[str] = frozenset(
     {"complete", "complete_with_failures", "failed", "cancelled"}
 )
 _OWNER_RECORD_VERSION = 1
+#: Status detail of a SLURM launch whose submitter finished in-process and
+#: queued nothing (exit 0/3, #283 PA1). The run console's banner shows it.
+FINISHED_WITHOUT_SUBMISSION_DETAIL = (
+    "nothing needed SLURM; the run finished in this process"
+)
+#: The statuses a SLURM record holds while its submitter future is pending.
+#: ``cancelling`` is included on purpose (spec PA1, "Cancel race"): the
+#: cancel arrived after the CLI had already finished, so it becomes
+#: ``cancelled``.
+_FINISHED_WITHOUT_SUBMISSION_FROM: frozenset[str] = frozenset(
+    {"submitting", "reconciling", "unknown", "cancelling"}
+)
 _UNSET = object()
 _BACKUP_NAME_SUFFIXES = ("-backup", "_backup", ".backup")
 
@@ -762,6 +775,92 @@ class RunRegistry:
                     "local exit observer received unsupported run mode "
                     f"{record.mode!r}"
                 )
+            candidate.status = status
+            candidate.returncode = returncode
+            candidate.failed_images = failed_images
+            candidate.terminal_at = datetime.now(timezone.utc)
+            candidate.status_detail = detail
+            candidate.record_revision += 1
+            if not self._persist_candidate_if_current_locked(
+                current=record,
+                candidate=candidate,
+            ):
+                return False
+            self._records[run_id] = candidate
+            self._revision += 1
+            return True
+
+    def observe_finished_without_submission(
+        self,
+        run_id: str,
+        generation: UUID,
+        returncode: int,
+    ) -> bool:
+        """Terminalize a SLURM launch whose submitter queued nothing.
+
+        In SLURM mode the CLI exits ``COMPLETE`` (0) or
+        ``COMPLETE_WITH_FAILURES`` (3) only when it finished in-process
+        (#283 PA1, spec §3.1). This is not :meth:`observe_local_exit`, which
+        maps ``mode == "slurm"`` to ``failed`` as an unsupported mode; the
+        evidence rules are the same, though:
+
+        * a ``cancelling`` record becomes ``cancelled`` -- the cancel arrived
+          after the CLI had finished, and nothing was queued to stop;
+        * exit ``0`` is ``complete`` only when
+          :meth:`_local_completion_evidence_conflict` finds no conflict;
+        * exit ``3`` is ``complete_with_failures`` only when
+          :func:`~phenotypic.sdk_.run_finished_with_failures` confirms it
+          over one shallow state, carrying its N;
+        * anything else is ``failed``.
+
+        Every outcome's detail starts with
+        :data:`FINISHED_WITHOUT_SUBMISSION_DETAIL`.
+
+        Args:
+            run_id: Stable registry identity.
+            generation: Exact launch generation the submitter ran for.
+            returncode: The submitter's exit, ``0`` or ``3``.
+
+        Returns:
+            ``True`` when the record was updated; ``False`` for a missing
+            record, a stale generation, or a record no longer waiting on its
+            submitter.
+        """
+        with self._lock:
+            record = self._records.get(run_id)
+            if (
+                record is None
+                or record.generation != generation
+                or record.status not in _FINISHED_WITHOUT_SUBMISSION_FROM
+            ):
+                return False
+            status: RunStatus
+            detail = FINISHED_WITHOUT_SUBMISSION_DETAIL
+            failed_images: int | None = None
+            if record.status == "cancelling":
+                status = "cancelled"
+            elif returncode == RunExitCode.COMPLETE:
+                conflict = self._local_completion_evidence_conflict(record)
+                status = "failed" if conflict is not None else "complete"
+                if conflict is not None:
+                    detail = f"{detail}, but {conflict}"
+            elif (
+                returncode == RunExitCode.COMPLETE_WITH_FAILURES
+                and (
+                    failed_images := self._confirmed_failed_images(
+                        record.output_dir
+                    )
+                )
+                is not None
+            ):
+                status = "complete_with_failures"
+            else:
+                status = "failed"
+                detail = (
+                    f"{detail}, but its exit {returncode} does not confirm "
+                    "a finished run on disk"
+                )
+            candidate = replace(record)
             candidate.status = status
             candidate.returncode = returncode
             candidate.failed_images = failed_images

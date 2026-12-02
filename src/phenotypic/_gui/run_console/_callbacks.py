@@ -96,6 +96,7 @@ from phenotypic._gui.shell._metadata_context import (
     resolve_metadata_csv,
 )
 from phenotypic._gui.shell._runs_registry import (
+    FINISHED_WITHOUT_SUBMISSION_DETAIL,
     RunMode,
     RunRecord,
     RunRegistry,
@@ -353,6 +354,7 @@ def reference_metadata_requirement(
 # ---------------------------------------------------------------------------
 
 from phenotypic._gui.run_console._slurm import (  # noqa: E402
+    SlurmFinishedWithoutSubmission,
     SlurmSubmitError,
     SlurmSubmitPending,
     SlurmSubmitResult,
@@ -852,11 +854,16 @@ _SLURM_EXECUTOR: ThreadPoolExecutor = ThreadPoolExecutor(
 )
 @dataclass(frozen=True)
 class _SlurmCompletion:
-    """Presentation event emitted after durable registry reconciliation."""
+    """Presentation event emitted after durable registry reconciliation.
+
+    ``finished`` is the submitter's exit 0/3 in SLURM mode: the CLI finished
+    in-process and queued nothing (#283 PA1).
+    """
 
     result: SlurmSubmitResult | None = None
     error: str | None = None
     pending: str | None = None
+    finished: SlurmFinishedWithoutSubmission | None = None
 
 
 _PENDING_SLURM: dict[tuple[str, UUID], Future[Any]] = {}
@@ -1047,7 +1054,9 @@ def _complete_slurm_submission(
     key = (run_id, generation)
     try:
         result = future.result()
-        if not isinstance(result, SlurmSubmitResult):
+        if not isinstance(
+            result, (SlurmSubmitResult, SlurmFinishedWithoutSubmission)
+        ):
             raise TypeError(
                 "SLURM submitter returned an unexpected result "
                 f"{type(result).__name__}"
@@ -1121,79 +1130,20 @@ def _complete_slurm_submission(
         )
         completion = _SlurmCompletion(error=detail) if updated else None
     else:
-        jobs = result.submitted_jobs or read_submitted_job_set(
-            result.output_dir
-        )
-        if jobs is None:
-            detail = "SLURM submission returned no generation-bound job set"
-            updated = registry.compare_and_set(
-                run_id,
-                generation,
-                expected_statuses={"submitting", "reconciling", "unknown"},
-                status="unknown",
-                status_detail=detail,
+        completion = (
+            _complete_finished_without_submission(
+                result, registry=registry, run_id=run_id, generation=generation
             )
-            completion = _SlurmCompletion(error=detail) if updated else None
-        else:
-            binding = _persist_and_bind_scheduler_generation(
+            if isinstance(result, SlurmFinishedWithoutSubmission)
+            else _complete_submitted(
+                result,
                 registry=registry,
-                observer=observer,
                 run_id=run_id,
-                record_generation=generation,
-                output_dir=result.output_dir,
-                scheduler_generation=jobs.generation,
+                generation=generation,
+                observer=observer,
+                slurm_canceller=slurm_canceller,
             )
-            if binding is None:
-                detail = (
-                    "Could not durably bind the GUI run to the scheduler "
-                    "generation"
-                )
-                updated = registry.compare_and_set(
-                    run_id,
-                    generation,
-                    expected_statuses={
-                        "submitting",
-                        "reconciling",
-                        "unknown",
-                    },
-                    status="unknown",
-                    status_detail=detail,
-                )
-                completion = (
-                    _SlurmCompletion(error=detail) if updated else None
-                )
-            else:
-                record = registry.get(run_id)
-                if (
-                    record is not None
-                    and record.generation == generation
-                    and record.status == "cancelling"
-                ):
-                    _cancel_bound_generation(
-                        record,
-                        binding,
-                        slurm_canceller=slurm_canceller,
-                    )
-                    completion = _SlurmCompletion(result=result)
-                else:
-                    updated = registry.compare_and_set(
-                        run_id,
-                        generation,
-                        expected_statuses={
-                            "submitting",
-                            "reconciling",
-                            "unknown",
-                        },
-                        status="queued",
-                        scheduler_ids=jobs.all_ids,
-                        primary_scheduler_id=jobs.primary_id,
-                        submitted_at=datetime.now(timezone.utc),
-                        returncode=result.returncode,
-                        status_detail=None,
-                    )
-                    completion = (
-                        _SlurmCompletion(result=result) if updated else None
-                    )
+        )
 
     with _PENDING_SLURM_LOCK:
         if _PENDING_SLURM.get(key) is future:
@@ -1203,6 +1153,112 @@ def _complete_slurm_submission(
             while len(_COMPLETED_SLURM) > _MAX_SLURM_COMPLETIONS:
                 oldest_key = next(iter(_COMPLETED_SLURM))
                 _COMPLETED_SLURM.pop(oldest_key)
+
+
+def _complete_finished_without_submission(
+    result: SlurmFinishedWithoutSubmission,
+    *,
+    registry: RunRegistry,
+    run_id: str,
+    generation: UUID,
+) -> _SlurmCompletion | None:
+    """Terminalize an exit 0/3 that queued nothing; bind and cancel nothing.
+
+    There is no job of this launch, so there is no scheduler generation to
+    bind and none to cancel: a ``cancelling`` record becomes ``cancelled``
+    in the registry (spec PA1, "Cancel race").
+    """
+    updated = registry.observe_finished_without_submission(
+        run_id, generation, result.returncode
+    )
+    return _SlurmCompletion(finished=result) if updated else None
+
+
+def _complete_submitted(
+    result: SlurmSubmitResult,
+    *,
+    registry: RunRegistry,
+    run_id: str,
+    generation: UUID,
+    observer: SlurmLifecycleObserver,
+    slurm_canceller: Callable[..., Any] | None,
+) -> _SlurmCompletion | None:
+    """Bind a submitted job set to its GUI generation and queue the record."""
+    completion: _SlurmCompletion | None
+    jobs = result.submitted_jobs or read_submitted_job_set(
+        result.output_dir
+    )
+    if jobs is None:
+        detail = "SLURM submission returned no generation-bound job set"
+        updated = registry.compare_and_set(
+            run_id,
+            generation,
+            expected_statuses={"submitting", "reconciling", "unknown"},
+            status="unknown",
+            status_detail=detail,
+        )
+        completion = _SlurmCompletion(error=detail) if updated else None
+    else:
+        binding = _persist_and_bind_scheduler_generation(
+            registry=registry,
+            observer=observer,
+            run_id=run_id,
+            record_generation=generation,
+            output_dir=result.output_dir,
+            scheduler_generation=jobs.generation,
+        )
+        if binding is None:
+            detail = (
+                "Could not durably bind the GUI run to the scheduler "
+                "generation"
+            )
+            updated = registry.compare_and_set(
+                run_id,
+                generation,
+                expected_statuses={
+                    "submitting",
+                    "reconciling",
+                    "unknown",
+                },
+                status="unknown",
+                status_detail=detail,
+            )
+            completion = (
+                _SlurmCompletion(error=detail) if updated else None
+            )
+        else:
+            record = registry.get(run_id)
+            if (
+                record is not None
+                and record.generation == generation
+                and record.status == "cancelling"
+            ):
+                _cancel_bound_generation(
+                    record,
+                    binding,
+                    slurm_canceller=slurm_canceller,
+                )
+                completion = _SlurmCompletion(result=result)
+            else:
+                updated = registry.compare_and_set(
+                    run_id,
+                    generation,
+                    expected_statuses={
+                        "submitting",
+                        "reconciling",
+                        "unknown",
+                    },
+                    status="queued",
+                    scheduler_ids=jobs.all_ids,
+                    primary_scheduler_id=jobs.primary_id,
+                    submitted_at=datetime.now(timezone.utc),
+                    returncode=result.returncode,
+                    status_detail=None,
+                )
+                completion = (
+                    _SlurmCompletion(result=result) if updated else None
+                )
+    return completion
 
 
 def _track_pending_slurm(
@@ -1314,7 +1370,9 @@ def register_callbacks(
     registry: RunRegistry,
     runner: LocalRunner,
     slurm_observer: SlurmLifecycleObserver,
-    slurm_submitter: Callable[..., SlurmSubmitResult] = submit_slurm,
+    slurm_submitter: Callable[
+        ..., SlurmSubmitResult | SlurmFinishedWithoutSubmission
+    ] = submit_slurm,
     slurm_canceller: Callable[..., Any] | None = None,
     action_acknowledgement_hook: Callable[[RunRecord], None] | None = None,
     server_url_prefix: str = DEFAULT_URL_PREFIX,
@@ -2680,6 +2738,21 @@ def register_callbacks(
                     ok=True,
                     header="Reconciling submission…",
                 ),
+                new_refresh,
+            )
+        if completion.finished is not None:
+            # #283 PA1: exit 0/3, nothing queued. The registry already
+            # decided the status from the output's own evidence.
+            label = status_label(record.status, record.failed_images)
+            message = (
+                f"{FINISHED_WITHOUT_SUBMISSION_DETAIL} ({label}): "
+                f"{record.rel_path}"
+            )
+            failed = record.status == "failed"
+            if failed and record.status_detail:
+                message = f"{record.status_detail}: {record.rel_path}"
+            return (
+                *_toast(message, ok=not failed),
                 new_refresh,
             )
         result = completion.result

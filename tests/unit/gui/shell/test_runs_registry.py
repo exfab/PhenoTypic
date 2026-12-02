@@ -2571,3 +2571,159 @@ def test_validate_and_retry_failures_allocate_into_a_confirmed_output(
         command_digest="digest",
     )
     assert record.generation is not None
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 T4: a SLURM launch whose submitter finished in-process (exit 0/3)
+# ---------------------------------------------------------------------------
+#
+# `observe_finished_without_submission` is its own method because
+# `observe_local_exit` maps `mode == "slurm"` to `failed` ("unsupported run
+# mode"). Trees are built by the real publishers after the claim, the order
+# a real launch writes them in.
+
+
+def _launch_slurm_then_build(
+    tmp_path: Path, build: str | None
+) -> tuple[RunRegistry, RunRecord, Path]:
+    from tests._output_layout import build_complete_run, build_run_with_failures
+
+    reg = RunRegistry()
+    output = tmp_path / "run"
+    record = reg.allocate(
+        mode="slurm",
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+        status="submitting",
+    )
+    assert record.generation is not None
+    if build == "complete":
+        build_complete_run(tmp_path)
+    elif build == "with_failures":
+        build_run_with_failures(tmp_path)
+    elif build == "unresolved":
+        build_run_with_failures(tmp_path, unresolved_stems=("c",))
+    return reg, record, output
+
+
+def _observe_finished(
+    reg: RunRegistry, record: RunRecord, returncode: int
+) -> RunRecord:
+    assert record.generation is not None
+    assert reg.observe_finished_without_submission(
+        record.run_id, record.generation, returncode
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    return got
+
+
+def test_finished_without_submission_0_with_completion_evidence_is_complete(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE)
+
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert got.returncode == 0
+    assert got.terminal_at is not None
+    assert got.status_detail == FINISHED_WITHOUT_SUBMISSION_DETAIL
+    assert got.scheduler_ids == ()
+
+
+def test_finished_without_submission_0_without_evidence_is_failed(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, None)
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE)
+
+    assert got.status == "failed"
+    detail = got.status_detail or ""
+    assert detail.startswith(FINISHED_WITHOUT_SUBMISSION_DETAIL)
+    assert "no canonical terminal publication evidence" in detail
+
+
+def test_finished_without_submission_3_confirmed_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, output = _launch_slurm_then_build(tmp_path, "with_failures")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE_WITH_FAILURES)
+
+    assert (got.status, got.failed_images) == ("complete_with_failures", 1)
+    assert got.returncode == 3
+    assert got.status_detail == FINISHED_WITHOUT_SUBMISSION_DETAIL
+    assert _persisted_owner(output)["failed_images"] == 1
+
+
+def test_finished_without_submission_3_unconfirmed_stays_failed(
+    tmp_path: Path,
+) -> None:
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "unresolved")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE_WITH_FAILURES)
+
+    assert (got.status, got.failed_images) == ("failed", None)
+    assert "does not confirm" in (got.status_detail or "")
+
+
+@pytest.mark.parametrize("returncode", [0, 3])
+def test_a_cancelling_record_meeting_a_finished_result_is_cancelled(
+    tmp_path: Path, returncode: int
+) -> None:
+    """Spec PA1 "Cancel race": the CLI had finished before the cancel landed."""
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "with_failures")
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        record.run_id, record.generation, status="cancelling"
+    )
+    got = _observe_finished(reg, record, returncode)
+
+    assert (got.status, got.failed_images) == ("cancelled", None)
+    assert got.returncode == returncode
+    assert got.terminal_at is not None
+
+
+def test_finished_without_submission_rejects_a_stale_generation(
+    tmp_path: Path,
+) -> None:
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+
+    assert reg.observe_finished_without_submission(record.run_id, uuid4(), 0) is False
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status == "submitting"
+
+
+@pytest.mark.parametrize("status", ["queued", "failed", "complete"])
+def test_finished_without_submission_never_rewrites_another_status(
+    tmp_path: Path, status: str
+) -> None:
+    """Only a record still waiting on its submitter (or cancelling) moves."""
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        record.run_id, record.generation, status=status  # type: ignore[arg-type]
+    )
+    before = reg.get(record.run_id)
+
+    assert reg.observe_finished_without_submission(
+        record.run_id, record.generation, 0
+    ) is False
+    assert reg.get(record.run_id) == before

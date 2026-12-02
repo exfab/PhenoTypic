@@ -89,7 +89,10 @@ from phenotypic._gui.shell._session import (
 from phenotypic._gui._url_prefix import configure_url_prefix_routing
 
 if TYPE_CHECKING:
-    from phenotypic._gui.run_console._slurm import SlurmSubmitResult
+    from phenotypic._gui.run_console._slurm import (
+        SlurmFinishedWithoutSubmission,
+        SlurmSubmitResult,
+    )
     from phenotypic._gui.run_console._slurm_observer import SchedulerClient
     from phenotypic._gui.shell._runs_registry import RunRecord
 
@@ -212,7 +215,10 @@ def compose_hub(
     start_idle_thread: bool = True,
     start_slurm_observer: bool | None = None,
     slurm_scheduler: "SchedulerClient | None" = None,
-    slurm_submitter: "Callable[..., SlurmSubmitResult] | None" = None,
+    slurm_submitter: (
+        Callable[..., SlurmSubmitResult | SlurmFinishedWithoutSubmission]
+        | None
+    ) = None,
     slurm_canceller: "Callable[..., object] | None" = None,
     action_acknowledgement_hook: "Callable[[RunRecord], None] | None" = None,
     binding_drain_timeout_seconds: float = 5.0,
@@ -678,7 +684,10 @@ def create_app(
     start_idle_thread: bool | None = None,
     start_slurm_observer: bool | None = None,
     slurm_scheduler: "SchedulerClient | None" = None,
-    slurm_submitter: "Callable[..., SlurmSubmitResult] | None" = None,
+    slurm_submitter: (
+        Callable[..., SlurmSubmitResult | SlurmFinishedWithoutSubmission]
+        | None
+    ) = None,
     slurm_canceller: "Callable[..., object] | None" = None,
     action_acknowledgement_hook: "Callable[[RunRecord], None] | None" = None,
     progress: Callable[[str], None] | None = None,
