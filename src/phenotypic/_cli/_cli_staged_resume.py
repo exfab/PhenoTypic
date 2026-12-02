@@ -31,7 +31,7 @@ from ._cli_stage2_token import (
     stage2_raw_path,
     stage2_token_exists,
 )
-from ._cli_types import Dataset
+from ._cli_types import Dataset, ExecutionConfig
 
 if TYPE_CHECKING:
     from phenotypic.sdk_._table_runs import TableRun
@@ -77,6 +77,16 @@ class StagedResumePlan:
 def pipeline_content_digest(pipeline_path: Path) -> str:
     """Return a SHA-256 digest of the serialized pipeline definition."""
     return hashlib.sha256(Path(pipeline_path).read_bytes()).hexdigest()
+
+
+def submitted_pipeline_digest(config: ExecutionConfig) -> str | None:
+    """The launch-captured digest used by deferring workers and their run identity."""
+    identity = getattr(config, "pipeline_identity", None)
+    if getattr(config, "embed_stage", None) == "gpu" and isinstance(identity, dict):
+        sha256 = identity.get("sha256")
+        if isinstance(sha256, str) and sha256:
+            return sha256
+    return None
 
 
 def valid_stage1_store(path: Path) -> bool:

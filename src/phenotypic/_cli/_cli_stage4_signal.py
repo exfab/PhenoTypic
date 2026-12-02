@@ -305,6 +305,8 @@ def read_stage4_signal(path: Path, *, work_id: str, run_id: str) -> Stage4Signal
         table = pq.read_table(path, partitioning=None)
     except FileNotFoundError:
         return None
+    except MemoryError:
+        raise
     except (pa.ArrowException, OSError) as exc:
         if isinstance(exc, OSError) and exc.errno is not None:
             raise
@@ -361,6 +363,8 @@ def classify_stage4_signals(
             schema = pq.read_schema(path)
         except FileNotFoundError:
             continue
+        except MemoryError:
+            raise
         except (pa.ArrowException, OSError) as exc:
             if isinstance(exc, OSError) and exc.errno is not None:
                 raise

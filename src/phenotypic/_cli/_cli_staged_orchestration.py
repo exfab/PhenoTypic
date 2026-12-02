@@ -292,18 +292,31 @@ class StagedPipelineChangedError(RuntimeError):
 
 
 def load_staged_pipeline(path: Path, expected_sha256: str | None):
-    """Load once and verify the digest captured by the pipeline parser."""
+    """Verify and parse one read of the submitted pipeline bytes."""
     from phenotypic import ImagePipeline
+    from phenotypic._core._pipeline_parts._serializable_pipeline import (
+        _loads_rejecting_duplicate_keys,
+    )
 
-    pipeline = ImagePipeline.from_json(path)
-    if expected_sha256 is not None:
-        actual_sha256 = (pipeline._provenance_pipeline or {}).get("sha256")
-        if actual_sha256 != expected_sha256:
-            raise StagedPipelineChangedError(
-                f"the pipeline {path} changed since this pass began "
-                f"(sha256 {actual_sha256}, recorded {expected_sha256}); "
-                "restore the submitted bytes before resuming"
-            )
+    if expected_sha256 is None:
+        return ImagePipeline.from_json(path)
+    try:
+        content = path.read_bytes()
+    except OSError as exc:
+        raise StagedPipelineChangedError(
+            f"cannot read the submitted pipeline {path}: {exc}"
+        ) from exc
+    actual_sha256 = hashlib.sha256(content).hexdigest()
+    if actual_sha256 != expected_sha256:
+        raise StagedPipelineChangedError(
+            f"the pipeline {path} changed since this pass began "
+            f"(sha256 {actual_sha256}, recorded {expected_sha256}); "
+            "restore the submitted bytes before resuming"
+        )
+    pipeline = ImagePipeline.from_json(_loads_rejecting_duplicate_keys(content.decode("utf-8")))
+    pipeline._provenance_pipeline = {
+        "source_path": str(path.resolve()), "sha256": actual_sha256
+    }
     return pipeline
 
 

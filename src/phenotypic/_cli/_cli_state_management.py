@@ -27,7 +27,7 @@ from phenotypic.sdk_ import (
 )
 
 from ._cli_directory_scanner import image_manifest_digest
-from ._cli_staged_resume import pipeline_content_digest
+from ._cli_staged_resume import pipeline_content_digest, submitted_pipeline_digest
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from ..sdk_._image_figures import RunInitiation
@@ -391,11 +391,10 @@ def create_initial_state(
             "overlay_alpha": config.overlay_alpha,
             "save_overlays": config.save_overlays,
             "no_qc": config.no_qc,
-            "pipeline_sha256": (
-                (getattr(config, "pipeline_identity", None) or {}).get("sha256")
-                if config.embed_stage == "gpu" and config.pipeline_identity
-                else pipeline_content_digest(config.pipeline_json)
-                if config.pipeline_json.is_file() else None
+            "pipeline_sha256": submitted_pipeline_digest(config) or (
+                pipeline_content_digest(config.pipeline_json)
+                if config.pipeline_json.is_file()
+                else None
             ),
             "image_manifest_digest": _image_manifest_digest_for(config),
             "staged_stage3_markers": config.staged_stage3_markers,
@@ -508,12 +507,9 @@ def validate_resume_compatibility(
     """
     saved_digest = state.config.get("pipeline_sha256")
     if saved_digest is not None:
-        submitted = (
-            (getattr(config, "pipeline_identity", None) or {}).get("sha256")
-            if getattr(config, "embed_stage", None) == "gpu"
-            else None
+        current_digest = submitted_pipeline_digest(config) or pipeline_content_digest(
+            config.pipeline_json
         )
-        current_digest = submitted or pipeline_content_digest(config.pipeline_json)
         if saved_digest != current_digest:
             return False, "Pipeline contents changed since the original run"
     else:

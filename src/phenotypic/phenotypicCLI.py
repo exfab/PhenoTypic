@@ -262,6 +262,7 @@ if TYPE_CHECKING:
         migrate_legacy_stage3_markers,
         pipeline_content_digest,
         reconcile_stage3_publications,
+        submitted_pipeline_digest,
     )
     from phenotypic._cli._cli_state_management import (
         create_initial_state,
@@ -315,6 +316,7 @@ _CLI_RUNTIME_IMPORTS: dict[str, tuple[str, ...]] = {
         "build_staged_resume_plan",
         "migrate_legacy_stage3_markers",
         "pipeline_content_digest",
+        "submitted_pipeline_digest",
         "reconcile_stage3_publications",
     ),
     "phenotypic._cli._cli_process_only": ("resolve_process_format",),
@@ -4237,9 +4239,8 @@ def phenotypic_cli(
                     "save_overlays": config.save_overlays,
                     "process_only_layer": config.process_only_layer,
                     "drop_originals": config.drop_originals,
-                    "pipeline_sha256": pipeline_content_digest(
-                        config.pipeline_json
-                    ),
+                    "pipeline_sha256": submitted_pipeline_digest(config)
+                    or pipeline_content_digest(config.pipeline_json),
                     "image_manifest_digest": config.image_manifest_digest,
                     "staged_stage3_markers": config.staged_stage3_markers,
                     "success_markers_required": bool(
@@ -4611,7 +4612,8 @@ def phenotypic_cli(
             )
 
             mark_local_staged_complete(
-                output_dir, pipeline_content_digest(config.pipeline_json)
+                output_dir,
+                submitted_pipeline_digest(config) or pipeline_content_digest(config.pipeline_json),
             )
 
         if local_staged_publication and not (

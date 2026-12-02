@@ -193,21 +193,28 @@ def test_signal_read_uses_only_the_file_schema(tmp_path, image_with_objects_payl
     assert list(signal.payload.frame) == list(payload.frame)
 
 
-def test_transient_signal_reads_preserve_the_file(tmp_path, image_with_objects_payload, monkeypatch):
+@pytest.mark.parametrize("out_of_memory", [False, True])
+def test_transient_signal_reads_preserve_the_file(
+    tmp_path, image_with_objects_payload, monkeypatch, out_of_memory
+):
     import errno
+    import pyarrow as pa
     import pyarrow.parquet as pq
 
     payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
     path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
 
     def fail_read(*args, **kwargs):
+        if out_of_memory:
+            raise pa.ArrowMemoryError("allocation exhausted")
         raise OSError(errno.ESTALE, "stale file handle")
 
     monkeypatch.setattr(pq, "read_schema", fail_read)
     monkeypatch.setattr(pq, "read_table", fail_read)
-    with pytest.raises(OSError, match="stale file handle"):
+    error_type = pa.ArrowMemoryError if out_of_memory else OSError
+    with pytest.raises(error_type):
         _classify(tmp_path, [payload.key], live="r")
-    with pytest.raises(OSError, match="stale file handle"):
+    with pytest.raises(error_type):
         read_stage4_signal(path, work_id="w", run_id="1-x")
     assert path.is_file()
 
@@ -264,7 +271,8 @@ def test_a_null_key_is_rejected_when_loading_signal_rows(tmp_path, image_with_ob
     payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
     path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
     table = pq.read_table(path)
-    table = table.set_column(0, table.schema.field(0), pa.nulls(table.num_rows, type=pa.int64()))
+    key_field = table.schema.field(0).with_nullable(True)
+    table = table.set_column(0, key_field, pa.nulls(table.num_rows, type=pa.int64()))
     pq.write_table(table, path)
 
     assert _classify(tmp_path, [payload.key], live="r").valid == {payload.key}

@@ -57,13 +57,14 @@ def test_a_shard_publishes_its_image_under_the_real_epoch(stage4_slurm_tree, sta
     assert signal_files(tree.out, first) == []
 
 
+@pytest.mark.parametrize("malformed", [False, True])
 def test_a_shard_refuses_an_edited_pipeline_and_resumes_after_restore(
-    stage4_slurm_tree, stage4_cpu, capsys
+    stage4_slurm_tree, stage4_cpu, capsys, malformed
 ):
     tree = stage4_slurm_tree
     original = tree.pipeline.read_bytes()
     item = tree.items[0]
-    tree.pipeline.write_bytes(original + b"\n")
+    tree.pipeline.write_bytes(b"{" if malformed else original + b"\n")
 
     assert run_stage4_shard(**tree.shard_kwargs(shard_index=0)) == 1
     assert "changed since this pass began" in capsys.readouterr().err
@@ -80,6 +81,33 @@ def test_a_shard_refuses_an_edited_pipeline_and_resumes_after_restore(
 def test_an_unset_cpu_count_does_not_raise(stage4_slurm_tree, stage4_cpu, monkeypatch):
     monkeypatch.delenv("SLURM_CPUS_PER_TASK", raising=False)
     assert run_stage4_shard(**stage4_slurm_tree.shard_kwargs(shard_index=0)) == 0
+
+
+def test_old_forward_controller_uses_the_digest_of_the_same_processing_generation(
+    stage4_slurm_tree,
+):
+    import json
+
+    from phenotypic._cli._cli_staged_orchestration import recorded_staged_pipeline_sha256
+    from phenotypic.sdk_ import JobMetadataKey, atomic_write_json, resolve_processing_state_path
+    from tests._tiny_run import record_slurm_job_metadata
+
+    tree = stage4_slurm_tree
+    state = json.loads(resolve_processing_state_path(tree.out).read_text())["config"]
+    atomic_write_json(tree.out / "controller.json", {"epoch": tree.epoch, "pipeline_sha256": None})
+    metadata = {
+        JobMetadataKey.ORCHESTRATION_EPOCH: tree.epoch,
+        JobMetadataKey.PROCESSING_GENERATION: state["processing_generation"],
+    }
+    record_slurm_job_metadata(tree.out, **metadata)
+    assert recorded_staged_pipeline_sha256(
+        tree.out, epoch=tree.epoch
+    ) == state["pipeline_sha256"]
+
+    metadata[JobMetadataKey.PROCESSING_GENERATION] = "another generation"
+    record_slurm_job_metadata(tree.out, **metadata)
+    with pytest.raises(RuntimeError, match="records no pipeline sha256"):
+        recorded_staged_pipeline_sha256(tree.out, epoch=tree.epoch)
 
 
 @pytest.mark.parametrize("allocated, expected", [("1", 0), ("5", 1)])
@@ -319,6 +347,34 @@ def test_an_all_stage4_slurm_no_detector_continuation_starts_at_stage4(staged_tr
     entries = config.staged_manifest_entries
     assert sorted(e.work_id for e in entries.values()) == sorted(i.work_id for i in tree.items)
     assert "2 image(s) need Stage 4 only" in result.output
+
+
+def test_a_forward_resume_preserves_the_digest_if_edited_after_validation(
+    staged_tree_single_pass, monkeypatch
+):
+    import json
+
+    from phenotypic._cli import _cli_embed_stage
+    from phenotypic.sdk_ import resolve_processing_state_path
+
+    tree = staged_tree_single_pass
+    original = tree.pipeline.read_bytes()
+    state_path = resolve_processing_state_path(tree.out)
+    original_digest = json.loads(state_path.read_text())["config"]["pipeline_sha256"]
+    pin_revisions = _cli_embed_stage.pin_embed_revisions
+
+    def edit_after_validation(config, output_dir):
+        pin_revisions(config, output_dir)
+        tree.pipeline.write_bytes(original + b"\n")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(_cli_embed_stage, "pin_embed_revisions", edit_after_validation)
+        _slurm_continuation(tree, patch)
+    assert json.loads(state_path.read_text())["config"]["pipeline_sha256"] == original_digest
+
+    tree.pipeline.write_bytes(original)
+    seen, _ = _slurm_continuation(tree, monkeypatch)
+    assert seen["config"].staged_resume_phase == "stage4"
 
 
 def test_a_mixed_slurm_no_detector_continuation_starts_at_stage3(staged_tree_single_pass, monkeypatch):

@@ -1471,21 +1471,17 @@ def run_stage4(
         Stage4ShardError: As the class says (nothing journalled).
         Exception: Whatever *active_check* or *commit_guard* raise.
     """
-    from phenotypic import ImagePipeline
     from phenotypic.detect.nn._helper._batch_encoder import configure_determinism
+    from ._cli_staged_orchestration import StagedPipelineChangedError, load_staged_pipeline
 
     outcome = Stage4Outcome()
     if not items:
         return outcome
-    pipeline = ImagePipeline.from_json(pipeline_path)
+    try:
+        pipeline = load_staged_pipeline(pipeline_path, pipeline_sha256)
+    except StagedPipelineChangedError as exc:
+        raise Stage4ShardError(str(exc)) from exc
     actual_sha256 = (pipeline._provenance_pipeline or {}).get("sha256")
-    if pipeline_sha256 is not None and actual_sha256 != pipeline_sha256:
-        label = "measure pipeline" if republish else "pipeline"
-        raise Stage4ShardError(
-            f"the {label} {pipeline_path} changed since this pass began "
-            f"(sha256 {actual_sha256}, recorded {pipeline_sha256}); "
-            "restore the submitted bytes before resuming"
-        )
     ctx = _Stage4Context(
         output_dir=Path(output_dir),
         output_manager=output_manager,

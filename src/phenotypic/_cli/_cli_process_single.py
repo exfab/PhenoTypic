@@ -682,14 +682,13 @@ def process_single_store_measure_core(
     """
     # Load pipeline. Its digest names the run folder this call writes, so it
     # is checked against the pass's recorded one before anything is read.
-    pipeline = ImagePipeline.from_json(pipeline_path)
+    from ._cli_staged_orchestration import StagedPipelineChangedError, load_staged_pipeline
+
+    try:
+        pipeline = load_staged_pipeline(pipeline_path, expected_pipeline_sha256)
+    except StagedPipelineChangedError as exc:
+        raise MeasurePipelineChangedError(str(exc)) from exc
     pipeline_sha256 = (getattr(pipeline, "_provenance_pipeline", None) or {}).get("sha256")
-    if expected_pipeline_sha256 is not None and pipeline_sha256 != expected_pipeline_sha256:
-        raise MeasurePipelineChangedError(
-            f"the measure pipeline {pipeline_path} changed since this pass began "
-            f"(sha256 {pipeline_sha256[:12]}, recorded {expected_pipeline_sha256[:12]}); "
-            "restore it, or re-run the measure with the new file"
-        )
 
     # Dispatch on the store's recorded image_class so a GridImage rehydrates
     # with its grid state intact; ``image_type`` is only the fallback.

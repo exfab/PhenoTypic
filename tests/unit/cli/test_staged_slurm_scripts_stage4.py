@@ -360,6 +360,7 @@ def test_the_submitter_reuses_precomputed_entries(make_exec_config, tmp_path, mo
 
 
 def test_manifest_work_id_uses_submitted_pipeline_bytes(make_exec_config, tmp_path):
+    from phenotypic._cli._cli_identity import mint_run_identity
     from phenotypic._cli._cli_staged_slurm import staged_manifest_entry
     from phenotypic._core._provenance import pipeline_source_identity
 
@@ -370,11 +371,15 @@ def test_manifest_work_id_uses_submitted_pipeline_bytes(make_exec_config, tmp_pa
     image.parent.mkdir(parents=True, exist_ok=True)
     image.write_bytes(b"image")
     before = staged_manifest_entry(config, "dataset", image)
+    before_generation = mint_run_identity(dataclasses.replace(config), restart=False)
     with config.pipeline_json.open("ab") as handle:
         handle.write(b"\n")
     after = staged_manifest_entry(config, "dataset", image)
 
     assert after.work_id == before.work_id
+    assert mint_run_identity(
+        dataclasses.replace(config), restart=False
+    ).processing_generation == before_generation.processing_generation
 
 
 def test_the_submitter_hashes_the_missing_entries_on_threads(make_exec_config, tmp_path, monkeypatch, submissions):

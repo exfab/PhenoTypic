@@ -321,7 +321,8 @@ def test_the_controller_sweeps_in_republish_mode(measure_epoch_tree, monkeypatch
     assert calls and calls[0]["epoch"] == tree.epoch and calls[0]["pipeline_sha256"] == tree.sha
 
 
-def test_a_measure_step_refuses_a_pipeline_edited_since_submission(measure_epoch_tree):
+@pytest.mark.parametrize("malformed", [False, True])
+def test_a_measure_step_refuses_a_pipeline_edited_since_submission(measure_epoch_tree, malformed):
     """M6: the step takes the submitter's sha; an edited file fails the task, journalling and marking nothing."""
     from phenotypic._cli._cli_failure_tracker import read_terminal_failures
     from phenotypic._cli._cli_process_single import MeasurePipelineChangedError
@@ -332,7 +333,8 @@ def test_a_measure_step_refuses_a_pipeline_edited_since_submission(measure_epoch
     entry = tree.entries[0]
     marker = measure_done_marker_path(tree.out, tree.epoch, entry.dataset, entry.stem)
     marker.unlink()
-    tree.pipeline.write_text(tree.pipeline.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    edited = "{" if malformed else tree.pipeline.read_text(encoding="utf-8") + "\n"
+    tree.pipeline.write_text(edited, encoding="utf-8")
     with pytest.raises(MeasurePipelineChangedError, match="changed since this pass began"):
         run_measure_step(tree.pipeline, tree.out, "GridImage", tree.entries, 0, epoch=tree.epoch,
                          durable_writes=False)
