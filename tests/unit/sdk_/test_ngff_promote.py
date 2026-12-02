@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import os
 import time
 from collections.abc import Iterator
@@ -13,6 +14,7 @@ from uuid import UUID
 import pytest
 
 from phenotypic.sdk_ import ngff_
+from phenotypic.sdk_._file_locking import ArtifactLockTimeout, exclusive_path_lock
 
 
 def _fake_store(root: Path, marker: str) -> Path:
@@ -102,7 +104,7 @@ def test_promote_leaves_no_trash_behind(tmp_path: Path) -> None:
     final = _fake_store(tmp_path / "plate_01.ome.zarr", "old")
     part = _fake_store(ngff_.new_part_path(final), "new")
     ngff_.promote_store(part, final, fsync=False)
-    assert [p.name for p in tmp_path.iterdir()] == ["plate_01.ome.zarr"]
+    assert set(tmp_path.iterdir()) == {final, tmp_path / ".plate_01.ome.zarr.promote.lock"}
 
 
 def test_bare_os_replace_onto_a_non_empty_directory_still_fails(tmp_path: Path) -> None:
@@ -269,6 +271,66 @@ def test_a_transient_rename_failure_is_retried_not_surfaced(
     assert ngff_.promote_store(part, final, fsync=False) == final
     assert (final / "zarr.json").read_text(encoding="utf-8") == '{"marker": "new"}'
     assert len(calls) == 3, "the first two attempts must have been retried"
+
+
+def test_retry_checks_the_root_after_another_publisher_wins(tmp_path, monkeypatch):
+    final = _fake_store(tmp_path / "p.zarr", "original")
+    expected = hashlib.sha256((final / "zarr.json").read_bytes()).hexdigest()
+    part = _fake_store(ngff_.new_part_path(final), "stale")
+    winner = _fake_store(ngff_.new_part_path(final), "winner")
+    lock_path = ngff_.store_promotion_lock_path(final)
+    attempts = []
+
+    @contextmanager
+    def commit_guard():
+        # Every attempt already holds the store lock when the caller enters.
+        with pytest.raises(ArtifactLockTimeout), exclusive_path_lock(lock_path, timeout=0):
+            pass
+        attempts.append(lock_path.stat().st_ino)
+        yield
+
+    def fail_first_install(call_number, src, _dst):
+        # Covers the rollback and the guardless writer's renames as well.
+        with pytest.raises(ArtifactLockTimeout), exclusive_path_lock(lock_path, timeout=0):
+            pass
+        if call_number == 2 and src == ngff_.long_path(part):
+            return OSError(errno.ENOTEMPTY, "busy")
+
+    _replace_shim(monkeypatch, fail_first_install)
+
+    def publish_during_backoff(_delay):
+        # The failed rename rolled back. An ordinary SDK writer can now publish.
+        with exclusive_path_lock(lock_path, timeout=0):
+            assert hashlib.sha256((final / "zarr.json").read_bytes()).hexdigest() == expected
+        ngff_.promote_store(winner, final, fsync=False)
+
+    monkeypatch.setattr(time, "sleep", publish_during_backoff)
+    with pytest.raises(ngff_.StoreRootChangedError):
+        ngff_.promote_store(
+            part, final, fsync=False, commit_guard=commit_guard, expected_root_sha256=expected
+        )
+    assert attempts == [lock_path.stat().st_ino] * 2
+    assert (final / "zarr.json").read_text() == '{"marker": "winner"}'
+    assert not list(tmp_path.glob("*.trash"))
+
+
+def test_root_is_checked_after_the_lifecycle_guard_enters(tmp_path):
+    final = _fake_store(tmp_path / "p.zarr", "original")
+    root = final / "zarr.json"
+    expected = hashlib.sha256(root.read_bytes()).hexdigest()
+    part = _fake_store(ngff_.new_part_path(final), "stale")
+
+    @contextmanager
+    def commit_guard():
+        # Simulate a lifecycle change that becomes visible on entering the guard.
+        root.write_text('{"marker": "updated"}')
+        yield
+
+    with pytest.raises(ngff_.StoreRootChangedError):
+        ngff_.promote_store(
+            part, final, fsync=False, commit_guard=commit_guard, expected_root_sha256=expected
+        )
+    assert root.read_text() == '{"marker": "updated"}'
 
 
 def test_a_failed_promote_leaves_the_previous_store_in_place(

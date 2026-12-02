@@ -149,14 +149,13 @@ def _root_sha256(store: Path) -> str:
 
 
 def _stored_level0(store: Path, series: str) -> "np.ndarray":
-    """The store's level-0 array of *series*, read with zarr-python."""
+    """Read the level-0 dataset declared by *series*, in stored pixel order."""
     import numpy as np
-    import zarr
 
     from phenotypic.sdk_ import ngff_
 
-    level0 = Path(store) / series / "0"
-    return np.asarray(zarr.open_array(store=ngff_.long_path(level0), mode="r")[...])
+    pixels = ngff_.read_ngff_image_spec(store, series=series, level=0).array
+    return np.moveaxis(pixels, -1, 0) if series == "rgb" else pixels
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +211,7 @@ def _image_corrector_path(pipeline: "ImagePipeline") -> str | None:
 #: An interrupted transaction's sibling of ``<stem>.ome.zarr``: promote_store's
 #: move-aside (``.trash``) or a part never promoted (``.part``).
 _TRANSACTION_SIBLING_RE = re.compile(
-    r"^\.(?P<store>.+\.ome\.zarr)\.(?P<token>[0-9a-f]+)\.(?P<kind>trash|part)$"
+    r"^\.(?P<store>.+\.zarr)\.(?P<token>[0-9a-f]+)\.(?P<kind>trash|part)$"
 )
 
 
@@ -473,16 +472,16 @@ def in_place_refusal(
 
 
 def _owned_run_is_current(
-    block: Mapping[str, Any], pipeline_sha256: str, keys: Iterable[str]
+    store: Path, block: Mapping[str, Any], pipeline_sha256: str, keys: Iterable[str]
 ) -> bool:
     """Whether *block* holds this pipeline's folder, with each of its *keys* fresh.
 
     *keys* are the payload keys (``"<model>/<layer>/<region>"``) the pipeline's
     process-mode embedders write. Every one must be in the owned folder's
-    ``embeddings`` with ``stale`` exactly ``False``; a folder missing one, or
-    a pipeline with no keys at all, is not current (P5 review M1).
+    ``embeddings`` with a fresh binding to its current level-0 pixels.
     """
     from phenotypic.sdk_ import ngff_
+    from phenotypic.sdk_._embedding_tables import embedding_entry_is_stale
     from phenotypic.sdk_._table_runs import (
         EMBEDDINGS_KEY,
         RUNS_KEY,
@@ -498,11 +497,28 @@ def _owned_run_is_current(
         return False
     entry = block[ngff_.PhenotypicAttr.TABLES][RUNS_KEY][run_id]
     embeddings = entry.get(EMBEDDINGS_KEY) or {}
-    return all(
-        isinstance(embeddings.get(key), Mapping)
-        and embeddings[key].get("stale") is False
-        for key in wanted
-    )
+    declared = block.get(ngff_.PhenotypicAttr.SERIES) or {}
+    digests: dict[str, str] = {}
+    for key in wanted:
+        embedding = embeddings.get(key)
+        if not isinstance(embedding, Mapping) or embedding_entry_is_stale(embedding):
+            return False
+        source, binds = embedding.get("input"), embedding.get("binds")
+        if not isinstance(source, Mapping) or not isinstance(binds, Mapping):
+            return False
+        series = source.get("series")
+        if (
+            series not in ("rgb", "gray")
+            or series not in declared
+            or source.get("level") != 0
+            or not isinstance(binds.get("array_sha256"), str)
+        ):
+            return False
+        if series not in digests:
+            digests[series] = array_digest(_stored_level0(store, series))
+        if binds["array_sha256"] != digests[series]:
+            return False
+    return True
 
 
 def _check_pixels_unchanged(
@@ -867,8 +883,8 @@ def process_in_place_core(
        repeat steps 1-4 once from the new root; a second change is raised.
 
     **Continuation.** A store that already holds this pipeline's folder with
-    each of its embedders' entries ``stale: false`` does no work and is not
-    read. A root that cannot be read there is a per-image failure. A pipeline
+    each embedder's binding verified against the stored level-0 pixels skips
+    inference and publication. An unreadable store is a per-image failure. A pipeline
     that embeds nothing and draws no figure has nothing to add, and the store
     is left as it is.
 
@@ -896,8 +912,8 @@ def process_in_place_core(
             failed; a terminal failure of this image.
         StoreRootChangedError: The root changed twice under the write. Never
             wrapped: the image is not at fault, and a plain re-run retries it.
-        ProcessMeasRefusedError: Never in place, which the refusals restrict
-            to store layers; kept for a direct caller.
+        ProcessMeasRefusedError: An RGB embedder would require pixels absent
+            from a gray-only store.
     """
     from phenotypic import ImagePipeline
 
@@ -931,12 +947,15 @@ def process_in_place_core(
 
     try:
         block = ngff_.read_phenotypic_attributes(store)
-    except (OSError, KeyError, ValueError) as exc:
+        current = _owned_run_is_current(store, block, pipeline_sha256, keys)
+    except MemoryError:
+        raise
+    except Exception as exc:
         # A root the startup refusals read but that is unreadable now is this
         # image's failure, recorded as one, never an error outside the
         # scientific boundary that every re-run retries (P5 review M3).
         raise PerImageScientificError("process", exc) from exc
-    if _owned_run_is_current(block, pipeline_sha256, keys):
+    if current:
         logger.info("%s already holds this pipeline's run folder; nothing to do", store)
         return True
 

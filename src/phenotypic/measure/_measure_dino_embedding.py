@@ -478,7 +478,9 @@ class MeasureDinoEmbedding(MeasureEmbedding):
             rgb_input=self.layer == "rgb",
             modules=modules,
             extra="foundation",
-            weights=(ckpt.dino_weight_requirement(self.version, self.size),),
+            weights=(ckpt.dino_weight_requirement(
+                self.version, self.size, revision=self.revision
+            ),),
         )
 
     # ------------------------------------------------------------------ #

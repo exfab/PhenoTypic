@@ -6,7 +6,7 @@ import hashlib
 import json
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Final, Literal, Protocol, Union
 
 import numpy as np
@@ -862,7 +862,9 @@ class MeasureEmbedding(MeasureFeatures, ABC):
         )
 
     @validate_measure_integrity()
-    def payload(self, image: Image) -> EmbeddingPayload:
+    def payload(
+        self, image: Image, *, export_series: str | None = None
+    ) -> EmbeddingPayload:
         """Embed *image* and describe the table, for a store writer (spec D3).
 
         :meth:`ImagePipeline.embed` calls this for each embedder. It is
@@ -874,6 +876,7 @@ class MeasureEmbedding(MeasureFeatures, ABC):
 
         Args:
             image: The image to embed.
+            export_series: The stored destination series for a process export.
 
         Returns:
             The payload, keyed :meth:`payload_key`.
@@ -882,8 +885,25 @@ class MeasureEmbedding(MeasureFeatures, ABC):
             OperationFailedError: As :meth:`measure`.
             MemoryError: Re-raised unwrapped, as :meth:`measure` does.
         """
+        if export_series is not None and (
+            export_series not in ("rgb", "gray")
+            or (export_series == "gray" and self.layer == "rgb")
+        ):
+            raise ValueError(f"cannot bind a {self.layer} embedding to the {export_series!r} series")
         try:
             prepared = self._prepare_inline(image)
+            if export_series is not None and prepared.input["series"] != export_series:
+                from phenotypic.sdk_ import ngff_
+                from phenotypic.sdk_._measurement_tables import array_digest
+
+                binds = dict(prepared.binds)
+                if self.regions == "objects":
+                    binds["objmap_path"] = ngff_.objmap_path(export_series)
+                else:
+                    binds["array_sha256"] = array_digest(image._store_series_array(export_series))
+                prepared = replace(
+                    prepared, binds=binds, input={**prepared.input, "series": export_series}
+                )
             vectors = self.encode(prepared, self.inline_encoder(image))
             return self.payload_from(prepared, vectors, self._inline_entry_descriptor(prepared))
         except Exception as exc:

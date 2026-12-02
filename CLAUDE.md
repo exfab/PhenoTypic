@@ -149,7 +149,9 @@ isolation before attributing it — most of them pass.
   integer inputs began to be normalised to float32 `[0, 1]` at construction
   (their `gray` export changed dtype), and to `5` when process mode began
   running the pipeline's `meas` and writing its tables into each store's run
-  folder (#281 P5), so a tree
+  folder (#281 P5), and to `6` when process stores began binding grid
+  embeddings to the exported series and verifying in-place bindings against
+  the live pixels, so a tree
   processed under the old semantics is re-derived rather than reused. The
   revision is one integer shared by every layer, so a bump invalidates
   in-flight `--layer gray` continuations too — deliberate; invalidating too much

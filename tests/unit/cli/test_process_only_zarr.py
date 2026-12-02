@@ -67,6 +67,40 @@ def test_output_path_is_a_store_for_zarr(tmp_path: Path) -> None:
     assert out == tmp_path / "out" / "a" / f"p01{ngff_.STORE_SUFFIX}"
 
 
+@pytest.mark.parametrize("export", ["gray", "rgb"])
+def test_gray_embedding_binds_the_exported_series(source_image, tmp_path, registered_toy_embedder, export):
+    import zarr
+
+    from phenotypic.sdk_ import list_table_runs, read_embedding_table
+    from phenotypic.sdk_._measurement_tables import array_digest
+    from tests._tiny_run import toy_grid_process_pipeline
+
+    out = tmp_path / "out"
+    pipeline = toy_grid_process_pipeline(tmp_path, layer="gray")
+    process_single_apply_only_core(
+        pipeline, source_image, source_image.parent, out, "Image", export, {}, process_format="zarr"
+    )
+    store = out / f"{source_image.stem}.ome.zarr"
+    key = "toy-v1/gray/grid"
+    assert read_embedding_table(store, key).num_rows == 4
+    (run,) = list_table_runs(store)
+    entry = run.descriptor["embeddings"][key]
+    assert entry["input"] == {"layer": "gray", "series": export, "level": 0}
+    assert entry["binds"]["array_sha256"] == array_digest(zarr.open_array(store / export / "0", mode="r")[:])
+
+
+def test_rgb_embedding_is_refused_before_gray_export_inference(tmp_path, registered_toy_embedder):
+    from phenotypic._cli._cli_process_meas import ProcessMeasRefusedError
+    from tests._tiny_run import toy_grid_process_pipeline
+
+    pipeline = toy_grid_process_pipeline(tmp_path, layer="rgb")
+    with pytest.raises(ProcessMeasRefusedError, match="meas:grid_embedding"):
+        process_single_apply_only_core(
+            pipeline, tmp_path / "never-read.tif", tmp_path, tmp_path / "out",
+            "Image", "gray", {}, process_format="zarr",
+        )
+
+
 def test_output_path_is_unchanged_for_tiff(tmp_path: Path) -> None:
     assert process_only_output_path(
         tmp_path / "out", tmp_path / "in" / "p01.tiff", tmp_path / "in", "rgb",

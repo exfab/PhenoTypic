@@ -20,6 +20,7 @@ from ._atomic_io import (
     atomic_write_json,
     atomic_write_with_writer,
 )
+from .ngff_ import StoreRootChangedError
 
 if TYPE_CHECKING:
     import numpy as np
@@ -1244,25 +1245,6 @@ def _valid_embedded_measurement_contract(
 _CONSOLIDATED_METADATA_KEY = "consolidated_metadata"
 
 
-class StoreRootChangedError(RuntimeError):
-    """A store's root changed while a transaction was being built over it.
-
-    Raised by :func:`_rewrite_store_tables` given ``expected_root_sha256``:
-    the root a write was planned from is no longer the live one (an
-    AutoConvertRaw-GC reprocess, or a second writer). The part is removed and
-    the store is unchanged. Not the image's fault, so never a terminal
-    failure: an in-place process run rebuilds once from the new root, and
-    otherwise fails the image for this invocation only (#281 spec E7).
-    """
-
-    def __init__(self, store: Path) -> None:
-        super().__init__(
-            f"{store}: its root zarr.json changed while this write was being "
-            "built over it; nothing was written"
-        )
-        self.store = Path(store)
-
-
 def _clone_file_without_pixel_rewrite(source: str, target: str) -> str:
     """Hard-link an existing store file, falling back to a byte copy."""
     try:
@@ -1352,13 +1334,10 @@ def _rewrite_store_tables(
 
     *expected_root_sha256* is the sha256 of the root bytes the caller built
     its write from (an in-place process run, spec E7). The root read here
-    must have it, and the **live** root is read again immediately before
-    :func:`~phenotypic.sdk_.ngff_.promote_store`: either mismatch raises
-    :class:`StoreRootChangedError` and the part is removed, so a root built
-    from stale bytes is never swapped in. ``None`` checks nothing (measure
-    mode, migrate). A writer that changes the root between that last read
-    and the promote's rename is not caught; the output's single-run guard is
-    what keeps a second PhenoTypic run off the tree.
+    must have it. Each promotion attempt checks the live root again under the
+    store lock and caller's publication guard. A mismatch raises
+    :class:`StoreRootChangedError` and the part is removed. ``None`` skips
+    these checks (measure mode, migrate).
 
     *consolidate* collapses the part's per-node metadata into its new root
     (:func:`~phenotypic._core._image_parts._image_io_handler._consolidate_store_part`)
@@ -1437,18 +1416,12 @@ def _rewrite_store_tables(
             )
 
             _consolidate_store_part(part)
-        if expected_root_sha256 is not None:
-            # Immediately before the swap: a reprocess or a second writer
-            # that replaced the root while the part was built would
-            # otherwise be overwritten by a root built from its predecessor.
-            live = hashlib.sha256(root_path.read_bytes()).hexdigest()
-            if live != expected_root_sha256:
-                raise StoreRootChangedError(store_path)
         ngff_.promote_store(
             part,
             store_path,
             fsync=ngff_.durable_writes_enabled(durable),
             commit_guard=commit_guard,
+            expected_root_sha256=expected_root_sha256,
         )
     except BaseException:
         if part.exists():

@@ -9,11 +9,16 @@ it leaves every embedding's ``stale`` flag as it found it (D7).
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Event
+
 import pyarrow.parquet as pq
 import pytest
 
 from phenotypic._cli._cli_failure_tracker import file_sha256
-from phenotypic.sdk_ import list_table_runs, replace_image_tables
+from phenotypic.sdk_ import list_table_runs, ngff_, replace_image_tables
+from phenotypic.sdk_._file_locking import exclusive_path_lock
+from phenotypic.sdk_._measurement_tables import StoreRootChangedError, _rewrite_store_tables
 from tests._tiny_run import (
     objects_entry,
     other_tables,
@@ -86,3 +91,46 @@ def test_an_unknown_digest_replaces_the_highest_unknown_folder(full_run_store):
         run = replace_image_tables(full_run_store, other_tables(full_run_store), pipeline_sha256=None)
     assert [r.run_id for r in list_table_runs(full_run_store)] == [first.run_id, "2-unknown"]
     assert run.run_id == "2-unknown" and run.pipeline_sha256 is None
+
+
+@pytest.mark.parametrize("with_lifecycle_guard", [False, True])
+def test_rewrite_preserves_a_writer_that_committed_during_flush(
+    full_run_store, SHA_B, tmp_path, monkeypatch, with_lifecycle_guard
+):
+    store = full_run_store
+    expected = file_sha256(store / ngff_.STORE_ROOT_JSON)
+    flushing, resume = Event(), Event()
+
+    def pause_flush(_part):
+        flushing.set()
+        assert resume.wait(timeout=10)
+
+    def lifecycle_guard():
+        return exclusive_path_lock(tmp_path / "lifecycle.lock")
+
+    guard = lifecycle_guard if with_lifecycle_guard else None
+    monkeypatch.setattr(ngff_, "fsync_tree", pause_flush)
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        stale = executor.submit(
+            _rewrite_store_tables,
+            store,
+            plan=lambda _block: lambda _part: None,
+            durable=True,
+            commit_guard=guard,
+            clear_tables=False,
+            expected_root_sha256=expected,
+        )
+        try:
+            assert flushing.wait(timeout=10)
+            winner = replace_image_tables(
+                store, other_tables(store), pipeline_sha256=SHA_B, durable=False, commit_guard=guard
+            )
+            winner_digest = tree_digest(store)
+        finally:
+            resume.set()
+        with pytest.raises(StoreRootChangedError):
+            stale.result(timeout=10)
+
+    assert tree_digest(store) == winner_digest
+    assert _markers(winner) == {"other"}
+    assert not list(store.parent.glob(f".{store.name}.*.part"))

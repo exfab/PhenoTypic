@@ -181,6 +181,19 @@ def test_count_tier_emits_count_mae_term(tmp_path):
     assert out["CountMAE"] == pytest.approx(0.0)
 
 
+def test_count_tier_reads_the_same_tsv_for_ground_truth_and_scoring(tmp_path):
+    counts = tmp_path / "counts.tsv"
+    _measurements(96, "p1").to_csv(counts, sep="\t", index=False)
+    scorer = SupervisedScorer(
+        gt=GroundTruthMasks(gt_masks_source=counts),
+        count_check=ExpectedVsDetectedCount(
+            metadata=counts, groupby=["Metadata_ImageName"]
+        ),
+    )
+    assert scorer.gt.modality() == "count"
+    assert scorer.score_image(None, _measurements(96, "p1")) == {"CountMAE": 0.0}
+
+
 def test_count_tier_at_fail_threshold_is_half(tmp_path):
     # expected 100, detected 90 → metric 0.10 == fail_threshold → folded 0.5
     scorer = SupervisedScorer(

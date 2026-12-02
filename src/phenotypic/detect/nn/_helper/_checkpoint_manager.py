@@ -762,13 +762,16 @@ class Dinov3CheckpointManager:
             interactive=interactive,
         )
 
-    def download(self, *, interactive: bool = True) -> str:
+    def download(
+        self, *, interactive: bool = True, revision: str | None = None
+    ) -> str:
         """Download the DINOv3 snapshot, gated on license acceptance.
 
         Args:
             interactive: When *True*, fall back to a terminal y/N prompt if
                 ``PHENOTYPIC_ACCEPT_MODEL_LICENSE`` does not already grant
                 acceptance. SLURM/batch callers pass ``False``.
+            revision: Hugging Face commit, branch or tag to download.
 
         Returns:
             The local cache path of the downloaded snapshot.
@@ -779,7 +782,9 @@ class Dinov3CheckpointManager:
         """
         self.require_license(interactive=interactive)
         try:
-            return snapshot_download(repo_id=self.repo_id)
+            if revision is None:
+                return snapshot_download(repo_id=self.repo_id)
+            return snapshot_download(repo_id=self.repo_id, revision=revision)
         except Exception as exc:
             if _is_gated_or_auth_error(exc):
                 raise RuntimeError(
@@ -897,8 +902,12 @@ def microsam_models_dir() -> Path:
     return Path(os.path.expanduser(root)) / "models"
 
 
-def hf_repo_is_cached(repo_id: str) -> bool | None:
-    """Whether a Hugging Face repo's ``config.json`` is in the local cache.
+def hf_repo_is_cached(repo_id: str, *, revision: str | None = None) -> bool | None:
+    """Whether a Hugging Face revision's ``config.json`` is in the local cache.
+
+    Args:
+        repo_id: Hugging Face model repository ID.
+        revision: Commit, branch or tag. ``None`` checks the default branch.
 
     Returns:
         ``True``/``False`` from ``huggingface_hub.try_to_load_from_cache``, or
@@ -911,7 +920,9 @@ def hf_repo_is_cached(repo_id: str) -> bool | None:
         return None
     from huggingface_hub import try_to_load_from_cache
 
-    found = try_to_load_from_cache(repo_id=repo_id, filename="config.json")
+    found = try_to_load_from_cache(
+        repo_id=repo_id, filename="config.json", revision=revision
+    )
     return isinstance(found, str)
 
 
@@ -939,7 +950,7 @@ def sam3_weight_requirement():
     )
 
 
-def dino_weight_requirement(version: int, size: str):
+def dino_weight_requirement(version: int, size: str, *, revision: str | None = None):
     """The DINO backbone a detector loads; DINOv3 is gated, DINOv2 is not."""
     from phenotypic.abc_ import WeightRequirement
 
@@ -953,7 +964,7 @@ def dino_weight_requirement(version: int, size: str):
     return WeightRequirement(
         model=repo_id,
         license_key=license_key,
-        is_cached=lambda: hf_repo_is_cached(repo_id),
+        is_cached=lambda: hf_repo_is_cached(repo_id, revision=revision),
     )
 
 

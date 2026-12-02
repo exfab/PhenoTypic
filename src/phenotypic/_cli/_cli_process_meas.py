@@ -41,7 +41,7 @@ PROCESS_STORES_ONLY_EMBEDDINGS = "process mode stores only embedding tables"
 
 
 class ProcessMeasRefusedError(ValueError):
-    """A process run would lose a ``meas`` table: a runnable entry, a flat output.
+    """The chosen process output cannot hold or verify a runnable measurer's table.
 
     Raised by the per-image core before the image is read. A ``ValueError``,
     so a direct caller (AutoConvertRaw-GC) catches it as a configuration
@@ -152,7 +152,8 @@ def process_meas_refusal(
 
     Refused: a ``meas`` entry process mode runs (:func:`process_mode_measurers`)
     when the output is not a store, i.e. anything but ``--layer rgb``/``gray``
-    with ``--process-format zarr``. A skipped object measurer is never
+    with ``--process-format zarr``, or an RGB embedder with a gray-only
+    export whose pixels cannot reproduce the RGB input. A skipped object measurer is never
     refused; :func:`skipped_measurers_warning` names it.
 
     Args:
@@ -174,10 +175,17 @@ def process_meas_refusal(
     """
     from ._cli_types import writes_process_store
 
-    if writes_process_store(layer, process_format):
-        return None
     runnable = process_mode_measurers(pipeline)
     if not runnable:
+        return None
+    if writes_process_store(layer, process_format):
+        if layer == "gray":
+            rgb_slots = [f"meas:{key}" for key, op in runnable.items() if op.layer == "rgb"]
+            if rgb_slots:
+                return (
+                    f"--layer gray exports only gray pixels. RGB pixels are required by "
+                    f"{', '.join(rgb_slots)}. Use --layer rgb or set the embedding layer to gray."
+                )
         return None
     slots = ", ".join(f"meas:{key}" for key in runnable)
     return (
@@ -189,13 +197,19 @@ def process_meas_refusal(
 
 
 def embed_in_process_mode(
-    pipeline: "ImagePipeline", image: "Image"
+    pipeline: "ImagePipeline", image: "Image", *, export_series: str | None = None
 ) -> dict[str, "EmbeddingPayload"]:
     """:meth:`ImagePipeline.embed` over only the entries process mode runs.
 
     An objects embedder needs objects, so it is skipped like any object
     measurer; ``embed`` itself would run it over an empty object map and
     return an empty table keyed on labels the store does not hold.
+
+    Args:
+        pipeline: The pipeline containing the grid embedders.
+        image: The image after applying the pipeline operations.
+        export_series: The series the process store writes. Defaults to the
+            image's primary series.
 
     Returns:
         ``{"<model>/<layer>/<region>": EmbeddingPayload}``; empty when the
@@ -206,4 +220,4 @@ def embed_in_process_mode(
     embedders = process_mode_measurers(pipeline)
     if not embedders:
         return {}
-    return ImagePipeline(meas=embedders).embed(image)
+    return ImagePipeline(meas=embedders).embed(image, export_series=export_series)
