@@ -58,6 +58,7 @@ from ._cli_staged_orchestration import (
     write_stage4_worklist,
 )
 from ._cli_failure_tracker import (
+    MEASURE_FAILURE_STAGE,
     read_terminal_failures,
     terminal_failure_work_ids_under_epoch,
 )
@@ -477,17 +478,17 @@ def unfinished_measure_entries(
 ) -> list[StagedManifestEntry]:
     """The images a SLURM ``--mode measure`` pass leaves unfinished (#282 U16).
 
-    Each manifest image with a forward-published record that this pass
-    neither republished (``stage4_status(republish=True, epoch=epoch) ==
-    "done"``) nor journalled under *epoch*: a Stage-4 stall (U7), a measure
-    step killed and given up on (U15, U18), or one Stage 4 never reached.
+    Each image with a forward-published record needs a current, verified
+    measure record, including the fallback after a Stage-4 failure. A
+    journalled failure of the measure step itself has no measure-done
+    marker and closes the image without a fallback.
     Such an image still holds its forward record, which verifies, so the run
     state cannot see it; the measure finalizer asks this instead, and any
     entry here ends the pass unfinished (``phenotypic-wait`` exit 5). An
     image with no forward record is not this pass's to republish, and the
     forward run's own state accounts for it.
     """
-    failed = terminal_failure_work_ids_under_epoch(output_dir, epoch)
+    failed = terminal_failure_work_ids_under_epoch(output_dir, epoch, stage=MEASURE_FAILURE_STAGE)
     unfinished: list[StagedManifestEntry] = []
     for entry in entries:
         if entry.work_id in failed and not measure_done_marker_exists(output_dir, epoch, entry.dataset, entry.stem):
@@ -536,10 +537,9 @@ def unfinished_measure_line(count: int) -> str:
     *count* is the length of :func:`unfinished_measure_entries`.
     """
     return (
-        f"{count} image(s) were neither re-measured and re-embedded by this "
-        "measure pass nor recorded as failed (named below); the pass ends "
-        "unfinished. Read the measure-step and stage4 logs for why, then "
-        "re-run the same command."
+        f"{count} image(s) still need measurement or record publication. "
+        "This measure pass ended unfinished. Read the measure-step and stage4 "
+        "logs for the images named below, then re-run the same command."
     )
 
 
@@ -733,8 +733,10 @@ def _classify_stage4(
     """
     output_dir = Path(config["output_dir"])
     epoch = str(config["epoch"])
-    failed = terminal_failure_work_ids_under_epoch(output_dir, epoch)
     republish = staged_manifest_republishes(Path(config["manifest_path"]))
+    failed = terminal_failure_work_ids_under_epoch(
+        output_dir, epoch, stage=MEASURE_FAILURE_STAGE if republish else None
+    )
     retryable: list[StagedManifestEntry] = []
     terminal: list[StagedManifestEntry] = []
     for entry in entries:

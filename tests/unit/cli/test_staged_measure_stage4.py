@@ -74,7 +74,7 @@ def measure_epoch_tree(tmp_path, finished_tiny_run):
 
 
 def test_classify_stage4_in_republish_mode(measure_epoch_tree):
-    """Measured but not republished: retryable; republished under this epoch: done; journalled: terminal."""
+    """Successful and failed Stage-4 measurements both need a current record."""
     tree = measure_epoch_tree
     assert len(tree.entries) == 2
     retryable, terminal = _classify_stage4(tree.config, tree.entries)
@@ -84,7 +84,9 @@ def test_classify_stage4_in_republish_mode(measure_epoch_tree):
     assert [e.stem for e in retryable] == [tree.entries[1].stem] and not terminal
     journal_measure_failure(tree, image=1)
     retryable, terminal = _classify_stage4(tree.config, tree.entries)
-    assert not retryable and [e.stem for e in terminal] == [tree.entries[1].stem]
+    assert retryable == [tree.entries[1]] and not terminal
+    tree.republish(1)
+    assert _classify_stage4(tree.config, tree.entries) == ([], [])
 
 
 def test_a_record_republished_under_another_epoch_is_still_pending(measure_epoch_tree):
