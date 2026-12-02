@@ -25,6 +25,7 @@ from phenotypic.sdk_ import (
     store_of_table_path,
     store_tables_schema,
     table_run_id,
+    upstream_entries_for_input,
 )
 from tests._tiny_run import owned_table_run, v2_block
 
@@ -178,12 +179,28 @@ def test_a_programmatic_application_after_the_cli_has_no_pipeline_sha(tiny_pipel
     assert current_pipeline_sha256(OtsuDetector().apply(image)) is None
 
 
-def test_store_of_table_path_handles_both_depths(tmp_path):
-    s = tmp_path / "x.ome.zarr"
+@pytest.mark.parametrize("name", ["x.zarr", "x.ome.zarr"])
+def test_store_of_table_path_handles_both_depths(tmp_path, name):
+    s = tmp_path / name
     assert store_of_table_path(s / "tables/measurements/table.parquet") == s
     assert store_of_table_path(s / "tables/2-a71e09c2b4f5/measurements/table.parquet") == s
     with pytest.raises(ValueError):
         store_of_table_path(tmp_path / "not-a-store" / "table.parquet")
+
+
+@pytest.mark.parametrize("name", ["p.zarr", "p.ome.zarr"])
+def test_upstream_links_accept_both_store_names(input_store_v2, name):
+    store = input_store_v2.rename(input_store_v2.with_name(name))
+    run, = list_table_runs(store)
+    assert upstream_entries_for_input(store, store.parent) == {
+        run.run_id: {
+            "source": name,
+            "root_sha256": file_sha256(store / "zarr.json"),
+            "pipeline_sha256": run.pipeline_sha256,
+        }
+    }
+    (store / "zarr.json").unlink()
+    assert upstream_entries_for_input(store, store.parent) == {}
 
 
 def test_the_v1_fixtures_are_v1(v1_store, v1_store_legacy_null_pipeline):
