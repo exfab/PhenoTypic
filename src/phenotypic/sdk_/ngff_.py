@@ -82,7 +82,7 @@ MEASUREMENT_TABLE_FILENAME: Final[str] = "table.parquet"
 #: Since #281 P3 a store's tables live one folder per measuring pipeline,
 #: ``tables/<n>-<sha12>/measurements/table.parquet`` (spec D1), reached through
 #: :mod:`phenotypic.sdk_._table_runs`. This constant is kept for the legacy v1
-#: readers (``--mode migrate``) and because the GUI imports it until #283.
+#: readers (``--mode migrate``).
 MEASUREMENT_TABLE_RELATIVE_PATH: Final[Path] = Path(
     TABLES_GROUP, MEASUREMENT_TABLE_GROUP, MEASUREMENT_TABLE_FILENAME
 )

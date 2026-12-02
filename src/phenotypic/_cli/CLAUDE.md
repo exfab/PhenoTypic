@@ -660,7 +660,7 @@ site, never a bare literal.
 | `2` | — | a refused option: a `click.UsageError`, Click's own code. Includes an option value the CLI checks after parsing (`--slurm`/`--gpu-slurm` `KEY=VALUE` pairs and `time=`, `--ext`) |
 | `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
 | `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing (nothing published, or accepted images never attempted); re-run the same command (spec C3/C10, fork F5) |
+| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out; #283 D14); re-run the same command (spec C3/C10, fork F5) |
 | `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
 
 - **Every SLURM submission exits `4`**: full, measure, staged and process
@@ -713,7 +713,15 @@ site, never a bare literal.
   `--mode measure` resubmission keeps no run state, so the earlier run's
   proofs still match after its finalizer dies. **`3` also needs every
   accepted image resolved** (`RunSnapshot.unresolved == 0`, i.e.
-  `verified + failed == accepted`); an image never attempted makes it `5`.
+  `verified + failed == accepted`) **and the published outputs still covering
+  the run** (the sdk_ verdict `run_finished_with_failures`, #283 D14); an image
+  never attempted, or a publication that no longer covers the run, makes it `5`.
+  The usual cause of the second is a finalize that **excluded an unprojectable
+  store** from the aggregate; the exit-5 line then names the stores
+  (`excluded_store_names`) and says to re-measure them with `--mode measure`
+  (or, for a pipeline that reads reference metadata, to re-run them with
+  `--restart`), and otherwise it names no cause. An all-failed run, which
+  published nothing, stays `3` (D16).
   A SLURM `--mode measure` resubmission's failures sit outside the forward
   inventory, so `_generation_failures` counts distinct work ids in the
   terminal journal whose `lifecycle_epoch` is the bound generation; published
@@ -768,14 +776,24 @@ site, never a bare literal.
   retried; the fifth exits `1` with the reason.
 - **`--accept-failures`** (fork F1) maps a final `3`, waited or from a local
   child, to `0` after printing the terminal-failure count, so a DVC stage
-  over a dataset with one empty plate completes. Every other code is left
-  alone. `_live_jobs` passes a per-process `_InactiveJobMemo` as
+  over a dataset with one empty plate completes. **It maps only a final `3`
+  (D15):** every other code is left alone, including the `5` of a run whose
+  published outputs excluded an unprojectable store. **The waiter binds the
+  fence on disk at its first poll** (R15): after a SLURM run is cancelled and
+  continued locally, which writes no fence, `phenotypic-wait` still follows the
+  cancelled generation and can exit `5` although the local run exits `3`. For a
+  run continued locally, use the CLI's own exit code, not `phenotypic-wait`'s. `_live_jobs` passes a per-process `_InactiveJobMemo` as
   `live_slurm_job_ids(..., is_active=)`, since a job answered not-active
   stays so. The seams tests replace are `_run_snapshot`, `_live_jobs`,
   `_fence_generation`, `_published`, `_cancelled`, `_generation_failures`
   and `_is_process_run`.
-- **The GUI run console reads `4` as a failed submission**
-  (`_gui/run_console/_slurm.py`), a known break #283 fixes before #281 merges.
+- **The GUI run console treats `4` as a successful submission** (#283; it
+  once read `4` as a failed one). `_gui/run_console/_slurm.py` binds the
+  submission, and the SLURM observer (`_slurm_observer.py`) classifies a
+  finished run with `finished_run_outcome(output_dir, generation)`, the
+  waiter's own decision bound to that generation: `3` gives
+  `complete_with_failures`, `0` gives `complete`, and anything else (`5`
+  included) stays `failed`. The GUI and a DVC stage therefore give one answer.
 
 ### Array trigger routing, not scheduler sidecar jobs
 
@@ -1522,7 +1540,7 @@ member (`sdk_/_schema_shape.py:192`).
 ## Output layout & deliverables
 
 User-facing run outputs live under `<output>/deliverables/` (hard cutover):
-`master_measurements.parquet` (**parquet only** since D8), `measurements.{tsv,csv,parquet}`,
+`master_measurements.parquet` (**parquet only** since D8), `measurements.{tsv,parquet}`,
 `measurements_by_feature/<feature>.{tsv,parquet}`,
 `measurements_by_category/<label>.{tsv,parquet}` (one per `CATEGORIES` member
 with a present column; written beside the feature split by
@@ -1665,23 +1683,23 @@ is an advisory, and an advisory is never a gate. It *does* still refuse mixed
 **authority** — a tree holding both embedded tables and legacy external
 Parquets (`refuse_mixed_measurement_authority`).
 
-**Two generated CSVs and one input snapshot stay CSV** (#281 P1, spec B2/B9):
-`measurements.csv` stays because the GUI's curation rewrites it and the
-`.parquet` — never the `.tsv` — until #283, so until then a curated edit
-reaches `measurements.csv`/`.parquet` and not `measurements.tsv`;
-`error_analysis.csv` is written by the GUI; `metadata.<ext>` is the user's
+**One generated CSV and one input snapshot stay CSV** (#281 P1, spec B2/B9;
+#283 PA8): `measurements.csv` is **retired** (finalize writes no CSV twin, and
+GUI curation writes `.tsv` and `.parquet`, so a curated edit reaches both);
+a pre-#283 tree's `measurements.csv` is unlinked after the `.tsv` is published
+(read-only legacy until then). `error_analysis.csv` is written by the GUI (D18); `metadata.<ext>` is the user's
 byte-exact snapshot. **Finalize's stale-CSV sweep** is
 `remove_stale_csv_sibling(tsv)` (`sdk_/_delimited.py`), called right after a
 `.tsv` is published: it deletes only that file's `.csv` twin (the splits in
 `_write_split`, `<AnalysisClass>` in `_emit_analysis_outputs`, and
 `metadata.canonical.csv` in `emit_canonical_metadata_view`), and raises on the
-stems `measurements`, `error_analysis` and `metadata` directly in
+stems `error_analysis` and `metadata` directly in
 `deliverables/` (the same stem in a split folder is an ordinary split). A reader of a possibly
 pre-cutover tree resolves the mirror text file with `measurements_table_path` /
 `BundleLayout.measurements_table_path()` (`.tsv`, else `.csv`); analysis tables
 go through the manifest, whose schema-1 entries map `csv` onto `tsv`.
 
-`measurements.{tsv,csv,parquet}` is the post-applied, metadata-joined mirror the GUI
+`measurements.{tsv,parquet}` is the post-applied, metadata-joined mirror the GUI
 reads and curates. Metadata is the **left** frame, deliberately: a metadata
 identity that matched no measured object survives as a phantom row with
 `QC_MetadataOnly=true`, its metadata values kept and its measurement/info

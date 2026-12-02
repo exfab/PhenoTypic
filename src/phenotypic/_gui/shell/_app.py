@@ -477,6 +477,9 @@ def compose_hub(
             "consistency": {
                 "state": candidate_root.run_completion,
                 "reasons": list(candidate_root.run_advisories),
+                # N of a `failed` run the sdk_ verdict confirms finished with
+                # failures (#283); `None` for every other run.
+                "failed_images": candidate_root.run_failed_images,
                 "evidence_fingerprint": (
                     ""
                     if candidate_root.run_state is None

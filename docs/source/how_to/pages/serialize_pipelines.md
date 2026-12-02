@@ -15,7 +15,7 @@ pipeline = pht.ImagePipeline(
 )
 
 # Save to a typed pipeline config file
-pipeline.to_json("yeast_detection_v1.json.pht-pipe")
+pipeline.to_json("yeast_detection_v1.pht-pipe.json")
 
 # Get as string (for logging, databases, etc.)
 json_str = pipeline.to_json()
@@ -24,7 +24,7 @@ json_str = pipeline.to_json()
 ## Load from JSON
 
 ```python
-loaded = pht.ImagePipeline.from_json("yeast_detection_v1.json.pht-pipe")
+loaded = pht.ImagePipeline.from_json("yeast_detection_v1.pht-pipe.json")
 ```
 
 The PhenoTypic version is recorded in the JSON. You will get a warning if

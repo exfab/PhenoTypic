@@ -313,7 +313,7 @@ def _path_names() -> dict[str, str]:
         DIR_DELIVERABLES,
         DIR_ERRORS,
         DIR_QC,
-        MEASUREMENTS_CSV,
+        MEASUREMENTS_TSV,
     )
 
     return {
@@ -321,7 +321,7 @@ def _path_names() -> dict[str, str]:
         "qc": DIR_QC,
         "errors": DIR_ERRORS,
         "curation_labels": CURATION_LABELS_PARQUET,
-        "measurements": MEASUREMENTS_CSV,
+        "measurements": MEASUREMENTS_TSV,
     }
 
 

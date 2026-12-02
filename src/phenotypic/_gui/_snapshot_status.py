@@ -11,7 +11,7 @@ reads "Current" over a stale mirror.
 What this module no longer does is re-derive completion from
 ``inspect_output_consistency`` and re-hash the consumed-state
 deliverables (``measurements.parquet``, ``measurements.tsv``, a legacy
-``measurements.csv``, ``pipeline.json``, ``curation_labels.parquet``,
+``measurements.csv``, ``pipeline.pht-pipe.json``, ``curation_labels.parquet``,
 ``custom_categories.json``, ``qc.duckdb``, ``review_state.json``) on every
 5-10 s poll. Dropping that
 second read also fixes audit S2: the GUI's own curation write is no longer

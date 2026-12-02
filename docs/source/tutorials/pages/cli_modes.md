@@ -83,12 +83,12 @@ A finished `full` run leaves three things under `--output`:
 out/
 ├── deliverables/            # what you read and share
 │   ├── master_measurements.parquet         # clean, un-joined, pre-post archive
-│   ├── measurements.{tsv,csv,parquet}      # post-applied mirror; the GUI reads the .csv and .parquet
+│   ├── measurements.{tsv,parquet}          # post-applied mirror; the GUI reads the .parquet
 │   ├── measurements_by_feature/            # one TSV + Parquet per measurer
 │   ├── measurements_by_category/           # one TSV + Parquet per category
 │   ├── overlays/<dataset>/                 # detection overlay PNGs
 │   ├── dashboard.html
-│   ├── pipeline.json.pht-pipe              # your --pipeline, copied in when the run starts
+│   ├── pipeline.pht-pipe.json              # your --pipeline, copied in when the run starts
 │   └── README.md                           # generated column documentation
 ├── results/<dataset>/
 │   └── zarr/               # one <stem>.ome.zarr store per image — the
@@ -188,7 +188,7 @@ to `LiDetector` in the pipeline you pass will not re-segment anything.
 `recompile` takes neither `--input` nor `--pipeline`; both are reloaded from the
 output root. A recorded pipeline file with a duplicated JSON key no longer
 loads, here as in every mode; remove the duplicate from
-`deliverables/pipeline.json.pht-pipe`. It re-aggregates marker-authorized embedded tables into
+`deliverables/pipeline.pht-pipe.json`. It re-aggregates marker-authorized embedded tables into
 `master_measurements.parquet`, regenerates any missing overlay PNGs from their stores,
 rebuilds the progress manifest, and regenerates the progress dashboard.
 

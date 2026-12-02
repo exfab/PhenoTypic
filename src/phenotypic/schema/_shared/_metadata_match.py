@@ -11,7 +11,7 @@ class METADATA_MATCH(QualityInfo):
     """Metadata-join provenance flags attached to the post-applied mirror.
 
     Emitted only by the CLI's ``--metadata`` left join (into
-    ``deliverables/measurements.{csv,parquet}`` and everything derived from it).
+    ``deliverables/measurements.{tsv,parquet}`` and everything derived from it).
     The clean ``master_measurements.*`` archive never carries these columns.
     """
 

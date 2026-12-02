@@ -87,11 +87,22 @@ plots:
   `dvc plots` reads CSV, TSV, JSON and YAML but not Parquet, so point it at
   the TSV tables.
 
-The tables are TSV, and curated edits are **not** in the TSV yet: curation in
-the GUI rewrites `measurements.csv` and `measurements.parquet` but not
-`measurements.tsv` (this is fixed in a later change, #283). Plot the TSV splits
-(`measurements_by_feature/`, `measurements_by_category/`) or the mirror
-`measurements.tsv` knowing that caveat.
+The tables are TSV, and curation in the GUI rewrites both `measurements.parquet`
+and `measurements.tsv`, so a curated edit reaches the TSV you plot. Three
+points follow:
+
+- **`measurements.csv` is retired.** No run or curation writes it. A tree
+  written before this change keeps its old `measurements.csv` until its next
+  finalize or curation, which unlinks it after the TSV is published.
+- **After upgrading, curate once (or re-run) a tree that an older GUI
+  curated.** Until then its `measurements.tsv` holds the **uncurated** rows,
+  because the older GUI wrote the curation to the CSV and the Parquet only.
+  PhenoTypic's own readers use the Parquet and are unaffected; DVC `plots:` and
+  anyone opening the TSV are not.
+- **A failed TSV write during finalize keeps the previous text mirror.** The
+  run is then not published, so no PhenoTypic reader trusts it, but
+  `measurements.tsv` can still hold rows from an earlier run (possibly another
+  pipeline or `--metadata`). The next successful finalize replaces it.
 
 Run it:
 
@@ -200,13 +211,20 @@ state every `--poll-seconds` (default 60) and exits with the code the run would
 have returned locally:
 
 - `0` once this submission published and no image failed terminally;
-- `3` once it published, some images failed terminally, and every accepted
-  image has a result: a success or a terminal failure (see
-  {ref}`dvc-accept-failures` to complete the stage anyway);
+- `3` once it published, some images failed terminally, every accepted
+  image has a result (a success or a terminal failure), **and the published
+  outputs still cover the run** (see {ref}`dvc-accept-failures` to complete the
+  stage anyway). A run where every image failed published nothing and is `3`
+  as well;
 - `5` when no job is alive and the run **ended without finishing**: this
   submission published nothing (a finalizer killed for running out of memory, a
-  cancelled run), or some images were never attempted (an array task killed
-  before its images wrote a result). Re-run the same command;
+  cancelled run), some images were never attempted (an array task killed
+  before its images wrote a result), or it published outputs that **no longer
+  cover the run**. The usual cause of the last is a finalize that left out a
+  store it could not project; the waiter then names the stores and says to
+  re-measure them with `--mode measure` (or, for a pipeline that reads reference
+  metadata, to re-run them with `--restart`). Otherwise re-run the same
+  command;
 - `6` after `--timeout-seconds` (default: wait indefinitely). Nothing is
   cancelled;
 - `1` when the poll itself fails five times in a row (an unreadable state file,
@@ -216,6 +234,10 @@ have returned locally:
 
 Details that matter:
 
+- **After cancelling a SLURM run and continuing it locally, use the CLI's own
+  exit code, not `phenotypic-wait`'s.** The waiter reads the fence on disk at its
+  first poll, a local run writes none, and so the waiter keeps following the
+  cancelled generation and can exit `5` even though the local run exits `3`.
 - "Published" is bound to **this submission's lifecycle generation**, read at the
   first poll. A re-submission whose finalizer dies does not read as published
   because an earlier run's outputs still match.
@@ -360,8 +382,17 @@ state with:
 dvc commit
 ```
 
-(see the TSV caveat above: until #283, curated edits reach `measurements.csv`
-and `measurements.parquet` but not `measurements.tsv`).
+Curated edits reach `measurements.tsv` and `measurements.parquet` alike.
+
+**Curate after the last `dvc repro`.** A re-run of a stage whose run has failed
+images re-finalizes and reseeds the mirror **without** your curation. The
+labels survive in `deliverables/qc/curation_labels.parquet`, and the viewer
+re-applies them at its next curation write, but until then the mirror shows the
+uncurated rows. A complete run's re-run is a no-op and keeps the curated mirror.
+
+**Never run the same output from the CLI and the GUI at once.** Nothing
+records a local CLI run's liveness, so the GUI cannot see it and may claim an
+output a CLI process is still writing.
 
 (dvc-exit-codes)=
 ## Exit Codes
@@ -376,7 +407,7 @@ values are `phenotypic.sdk_.RunExitCode`.
 | `2` | none | a usage error: Click's own code, for a refused option combination |
 | `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
 | `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive and the run ended without finishing (nothing published, or images never attempted); re-run the same command |
+| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job is alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out); re-run the same command, or re-measure the stores the message names |
 | `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
 
 `phenotypic-wait --output out -- <submit>` returns the submit's own code
@@ -404,7 +435,8 @@ A final `3` becomes `0`, after the waiter prints how many images failed
 terminally. That holds whether the `3` came from the wait or from a submit that
 ran locally, so the launch form also serves a **local** stage: drop the
 `--slurm` options and keep the rest. No other code changes; `1`, `2`, `5` and
-`6` still fail the stage.
+`6` still fail the stage, including a `5` for a run whose published outputs left
+out an unreadable store.
 
 What it costs:
 

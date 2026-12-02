@@ -1111,8 +1111,11 @@ def main(
     program 'phenotypic') is a different directory from --output.
 
     Exit codes once the run ends: 0 complete; 3 complete with terminal image
-    failures (0 with --accept-failures); 5 the run ended without finishing
-    (nothing published, or images never attempted): re-run the same command;
+    failures (0 with --accept-failures, which maps only this 3); 5 the run
+    ended without finishing (nothing was published, images were never
+    attempted, or the published outputs no longer cover the run, for example
+    because a store the finalizer could not project was left out): re-run the
+    same command, or re-measure the stores the message names;
     6 --timeout-seconds elapsed (it bounds the wait, never the submit);
     1 polling kept failing; 130 interrupted.
 

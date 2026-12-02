@@ -17,10 +17,12 @@ python -m phenotypic --pipeline pipeline.json --input /plates/ -o /output/
 ```
 output/
 ├── deliverables/
-│   └── overlays/      # Detection overlay images (per-dataset subfolders)
-├── measurements.csv   # Combined measurements for all plates
-├── summary.html       # Processing summary report
-└── checkpoints/       # Resume state
+│   ├── measurements.tsv      # Combined measurements for all plates (and .parquet)
+│   ├── overlays/             # Detection overlay images (per-dataset subfolders)
+│   ├── dashboard.html        # Run progress dashboard
+│   └── README.md             # What each file is
+├── results/                  # One OME-Zarr store per image
+└── .phenotypic/              # Resume state
 ```
 
 ## Programmatic Report Generation

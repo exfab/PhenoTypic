@@ -346,7 +346,7 @@ are excluded to keep serialization clean.
     )
     
     # Save to typed pipeline config file
-    pipeline.to_json('my_pipeline.json.pht-pipe')
+    pipeline.to_json('my_pipeline.pht-pipe.json')
     
     # Get JSON string
     json_str = pipeline.to_json()
@@ -404,7 +404,7 @@ instantiated with their saved parameters.
 .. code-block:: python
 
     # Load from file
-    loaded_pipeline = ImagePipeline.from_json('my_pipeline.json.pht-pipe')
+    loaded_pipeline = ImagePipeline.from_json('my_pipeline.pht-pipe.json')
     
     # Load from string
     json_str = '{"ops": {...}, "meas": {...}}'
@@ -423,10 +423,10 @@ instantiated with their saved parameters.
         ops=[BlurGauss(sigma=2.0), OtsuDetector()],
         meas=[MeasureShape()]
     )
-    pipeline.to_json('colony_detection_v1.json.pht-pipe')
+    pipeline.to_json('colony_detection_v1.pht-pipe.json')
     
     # Researcher 2: Load and apply to new data
-    pipeline = ImagePipeline.from_json('colony_detection_v1.json.pht-pipe')
+    pipeline = ImagePipeline.from_json('colony_detection_v1.pht-pipe.json')
     results = []
     for img_path in image_list:
         img = Image.imread(img_path)

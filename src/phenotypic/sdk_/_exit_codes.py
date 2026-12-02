@@ -27,8 +27,10 @@ class RunExitCode(IntEnum):
             ``--mode recompile``, a submitted ``--mode migrate`` and a SLURM
             ``--mode migrate --dry-run``, which submits its validation chain.
         ENDED_UNPUBLISHED: ``phenotypic-wait`` found no live job, and the
-            submission it waited on published nothing, or published outputs
-            that no longer cover the run.
+            run ended without finishing: the submission it waited on
+            published nothing, accepted images were never attempted, or the
+            published outputs no longer cover the run (for example, a store
+            the finalizer could not project was left out).
         WAIT_TIMEOUT: ``phenotypic-wait`` gave up after ``--timeout-seconds``
             without cancelling anything.
 
