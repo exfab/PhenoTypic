@@ -234,9 +234,9 @@ def test_a_new_measure_submission_clears_old_markers(tmp_path, finished_tiny_run
     clear_measure_done_markers(tree.out)
     assert not measure_done_marker_exists(tree.out, tree.epoch, entry.dataset, entry.stem)
 
-@pytest.mark.parametrize("repair", [False, True])
+@pytest.mark.parametrize("failure_state", ["journal-refused", "journalled", "repaired"])
 def test_interruption_between_failure_journal_and_fallback_record(
-    tmp_path, finished_tiny_run, monkeypatch, repair
+    tmp_path, finished_tiny_run, monkeypatch, failure_state
 ):
     from phenotypic._cli._cli_failure_tracker import read_terminal_failures
     from phenotypic._cli._cli_output_manager import OutputManager
@@ -246,9 +246,18 @@ def test_interruption_between_failure_journal_and_fallback_record(
     tree = build_measure_epoch_tree(tmp_path, finished_tiny_run)
     tree.republish(0)
     entry = tree.entries[1]
+    if failure_state == "journal-refused":
+        from phenotypic._cli import _cli_failure_tracker
+
+        def reject_append(*args, **kwargs):
+            raise OSError("terminal journal unavailable")
+
+        monkeypatch.setattr(_cli_failure_tracker, "atomic_append", reject_append)
     journal_measure_failure(tree, image=1)
+    if failure_state == "journal-refused":
+        assert not read_terminal_failures(tree.out)
     assert _classify_stage4(tree.config, tree.entries) == ([entry], [])
-    if repair:
+    if failure_state == "repaired":
         monkeypatch.setattr(_cli_stage4_worker, "_embed_backbone",
                             lambda *a, **k: pytest.fail("fallback ran inference"))
         outcome = run_stage4(
@@ -260,4 +269,4 @@ def test_interruption_between_failure_journal_and_fallback_record(
         assert len(read_terminal_failures(tree.out)) == 1
         assert _classify_stage4(tree.config, tree.entries) == ([], [])
     code, lines = _finalize_and_wait(tree, monkeypatch)
-    assert code == (RunExitCode.COMPLETE_WITH_FAILURES if repair else RunExitCode.ENDED_UNPUBLISHED), lines
+    assert code == (RunExitCode.COMPLETE_WITH_FAILURES if failure_state == "repaired" else RunExitCode.ENDED_UNPUBLISHED), lines

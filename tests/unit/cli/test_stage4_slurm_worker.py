@@ -528,7 +528,9 @@ def test_retryable_measure_failure_preserves_record_and_signals(measured_slurm_t
         def corrupt_digests(*args):
             raise ValueError("invalid binding")
         monkeypatch.setattr(_cli_stage4_worker, "_live_store_digests", corrupt_digests)
-        monkeypatch.setattr(_cli_failure_tracker, "append_terminal_failure", lambda *a, **k: False)
+        def refuse_journal_write(*args, **kwargs):
+            raise OSError(errno.ENOSPC, "journal device is full")
+        monkeypatch.setattr(_cli_failure_tracker, "atomic_append", refuse_journal_write)
     else:
         def stale(_store):
             raise OSError(errno.ESTALE, "stale handle")
