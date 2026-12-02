@@ -1161,8 +1161,8 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 <tr class="odd">
 <td><code>analysis/_callbacks.py:95</code> <code>MergeMetadata</code> default <code>"metadata.csv"</code></td>
-<td>names a file a <code>.tsv</code> run does not have</td>
-<td>resolved with <code>resolve_metadata_snapshot_path</code>. A tree holding both snapshot suffixes shows the resolver's message, not a traceback</td>
+<td><strong>withdrawn in execution (C10):</strong> <code>MergeMetadata</code> has no <code>metadata_path</code> field, so this default already fails validation on every run and the GUI never instantiates it</td>
+<td>not changed by PR A; the broken default is a §8 follow-up item</td>
 </tr>
 <tr class="even">
 <td><code>tune/_setup_authoring.py:46, 372, 451, 583</code> QC layout path (unmounted, D8)</td>
@@ -1185,7 +1185,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li>a <code>.txt</code> is still refused, with the message naming both suffixes;</li>
 <li>the reference table and the QC scorer load a <code>.tsv</code>;</li>
 <li><code>reference_metadata_requirement</code> is met by <code>metadata.tsv</code>, and shows the resolver's message when both snapshots exist;</li>
-<li><code>MergeMetadata</code>'s default resolves to <code>metadata.tsv</code> in a TSV run.</li>
+<li><del><code>MergeMetadata</code>'s default resolves to <code>metadata.tsv</code> in a TSV run.</del> Withdrawn in execution (C10): see the PA9 table.</li>
 </ul>
 <h3 id="pa10-curation-of-a-complete_with_failures-run-d2-d11">PA10. Curation of a <code>complete_with_failures</code> run (D2, D11)</h3>
 <p><strong>Behaviour.</strong> A run that <code>run_finished_with_failures</code> (PA4) confirms is writable exactly as a <code>complete</code> run is.</p>
@@ -1854,6 +1854,9 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Error analysis as TSV (D18).</strong> <code>error_analysis.tsv</code> under a version-2 publication: the name-set validators (<code>_error_tab/_publication.py:490-495, 638-644, 662-676, 710-714</code>), the journal writer (<code>:369</code>), <code>_generation_digest</code>'s pinned version (<code>:799-827</code>, so an unchanged v1 tree is not "already published", <code>:331-338</code>), version-1 reads and rollback, and retiring <code>error_analysis.csv</code> after publishing (drop <code>"error_analysis"</code> from <code>_KEPT_CSV_STEMS</code>).</li>
 </ul>
 </blockquote>
+<ul>
+<li><strong>The analysis tab's <code>MergeMetadata</code> default is broken</strong> (found in execution, C10). <code>analysis/_callbacks.py:95</code> passes <code>{"metadata_path": "metadata.csv", "on": ...}</code>, but <code>phenotypic.post.MergeMetadata</code> takes <code>columns</code>, <code>label</code> and <code>delimiter</code>, so <code>_instantiate</code> logs and returns <code>None</code> whenever a user adds it. Pre-existing, independent of the CSV/TSV work.</li>
+</ul>
 <hr />
 <h2 id="9-my-judgement-calls-for-review">9. My judgement calls (for review)</h2>
 <ol type="1">

@@ -1169,7 +1169,7 @@ These GUI sites still take `.csv` (plus `.parquet` where the consumer reads it) 
 | `builder/_reference_metadata.py:39-41, 44, 72` reference table | `(".csv", ".parquet")`; the refusal text names those two | adds `.tsv`. `ReferenceContext` already reads it (`_core/_reference_context.py:167-175`) |
 | `run_console/_callbacks.py:305-327` `reference_metadata_requirement` (review I8) | the requirement is met only when `metadata_csv_deliverable_path(output_dir)` is a file (`:324-326`), so a run snapshotted to `metadata.tsv` (#281 B5) shows "reference metadata required" and disables Run | resolve with `resolve_metadata_snapshot_path` (`sdk_/_io_constants.py:1764`). When the output holds both suffixes, the resolver's `ValueError` becomes the alert's text, with Run disabled |
 | `run_console/_request_safety.py:403` metadata preflight | `read_metadata_csv` already accepts `.tsv`; a refused suffix surfaces as a bare `ValueError` | the blocked message names the allowed suffixes, as the CLI's does ("must be a .csv or .tsv table") |
-| `analysis/_callbacks.py:95` `MergeMetadata` default `"metadata.csv"` | names a file a `.tsv` run does not have | resolved with `resolve_metadata_snapshot_path`. A tree holding both snapshot suffixes shows the resolver's message, not a traceback |
+| `analysis/_callbacks.py:95` `MergeMetadata` default `"metadata.csv"` | **withdrawn in execution (C10):** `MergeMetadata` has no `metadata_path` field, so this default already fails validation on every run and the GUI never instantiates it | not changed by PR A; the broken default is a §8 follow-up item |
 | `tune/_setup_authoring.py:46, 372, 451, 583` QC layout path (unmounted, D8) | `{".csv", ".parquet"}` | adds `.tsv` |
 | `tune/_layout.py:330` and `tune/_callbacks.py:1254` tune metadata pickers (unmounted, D8) | `{".csv", ".parquet"}` | adds `.tsv` |
 
@@ -1190,7 +1190,7 @@ tune pickers stay in, because the user named them.
 - the reference table and the QC scorer load a `.tsv`;
 - `reference_metadata_requirement` is met by `metadata.tsv`, and shows the resolver's message
   when both snapshots exist;
-- `MergeMetadata`'s default resolves to `metadata.tsv` in a TSV run.
+- ~~`MergeMetadata`'s default resolves to `metadata.tsv` in a TSV run.~~ Withdrawn in execution (C10): see the PA9 table.
 
 ### PA10. Curation of a `complete_with_failures` run (D2, D11)
 
@@ -1912,6 +1912,8 @@ FEATURES row:
 >   v1 tree is not "already published", `:331-338`), version-1 reads and rollback, and
 >   retiring `error_analysis.csv` after publishing (drop `"error_analysis"` from
 >   `_KEPT_CSV_STEMS`).
+
+- **The analysis tab's `MergeMetadata` default is broken** (found in execution, C10). `analysis/_callbacks.py:95` passes `{"metadata_path": "metadata.csv", "on": ...}`, but `phenotypic.post.MergeMetadata` takes `columns`, `label` and `delimiter`, so `_instantiate` logs and returns `None` whenever a user adds it. Pre-existing, independent of the CSV/TSV work.
 
 ---
 

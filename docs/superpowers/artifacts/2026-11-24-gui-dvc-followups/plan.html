@@ -1029,6 +1029,11 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <td>the lead's call</td>
 <td>Minor 2 (the verdict runs under the registry lock) is noted, not restructured. Minor 3 (N goes stale across a CLI continuation of a GUI-owned run) belongs in PA7's tutorial text beside D17. Minor 7's <code>_gui/CLAUDE.md</code> readers table stays with PA6 T1; its <code>tracked_state.md</code> row is corrected</td>
 </tr>
+<tr class="odd">
+<td>PA9's <code>MergeMetadata</code> row is withdrawn</td>
+<td>C10, the lead's call (2026-12-02)</td>
+<td><code>phenotypic.post.MergeMetadata</code> has no <code>metadata_path</code>; the GUI's static default (<code>analysis/_callbacks.py:95</code>) already fails validation, so there is no parameter for a snapshot name. C10 dropped the row and its test (attempt kept at <code>gate-results/guiplan/c10/analysis_callbacks_attempt.patch</code>); the broken default is recorded in spec §8 as a follow-up</td>
+</tr>
 </tbody>
 </table></div>
 </section><section class="doc"><h2 class="doctitle" id="d1-top">PA1 · The verdict, the waiter, exit codes and the new status</h2><div class="meta"><p><strong>Spec:</strong> §3.1, §3.2, PA1, PA4, PA11; D10, D13–D16; re-review N1–N4, N7; plan review C1, C2, I1–I5, I10</p>
