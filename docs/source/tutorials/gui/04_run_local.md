@@ -106,8 +106,9 @@ iframe URLs work regardless of which tab is currently active.
 ### A run that finishes with failed images
 
 `complete · N failed` is not `failed`. It means the run finished and published,
-but N images could not be processed: the failed images have no rows in the
-measurements, and every other image does. `failed` means the run did not
+but N images could not be processed: the failed images have no measured rows
+in the measurements (with `--metadata`, their metadata rows remain, flagged
+`QC_MetadataOnly`), and every other image does. `failed` means the run did not
 finish, or its evidence does not add up. The CLI reports the same difference
 as exit code `3`, which the console reads together with the output's own
 files; an exit `3` the files do not confirm still reads `failed`. When the

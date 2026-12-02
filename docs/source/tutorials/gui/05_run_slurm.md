@@ -76,14 +76,20 @@ Key artifacts are:
 
 A finished SLURM run with failed images reads `complete · N failed` in Recent
 Runs, the status banner and the no-dashboard message, as a local run does (see
-[Run Locally](04_run_local.md)): the failed images have no rows, and the rest
-are published. The count comes from the output's own files, not from the
+[Run Locally](04_run_local.md)): the failed images have no measured rows (with
+`--metadata`, their metadata rows remain, flagged `QC_MetadataOnly`), and the
+rest are published. The count comes from the output's own files, not from the
 scheduler. A run whose evidence does not confirm it stays `failed`, and a
 cancelled run is never shown as complete.
 
-Launching the same output again can submit nothing at all: when the run is
-already finished (with or without failed images), the console records the result and no job appears. To try the failed images
-again, run with `--retry-failures`. If a relaunch is killed after it verified
+Launching the same output again submits nothing only when there is nothing left
+to do. When the run is complete, the console records the result and no job
+appears; the same holds for a run whose every image failed. When it finished
+with failed images and at least one image verified, **Run submits a recompile
+job**, which re-finalizes the output: `measurements.{parquet,tsv}` are rewritten
+without your curation, your labels are kept, and the viewer applies them again
+at its next curation save. Curate after that recompile finishes. To try the
+failed images again, run with `--retry-failures`. If a relaunch is killed after it verified
 an image, the console refuses the output; resume it from the CLI by running the
 same command again. An all-failed run after a `--restart` that kept an earlier
 run's results cannot be relaunched from the console: run `--retry-failures`

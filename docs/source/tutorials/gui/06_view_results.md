@@ -94,7 +94,8 @@ with a Status column carrying each colony's curation state.
 When a run finished with failed images, the snapshot badge reads
 `Run complete · N images failed` (`some images` when the count is unknown) and
 the viewer opens with its mutation controls enabled: the run is complete and
-published, and the failed images simply have no rows. A run that did not finish,
+published, and the failed images simply have no measured rows (with
+`--metadata`, their metadata rows remain, flagged `QC_MetadataOnly`). A run that did not finish,
 or whose publication no longer covers it, still reads `Run failed` and stays
 read-only. In a standalone viewer the badge adds a restart note, and after a
 re-run changes the files the badge reads `changed on disk`.
