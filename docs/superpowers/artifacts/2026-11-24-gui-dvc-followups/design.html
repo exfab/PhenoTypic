@@ -1142,7 +1142,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><code>shell/_metadata_context.py:749-786</code> <code>read_metadata_csv_table</code> (Browse's metadata panel, called at <code>:466, 593</code>)</td>
 <td><code>csv.reader</code> with the default comma, so a TSV parses as one column</td>
-<td>the delimiter comes from <code>delimiter_for(path)</code>. <code>utf-8-sig</code> and the duplicate-header handling stay</td>
+<td>the delimiter comes from <code>delimiter_for(path)</code>. <code>utf-8-sig</code> and the duplicate-header handling stay. <strong>A data row with more fields than the header is refused</strong> with a <code>ValueError</code> naming its line and both counts, as the CLI's polars reader refuses it; a shorter row is padded, as polars fills it (review-pa4-pa5 I-1). R's default <code>write.table(df, sep="\t")</code> writes such a file (row names add one field to every data row), and cutting rows to the header width read it shifted one column left</td>
 </tr>
 <tr class="even">
 <td><code>builder/_reference_metadata.py:39-41, 44, 72</code> reference table</td>
@@ -1152,7 +1152,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><code>run_console/_callbacks.py:305-327</code> <code>reference_metadata_requirement</code> (review I8)</td>
 <td>the requirement is met only when <code>metadata_csv_deliverable_path(output_dir)</code> is a file (<code>:324-326</code>), so a run snapshotted to <code>metadata.tsv</code> (#281 B5) shows "reference metadata required" and disables Run</td>
-<td>resolve with <code>resolve_metadata_snapshot_path</code> (<code>sdk_/_io_constants.py:1764</code>). When the output holds both suffixes, the resolver's <code>ValueError</code> becomes the alert's text, with Run disabled</td>
+<td>resolve with <code>resolve_metadata_snapshot_path</code> (<code>sdk_/_io_constants.py:1764</code>). When the output holds both suffixes and no table is picked, the alert says the run console does not start a run while both exist and to remove one (or pick a table), with Run disabled. This is the console's own refusal, kept conservative: it applies to every pipeline, in every mode and with <code>--overwrite</code>, while the CLI refuses only <code>--mode full</code> without <code>--metadata</code> and <code>--mode measure</code>, never under <code>--overwrite</code>. The text claims nothing about the CLI (review-pa4-pa5 M-1)</td>
 </tr>
 <tr class="even">
 <td><code>run_console/_request_safety.py:403</code> metadata preflight</td>
@@ -1182,9 +1182,10 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <ul>
 <li>each mounted picker lists a <code>.tsv</code>;</li>
 <li><code>read_metadata_csv_table</code> reads a TSV into the same columns and rows as the equivalent CSV;</li>
+<li>Excel's TSV (a BOM, a quoted tab) reads like its CSV in Browse and in the preflight; R's row-named TSV is refused by Browse (naming the row), by the payload builder, by the preflight and by the CLI's reader; a short row is read by both readers (review-pa4-pa5 I-1);</li>
 <li>a <code>.txt</code> is still refused, with the message naming both suffixes;</li>
 <li>the reference table and the QC scorer load a <code>.tsv</code>;</li>
-<li><code>reference_metadata_requirement</code> is met by <code>metadata.tsv</code>, and shows the resolver's message when both snapshots exist;</li>
+<li><code>reference_metadata_requirement</code> is met by <code>metadata.tsv</code>; when both snapshots exist it shows the console's own refusal for a reference and a plain pipeline alike, and a picked table lifts it (review-pa4-pa5 M-1);</li>
 <li><del><code>MergeMetadata</code>'s default resolves to <code>metadata.tsv</code> in a TSV run.</del> Withdrawn in execution (C10): see the PA9 table.</li>
 </ul>
 <h3 id="pa10-curation-of-a-complete_with_failures-run-d2-d11">PA10. Curation of a <code>complete_with_failures</code> run (D2, D11)</h3>
@@ -1832,7 +1833,11 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><p><strong>R11. PA9 changes a public analyzer's accepted input</strong> (<code>ExpectedVsDetectedCount</code> gains <code>.tsv</code>). It widens the input set and refuses nothing it accepted before.</p></li>
 <li><p><strong>R12. The 60-second submitter timeout</strong> (PA1, review Minor 14). A SLURM recompile that falls back to local work inside the submitter, and takes longer than 60 s, is killed and treated as ambiguous. It predates the spec and is not changed here.</p></li>
 <li><p><strong>R13. #282's waiter rewrite conflicts with PA4's</strong> (§1 step 4, review I2). The conflict is resolved in #282's rebase, not in PR A, and is pinned by the rebase gate tests (§6).</p></li>
-<li><p><strong>R14. D10 opens a concurrent-writer window against a local CLI run (corrected; D17).</strong> A local CLI process holds no liveness authority (<code>sdk_/_run_state.py:1078-1140</code>) and takes no output-wide lock, and a re-run of a run with failures always re-finalizes (§3.2). So the GUI can claim and launch into a confirmed output while a local CLI run is re-running it. Before D10 the gate refused every <code>failed</code> output; the same window already existed for <code>complete</code> outputs, whose re-run is a no-op. A SLURM CLI run is still fenced. Accepted and documented (D17); a CLI liveness record would be a CLI change outside both PRs.</p></li>
+<li><p><strong>R14. D10 opens a concurrent-writer window against a local CLI run (corrected; D17).</strong> A local CLI process holds no liveness authority (<code>sdk_/_run_state.py:1078-1140</code>) and takes no output-wide lock, and a re-run of a run with failures always re-finalizes (§3.2). So the GUI can claim and launch into a confirmed output while a local CLI run is re-running it. Before D10 the gate refused every <code>failed</code> output; the same window already existed for <code>complete</code> outputs, whose re-run is a no-op. A SLURM CLI run is still fenced. Accepted and documented (D17); a CLI liveness record would be a CLI change outside both PRs. <strong>Curation is inside the same window</strong> (review-pa4-pa5 M-4, accepted 2026-12-02). PA10 makes a confirmed run curatable, and a plain local re-run of it re-finalizes, writing the master and the mirror without <code>curation_labels.lock</code>. A curation write at the same moment can therefore lose either side, depending on the order:</p>
+<ul>
+<li><strong>the re-finalize lands last:</strong> the curation's mirror write is lost and the mirror is reseeded uncurated (D11). The labels survive in <code>curation_labels.parquet</code>, and the next guarded GUI write after a viewer refresh re-applies them;</li>
+<li><strong>the curation write lands last</strong> (it passed its fingerprint compare, <code>CurationLabels._publish_if_current</code>, before the finalize published): the GUI replaces the fresh mirror with its pre-re-run frame minus the labels, so rows the re-run repaired are missing from <code>measurements.{parquet,tsv}</code>. The verdict stays confirmed, because the proof skips the mirror. A GUI write cannot restore those rows, because the viewer curates the mirror it read; the next finalize does (a plain re-run of the same command), after which D11's re-apply curates the reseeded mirror again. No lock is added. The docs say not to curate while a local CLI run re-runs the same output.</li>
+</ul></li>
 <li><p><strong>R15. <code>phenotypic-wait</code> binds a stale cancelled fence after a local continuation.</strong> It reads the fence on disk at its first poll (<code>_cli_wait.py:513</code>), and a local run writes none, so after a SLURM generation is cancelled and the run is continued locally, the waiter follows the cancelled generation and exits <code>5</code>, even when the local run exits <code>3</code> and the verdict confirms it (PA4 step 4). The waiter exists to follow SLURM submissions; accepted and documented (PA8), with no waiter change.</p></li>
 <li><p><strong>R16. A failed finalize TSV write leaves an earlier run's text mirror</strong> (review-pa3, decided 2026-12-02). Finalize keeps the old text mirror when its TSV write fails (PA8), while curation unlinks it (PA5, I7). So after a failed finalize, <code>measurements.parquet</code> and the master are fresh while <code>measurements.tsv</code>, or a pre-#281 tree's <code>measurements.csv</code>, can still hold a previous finalization's rows, possibly from another pipeline or <code>--metadata</code>. Accepted: the run is not published, so no PhenoTypic reader trusts it, and the next successful finalize replaces it.</p></li>
 <li><p><strong>R17. An old-GUI-curated tree shows the uncurated TSV outside PhenoTypic</strong> (review-pa3, option (a), decided 2026-12-02). On a #281-era tree curated by the old GUI, <code>measurements_table_path</code> prefers <code>measurements.tsv</code>, which is the uncurated file, so DVC <code>plots:</code> and a human opening it see rows that were curated out, until the next curation or re-run rewrites it. PhenoTypic's readers use the Parquet and are unaffected (Review Focus 2). Accepted and documented: the DVC how-to says to curate once, or re-run, after upgrading (PA6). No viewer rewrite on load and no mtime heuristic.</p></li>
@@ -1908,7 +1913,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>D14. <code>phenotypic-wait</code> adopts the currency check</strong> (user, 2026-11-24; settles the Revision 3 question). The waiter's rule 3 goes through the shared sdk_ verdict, so a run whose published outputs no longer cover the current run (e.g. the metadata snapshot changed after finalize) exits <code>5</code> (<code>ENDED_UNPUBLISHED</code>), not <code>3</code>. Exit-code values are unchanged; exit <code>3</code> now always means the published outputs are current. The GUI and a DVC stage give one answer. The waiter's tests gain that case. <em>The realistic trigger (re-review N3) is a finalize that excluded an unprojectable store, whose proof omits a verified image; the metadata example above rarely falls inside the waiter's window. PA4 names it, tests it, and gives the exit-5 line a variant; PA8 lists the docs that describe exit 5.</em></li>
 <li><strong>D15 (user, 2026-11-25; plan finding 1). <code>--accept-failures</code> stays strict.</strong> It maps only a final <code>3</code> to <code>0</code>. D14's exit <code>5</code> for an excluded unreadable store stays <code>5</code>, and the waiter's line names the excluded stores and says to fix or remove them (PA4). <em>The names come from the per-image unprojectable-store predicate, never from a set difference (plan re-review R2-C1). The remedy is worded as <code>--mode measure</code>; "remove" is dropped because no cheap test pins it (R3-M1).</em></li>
 <li><strong>D16 (user, 2026-11-25; plan review Q1). An all-failed run is <code>complete_with_failures</code></strong>, through the verdict's explicit no-proof arm (PA4 step 4). The waiter stays at <code>3</code>, Recent Runs reads "complete · N failed", and the GUI can relaunch it with <code>--retry-failures</code> (D10).</li>
-<li><strong>D17 (user, 2026-11-25; plan review Q3). The local-CLI window is accepted and documented.</strong> D10 can let the GUI claim an output a local CLI process may be re-running, because nothing records local CLI liveness. R14 is corrected; the tutorial and docs say not to run the same output from the CLI and the GUI at once (PA7, PA8, PA11).</li>
+<li><strong>D17 (user, 2026-11-25; plan review Q3). The local-CLI window is accepted and documented.</strong> D10 can let the GUI claim an output a local CLI process may be re-running, because nothing records local CLI liveness. R14 is corrected; the tutorial and docs say not to run the same output from the CLI and the GUI at once (PA7, PA8, PA11). The same holds for <strong>curation</strong> (review-pa4-pa5 M-4): a curation write at the same moment as a local CLI re-finalize of the same output can lose the curation's mirror write, which D11's label re-apply recovers at the next GUI write after a refresh, or, in the other order, the re-run's repaired rows in the mirror, which only the next finalize (a plain re-run) restores (R14). The labels survive either way. The tutorial and the DVC how-to say so.</li>
 <li><strong>D18 (user, 2026-11-25; plan review Q4). The error-analysis TSV is deferred</strong> to the follow-up issue (§8). <code>error_analysis.csv</code> stays, and <code>"error_analysis"</code> stays in <code>_KEPT_CSV_STEMS</code>; only <code>measurements</code> leaves it (PA5, PA8).</li>
 </ul>
 <hr />
@@ -2265,6 +2270,45 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="even">
 <td><strong>Decision 2</strong> An old-GUI-curated tree shows the uncurated TSV to DVC and humans</td>
 <td>Option (a): accepted; the DVC how-to says to curate once, or re-run, after upgrading (PA6). New risk R17</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PA4–PA5 deep review</strong> (<code>reports/2026-11-24-gui-dvc-followups/review-pa4-pa5.md</code>; fixes in <code>review-pa4-pa5-fixes.md</code>), the findings that changed the spec or the code:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>I-1</strong> Browse misread an R row-named TSV that the CLI refuses</td>
+<td>PA9: <code>read_metadata_csv_table</code> refuses a data row longer than its header, naming the line and both counts, as the CLI's polars reader does; a short row is still padded, as polars fills it. A test writes R's default <code>write.table</code> output and asserts Browse, the payload builder, the preflight and the CLI all refuse it</td>
+</tr>
+<tr class="even">
+<td><strong>M-1</strong> The two-snapshot refusal was wider than the CLI's, and its text did not say so</td>
+<td>PA9: kept conservative; the console's own message says it will not start a run while both <code>metadata.csv</code> and <code>metadata.tsv</code> exist and to remove one. Pinned for a reference and a plain pipeline</td>
+</tr>
+<tr class="odd">
+<td><strong>M-2</strong> Discovery asked the verdict twice</td>
+<td><code>OutputRoot._discover_snapshot</code> asks <code>judge_mutation</code> once and passes the answer to <code>load_or_scan_processing_inventory(reusable=...)</code>, so a bind hashes the aggregate proof once for N and the inventory rule together</td>
+</tr>
+<tr class="even">
+<td><strong>M-3</strong> Function-level imports</td>
+<td>The inventory's import of the predicate is gone (M-2). The one left, in <code>_output_root.py</code>, is commented. <code>tune/_layout.py</code>'s import of <code>SETUP_METADATA_SUFFIXES</code> moved to module scope: no cycle exists, and the module was already loaded by <code>_layout</code>'s own imports</td>
+</tr>
+<tr class="odd">
+<td><strong>M-4</strong> Curation against a local CLI re-finalize</td>
+<td>Accepted, no code change: R14 and D17 name curation and both orders. A lost curation write is recovered by D11's re-apply at the next GUI write; repaired rows lost from the mirror are restored only by the next finalize (a plain re-run), because the viewer curates the mirror it read. PA6 T1 carries it into the tutorial and the DVC how-to</td>
+</tr>
+<tr class="even">
+<td><strong>M-5</strong> The D11 test did not pin the CLI's <code>errors/</code> re-emit</td>
+<td>PA10's re-run test asserts the re-run rewrote each <code>errors/*.parquet</code> (new inode or mtime) and wrote <code>error_analysis.parquet</code>, which a GUI mark does not</td>
+</tr>
+<tr class="odd">
+<td><strong>M-6</strong> <code>RecipeState</code> and <code>QcRecipe</code> reported a failed retirement differently</td>
+<td><code>QcRecipe</code> now logs a failed unlink of the old-typed twin and reports the write, as <code>RecipeState</code> does; returning <code>False</code> had also rolled back an edit the canonical file already held</td>
 </tr>
 </tbody>
 </table></div>

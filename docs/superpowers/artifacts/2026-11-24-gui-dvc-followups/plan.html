@@ -969,7 +969,7 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <span id="d0-cb3-8"><a href="#d0-cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--title</span> <span class="st">&quot;GUI Follow-ups Plan&quot;</span> <span class="dt">\</span></span>
 <span id="d0-cb3-9"><a href="#d0-cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--eyebrow</span> <span class="st">&quot;Build plan · PhenoTypic #283 / #282 · 2026-11-24&quot;</span></span></code></pre></div>
 <h2 id="d0-execution-amendments">Execution amendments</h2>
-<p>Changes made during execution that alter what this plan, or the spec, states. Each names its authority. The finding-by-finding records, with commits, tests and mutation results, are <code>reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md</code> and <code>review-pa3-fixes.md</code>.</p>
+<p>Changes made during execution that alter what this plan, or the spec, states. Each names its authority. The finding-by-finding records, with commits, tests and mutation results, are <code>reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md</code>, <code>review-pa3-fixes.md</code> and <code>review-pa4-pa5-fixes.md</code>.</p>
 <div class="scroll"><table>
 <thead>
 <tr class="header">
@@ -1033,6 +1033,31 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <td>PA9's <code>MergeMetadata</code> row is withdrawn</td>
 <td>C10, the lead's call (2026-12-02)</td>
 <td><code>phenotypic.post.MergeMetadata</code> has no <code>metadata_path</code>; the GUI's static default (<code>analysis/_callbacks.py:95</code>) already fails validation, so there is no parameter for a snapshot name. C10 dropped the row and its test (attempt kept at <code>gate-results/guiplan/c10/analysis_callbacks_attempt.patch</code>); the broken default is recorded in spec §8 as a follow-up</td>
+</tr>
+<tr class="even">
+<td>Browse refuses a metadata row longer than its header</td>
+<td>review-pa4-pa5 I-1, the lead's call (2026-12-02)</td>
+<td><code>read_metadata_csv_table</code> raises a <code>ValueError</code> naming the line and both field counts, as the CLI's polars reader refuses the file; <code>metadata_payload_from_path</code> logs the reason and returns <code>None</code>. A <strong>shorter</strong> row is still padded, because polars fills it with nulls, so refusing it would make Browse refuse a table the run accepts. Review Focus 3's R case is now R's default <code>write.table(sep="\t")</code> (row names), refused by Browse, the preflight and the CLI; the Excel case is unchanged. Spec PA9</td>
+</tr>
+<tr class="odd">
+<td>The two-snapshot refusal stays conservative, with the console's own text</td>
+<td>review-pa4-pa5 M-1, the lead's call</td>
+<td><code>BOTH_METADATA_SNAPSHOTS_MESSAGE</code> (<code>run_console/_callbacks.py</code>) says the console does not start a run while both <code>metadata.csv</code> and <code>metadata.tsv</code> exist, and to remove one; it no longer shows the resolver's text. Wider than the CLI (every pipeline and mode, and <code>--overwrite</code>), documented on <code>reference_metadata_requirement</code>. Spec PA9</td>
+</tr>
+<tr class="even">
+<td>Curation against a local CLI re-finalize is accepted, in both orders</td>
+<td>review-pa4-pa5 M-4, the lead's call</td>
+<td>Spec R14 and D17. <strong>PA6 T1 carries it into the GUI tutorial and the DVC how-to</strong>: do not curate an output while a local CLI run re-runs it. If the re-finalize lands last, the curation's mirror write is lost and the next GUI write after a refresh re-applies the labels (D11). If the curation write lands last, rows the re-run repaired are missing from <code>measurements.{parquet,tsv}</code> until the next finalize, a plain re-run of the same command, because the viewer curates the mirror it read. The labels survive either way</td>
+</tr>
+<tr class="odd">
+<td>Discovery asks the verdict once</td>
+<td>review-pa4-pa5 M-2, M-3</td>
+<td><code>load_or_scan_processing_inventory</code> takes <code>reusable=</code> from <code>OutputRoot._discover_snapshot</code>, which asks <code>judge_mutation</code> (renamed from <code>_judge_mutation</code>, exported) once for N and the reuse rule; the inventory's function-level import is gone. <code>tune/_layout.py</code> imports <code>SETUP_METADATA_SUFFIXES</code> at module scope</td>
+</tr>
+<tr class="even">
+<td><code>QcRecipe</code> reports a failed retirement as <code>RecipeState</code> does</td>
+<td>review-pa4-pa5 M-6</td>
+<td>A failed unlink of <code>pipeline.json.pht-pipe</code> after the publish is logged and the write returns success; returning <code>False</code> had also rolled back the in-memory edit that the canonical file already held</td>
 </tr>
 </tbody>
 </table></div>

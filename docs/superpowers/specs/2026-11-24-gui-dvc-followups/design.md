@@ -1165,9 +1165,9 @@ These GUI sites still take `.csv` (plus `.parquet` where the consumer reads it) 
 |---|---|---|
 | `shell/_source_picker.py:13, 109` shared metadata picker | `_CSV_EXTS = {".csv"}` | `INPUT_TABLE_SUFFIXES` |
 | `shell/_metadata_context.py:722` payload validation | refuses any suffix but `.csv` | accepts `INPUT_TABLE_SUFFIXES`; the log text says "table" |
-| `shell/_metadata_context.py:749-786` `read_metadata_csv_table` (Browse's metadata panel, called at `:466, 593`) | `csv.reader` with the default comma, so a TSV parses as one column | the delimiter comes from `delimiter_for(path)`. `utf-8-sig` and the duplicate-header handling stay |
+| `shell/_metadata_context.py:749-786` `read_metadata_csv_table` (Browse's metadata panel, called at `:466, 593`) | `csv.reader` with the default comma, so a TSV parses as one column | the delimiter comes from `delimiter_for(path)`. `utf-8-sig` and the duplicate-header handling stay. **A data row with more fields than the header is refused** with a `ValueError` naming its line and both counts, as the CLI's polars reader refuses it; a shorter row is padded, as polars fills it (review-pa4-pa5 I-1). R's default `write.table(df, sep="\t")` writes such a file (row names add one field to every data row), and cutting rows to the header width read it shifted one column left |
 | `builder/_reference_metadata.py:39-41, 44, 72` reference table | `(".csv", ".parquet")`; the refusal text names those two | adds `.tsv`. `ReferenceContext` already reads it (`_core/_reference_context.py:167-175`) |
-| `run_console/_callbacks.py:305-327` `reference_metadata_requirement` (review I8) | the requirement is met only when `metadata_csv_deliverable_path(output_dir)` is a file (`:324-326`), so a run snapshotted to `metadata.tsv` (#281 B5) shows "reference metadata required" and disables Run | resolve with `resolve_metadata_snapshot_path` (`sdk_/_io_constants.py:1764`). When the output holds both suffixes, the resolver's `ValueError` becomes the alert's text, with Run disabled |
+| `run_console/_callbacks.py:305-327` `reference_metadata_requirement` (review I8) | the requirement is met only when `metadata_csv_deliverable_path(output_dir)` is a file (`:324-326`), so a run snapshotted to `metadata.tsv` (#281 B5) shows "reference metadata required" and disables Run | resolve with `resolve_metadata_snapshot_path` (`sdk_/_io_constants.py:1764`). When the output holds both suffixes and no table is picked, the alert says the run console does not start a run while both exist and to remove one (or pick a table), with Run disabled. This is the console's own refusal, kept conservative: it applies to every pipeline, in every mode and with `--overwrite`, while the CLI refuses only `--mode full` without `--metadata` and `--mode measure`, never under `--overwrite`. The text claims nothing about the CLI (review-pa4-pa5 M-1) |
 | `run_console/_request_safety.py:403` metadata preflight | `read_metadata_csv` already accepts `.tsv`; a refused suffix surfaces as a bare `ValueError` | the blocked message names the allowed suffixes, as the CLI's does ("must be a .csv or .tsv table") |
 | `analysis/_callbacks.py:95` `MergeMetadata` default `"metadata.csv"` | **withdrawn in execution (C10):** `MergeMetadata` has no `metadata_path` field, so this default already fails validation on every run and the GUI never instantiates it | not changed by PR A; the broken default is a §8 follow-up item |
 | `tune/_setup_authoring.py:46, 372, 451, 583` QC layout path (unmounted, D8) | `{".csv", ".parquet"}` | adds `.tsv` |
@@ -1186,10 +1186,14 @@ tune pickers stay in, because the user named them.
 **Tests:**
 - each mounted picker lists a `.tsv`;
 - `read_metadata_csv_table` reads a TSV into the same columns and rows as the equivalent CSV;
+- Excel's TSV (a BOM, a quoted tab) reads like its CSV in Browse and in the preflight; R's
+  row-named TSV is refused by Browse (naming the row), by the payload builder, by the
+  preflight and by the CLI's reader; a short row is read by both readers (review-pa4-pa5 I-1);
 - a `.txt` is still refused, with the message naming both suffixes;
 - the reference table and the QC scorer load a `.tsv`;
-- `reference_metadata_requirement` is met by `metadata.tsv`, and shows the resolver's message
-  when both snapshots exist;
+- `reference_metadata_requirement` is met by `metadata.tsv`; when both snapshots exist it shows
+  the console's own refusal for a reference and a plain pipeline alike, and a picked table lifts
+  it (review-pa4-pa5 M-1);
 - ~~`MergeMetadata`'s default resolves to `metadata.tsv` in a TSV run.~~ Withdrawn in execution (C10): see the PA9 table.
 
 ### PA10. Curation of a `complete_with_failures` run (D2, D11)
@@ -1859,6 +1863,21 @@ FEATURES row:
   D10 the gate refused every `failed` output; the same window already existed for `complete`
   outputs, whose re-run is a no-op. A SLURM CLI run is still fenced. Accepted and documented
   (D17); a CLI liveness record would be a CLI change outside both PRs.
+  **Curation is inside the same window** (review-pa4-pa5 M-4, accepted 2026-12-02). PA10
+  makes a confirmed run curatable, and a plain local re-run of it re-finalizes, writing the
+  master and the mirror without `curation_labels.lock`. A curation write at the same moment
+  can therefore lose either side, depending on the order:
+  - **the re-finalize lands last:** the curation's mirror write is lost and the mirror is
+    reseeded uncurated (D11). The labels survive in `curation_labels.parquet`, and the next
+    guarded GUI write after a viewer refresh re-applies them;
+  - **the curation write lands last** (it passed its fingerprint compare,
+    `CurationLabels._publish_if_current`, before the finalize published): the GUI replaces the
+    fresh mirror with its pre-re-run frame minus the labels, so rows the re-run repaired are
+    missing from `measurements.{parquet,tsv}`. The verdict stays confirmed, because the proof
+    skips the mirror. A GUI write cannot restore those rows, because the viewer curates the
+    mirror it read; the next finalize does (a plain re-run of the same command), after which
+    D11's re-apply curates the reseeded mirror again.
+  No lock is added. The docs say not to curate while a local CLI run re-runs the same output.
 - **R15. `phenotypic-wait` binds a stale cancelled fence after a local continuation.** It reads
   the fence on disk at its first poll (`_cli_wait.py:513`), and a local run writes none, so after
   a SLURM generation is cancelled and the run is continued locally, the waiter follows the
@@ -2027,7 +2046,12 @@ These settle the first draft's eight questions, the merge-order question (D9), t
 - **D17 (user, 2026-11-25; plan review Q3). The local-CLI window is accepted and documented.**
   D10 can let the GUI claim an output a local CLI process may be re-running, because nothing
   records local CLI liveness. R14 is corrected; the tutorial and docs say not to run the same
-  output from the CLI and the GUI at once (PA7, PA8, PA11).
+  output from the CLI and the GUI at once (PA7, PA8, PA11). The same holds for **curation**
+  (review-pa4-pa5 M-4): a curation write at the same moment as a local CLI re-finalize of the
+  same output can lose the curation's mirror write, which D11's label re-apply recovers at the
+  next GUI write after a refresh, or, in the other order, the re-run's repaired rows in the
+  mirror, which only the next finalize (a plain re-run) restores (R14). The labels survive
+  either way. The tutorial and the DVC how-to say so.
 - **D18 (user, 2026-11-25; plan review Q4). The error-analysis TSV is deferred** to the
   follow-up issue (§8). `error_analysis.csv` stays, and `"error_analysis"` stays in
   `_KEPT_CSV_STEMS`; only `measurements` leaves it (PA5, PA8).
@@ -2152,3 +2176,16 @@ that changed the spec:
 |---|---|
 | **Decision 1** Finalize keeps the old text mirror on a failed TSV write; curation unlinks it | Kept as PA8 and PA5 state. New risk R16 |
 | **Decision 2** An old-GUI-curated tree shows the uncurated TSV to DVC and humans | Option (a): accepted; the DVC how-to says to curate once, or re-run, after upgrading (PA6). New risk R17 |
+
+**PA4–PA5 deep review** (`reports/2026-11-24-gui-dvc-followups/review-pa4-pa5.md`; fixes in
+`review-pa4-pa5-fixes.md`), the findings that changed the spec or the code:
+
+| Finding | Fix |
+|---|---|
+| **I-1** Browse misread an R row-named TSV that the CLI refuses | PA9: `read_metadata_csv_table` refuses a data row longer than its header, naming the line and both counts, as the CLI's polars reader does; a short row is still padded, as polars fills it. A test writes R's default `write.table` output and asserts Browse, the payload builder, the preflight and the CLI all refuse it |
+| **M-1** The two-snapshot refusal was wider than the CLI's, and its text did not say so | PA9: kept conservative; the console's own message says it will not start a run while both `metadata.csv` and `metadata.tsv` exist and to remove one. Pinned for a reference and a plain pipeline |
+| **M-2** Discovery asked the verdict twice | `OutputRoot._discover_snapshot` asks `judge_mutation` once and passes the answer to `load_or_scan_processing_inventory(reusable=...)`, so a bind hashes the aggregate proof once for N and the inventory rule together |
+| **M-3** Function-level imports | The inventory's import of the predicate is gone (M-2). The one left, in `_output_root.py`, is commented. `tune/_layout.py`'s import of `SETUP_METADATA_SUFFIXES` moved to module scope: no cycle exists, and the module was already loaded by `_layout`'s own imports |
+| **M-4** Curation against a local CLI re-finalize | Accepted, no code change: R14 and D17 name curation and both orders. A lost curation write is recovered by D11's re-apply at the next GUI write; repaired rows lost from the mirror are restored only by the next finalize (a plain re-run), because the viewer curates the mirror it read. PA6 T1 carries it into the tutorial and the DVC how-to |
+| **M-5** The D11 test did not pin the CLI's `errors/` re-emit | PA10's re-run test asserts the re-run rewrote each `errors/*.parquet` (new inode or mtime) and wrote `error_analysis.parquet`, which a GUI mark does not |
+| **M-6** `RecipeState` and `QcRecipe` reported a failed retirement differently | `QcRecipe` now logs a failed unlink of the old-typed twin and reports the write, as `RecipeState` does; returning `False` had also rolled back an edit the canonical file already held |
