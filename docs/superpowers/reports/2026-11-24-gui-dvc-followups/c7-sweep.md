@@ -93,3 +93,13 @@ log `/bigdata/exfab/anguy344/gate-results/guiplan/c7/32634141.log`): the 81 non-
 The 13 inherited reds (`TestAggregateMeasurements` x9, the recompile finalizer test, the 3 reference
 e2e tests) are green. Not run: `tests/e2e/gui/*` (Playwright, needs `PLAYWRIGHT=1`); those nine files
 only call the helper with its default, and none reads the CSV.
+
+## Verify pass (orchestrator, Opus)
+
+Read `74342440b..ef6bde150` against the Step 1 table. The only assertion lines changed are the
+recompile finalizer's (CSV exists → CSV absent and TSV present, kind 1). The `TestAggregateMeasurements`
+reads switch file and delimiter only; every downstream assertion is byte-for-byte unchanged. The
+core-path tuples in `test_cli_completion`, `test_cli_migrate_authority`,
+`test_recompile_manifest_completion` and `publish_complete_run_over_outputs` drop the CSV because the
+aggregate proof no longer certifies it (C6's `required_paths`), so the tests still bind every
+certified file. No assertion is weakened beyond its edit kind. Verdict: accepted.
