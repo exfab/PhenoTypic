@@ -83,7 +83,7 @@ def write_measurements_mirror(
     root: Path,
     df: Any,
     *,
-    csv: bool = True,
+    csv: bool = False,
     parquet: bool = True,
     tsv: bool = True,
 ) -> Path:
@@ -91,8 +91,9 @@ def write_measurements_mirror(
 
     This is the frame the GUI viewer reads/curates (see CLAUDE.md
     "Master vs. mirror outputs"). Lives under ``<root>/deliverables/``.
-    Finalize writes all three (spec B9), and the aggregate proof certifies all
-    three, so a fixture that skips one cannot be published as complete.
+    Finalize writes the TSV and the Parquet, never the CSV (PA8, D1), so ``csv``
+    defaults to ``False``: pass ``csv=True`` only for a test about a tree an older
+    finalize left, to assert the fallback or the retirement.
     """
     deliv = _ensure_deliverables(root)
     frame = _to_polars(df)
@@ -652,7 +653,7 @@ def publish_complete_run_over_outputs(root: Path, *, total_images: int) -> Path:
 
     Args:
         root: Run output root whose ``deliverables/`` already holds the master
-            parquet and the ``measurements.{tsv,csv,parquet}`` mirror.
+            parquet and the ``measurements.{tsv,parquet}`` mirror.
         total_images: The number of images the fixture meant to publish,
             asserted against the master so a fixture cannot drift silently.
 
@@ -674,7 +675,6 @@ def publish_complete_run_over_outputs(root: Path, *, total_images: int) -> Path:
 
     core = {
         "master parquet": master_measurements_parquet_path(root),
-        "measurements CSV": measurements_csv_path(root),
         "measurements TSV": measurements_tsv_path(root),
         "measurements parquet": measurements_parquet_path(root),
     }
@@ -1082,7 +1082,7 @@ def seed_output_dir(
         master: Master DataFrame (polars or pandas).
         pipeline: Optional ``ImagePipeline`` or JSON string for
             ``pipeline.json``.
-        mirror: Optional frame for ``measurements.{csv,parquet}``. If
+        mirror: Optional frame for ``measurements.{tsv,parquet}``. If
             ``None`` and ``master`` is given, no mirror is written (callers
             that need the mirror to match the master should pass it
             explicitly).

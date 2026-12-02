@@ -446,7 +446,9 @@ def test_full_mode_runs_and_joins_the_blank_column(run_inputs):
         "--metadata", str(table),
     )
     assert result.exit_code == 0, result.output
-    measurements = pd.read_csv(base / "full" / "deliverables" / "measurements.csv")
+    measurements = pd.read_csv(
+        base / "full" / "deliverables" / "measurements.tsv", sep="\t"
+    )
     assert set(measurements["Metadata_ImageName"].astype(str)) == {"t01", "t02"}
     assert set(measurements["Metadata_BlankImage"].dropna()) == {"blank"}
 
@@ -715,7 +717,7 @@ def test_staged_full_run_with_subtract_blank_in_the_detector_branch(staged):
     out = base / "staged_full"
     result = _cli(*common, "--output", str(out))
     assert result.exit_code == 0, result.output
-    measurements = pd.read_csv(out / "deliverables" / "measurements.csv")
+    measurements = pd.read_csv(out / "deliverables" / "measurements.tsv", sep="\t")
     per_image = measurements.groupby("Metadata_ImageName").size().to_dict()
     assert {str(k): v for k, v in per_image.items()} == {"t01": 1, "t02": 1}
 

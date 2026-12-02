@@ -61,8 +61,8 @@ from phenotypic.sdk_ import (
     latest_measurement_run,
     deliverables_dir,
     master_measurements_parquet_path,
-    measurements_csv_path,
     measurements_parquet_path,
+    measurements_tsv_path,
     order_measurement_columns,
     pipeline_json_path,
     zarr_store_path,
@@ -2624,7 +2624,7 @@ class TestAggregateMeasurements:
         assert result is not None
         master = pd.read_parquet(result)
         assert master[IMAGE_NAME_HEADER].tolist() == [image_stem]
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert mirror[IMAGE_NAME_HEADER].tolist() == [image_stem]
         assert mirror["area"].tolist() == [10]
         assert mirror[TREATMENT_HEADER].tolist() == ["control"]
@@ -2730,7 +2730,7 @@ class TestAggregateMeasurements:
         assert TREATMENT_HEADER not in master.columns
         assert len(master) == 3
         # Mirror carries the joined external metadata.
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert TREATMENT_HEADER in mirror.columns
         assert len(mirror) == 3
         assert list(mirror.loc[mirror["plate"] == "A", TREATMENT_HEADER].unique()) == ["control"]
@@ -2800,7 +2800,7 @@ class TestAggregateMeasurements:
         assert TREATMENT_HEADER not in master.columns
         assert set(master["plate"].tolist()) == {"A", "B", "C"}
         # Mirror drops plate C (measurement-unmatched), treatment present.
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert len(mirror) == 2
         assert TREATMENT_HEADER in mirror.columns
         assert set(mirror["plate"].tolist()) == {"A", "B"}
@@ -2845,7 +2845,7 @@ class TestAggregateMeasurements:
         assert len(master) == 1
         assert TREATMENT_HEADER not in master.columns
         # Mirror reflects the duplicate-key inflation.
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert len(mirror) == 2
         assert "duplicate keys" in caplog.text
         # Duplicate-key fan-out is independent of the phantom signal.
@@ -2896,7 +2896,7 @@ class TestAggregateMeasurements:
         assert METADATA_ONLY_HEADER not in master.columns
 
         # Mirror keeps the undetected strain.
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert len(mirror) == 3
         assert set(mirror["plate"].tolist()) == {"A", "B", "C"}
         phantom = mirror.loc[mirror["plate"] == "C"]
@@ -3001,7 +3001,7 @@ class TestAggregateMeasurements:
         )
 
         from_parquet = pd.read_parquet(measurements_parquet_path(temp_output_dir))
-        from_csv = pd.read_csv(measurements_csv_path(temp_output_dir))
+        from_csv = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
 
         assert is_bool_dtype(from_parquet[METADATA_ONLY_HEADER])
         assert is_bool_dtype(from_csv[METADATA_ONLY_HEADER])
@@ -3039,7 +3039,7 @@ class TestAggregateMeasurements:
         assert len(master) == 2
         assert TREATMENT_HEADER not in master.columns
         # Mirror carries the join even across int/str dtype mismatch on the key.
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         assert len(mirror) == 2
         assert TREATMENT_HEADER in mirror.columns
         assert mirror[TREATMENT_HEADER].notna().all()
@@ -3112,7 +3112,7 @@ class TestAggregateMeasurements:
         master = pd.read_parquet(
             master_measurements_parquet_path(temp_output_dir)
         )
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
 
         # Master is clean — post column is absent.
         assert "post_marker" not in master.columns
@@ -3248,7 +3248,7 @@ class TestAggregateMeasurements:
         master = pd.read_parquet(
             master_measurements_parquet_path(temp_output_dir)
         )
-        mirror = pd.read_csv(measurements_csv_path(temp_output_dir))
+        mirror = pd.read_csv(measurements_tsv_path(temp_output_dir), sep="\t")
         expected = master[order_measurement_columns(master.columns)]
         pd.testing.assert_frame_equal(expected, mirror)
         assert mirror.columns.tolist() == [DATASET_HEADER, "area", IMAGE_NAME_HEADER]

@@ -1051,7 +1051,6 @@ def _install_completion_fixture(run: Path) -> None:
     for index, path in enumerate(
         (
             master_measurements_parquet_path(run),
-            measurements_csv_path(run),
             measurements_tsv_path(run),
             measurements_parquet_path(run),
         )

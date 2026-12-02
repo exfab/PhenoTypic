@@ -20,6 +20,7 @@ from phenotypic.sdk_ import (
     measurements_by_category_dir,
     measurements_csv_path,
     measurements_parquet_path,
+    measurements_tsv_path,
     progress_dir,
     slurm_scripts_dir,
     zarr_store_path,
@@ -728,7 +729,8 @@ def test_finalizer_writes_master_outputs_and_rebuilds_dashboard(
         output_dir / "deliverables" / "master_measurements.csv"
     ).exists()
     # Recompile finalizer also seeds the GUI's editable measurements copy.
-    assert measurements_csv_path(output_dir).exists()
+    assert not measurements_csv_path(output_dir).exists()
+    assert measurements_tsv_path(output_dir).exists()
     assert measurements_parquet_path(output_dir).exists()
     # The recompile finalizer reaches the category split through the same
     # finalize_post_master_outputs path as full/measure (spec §5.3).
@@ -744,7 +746,9 @@ def test_finalizer_writes_master_outputs_and_rebuilds_dashboard(
         2,
     ]
     assert (
-        pl.read_csv(measurements_csv_path(output_dir))["Size_Area"].to_list()
+        pl.read_csv(measurements_tsv_path(output_dir), separator="\t")[
+            "Size_Area"
+        ].to_list()
         == [1, 2]
     )
     mock_manifest.assert_called_once()

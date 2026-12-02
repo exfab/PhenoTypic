@@ -20,7 +20,8 @@ from tests._tiny_run import run_cli
 #: Named deliverables C11 pins, beside every table found by suffix.
 STABLE = ("metrics.json", "schema.json")
 #: Every table under ``deliverables/`` (spec C11: "Parquet and TSV").
-#: ``.csv`` covers the curated mirror twin ``measurements.csv`` (spec B9).
+#: ``.csv`` covers the two CSVs finalize still writes, ``error_analysis.csv`` and
+#: ``metadata.csv``; the retired ``measurements.csv`` is no longer among them.
 TABLE_SUFFIXES = (".parquet", ".tsv", ".csv")
 #: Folders whose every file is pinned, whatever its suffix.
 STABLE_DIRS = ("embeddings",)
