@@ -1010,6 +1010,20 @@ def _mirror_keys(out: Path) -> set[tuple[str, int]]:
     return from_parquet
 
 
+def _enforced_descriptors_match(out: Path, names: set[str]) -> bool:
+    """Whether each named aggregate-proof descriptor still fences its bytes."""
+    from phenotypic.sdk_._run_state import fenced_artifact_path
+
+    outputs = json.loads(
+        tools_.aggregate_publication_marker_path(out).read_text(encoding="utf-8")
+    )["required_outputs"]
+    resolved = out.resolve()
+    return all(
+        fenced_artifact_path(resolved, outputs[name]) is not None
+        for name in names
+    )
+
+
 def _bind_and_load(out: Path, cache_root: Path):
     """Bind the viewer and load its curation store, as a viewer (re)load does."""
     from phenotypic._gui.results_viewer._output_root import OutputRoot
@@ -1054,6 +1068,11 @@ def test_a_cli_rerun_after_curation_reseeds_and_the_gui_reapplies(
     removed, second_pick = keys[0], keys[-1]
     _guarded_mark(viewer, labels, removed)
     assert removed not in _mirror_keys(out)
+    # The curation write leaves every descriptor no GUI writer owns -- the
+    # real finalize publishes both run summaries -- matching its bytes.
+    assert _enforced_descriptors_match(
+        out, {"master_parquet", "metrics_json", "schema_json"}
+    )
 
     rerun = run_cli(tiny_inputs_one_bad, out)
     assert rerun.exit_code == RunExitCode.COMPLETE_WITH_FAILURES, rerun.output
