@@ -82,3 +82,30 @@ def test_readiness_failure_terminates_child_and_includes_log(
     assert proc.terminated
     assert "Child exit code: -15" in message
     assert "fatal schema mismatch" in message
+
+
+def test_the_capture_dataset_uses_the_canonical_pipeline_name() -> None:
+    """Screenshots show the name users will see (spec PA6)."""
+    from phenotypic.sdk_ import CONFIG_SUFFIX_PIPELINE
+
+    assert capture.PIPELINE_JSON.name == f"pipeline{CONFIG_SUFFIX_PIPELINE}"
+
+
+def test_a_reused_capture_dataset_drops_its_old_typed_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A dataset generated before the suffix flip keeps one pipeline file."""
+    dataset = tmp_path / "_dataset"
+    dataset.mkdir()
+    (dataset / "pipeline.json.pht-pipe").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(capture, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(capture, "DATASET_DIR", dataset)
+    monkeypatch.setattr(capture, "METADATA_CSV", dataset / "metadata.csv")
+    monkeypatch.setattr(capture, "PIPELINE_JSON", dataset / "pipeline.pht-pipe.json")
+    monkeypatch.setattr(capture, "OUTPUT_DIR", dataset / "results")
+
+    capture.build_tutorial_dataset(force=False)
+
+    assert sorted(p.name for p in dataset.glob("pipeline*")) == [
+        "pipeline.pht-pipe.json"
+    ]

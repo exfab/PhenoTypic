@@ -2155,3 +2155,38 @@ def test_old_typed_config_sibling():
     )
     assert old_typed_config_sibling(Path("d/pipeline.json")) is None
     assert old_typed_config_sibling(Path("d/pipeline.json.pht-pipe")) is None
+
+
+@pytest.mark.parametrize(
+    "name,expected",
+    [
+        # Every pipeline spelling: canonical, legacy typed, plain V1.
+        ("p.pht-pipe.json", True),
+        ("p.json.pht-pipe", True),
+        ("pipeline.json", True),
+        ("metrics.JSON", True),
+        ("P.PHT-PIPE.JSON", True),
+        ("P.JSON.PHT-PIPE", True),
+        # Every non-pipeline typed suffix, canonical and legacy: each one ends
+        # in ``.json`` (canonical) or is a typed config (legacy), and none is a
+        # pipeline.
+        ("x.pht-tune.json", False),
+        ("x.json.pht-tune", False),
+        ("x.pht-op.json", False),
+        ("x.json.pht-op", False),
+        ("x.pht-cc.json", False),
+        ("x.json.pht-cc", False),
+        ("P.PHT-TUNE.JSON", False),
+        ("X.JSON.PHT-OP", False),
+        ("X.PHT-CC.JSON", False),
+        # Neither a pipeline suffix nor JSON.
+        ("notes.txt", False),
+        ("x.pht-pipe", False),
+    ],
+)
+def test_is_pipeline_config_path(name: str, expected: bool) -> None:
+    """A pipeline suffix that is no other typed config's suffix (spec PA6)."""
+    from phenotypic.sdk_ import is_pipeline_config_path
+
+    assert is_pipeline_config_path(name) is expected
+    assert is_pipeline_config_path(Path("d") / name) is expected

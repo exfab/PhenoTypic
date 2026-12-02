@@ -6,9 +6,21 @@ from typing import Literal
 
 from phenotypic._gui.tune._domain_editor import grid_feasibility
 from phenotypic.tune._search_space import FloatRange, IntRange, SearchSpace
-from phenotypic.sdk_ import CONFIG_SUFFIX_TUNING, matches_any_suffix
+from phenotypic.sdk_ import (
+    CONFIG_SUFFIX_TUNING,
+    LEGACY_JSON_SUFFIX,
+    TUNING_CONFIG_SUFFIXES,
+    matches_any_suffix,
+)
 
 Blocks = Literal["continue", "deploy", "both"]
+
+#: The typed tuning-spec suffixes, canonical and legacy, derived from the sdk_
+#: set. Plain ``.json`` is dropped: it is also a pipeline suffix, so a plain
+#: file is never taken for a spec.
+TUNING_SPEC_TYPED_SUFFIXES: frozenset[str] = TUNING_CONFIG_SUFFIXES - {
+    LEGACY_JSON_SUFFIX
+}
 
 
 @dataclass(frozen=True)
@@ -58,11 +70,11 @@ def spec_path_issue(spec_path: str | None) -> Issue | None:
     """Return a Deploy issue when the CLI spec path is not a tuning spec."""
     if not spec_path:
         return Issue("spec", "Choose a pipeline or tuning spec first.", blocks="deploy")
-    if matches_any_suffix(spec_path, (CONFIG_SUFFIX_TUNING,)):
+    if matches_any_suffix(spec_path, TUNING_SPEC_TYPED_SUFFIXES):
         return None
     return Issue(
         "spec",
-        "Deploy needs an authored .json.pht-tune spec. Pipeline-only paths "
-        "must be converted in Setup before launch.",
+        f"Deploy needs an authored {CONFIG_SUFFIX_TUNING} spec. Pipeline-only "
+        "paths must be converted in Setup before launch.",
         blocks="deploy",
     )

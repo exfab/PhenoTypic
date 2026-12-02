@@ -48,6 +48,7 @@ import logging
 import math
 import time
 import uuid
+from collections.abc import Callable
 from copy import deepcopy
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, Tuple, TypeAlias
@@ -142,7 +143,11 @@ from phenotypic._gui.builder._validation import Issue
 from phenotypic._gui.shell._ids import SHELL_SOURCE_IMAGE_ROOT_STORE
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic._gui.shell._source_context import resolve_source_image_root
-from phenotypic.sdk_ import CONFIG_SUFFIX_PIPELINE, ensure_typed_json_suffix
+from phenotypic.sdk_ import (
+    CONFIG_SUFFIX_PIPELINE,
+    ensure_typed_json_suffix,
+    is_pipeline_config_path,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -4022,12 +4027,16 @@ def _render_tree_body(
     extensions: Any,
     select_files: bool,
     id_type: str,
+    predicate: Callable[[Path], bool] | None = None,
 ) -> Any:
     """Render a :func:`directory_tree` body for a modal navigation update.
 
-    Used by ``render_save_body`` and ``render_load_image_body``: both take a
-    string from a browse-dir store, validate the configured ``--image-root``,
-    and emit either a refreshed tree or the muted placeholder.
+    Used by ``render_save_body``, ``render_load_image_body`` and the Load
+    picker's JSON page: each takes a string from a browse-dir store, validates
+    the configured ``--image-root``, and emits either a refreshed tree or the
+    muted placeholder. ``predicate`` is passed through to
+    :func:`directory_tree`; the JSON page passes
+    :func:`~phenotypic.sdk_.is_pipeline_config_path`.
     """
 
     image_root = _image_root()
@@ -4038,6 +4047,7 @@ def _render_tree_body(
         Path(image_root),
         current=current,
         extensions=extensions,
+        predicate=predicate,
         select_files=select_files,
         id_type=id_type,
     )
@@ -7026,6 +7036,7 @@ def register_callbacks(app: dash.Dash) -> None:
             return _render_tree_body(
                 dir_value,
                 extensions=PIPELINE_EXTS,
+                predicate=is_pipeline_config_path,
                 select_files=True,
                 id_type=ids.DIR_ENTRY_TYPE_JSON,
             )

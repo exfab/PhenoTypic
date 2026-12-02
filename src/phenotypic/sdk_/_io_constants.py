@@ -164,6 +164,48 @@ def matches_any_suffix(path: str | Path, suffixes: Iterable[str]) -> bool:
     return has_config_suffix(path, suffixes)
 
 
+#: Every typed config suffix that is not a pipeline's, canonical and legacy.
+#: Each canonical one ends in ``.json``, which is also the plain legacy pipeline
+#: suffix, so a pipeline listing must exclude these explicitly.
+_NON_PIPELINE_TYPED_SUFFIXES: Final[frozenset[str]] = frozenset(
+    suffix
+    for canonical in CONFIG_SUFFIXES - {CONFIG_SUFFIX_PIPELINE}
+    for suffix in (canonical, LEGACY_TYPED_CONFIG_SUFFIXES[canonical])
+)
+
+
+def is_pipeline_config_path(path: str | Path) -> bool:
+    """Return whether ``path`` names a pipeline config, and no other typed config.
+
+    True when ``path`` ends with one of :data:`PIPELINE_CONFIG_SUFFIXES`
+    (canonical ``.pht-pipe.json``, legacy ``.json.pht-pipe`` or plain
+    ``.json``) and with none of the operation, colour-checker or tuning
+    suffixes, canonical or legacy. Matching is case-insensitive.
+
+    ``x.pht-tune.json`` ends in ``.json``, so a surface filtering by
+    :data:`PIPELINE_CONFIG_SUFFIXES` alone would offer a tuning spec as a
+    pipeline; every listing surface asks this instead.
+
+    Args:
+        path: A file name or path.
+
+    Returns:
+        Whether ``path`` may be offered as a pipeline.
+
+    Examples:
+        >>> from phenotypic.sdk_ import is_pipeline_config_path
+        >>> is_pipeline_config_path("run.pht-pipe.json")
+        True
+        >>> is_pipeline_config_path("pipeline.json")
+        True
+        >>> is_pipeline_config_path("search.pht-tune.json")
+        False
+    """
+    return has_config_suffix(path, PIPELINE_CONFIG_SUFFIXES) and not has_config_suffix(
+        path, _NON_PIPELINE_TYPED_SUFFIXES
+    )
+
+
 def ensure_typed_json_suffix(path: str | Path, suffix: str) -> Path:
     """Return ``path`` carrying the typed config ``suffix``.
 

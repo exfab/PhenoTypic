@@ -39,6 +39,7 @@ from phenotypic._gui.run_console._directory_picker import (
     build_output_picker_modal,
 )
 from phenotypic._gui.shell._sandbox import SandboxRoot
+from phenotypic.sdk_ import is_pipeline_config_path
 
 __all__ = [
     "build_form",
@@ -60,14 +61,18 @@ def render_pipeline_tree(
 ) -> html.Div:
     """Render the pipeline-JSON tree for the currently-browsed directory.
 
-    Reuses the builder's :func:`directory_tree` (filtered to ``.json``)
-    with the Run console's distinct ``id_type`` so callbacks here do not
-    collide with the builder's load-picker callbacks.
+    Reuses the builder's :func:`directory_tree` (filtered to pipeline
+    configs) with the Run console's distinct ``id_type`` so callbacks here do
+    not collide with the builder's load-picker callbacks.
+    :func:`~phenotypic.sdk_.is_pipeline_config_path` keeps a tuning spec,
+    operation or colour-checker config off the list: each ends in ``.json``,
+    which ``PIPELINE_EXTS`` accepts as a legacy pipeline suffix.
     """
     return directory_tree(
         sandbox.root,
         current=current,
         extensions=PIPELINE_EXTS,
+        predicate=is_pipeline_config_path,
         select_files=True,
         id_type=ids.RC_DIR_ENTRY_TYPE_PIPELINE_JSON,
     )

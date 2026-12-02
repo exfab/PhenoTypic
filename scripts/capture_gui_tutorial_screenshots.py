@@ -49,7 +49,7 @@ ASSETS_ROOT = REPO_ROOT / "docs" / "source" / "_static" / "gui_images"
 DATASET_DIR = ASSETS_ROOT / "_dataset"
 PLATES_DIR = DATASET_DIR / "plates"
 METADATA_CSV = DATASET_DIR / "metadata.csv"
-PIPELINE_JSON = DATASET_DIR / "pipeline.json.pht-pipe"
+PIPELINE_JSON = DATASET_DIR / "pipeline.pht-pipe.json"
 OUTPUT_DIR = DATASET_DIR / "results"
 
 VIEWPORT = {"width": 1280, "height": 900}
@@ -226,11 +226,16 @@ def build_tutorial_dataset(force: bool = False) -> None:
                 plate_002.tif        # 8x12 grid, seed 2
                 plate_003.tif        # 8x12 grid, seed 3
             metadata.csv             # synthetic plate metadata (Neurospora-style schema)
-            pipeline.json.pht-pipe   # BlurGauss + OtsuDetector + MeasureShape + MeasureSize
+            pipeline.pht-pipe.json   # BlurGauss + OtsuDetector + MeasureShape + MeasureSize
     """
     # Current captures should advertise only the canonical typed config. These
-    # are capture-owned legacy residues from pre-suffix fixture generations.
-    for legacy_pipeline in (DATASET_DIR / "pipeline.json", OUTPUT_DIR / "pipeline.json"):
+    # are capture-owned legacy residues from earlier fixture generations: the
+    # pre-suffix plain name and the pre-flip ``.json.pht-pipe`` typed name.
+    for legacy_pipeline in (
+        DATASET_DIR / "pipeline.json",
+        DATASET_DIR / "pipeline.json.pht-pipe",
+        OUTPUT_DIR / "pipeline.json",
+    ):
         if legacy_pipeline.is_file():
             legacy_pipeline.unlink()
 
@@ -1105,14 +1110,15 @@ def _capture_run_slurm(context, base_url: str) -> None:
         selections,
     )
     page.wait_for_function(
-        """() => {
+        """pipelineName => {
             const pipeline = document.querySelector('#rc-label-pipeline');
             const input = document.querySelector('#rc-label-input');
             const output = document.querySelector('#rc-label-output');
-            return pipeline?.textContent?.includes('pipeline.json.pht-pipe')
+            return pipeline?.textContent?.includes(pipelineName)
                 && input?.textContent?.includes('plates')
                 && output?.textContent?.includes('slurm_output');
         }""",
+        arg=PIPELINE_JSON.name,
         timeout=8_000,
     )
 

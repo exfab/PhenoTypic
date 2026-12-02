@@ -107,8 +107,7 @@ from phenotypic._gui.shell._source_context import (
     resolve_source_image_root,
 )
 from phenotypic.sdk_ import (
-    PIPELINE_CONFIG_SUFFIXES,
-    matches_any_suffix,
+    is_pipeline_config_path,
     metadata_csv_deliverable_path,
 )
 
@@ -2964,7 +2963,9 @@ def register_callbacks(
         capabilities:
 
         * **Set as pipeline** — enabled when the path looks like a pipeline
-          config (``has_pipeline_json`` capability OR a matching config suffix).
+          config (``has_pipeline_json`` capability OR
+          :func:`~phenotypic.sdk_.is_pipeline_config_path`, which refuses a
+          tuning spec, operation or colour-checker config).
         * **Set as input dir** — enabled for any directory.
         * **Set as output dir** — enabled for any directory (a CLI
           output dir or a fresh path the user typed).
@@ -2982,7 +2983,7 @@ def register_callbacks(
         is_dir = bool(selection.get("is_dir"))
         looks_like_json = caps.get(
             "has_pipeline_json", False
-        ) or matches_any_suffix(path, PIPELINE_CONFIG_SUFFIXES)
+        ) or is_pipeline_config_path(path)
 
         return (
             {"display": "flex"},

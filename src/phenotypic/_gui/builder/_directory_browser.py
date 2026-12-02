@@ -14,6 +14,7 @@ module has a single source of truth.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import FrozenSet, List, Optional
 
@@ -29,6 +30,9 @@ from phenotypic.sdk_ import PIPELINE_CONFIG_SUFFIXES, matches_any_suffix
 
 #: Pipeline-config file extensions surfaced when the modal is loading a saved
 #: pipeline. Includes the typed pipeline suffix plus legacy plain JSON files.
+#: Plain ``.json`` also matches ``x.pht-tune.json``, ``x.pht-op.json`` and
+#: ``x.pht-cc.json``, so a pipeline picker passes
+#: ``predicate=phenotypic.sdk_.is_pipeline_config_path`` as well.
 PIPELINE_EXTS: FrozenSet[str] = PIPELINE_CONFIG_SUFFIXES
 
 #: Sentinel path injected into the path input when the user clicks
@@ -153,6 +157,7 @@ def directory_tree(
     current: Path | None = None,
     *,
     extensions: FrozenSet[str] | None = IMAGE_EXTS,
+    predicate: Callable[[Path], bool] | None = None,
     select_files: bool = True,
     id_type: str = "dir-entry",
 ) -> html.Div:
@@ -161,7 +166,8 @@ def directory_tree(
     Builds a :class:`dbc.ListGroup` showing the immediate children of
     ``current`` (or ``root`` when ``current`` is ``None``): an optional
     "↑ Parent directory" entry, then subdirectories alphabetically, then
-    selectable files whose suffix matches ``extensions``. Hidden entries
+    selectable files whose suffix matches ``extensions`` and that pass
+    ``predicate``. Hidden entries
     (names starting with ``.``) and symlinks that resolve outside ``root``
     are excluded.
 
@@ -184,6 +190,13 @@ def directory_tree(
             :class:`phenotypic.GridImage`. Pass :data:`PIPELINE_EXTS` for the
             pipeline config browser, or ``None`` to surface all files. Ignored
             when ``select_files`` is ``False``.
+        predicate: Optional further test on each file that matched
+            ``extensions``; a file is selectable only when it passes both.
+            The pipeline pickers pass
+            :func:`phenotypic.sdk_.is_pipeline_config_path`, which
+            ``extensions`` cannot express: plain ``.json`` is a pipeline
+            suffix, and every canonical typed suffix ends in it. Never
+            applied to directories. ``None`` (default) adds no test.
         select_files: When ``True`` (default), matching files appear as
             clickable list items below the subdirectory entries. When
             ``False``, only directories are shown — used by the Save modal
@@ -255,8 +268,10 @@ def directory_tree(
             continue
         if is_dir:
             subdirs.append(entry)
-        elif select_files and (
-            extensions is None or matches_any_suffix(entry, extensions)
+        elif (
+            select_files
+            and (extensions is None or matches_any_suffix(entry, extensions))
+            and (predicate is None or predicate(entry))
         ):
             files.append(entry)
 

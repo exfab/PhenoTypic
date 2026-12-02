@@ -27,6 +27,7 @@ from phenotypic._gui.shell._sandbox import (
 )
 from phenotypic._gui.shell._source_context import sandbox_fingerprint
 from phenotypic._gui.tune._space import apply_space_edits, space_to_spec
+from phenotypic._gui.tune._validation import TUNING_SPEC_TYPED_SUFFIXES
 from phenotypic.schema import IMAGE
 from phenotypic.sdk_ import (
     CONFIG_SUFFIX_TUNING,
@@ -351,9 +352,13 @@ def setup_draft_from_store(
 
 
 def load_pipeline_or_spec(path: Path) -> ImagePipeline | TuningSpec:
-    """Load a selected pipeline or existing tuning spec from disk."""
+    """Load a selected pipeline or existing tuning spec from disk.
+
+    A canonical ``.pht-tune.json`` or legacy ``.json.pht-tune`` name loads as a
+    :class:`TuningSpec`; anything else, plain ``.json`` included, as a pipeline.
+    """
     text = path.read_text(encoding="utf-8")
-    if matches_any_suffix(path, (CONFIG_SUFFIX_TUNING,)):
+    if matches_any_suffix(path, TUNING_SPEC_TYPED_SUFFIXES):
         return TuningSpec.model_validate_json(text)
     return ImagePipeline.from_json(text)
 
@@ -532,7 +537,7 @@ def authored_setup_spec_path(
     suffix = hashlib.sha256(encoded).hexdigest()[:20]
     return (
         tune_presets_dir(sandbox_root)
-        / f"{_safe_stem(source_path)}-{suffix}.setup.json.pht-tune"
+        / f"{_safe_stem(source_path)}-{suffix}.setup{CONFIG_SUFFIX_TUNING}"
     )
 
 

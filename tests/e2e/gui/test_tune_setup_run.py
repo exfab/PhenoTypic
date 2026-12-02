@@ -73,7 +73,7 @@ _LAUNCHER = textwrap.dedent(
 
     sandbox_dir = Path(sys.argv[1])
     port = int(sys.argv[2])
-    pipeline = sandbox_dir / "pipeline.json.pht-pipe"
+    pipeline = sandbox_dir / "pipeline.pht-pipe.json"
     pipeline.write_text(
         ImagePipeline(
             ops=[BlurGauss(sigma=2.0), OtsuDetector()]
@@ -203,7 +203,7 @@ def test_setup_authors_spec_and_navigates_to_run(
     page.goto(base_url + "/")
     page.wait_for_selector("#tune-setup-pipeline-input", timeout=20_000)
 
-    page.fill("#tune-setup-pipeline-input", "pipeline.json.pht-pipe")
+    page.fill("#tune-setup-pipeline-input", "pipeline.pht-pipe.json")
     # Debounced typed paths must load on blur as well as Enter.
     page.locator("#tune-setup-metadata-input").click()
     expect(page.locator("#tune-setup-pipeline-source")).to_contain_text(
@@ -235,7 +235,7 @@ def test_setup_authors_spec_and_navigates_to_run(
     )
     authored = list(
         (sandbox_dir / ".phenotypic-gui" / "presets" / "tune").glob(
-            "*.json.pht-tune"
+            "*.setup.pht-tune.json"
         )
     )
     assert len(authored) == 1
@@ -292,7 +292,7 @@ def test_existing_spec_hydrates_run_without_overriding_config(
 
     authored = next(
         (sandbox_dir / ".phenotypic-gui" / "presets" / "tune").glob(
-            "*.json.pht-tune"
+            "*.setup.pht-tune.json"
         )
     )
     from phenotypic.tune import TuningSpec
