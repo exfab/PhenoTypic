@@ -87,6 +87,7 @@ from phenotypic._gui.tune._setup_authoring import (
     write_setup_draft_receipt,
 )
 from phenotypic._gui.tune._validation import preflight_issues, spec_path_issue
+from phenotypic._gui._config import TUNE_METADATA_SUFFIXES
 from phenotypic.sdk_ import (
     TUNING_CONFIG_SUFFIXES,
     PIPELINE_CONFIG_SUFFIXES,
@@ -1251,7 +1252,7 @@ def _register_setup_picker_callbacks(app, sandbox) -> None:  # type: ignore[no-u
             ids.TUNE_SETUP_METADATA_MODAL_BODY,
             ids.TUNE_SETUP_METADATA_ENTRY,
             ids.TUNE_SETUP_METADATA_PICKER_STORE,
-            frozenset({".csv", ".parquet"}),
+            TUNE_METADATA_SUFFIXES,
         ),
     )
 

@@ -35,21 +35,23 @@ from phenotypic.tune.targets import Param
 
 
 def _metadata(path: Path) -> Path:
+    delimiter = "\t" if path.suffix == ".tsv" else ","
     path.write_text(
-        "Metadata_ImageName,Object_Label\n"
-        + "\n".join(f"plate,{i}" for i in range(96)),
+        f"Metadata_ImageName{delimiter}Object_Label\n"
+        + "\n".join(f"plate{delimiter}{i}" for i in range(96)),
         encoding="utf-8",
     )
     return path
 
 
-def test_write_authored_setup_spec_uses_path_backed_qc_scorer(tmp_path: Path):
+@pytest.mark.parametrize("suffix", [".csv", ".tsv"])
+def test_write_authored_setup_spec_uses_path_backed_qc_scorer(tmp_path: Path, suffix: str):
     pipeline_path = tmp_path / "pipeline.json.pht-pipe"
     pipeline_path.write_text(
         ImagePipeline(ops=[BlurGauss(sigma=2.0), OtsuDetector()]).to_json(),
         encoding="utf-8",
     )
-    metadata_path = _metadata(tmp_path / "layout.csv")
+    metadata_path = _metadata(tmp_path / f"layout{suffix}")
 
     written = write_authored_setup_spec(
         sandbox_root=tmp_path,

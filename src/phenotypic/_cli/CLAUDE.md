@@ -176,8 +176,9 @@ refused.
 - **The write is the measure rewrite's transaction**, `_rewrite_store_tables`
   (`sdk_/_measurement_tables.py`), with two options measure mode never
   passes. `expected_root_sha256` refuses a root whose bytes are not the ones
-  the write was built from, both when the rewrite reads it and again
-  immediately before `promote_store`, raising `StoreRootChangedError` and
+  the write was built from, both when the rewrite reads it and under the
+  destination lock and lifecycle guard before each promotion attempt,
+  raising `StoreRootChangedError` and
   removing the part. `consolidate` re-consolidates the part after the root,
   dropping the stale `consolidated_metadata` first; a root that already
   carries `consolidated_metadata` is re-consolidated without being asked,

@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING, Optional
 import dash_bootstrap_components as dbc  # type: ignore[import-untyped]
 from dash import dcc, html
 from dash.development.base_component import Component
+from phenotypic._gui._config import TUNE_METADATA_SUFFIXES
 
 from phenotypic._gui.tune import _ids as ids
 from phenotypic._gui.tune import _nav
@@ -325,7 +326,7 @@ def _build_setup_picker_modals(
             browse_id=ids.TUNE_SETUP_METADATA_BROWSE_DIR,
             cancel_id=ids.TUNE_SETUP_METADATA_CANCEL,
             title="Choose metadata",
-            extensions=frozenset({".csv", ".parquet"}),
+            extensions=TUNE_METADATA_SUFFIXES,
             entry_type=ids.TUNE_SETUP_METADATA_ENTRY,
         ),
     ]
