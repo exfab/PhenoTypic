@@ -20,6 +20,7 @@ The file's text picks the fault (#282 P3-P4 review M6):
 
 from __future__ import annotations
 
+import errno
 import os
 from pathlib import Path
 
@@ -46,6 +47,10 @@ class FaultyDinoEmbedding(MeasureDinoEmbedding):
         trigger = Path(fault_dir) / str(image.name) if fault_dir else None
         if trigger is not None and trigger.exists():
             kind = trigger.read_text(encoding="utf-8").strip() or "fault"
+            if kind == "stale":
+                class LoaderReadError(OSError):
+                    """Local exception that cannot be pickled across loader processes."""
+                raise LoaderReadError(errno.ESTALE, "stale file handle")
             if kind == "oom-once":
                 trigger.unlink(missing_ok=True)
                 raise MemoryError(f"planted Stage-4 out-of-memory for {image.name}")

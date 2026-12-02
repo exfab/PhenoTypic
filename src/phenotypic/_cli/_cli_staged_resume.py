@@ -296,14 +296,11 @@ def measure_table_run(store: Path, pipeline_sha256: str | None) -> TableRun | No
 
     ``owned_table_run_id(block, pipeline_sha256=...)`` over the live root:
     the folder the measure core writes (#282 plan review I10). ``None`` when
-    the root cannot be read, or holds no folder of that pipeline.
+    the root holds no folder of that pipeline. Root read and format errors propagate.
     """
     from phenotypic.sdk_._table_runs import _run_of_block, owned_table_run_id
 
-    try:
-        block = read_phenotypic_attributes(store)
-    except (OSError, KeyError, ValueError):
-        return None
+    block = read_phenotypic_attributes(store)
     run_id = owned_table_run_id(block, pipeline_sha256=pipeline_sha256)
     return None if run_id is None else _run_of_block(store, block, run_id)
 
@@ -400,7 +397,12 @@ def _republish_stage4_status(
         # pipeline its folder exists from the forward run, so the folder
         # cannot say so; Stage 4 must not certify the un-re-measured table.
         return "not_ready"
-    run = measure_table_run(zarr_store_path(output_dir, dataset, stem), pipeline_sha256)
+    try:
+        run = measure_table_run(zarr_store_path(output_dir, dataset, stem), pipeline_sha256)
+    except (OSError, KeyError, ValueError):
+        # A completed measure step sends store read errors to the worker. It
+        # distinguishes transient filesystem failures from invalid metadata.
+        return "pending"
     if run is None or not run.has_measurements:
         return "not_ready"
     work_id = record.get("work_id")

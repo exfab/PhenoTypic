@@ -148,6 +148,8 @@ def test_a_journalled_measure_step_failure_is_not_unfinished(tmp_path, finished_
     tree = build_measure_epoch_tree(tmp_path, finished_tiny_run, prior_pass=True,
                                     pipeline=_forward_pipeline(finished_tiny_run))
     tree.republish(0)
+    entry = tree.entries[1]
+    measure_done_marker_path(tree.out, tree.epoch, entry.dataset, entry.stem).unlink()
     journal_measure_failure(tree, image=1)
     code, lines = _finalize_and_wait(tree, monkeypatch)
     assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
@@ -231,3 +233,31 @@ def test_a_new_measure_submission_clears_old_markers(tmp_path, finished_tiny_run
     assert measure_done_marker_exists(tree.out, tree.epoch, entry.dataset, entry.stem)
     clear_measure_done_markers(tree.out)
     assert not measure_done_marker_exists(tree.out, tree.epoch, entry.dataset, entry.stem)
+
+@pytest.mark.parametrize("repair", [False, True])
+def test_interruption_between_failure_journal_and_fallback_record(
+    tmp_path, finished_tiny_run, monkeypatch, repair
+):
+    from phenotypic._cli._cli_failure_tracker import read_terminal_failures
+    from phenotypic._cli._cli_output_manager import OutputManager
+    from phenotypic._cli._cli_stage4_worker import run_stage4
+    from phenotypic._cli import _cli_stage4_worker
+
+    tree = build_measure_epoch_tree(tmp_path, finished_tiny_run)
+    tree.republish(0)
+    entry = tree.entries[1]
+    journal_measure_failure(tree, image=1)
+    assert _classify_stage4(tree.config, tree.entries) == ([entry], [])
+    if repair:
+        monkeypatch.setattr(_cli_stage4_worker, "_embed_backbone",
+                            lambda *a, **k: pytest.fail("fallback ran inference"))
+        outcome = run_stage4(
+            tree.pipeline, tree.out, [entry], image_type="GridImage", num_workers=0,
+            output_manager=OutputManager.from_config(tree.out, ".tiff"),
+            epoch=tree.epoch, republish=True, republish_epoch=tree.epoch, pipeline_sha256=tree.sha,
+        )
+        assert outcome.failed == {entry.identity: "ValueError"}
+        assert len(read_terminal_failures(tree.out)) == 1
+        assert _classify_stage4(tree.config, tree.entries) == ([], [])
+    code, lines = _finalize_and_wait(tree, monkeypatch)
+    assert code == (RunExitCode.COMPLETE_WITH_FAILURES if repair else RunExitCode.ENDED_UNPUBLISHED), lines

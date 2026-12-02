@@ -32,6 +32,7 @@ from ._cli_stage2_token import stage2_result_replayable
 from ._cli_staged_resume import (
     forward_published,
     stage3_completion_exists,
+    measure_done_marker_exists,
     stage4_status,
     staged_store_matches_work_id,
     stages_1_to_3_done,
@@ -489,7 +490,9 @@ def unfinished_measure_entries(
     failed = terminal_failure_work_ids_under_epoch(output_dir, epoch)
     unfinished: list[StagedManifestEntry] = []
     for entry in entries:
-        if entry.work_id in failed or not forward_published(output_dir, entry.dataset, entry.stem):
+        if entry.work_id in failed and not measure_done_marker_exists(output_dir, epoch, entry.dataset, entry.stem):
+            continue
+        if not forward_published(output_dir, entry.dataset, entry.stem):
             continue
         status = stage4_status(
             output_dir, entry.dataset, entry.stem, entry.work_id, republish=True,
@@ -743,7 +746,13 @@ def _classify_stage4(
         )
         if status == "done":
             continue
-        if entry.work_id in failed or status == "not_ready":
+        if entry.work_id in failed:
+            if republish and measure_done_marker_exists(output_dir, epoch, entry.dataset, entry.stem):
+                retryable.append(entry)  # Stage 4 still owes the fallback record.
+            else:
+                terminal.append(entry)
+            continue
+        if status == "not_ready":
             terminal.append(entry)
             continue
         if not republish and (

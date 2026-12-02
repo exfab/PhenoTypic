@@ -711,6 +711,12 @@ def run_stage3_step(
         raise
 
 
+def _recorded_dataset_column(output_dir: Path) -> bool:
+    """Read the submission's measurement-column setting for either CPU role."""
+    metadata = load_job_metadata(progress_dir(output_dir))
+    return metadata.get(JobMetadataKey.INCLUDE_DATASET_COLUMN, True) if isinstance(metadata, dict) else True
+
+
 def run_single_pass_step(
     pipeline_path: Path,
     output_dir: Path,
@@ -786,6 +792,7 @@ def run_single_pass_step(
     output_manager = OutputManager.from_config(
         output_dir,
         ext,
+        include_dataset_column=_recorded_dataset_column(output_dir),
         overlay_alpha=overlay_alpha,
         save_overlays=True,
         durable_writes=durable_writes,
@@ -895,15 +902,10 @@ def run_measure_step(
     commit_guard = _commit_guard(output_dir, epoch)
     if check is not None:
         check()
-    metadata = load_job_metadata(progress_dir(output_dir))
     output_manager = OutputManager.from_config(
         output_dir,
         ".tiff",
-        include_dataset_column=(
-            metadata.get(JobMetadataKey.INCLUDE_DATASET_COLUMN, True)
-            if isinstance(metadata, dict)
-            else True
-        ),
+        include_dataset_column=_recorded_dataset_column(output_dir),
         save_overlays=False,
         durable_writes=durable_writes,
         run_initiation=metadata_run_initiation(output_dir),

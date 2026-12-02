@@ -454,6 +454,17 @@ def test_a_loader_worker_error_fails_only_its_image(staged_tree_faulty, stage4_c
     assert failure_stage(staged_tree_faulty, bad) == "stage4"
 
 
+def test_unpicklable_stale_handle_from_spawned_loader_stays_pending(staged_tree_faulty, stage4_cpu):
+    from phenotypic._cli._cli_stage4_worker import PENDING_UNREADABLE
+
+    bad = staged_tree_faulty.items[0]
+    plant_stage4_fault(bad.stem, kind="stale")
+    outcome = run_stage4_over(staged_tree_faulty, num_workers=1)
+    assert outcome.pending_reasons == {identity_of(staged_tree_faulty, 0): PENDING_UNREADABLE}
+    assert len(outcome.published) == n_images(staged_tree_faulty) - 1
+    assert not terminal_failures(staged_tree_faulty)
+
+
 def test_a_corrupt_store_fails_only_its_image(staged_tree, stage4_cpu):
     bad = corrupt_one_store(staged_tree)                           # deletes its objmap chunks
     outcome = run_stage4_over(staged_tree, num_workers=2)

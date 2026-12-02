@@ -480,7 +480,7 @@ def test_a_failure_republish_that_raises_leaves_the_image_journalled(measured_sl
 
     def _fail_victim(ctx, work):
         if work.entry.stem == victim.stem:
-            return "failed", _cli_stage4_worker._fail_image(
+            return _cli_stage4_worker._fail_image(
                 ctx, work.entry, _cli_stage4_worker.Stage4ImageError("planted"), run_id=work.run_id)
         return real_commit(ctx, work)
 
@@ -495,3 +495,46 @@ def test_a_failure_republish_that_raises_leaves_the_image_journalled(measured_sl
     rows = read_terminal_failures(tree.out)
     assert [(r.work_id, r.failed_stage) for r in rows] == [(victim.work_id, MEASURE_FAILURE_STAGE)]
     assert record_certifies_root(tree.out, tree.store(1))
+
+@pytest.mark.parametrize("include_dataset", [False, True], ids=["explicit-false", "default"])
+def test_single_pass_measurement_respects_dataset_setting(stage4_slurm_tree, stage4_cpu, include_dataset):
+    import pyarrow.parquet as pq
+    from phenotypic.sdk_ import JobMetadataKey, journal_measurement_table
+    from tests._tiny_run import record_slurm_job_metadata
+
+    tree = stage4_slurm_tree
+    if not include_dataset:
+        record_slurm_job_metadata(tree.out, **{JobMetadataKey.INCLUDE_DATASET_COLUMN: False})
+    invalidate_store(tree.out, tree.items[0])
+    run_single_pass_step(**tree.single_pass_kwargs(index=0))
+    columns = pq.read_schema(journal_measurement_table(tree.store(0))).names
+    assert ("Metadata_Dataset" in columns) is include_dataset
+
+
+@pytest.mark.parametrize("fault", ["journal", "run-lookup"])
+def test_retryable_measure_failure_preserves_record_and_signals(measured_slurm_tree, stage4_cpu, monkeypatch, fault):
+    import errno
+    from phenotypic._cli import _cli_failure_tracker, _cli_staged_resume
+    from phenotypic._cli._cli_staged_slurm_worker import run_measure_step
+    from phenotypic.sdk_ import image_record_path
+    from tests._tiny_run import signal_files
+
+    tree = measured_slurm_tree
+    run_measure_step(**tree.measure_kwargs(index=0))
+    entry = tree.entries[0]
+    record = image_record_path(tree.out, entry.dataset, entry.stem)
+    before = record.read_bytes()
+    if fault == "journal":
+        def corrupt_digests(*args):
+            raise ValueError("invalid binding")
+        monkeypatch.setattr(_cli_stage4_worker, "_live_store_digests", corrupt_digests)
+        monkeypatch.setattr(_cli_failure_tracker, "append_terminal_failure", lambda *a, **k: False)
+    else:
+        def stale(_store):
+            raise OSError(errno.ESTALE, "stale handle")
+        monkeypatch.setattr(_cli_staged_resume, "read_phenotypic_attributes", stale)
+    assert run_stage4_shard(**tree.shard_kwargs(shard_index=0)) == 0
+    assert record.read_bytes() == before
+    assert read_terminal_failures(tree.out) == []
+    if fault == "journal":
+        assert signal_files(tree.out, entry)

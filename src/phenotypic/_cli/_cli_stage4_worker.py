@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     from phenotypic.sdk_._embedding_tables import EmbeddingPayload
     from phenotypic.sdk_.typing_ import ImageTypeName
 
+    from ._cli_failure_tracker import TerminalFailureRecord
     from ._cli_output_manager import OutputManager
     from ._cli_staged_orchestration import StagedManifestEntry
     from ._cli_types import Dataset, ExecutionConfig
@@ -239,6 +240,17 @@ class Stage4Outcome:
         default_factory=dict
     )
 
+    def record(self, identity: str, result: CommitStatus) -> None:
+        """Record the worker's publication, durable failure, or pending reason."""
+        status, detail = result
+        if status == "pending":
+            self.pending.append(identity)
+            self.pending_reasons[identity] = detail
+        elif status == "failed":
+            self.failed[identity] = detail
+        else:
+            self.published.append(identity)
+
 
 @dataclass(frozen=True)
 class LoadedImage:
@@ -270,6 +282,7 @@ class FailedImage:
         traceback: Its formatted traceback, from the worker.
         error: The exception itself, when it survives a pickle round trip;
             else ``None``.
+        retryable_io: Whether reading the store failed at the filesystem boundary.
         node_state: Whether it is the node's state (out of memory), never
             the image's: the stage then fails and journals nothing.
     """
@@ -280,6 +293,7 @@ class FailedImage:
     traceback: str
     error: BaseException | None = None
     node_state: bool = False
+    retryable_io: bool = False
 
     @classmethod
     def of(cls, identity: str, exc: BaseException) -> FailedImage:
@@ -300,6 +314,7 @@ class FailedImage:
             traceback="".join(traceback_module.format_exception(exc)),
             error=kept,
             node_state=is_out_of_memory(exc),
+            retryable_io=isinstance(exc, OSError),
         )
 
     def exception(self) -> BaseException:
@@ -673,6 +688,9 @@ def _event(ctx: _Stage4Context, entry: StagedManifestEntry, status: str, error: 
     )
 
 
+CommitStatus = tuple[Literal["published", "pending", "failed"], str]
+
+
 def _fail_image(
     ctx: _Stage4Context,
     entry: StagedManifestEntry,
@@ -680,7 +698,7 @@ def _fail_image(
     traceback_text: str = "",
     *,
     run_id: str | None = None,
-) -> str:
+) -> CommitStatus:
     """Fail *entry* as a per-image Stage-4 failure: journal it, drop its signals.
 
     Terminal when the exception is (``append_terminal_failure`` refuses an
@@ -694,7 +712,7 @@ def _fail_image(
     record that verifies.
 
     Returns:
-        The error type, for :attr:`Stage4Outcome.failed`.
+        The terminal failure type or the reason the entry remains pending.
     """
     from ._cli_failure_tracker import MEASURE_FAILURE_STAGE, append_terminal_failure
     from ._stages import STAGE_EMBED
@@ -704,7 +722,7 @@ def _fail_image(
     )
     ctx.check()
     with publication_commit(ctx.record_lock):
-        append_terminal_failure(
+        journalled = append_terminal_failure(
             ctx.output_dir,
             work_id=entry.work_id,
             dataset=entry.dataset,
@@ -716,30 +734,36 @@ def _fail_image(
             traceback=traceback_text or "".join(traceback_module.format_exception(exc)),
             commit_guard=ctx.commit_guard,
         )
-    if ctx.republish and run_id is not None:
-        # The failure is journalled already. A republish that cannot hash an
-        # artifact (a missing overlay, or the corrupt store being
-        # journalled) must not escape the commit thread and kill every
-        # image of the shard (P6 review M4): the image stays journalled,
-        # and its record is as the measure core left it. A fence is still
-        # a fence.
+    if not journalled:
+        return _leave_pending(ctx, entry, str(exc), reason="failure was not journalled", keep_signals=True)
+    return _finish_journalled_failure(ctx, entry, run_id, type(exc).__name__, str(exc))
+
+
+def _finish_journalled_failure(
+    ctx: _Stage4Context, entry: StagedManifestEntry, run_id: str | None,
+    error_type: str, message: str,
+) -> CommitStatus:
+    """Publish the measured fallback before consuming signals from a journalled failure."""
+    if ctx.republish:
+        if run_id is None:
+            return "pending", "the fallback measurement table is unavailable"
         try:
             _republish_record(ctx, entry, run_id)
-        except Exception as republish_exc:  # noqa: BLE001 - logged, image stays journalled
+        except Exception as exc:
             from ._cli_slurm_lifecycle import slurm_generation_inactive_cause
 
-            inactive = slurm_generation_inactive_cause(republish_exc)
+            inactive = slurm_generation_inactive_cause(exc)
             if inactive is not None:
-                raise inactive from republish_exc
-            logger.warning(
-                "Stage 4 journalled %s/%s as failed but could not republish its "
-                "record: %s: %s",
-                entry.dataset, entry.image_name, type(republish_exc).__name__, republish_exc,
+                raise inactive from exc
+            if is_stage4_node_state(exc):
+                raise
+            return _leave_pending(
+                ctx, entry, str(exc), reason="fallback record publication failed", keep_signals=True
             )
     ctx.check()
     delete_stage4_signals(ctx.output_dir, entry.dataset, entry.stem, commit_guard=ctx.commit_guard)
-    _event(ctx, entry, "failed", f"{type(exc).__name__}: {exc}")
-    return type(exc).__name__
+    _event(ctx, entry, "failed", f"{error_type}: {message}")
+    return "failed", error_type
 
 
 def _republish_record(ctx: _Stage4Context, entry: StagedManifestEntry, run_id: str) -> None:
@@ -812,7 +836,8 @@ def _classify_image(
     ctx: _Stage4Context,
     entry: StagedManifestEntry,
     embedders: Mapping[str, MeasureDinoEmbedding],
-) -> _ImageWork | str:
+    journalled_failure: TerminalFailureRecord | None = None,
+) -> _ImageWork | CommitStatus:
     """What *entry* needs (spec §4.4 loop step 1, §4.6), or why it is left pending.
 
     Its signals are classified per key against the live root, and the stale
@@ -828,8 +853,7 @@ def _classify_image(
     ever.
 
     Returns:
-        The image's work, or a ``PENDING_*`` reason, or ``"failed"`` (the
-        failure already journalled).
+        The image's work or the outcome of classification and failure recovery.
     """
     store = zarr_store_path(ctx.output_dir, entry.dataset, entry.stem)
     if ctx.republish and ctx.republish_epoch is not None:
@@ -845,26 +869,39 @@ def _classify_image(
                 "Stage 4 left %s/%s pending: %s", entry.dataset, entry.image_name,
                 PENDING_NOT_MEASURED,
             )
-            return PENDING_NOT_MEASURED
-    live = _live_root_sha256(store)
-    if live is None:
-        logger.warning("Stage 4 left %s/%s pending: %s", entry.dataset, entry.image_name, PENDING_NO_ROOT)
-        return PENDING_NO_ROOT
-    if ctx.republish:
-        from ._cli_staged_resume import measure_table_run
+            return "pending", PENDING_NOT_MEASURED
+    try:
+        live = _live_root_sha256(store)
+        if live is None:
+            return "pending", PENDING_NO_ROOT
+        if ctx.republish:
+            from ._cli_staged_resume import measure_table_run
 
-        run = measure_table_run(store, ctx.pipeline_sha256)
-    else:
-        run = journal_table_run(store)
-    if run is None:
-        _fail_image(ctx, entry, Stage4ImageError(
-            f"{store} holds no run folder of the measure pipeline, so the measure "
-            "core did not write it"
-            if ctx.republish
-            else f"{store} holds no forward journal run, so it is not the store Stages 1-3 "
-            "wrote for this image"
-        ))
-        return "failed"
+            run = measure_table_run(store, ctx.pipeline_sha256)
+        else:
+            run = journal_table_run(store)
+        if run is None:
+            raise Stage4ImageError(
+                f"{store} holds no run folder of the measure pipeline"
+                if ctx.republish else f"{store} holds no forward journal run"
+            )
+    except OSError:
+        return "pending", PENDING_UNREADABLE
+    except (KeyError, ValueError) as exc:
+        if journalled_failure is not None:
+            return "pending", "the fallback measurement table is unavailable"
+        return _fail_image(ctx, entry, exc)
+    if journalled_failure is not None:
+        from ._cli_staged_resume import stage4_status
+
+        if stage4_status(
+            ctx.output_dir, entry.dataset, entry.stem, entry.work_id,
+            republish=True, pipeline_sha256=ctx.pipeline_sha256, epoch=ctx.republish_epoch,
+        ) == "done":
+            return "failed", journalled_failure.exception_type
+        return _finish_journalled_failure(
+            ctx, entry, run.run_id, journalled_failure.exception_type, journalled_failure.exception_message
+        )
     keys = list(embedders)
     state = classify_stage4_signals(
         ctx.output_dir, entry.dataset, entry.stem, keys,
@@ -886,9 +923,6 @@ def _classify_image(
         entry, run.run_id, "embed",
         reused=dict(state.signals), todo=[key for key in keys if key not in state.valid],
     )
-
-
-CommitStatus = tuple[Literal["published", "pending", "failed"], str]
 
 
 def _publish(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
@@ -1012,7 +1046,12 @@ def _commit_image_once(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
     payloads.update(work.payloads)
     roots = {signal.root_sha256 for signal in work.reused.values()} | work.roots
     ctx.check()
-    live = _live_root_sha256(store)
+    try:
+        live = _live_root_sha256(store)
+    except OSError:
+        live = None
+    if live is None:
+        return _leave_pending(ctx, entry, PENDING_UNREADABLE, reason=PENDING_UNREADABLE, keep_signals=True)
     if len(roots) != 1 or live not in roots:
         return _leave_pending(ctx, entry, "its store root changed since its signals were computed")
     (root,) = roots
@@ -1033,10 +1072,10 @@ def _commit_image_once(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
                 ctx, entry, f"its store could not be read: {type(exc).__name__}: {exc}",
                 reason=PENDING_UNREADABLE, keep_signals=True,
             )
-        return "failed", _fail_image(ctx, entry, exc, run_id=work.run_id)
+        return _fail_image(ctx, entry, exc, run_id=work.run_id)
     wrong = _bound_elsewhere(payloads, objmap_sha256, array_sha256)
     if wrong:
-        return "failed", _fail_image(
+        return _fail_image(
             ctx,
             entry,
             Stage4ImageError(
@@ -1155,9 +1194,10 @@ class _BackboneStream:
     def _fail(self, work: _ImageWork, exc: BaseException, traceback_text: str = "") -> None:
         work.failed = True
         work.release()  # its signalled keys are never committed (review I3)
-        self.outcome.failed[work.entry.identity] = _fail_image(
+        result = _fail_image(
             ctx=self.ctx, entry=work.entry, exc=exc, traceback_text=traceback_text, run_id=work.run_id
         )
+        self.outcome.record(work.entry.identity, result)
 
     def _loader_failure(self, item: FailedImage) -> None:
         if item.node_state:
@@ -1166,7 +1206,12 @@ class _BackboneStream:
             )
         work = self.by_identity[item.identity]
         if not work.failed:
-            self._fail(work, item.exception(), item.traceback)
+            if item.retryable_io:
+                work.failed = True
+                work.release()
+                self.outcome.record(item.identity, ("pending", PENDING_UNREADABLE))
+            else:
+                self._fail(work, item.exception(), item.traceback)
 
     def _drain(self) -> None:
         from phenotypic.abc_._measure_embedding import is_out_of_memory
@@ -1435,13 +1480,6 @@ def run_stage4(
             f"(sha256 {actual_sha256}, recorded {pipeline_sha256}); "
             "restore the submitted bytes before resuming"
         )
-    plan = plan_stage4(pipeline, revisions=revisions)
-    embedders = {
-        embedder.payload_key(): embedder for _, group in plan for _, embedder in group
-    }
-    _require_licences(plan)
-    device = stage4_device()
-    configure_determinism(device=device)
     ctx = _Stage4Context(
         output_dir=Path(output_dir),
         output_manager=output_manager,
@@ -1453,6 +1491,33 @@ def run_stage4(
         pipeline_sha256=actual_sha256 if republish else None,
         republish_epoch=republish_epoch,
     )
+    if republish and republish_epoch is not None:
+        from ._cli_failure_tracker import MEASURE_FAILURE_STAGE, read_terminal_failures
+
+        failures = {
+            row.work_id: row for row in read_terminal_failures(ctx.output_dir)
+            if row.lifecycle_epoch == republish_epoch and row.failed_stage == MEASURE_FAILURE_STAGE
+        }
+        remaining = []
+        for entry in items:
+            failure = failures.get(entry.work_id)
+            if failure is None:
+                remaining.append(entry)
+                continue
+            ctx.check()
+            result = _classify_image(ctx, entry, {}, failure)
+            assert isinstance(result, tuple)  # Only the fallback record can remain.
+            outcome.record(entry.identity, result)
+        items = remaining
+        if not items:
+            return outcome
+    plan = plan_stage4(pipeline, revisions=revisions)
+    embedders = {
+        embedder.payload_key(): embedder for _, group in plan for _, embedder in group
+    }
+    _require_licences(plan)
+    device = stage4_device()
+    configure_determinism(device=device)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stage4-commit")
     futures: list[Future[CommitStatus]] = []
     identities: list[str] = []
@@ -1466,11 +1531,8 @@ def run_stage4(
         for entry in items:
             ctx.check()
             work = _classify_image(ctx, entry, embedders)
-            if work == "failed":
-                outcome.failed[entry.identity] = Stage4ImageError.__name__
-            elif isinstance(work, str):
-                outcome.pending.append(entry.identity)
-                outcome.pending_reasons[entry.identity] = work
+            if isinstance(work, tuple):
+                outcome.record(entry.identity, work)
             elif work.action == "embed":
                 to_embed.append(work)
             else:
@@ -1492,14 +1554,7 @@ def run_stage4(
         raise
     pool.shutdown(wait=True)
     for identity, future in zip(identities, futures):
-        status, detail = future.result()
-        if status == "published":
-            outcome.published.append(identity)
-        elif status == "pending":
-            outcome.pending.append(identity)
-            outcome.pending_reasons[identity] = detail
-        else:
-            outcome.failed[identity] = detail
+        outcome.record(identity, future.result())
     return outcome
 
 
