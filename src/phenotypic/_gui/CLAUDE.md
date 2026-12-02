@@ -408,6 +408,25 @@ fence; it is not a fence. Do not route the launch-generation question through
 `RunState` until it grows a reader for one of the marker's two generation
 fields. Both are **present on disk**; what is missing is a reader, not a value.
 
+### Run console: never run one output from the CLI and the GUI at once
+
+The claim gate's liveness authorities are a SLURM fence and a GUI owner record
+with a live pid. A **local CLI run holds neither**, and the CLI takes no
+output-wide lock, so the GUI cannot see one and may claim (Run,
+`--retry-failures`, Validate, Measure) an output that a CLI process is
+re-running at that moment. Never run the same output from the CLI and the GUI
+at once. The same window applies to **curation**: the curated mirror is written
+from what the viewer read.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run
+the same command again once it finishes, then curate once more: your labels are
+kept.
+
+A run that finished with failed images (`complete_with_failures`) is claimable
+for a relaunch, whoever launched it. If a GUI relaunch is killed after it
+verified an image, the output is refused until the same command is re-run from
+the CLI (N7). See the DVC how-to and the run tutorials.
+
 ### Master versus mirror, and the attribute names that invert them
 
 Two frames, and **`OutputRoot`'s attribute names point the opposite way to the

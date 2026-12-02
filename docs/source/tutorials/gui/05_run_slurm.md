@@ -3,7 +3,7 @@
 The same Run console form submits to SLURM when you toggle `Mode` from
 `Local` to `SLURM`. The hub shells out to the existing
 `phenotypic._cli._cli_slurm_submission` pathway — the same code path used
-by `phenotypic --pipeline pipeline.json.pht-pipe --input input/ -o output/
+by `phenotypic --pipeline pipeline.pht-pipe.json --input input/ -o output/
 --slurm partition=general --slurm time=240`.
 
 ## Switch to SLURM mode
@@ -71,6 +71,28 @@ Key artifacts are:
   so its Progress tab can track live work and failures. Normal and staged
   finalization refresh the same artifact; its Download tab retains the
   root-relative `wget` commands.
+
+## A SLURM run that finishes with failed images
+
+A finished SLURM run with failed images reads `complete · N failed` in Recent
+Runs, the status banner and the no-dashboard message, as a local run does (see
+[Run Locally](04_run_local.md)): the failed images have no rows, and the rest
+are published. The count comes from the output's own files, not from the
+scheduler. A run whose evidence does not confirm it stays `failed`, and a
+cancelled run is never shown as complete.
+
+Launching the same output again can submit nothing at all: when the run is
+already finished (with or without failed images), the console records the result and no job appears. To try the failed images
+again, run with `--retry-failures`. If a relaunch is killed after it verified
+an image, the console refuses the output; resume it from the CLI by running the
+same command again. An all-failed run after a `--restart` that kept an earlier
+run's results cannot be relaunched from the console: run `--retry-failures`
+from the CLI until an image verifies, or start over with `--overwrite`.
+
+Never run the same output from the CLI and the GUI at once: a local CLI run
+leaves no record the console can see.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.
 
 ## Operational restart guidance
 

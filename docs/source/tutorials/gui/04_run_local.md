@@ -25,7 +25,7 @@ right pane shows the dashboard preview slot and the log tail.
 
 You can fill in the pickers two ways:
 
-**From the sidebar (hand-off).** Click `pipeline.json.pht-pipe` in the sidebar; the
+**From the sidebar (hand-off).** Click `pipeline.pht-pipe.json` in the sidebar; the
 hand-off banner above the form activates with `Set as pipeline`. Click it —
 the picker label updates. Then click `plates/` and use `Set as input dir`,
 and finally choose a fresh output folder and use `Set as output dir`.
@@ -88,8 +88,8 @@ panel populated with the synthetic dataset's run:
 
 Each row carries the output directory, mode (`local` or `slurm-<job-id>`),
 status (rendered uppercase by CSS, stored lowercase as one of `queued`,
-`reconciling`, `running`, `cancelling`, `complete`, `failed`, `cancelled`,
-`unknown`), and a `Dashboard`
+`reconciling`, `running`, `cancelling`, `complete`, `complete · N failed`,
+`incomplete`, `failed`, `cancelled`, `unknown`), and a `Dashboard`
 indicator. Clicking a row re-points the iframe at that run's dashboard
 so you can re-visit historical results without leaving the page.
 
@@ -102,5 +102,33 @@ The status comes from `<output_dir>/.phenotypic/progress/manifest.json`; the das
 indicator is true when `deliverables/dashboard.html` is present. The hub
 registers a `/runs/<rel>/<file>` route on the shell's Flask server so the
 iframe URLs work regardless of which tab is currently active.
+
+### A run that finishes with failed images
+
+`complete · N failed` is not `failed`. It means the run finished and published,
+but N images could not be processed: the failed images have no rows in the
+measurements, and every other image does. `failed` means the run did not
+finish, or its evidence does not add up. The CLI reports the same difference
+as exit code `3`, which the console reads together with the output's own
+files; an exit `3` the files do not confirm still reads `failed`. When the
+count is not known (a measure-mode run, or a process run) the label reads
+`complete · some images failed`.
+
+An output in this state can be launched again from the console: **Run**
+continues it and skips the recorded failures, and `--retry-failures` tries the
+failed images again. If a relaunch is killed after it verified at least one
+image, the console refuses the output, because it can no longer tell whether
+the run finished. Resume it by running the same command again from the CLI.
+A relaunch that verified nothing leaves the output as it was, still
+relaunchable. An output whose images all failed after a `--restart` that kept
+an earlier run's results cannot be relaunched from the console: run
+`--retry-failures` from the CLI until an image verifies, or start over with
+`--overwrite`.
+
+Never run the same output from the CLI and the GUI at once. Nothing records a
+local CLI run's liveness, so the console cannot see it and may start a second
+writer on the same output.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.
 
 For SLURM submissions, see [Run on SLURM](05_run_slurm.md).

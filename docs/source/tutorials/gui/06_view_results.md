@@ -89,6 +89,27 @@ The `> Details` link under the stage opens the per-object table for the
 displayed image --- one row per colony, sortable and filterable in place,
 with a Status column carrying each colony's curation state.
 
+## Curating a run with failed images
+
+When a run finished with failed images, the snapshot badge reads
+`Run complete · N images failed` (`some images` when the count is unknown) and
+the viewer opens with its mutation controls enabled: the run is complete and
+published, and the failed images simply have no rows. A run that did not finish,
+or whose publication no longer covers it, still reads `Run failed` and stays
+read-only. In a standalone viewer the badge adds a restart note, and after a
+re-run changes the files the badge reads `changed on disk`.
+
+**Curate after the last re-run.** A CLI re-run or `dvc repro` of a run with
+failures re-finalizes and reseeds the mirror without your curation. Your labels
+survive in `deliverables/qc/curation_labels.parquet`, and the viewer re-applies
+them at its next curation write; until then the mirror shows the uncurated
+rows. A complete run's re-run is a no-op and keeps the curated mirror. Curation
+writes `measurements.tsv` and `measurements.parquet` together.
+
+Never run the same output from the CLI and the GUI at once.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.
+
 ## Memory note
 
 The viewer loads the master measurements parquet into memory on first
