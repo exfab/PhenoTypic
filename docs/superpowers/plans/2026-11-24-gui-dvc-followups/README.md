@@ -454,8 +454,8 @@ uv run --no-project python ~/.claude/tools/render_md_artifact.py \
 ## Execution amendments
 
 Changes made during execution that alter what this plan, or the spec, states. Each names
-its authority. The finding-by-finding record, with commits, tests and mutation results, is
-`reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md`.
+its authority. The finding-by-finding records, with commits, tests and mutation results, are
+`reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md` and `review-pa3-fixes.md`.
 
 | Amendment | Authority | What changed |
 |---|---|---|
@@ -465,4 +465,7 @@ its authority. The finding-by-finding record, with commits, tests and mutation r
 | `run_finished_with_failures` never returns `0` | review-pa1 Minor 1 | `failed == 0` returns `None` |
 | `measurement_deliverable_exists(output_dir)` in `phenotypic.sdk_` | review-pa1 Minor 4 | The verdict's no-proof arm and the claim gate share one existence check |
 | The PA1 deep-review report is `review-pa1.md` | review-pa1 Minor 9 | `pa1-verdict-and-exit-codes.md`'s gate named `pa1-review.md`; PA6's index should point at `review-pa1.md` and `review-pa1-fixes.md` |
+| A failed finalize TSV write keeps the old text mirror; a failed curation TSV write unlinks it | review-pa3 "only the user can decide" 1, the lead's call (2026-12-02): keep, as spec PA8 and PA5 (I7) state | After a failed finalize, `measurements.parquet` and the master are fresh while `measurements.tsv` (or a pre-#281 tree's `measurements.csv`) can still hold an earlier run's rows, possibly from another pipeline or `--metadata`. The run is not published, so no PhenoTypic reader trusts it. Spec risk R16 |
+| An old-GUI-curated tree shows the uncurated `measurements.tsv` to DVC and humans until the next curation or re-run | review-pa3 "only the user can decide" 2, option (a), the lead's call (2026-12-02) | `measurements_table_path` prefers the TSV, which is the uncurated file on such a tree. PhenoTypic's readers use the Parquet and are unaffected. No viewer rewrite on load, no mtime heuristic. PA6 T1 carries a line into the DVC how-to: "after upgrading, curate once (or re-run) a tree curated by an older GUI, so `measurements.tsv` holds the curated rows". Spec risk R17 |
+| Review-pa3 Minors fixed in code, not left to PA6 | review-pa3 M-1, M-4, M-5, M-7 | `_GUI_WRITTEN_PROOF_DESCRIPTORS`'s comment and the "equivalent readers" sentence (`sdk_/_run_state.py`), `_snapshot_status.py`'s deliverables list and `tests/_output_layout.py`'s two docstrings are corrected; `MeasurementSchema` keeps the caller's `BundleLayout`. M-3 is documented on `FilteredMeasurements._save_locked`, not changed (one-writer swap). `_cli/CLAUDE.md`'s sweep sentence and `_gui/CLAUDE.md`'s constants table stay with PA6 T1 |
 | Left for later | the lead's call | Minor 2 (the verdict runs under the registry lock) is noted, not restructured. Minor 3 (N goes stale across a CLI continuation of a GUI-owned run) belongs in PA7's tutorial text beside D17. Minor 7's `_gui/CLAUDE.md` readers table stays with PA6 T1; its `tracked_state.md` row is corrected |

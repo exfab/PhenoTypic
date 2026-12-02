@@ -969,7 +969,7 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <span id="d0-cb3-8"><a href="#d0-cb3-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--title</span> <span class="st">&quot;GUI Follow-ups Plan&quot;</span> <span class="dt">\</span></span>
 <span id="d0-cb3-9"><a href="#d0-cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--eyebrow</span> <span class="st">&quot;Build plan · PhenoTypic #283 / #282 · 2026-11-24&quot;</span></span></code></pre></div>
 <h2 id="d0-execution-amendments">Execution amendments</h2>
-<p>Changes made during execution that alter what this plan, or the spec, states. Each names its authority. The finding-by-finding record, with commits, tests and mutation results, is <code>reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md</code>.</p>
+<p>Changes made during execution that alter what this plan, or the spec, states. Each names its authority. The finding-by-finding records, with commits, tests and mutation results, are <code>reports/2026-11-24-gui-dvc-followups/review-pa1-fixes.md</code> and <code>review-pa3-fixes.md</code>.</p>
 <div class="scroll"><table>
 <thead>
 <tr class="header">
@@ -1010,6 +1010,21 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <td><code>pa1-verdict-and-exit-codes.md</code>'s gate named <code>pa1-review.md</code>; PA6's index should point at <code>review-pa1.md</code> and <code>review-pa1-fixes.md</code></td>
 </tr>
 <tr class="odd">
+<td>A failed finalize TSV write keeps the old text mirror; a failed curation TSV write unlinks it</td>
+<td>review-pa3 "only the user can decide" 1, the lead's call (2026-12-02): keep, as spec PA8 and PA5 (I7) state</td>
+<td>After a failed finalize, <code>measurements.parquet</code> and the master are fresh while <code>measurements.tsv</code> (or a pre-#281 tree's <code>measurements.csv</code>) can still hold an earlier run's rows, possibly from another pipeline or <code>--metadata</code>. The run is not published, so no PhenoTypic reader trusts it. Spec risk R16</td>
+</tr>
+<tr class="even">
+<td>An old-GUI-curated tree shows the uncurated <code>measurements.tsv</code> to DVC and humans until the next curation or re-run</td>
+<td>review-pa3 "only the user can decide" 2, option (a), the lead's call (2026-12-02)</td>
+<td><code>measurements_table_path</code> prefers the TSV, which is the uncurated file on such a tree. PhenoTypic's readers use the Parquet and are unaffected. No viewer rewrite on load, no mtime heuristic. PA6 T1 carries a line into the DVC how-to: "after upgrading, curate once (or re-run) a tree curated by an older GUI, so <code>measurements.tsv</code> holds the curated rows". Spec risk R17</td>
+</tr>
+<tr class="odd">
+<td>Review-pa3 Minors fixed in code, not left to PA6</td>
+<td>review-pa3 M-1, M-4, M-5, M-7</td>
+<td><code>_GUI_WRITTEN_PROOF_DESCRIPTORS</code>'s comment and the "equivalent readers" sentence (<code>sdk_/_run_state.py</code>), <code>_snapshot_status.py</code>'s deliverables list and <code>tests/_output_layout.py</code>'s two docstrings are corrected; <code>MeasurementSchema</code> keeps the caller's <code>BundleLayout</code>. M-3 is documented on <code>FilteredMeasurements._save_locked</code>, not changed (one-writer swap). <code>_cli/CLAUDE.md</code>'s sweep sentence and <code>_gui/CLAUDE.md</code>'s constants table stay with PA6 T1</td>
+</tr>
+<tr class="even">
 <td>Left for later</td>
 <td>the lead's call</td>
 <td>Minor 2 (the verdict runs under the registry lock) is noted, not restructured. Minor 3 (N goes stale across a CLI continuation of a GUI-owned run) belongs in PA7's tutorial text beside D17. Minor 7's <code>_gui/CLAUDE.md</code> readers table stays with PA6 T1; its <code>tracked_state.md</code> row is corrected</td>
@@ -2091,10 +2106,10 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <p><strong>Files:</strong> exactly spec PA8's list, plus N3's:</p>
 <ul>
 <li><code>CLAUDE.md</code> ("Output layout": <code>measurements.{tsv,parquet}</code>);</li>
-<li><code>src/phenotypic/_cli/CLAUDE.md:663, 697-745, 777, 1549, 1659</code> and its output inventory (<code>:1659</code>'s "Two generated CSVs and one input snapshot stay CSV" becomes "one generated CSV, <code>error_analysis.csv</code> (D18), and one input snapshot stay CSV"); the <code>phenotypic-wait</code> bullets say <code>--accept-failures</code> maps only <code>3</code> (D15), and that after cancelling a SLURM run and continuing it locally, the CLI's own exit code is the one to use, not <code>phenotypic-wait</code>'s (spec R15; the same line goes in <code>dvc.md</code>);</li>
-<li><code>src/phenotypic/_gui/CLAUDE.md:257, 324, 427</code>, and the readers rule gains <code>run_finished_with_failures</code>;</li>
+<li><code>src/phenotypic/_cli/CLAUDE.md:663, 697-745, 777, 1549, 1659</code> and its output inventory (<code>:1659</code>'s "Two generated CSVs and one input snapshot stay CSV" becomes "one generated CSV, <code>error_analysis.csv</code> (D18), and one input snapshot stay CSV", and its sentence "raises on the stems <code>measurements</code>, <code>error_analysis</code> and <code>metadata</code>" drops <code>measurements</code>: <code>_KEPT_CSV_STEMS</code>, review-pa3 M-7); the <code>phenotypic-wait</code> bullets say <code>--accept-failures</code> maps only <code>3</code> (D15), and that after cancelling a SLURM run and continuing it locally, the CLI's own exit code is the one to use, not <code>phenotypic-wait</code>'s (spec R15; the same line goes in <code>dvc.md</code>);</li>
+<li><code>src/phenotypic/_gui/CLAUDE.md:257, 324, 427</code>, its constants table (<code>:255</code>) gains <code>MEASUREMENTS_TSV</code> (review-pa3 M-7), and the readers rule gains <code>run_finished_with_failures</code>;</li>
 <li><code>docs/source/contrib_guide/tracked_state.md</code> (check every row PA1/PA5 added is present);</li>
-<li><code>docs/source/how_to/pages/dvc.md:76-94, 363-392</code> (the "until #283" caveat removed; "curate after the last <code>dvc repro</code>", D11; the exit-code table's <code>5</code> row and the text about <code>3</code>, N3);</li>
+<li><code>docs/source/how_to/pages/dvc.md:76-94, 363-392</code> (the "until #283" caveat removed; "curate after the last <code>dvc repro</code>", D11; the exit-code table's <code>5</code> row and the text about <code>3</code>, N3; and spec R17's line: after upgrading, curate once (or re-run) a tree curated by an older GUI, because until then its <code>measurements.tsv</code> holds the uncurated rows);</li>
 <li><code>docs/source/api_reference/cli_reference.rst</code>, <code>how_to/pages/{reference_metadata,migrate_ome_zarr,rembi_metadata,generate_reports}.md</code>, <code>tutorials/notebooks/07_measuring_and_exporting.ipynb</code> (edited as JSON text, never executed).</li>
 </ul>
 <p><strong>Interfaces:</strong> none.</p>

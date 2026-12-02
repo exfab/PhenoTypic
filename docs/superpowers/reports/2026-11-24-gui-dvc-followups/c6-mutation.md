@@ -34,6 +34,12 @@ retired "before, or regardless of, the TSV write"). "Before" cannot be expressed
 so b2 is a reorder, which the table says. **b3** is an extra: it is the guard conjunct of M5.
 None survived.
 
+**Scope of mutant a (review-pa3 M-4).** "A pre-PA8 proof still validates" holds for
+`_run_state._valid_aggregate_proof`, the GUI and run-state reader behind `aggregate_proof_is_current`,
+which skips `_GUI_WRITTEN_PROOF_DESCRIPTORS`. The CLI's `valid_aggregate_snapshot` hashes every
+descriptor and still refuses any curated tree, by O-3's design, so the next forward continuation of
+such a tree re-finalizes (D11).
+
 **Why b1 is killable.** Both killer tests use a #281-era tree that already holds a
 `measurements.tsv` beside the `.csv`. On a pre-#281 tree with no `.tsv`,
 `remove_stale_csv_sibling` would return `False` for want of a TSV, and b1 would survive the test

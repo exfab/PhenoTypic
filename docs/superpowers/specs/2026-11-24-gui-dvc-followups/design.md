@@ -1865,6 +1865,20 @@ FEATURES row:
   cancelled generation and exits `5`, even when the local run exits `3` and the verdict confirms
   it (PA4 step 4). The waiter exists to follow SLURM submissions; accepted and documented (PA8),
   with no waiter change.
+- **R16. A failed finalize TSV write leaves an earlier run's text mirror** (review-pa3, decided
+  2026-12-02). Finalize keeps the old text mirror when its TSV write fails (PA8), while curation
+  unlinks it (PA5, I7). So after a failed finalize, `measurements.parquet` and the master are
+  fresh while `measurements.tsv`, or a pre-#281 tree's `measurements.csv`, can still hold a
+  previous finalization's rows, possibly from another pipeline or `--metadata`. Accepted: the
+  run is not published, so no PhenoTypic reader trusts it, and the next successful finalize
+  replaces it.
+- **R17. An old-GUI-curated tree shows the uncurated TSV outside PhenoTypic** (review-pa3,
+  option (a), decided 2026-12-02). On a #281-era tree curated by the old GUI,
+  `measurements_table_path` prefers `measurements.tsv`, which is the uncurated file, so DVC
+  `plots:` and a human opening it see rows that were curated out, until the next curation or
+  re-run rewrites it. PhenoTypic's readers use the Parquet and are unaffected (Review Focus 2).
+  Accepted and documented: the DVC how-to says to curate once, or re-run, after upgrading
+  (PA6). No viewer rewrite on load and no mtime heuristic.
 
 ---
 
@@ -2128,3 +2142,11 @@ that changed the spec:
 | **I-1** Exit 1 bound the GUI record to another run's generation | PA1: `submit_slurm` snapshots the fence generation before spawning the submitter; an ambiguous exit never binds, cancels or reconciles that generation, active or not. A generation this launch created is reconciled as before. §9 call 3 now covers every exit |
 | **I-3** A SLURM `3` with no run-level N printed `None` | PA4: the record is `complete_with_failures` with `failed_images=None`; Recent Runs, the banner and the no-dashboard message read "complete · some images failed", the badge "Run complete · some images failed", the observer's detail "SLURM run finished; some images failed" |
 | **C4** (approved in PA1 T5) | PA4: `finished_run_outcome` returns `FinishedRunOutcome(code, failed_images)` |
+
+**PA3 deep review** (`reports/2026-11-24-gui-dvc-followups/review-pa3.md`; fixes in
+`review-pa3-fixes.md`), the decisions that changed the spec:
+
+| Finding | Fix |
+|---|---|
+| **Decision 1** Finalize keeps the old text mirror on a failed TSV write; curation unlinks it | Kept as PA8 and PA5 state. New risk R16 |
+| **Decision 2** An old-GUI-curated tree shows the uncurated TSV to DVC and humans | Option (a): accepted; the DVC how-to says to curate once, or re-run, after upgrading (PA6). New risk R17 |

@@ -61,6 +61,11 @@ Already negative assertions: `test_cli_output_manager.py:418-423`, `test_metadat
 `test_cli_progress_dashboard.py:865`, `test_deliverables_tsv.py:27-28,62,73`, `test_readme_output_structure.py:47-54`,
 `test_finalize_run.py:511`, `test_cli_migrate_authority.py:1655,1675`, `test_cli_chunk_writer.py:46`,
 `test_promote_time_metadata.py:213`, `test_migrate_state.py:860,894` (the last four name `master_measurements.csv`).
+
+**Correction (review-pa3 I-1, fixed in `review-pa3-fixes.md`).** K0 "already negative" was wrong for
+`test_metadata_namespace_compat.py:286,331,367` and `test_cli_migrate_authority.py:1675`. Their job was to
+guard the mirror's *next* write after a refusal, and after PA8 that write is the TSV: no code can create
+`measurements.csv`, so the assertions could no longer fail. They now assert on `measurements_tsv_path`.
 Legacy read names the plan keeps: `tests/unit/sdk_/test_io_constants.py`, `test_gui_sdk_imports.py:92`
 (C8 edits it), `gui_sdk_signatures.json`, `test_delimited.py:163`.
 Docstrings: `test_snapshot_status.py:21,276` (a curation save still writes the CSV until C8; left alone),

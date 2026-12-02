@@ -15,15 +15,20 @@ regenerated; one simplify pass.
 - `CLAUDE.md` ("Output layout": `measurements.{tsv,parquet}`);
 - `src/phenotypic/_cli/CLAUDE.md:663, 697-745, 777, 1549, 1659` and its output inventory
   (`:1659`'s "Two generated CSVs and one input snapshot stay CSV" becomes "one generated CSV,
-  `error_analysis.csv` (D18), and one input snapshot stay CSV"); the `phenotypic-wait` bullets
+  `error_analysis.csv` (D18), and one input snapshot stay CSV", and its sentence "raises on the
+  stems `measurements`, `error_analysis` and `metadata`" drops `measurements`:
+  `_KEPT_CSV_STEMS`, review-pa3 M-7); the `phenotypic-wait` bullets
   say `--accept-failures` maps only `3` (D15), and that after cancelling a SLURM run and
   continuing it locally, the CLI's own exit code is the one to use, not `phenotypic-wait`'s
   (spec R15; the same line goes in `dvc.md`);
-- `src/phenotypic/_gui/CLAUDE.md:257, 324, 427`, and the readers rule gains
+- `src/phenotypic/_gui/CLAUDE.md:257, 324, 427`, its constants table (`:255`) gains
+  `MEASUREMENTS_TSV` (review-pa3 M-7), and the readers rule gains
   `run_finished_with_failures`;
 - `docs/source/contrib_guide/tracked_state.md` (check every row PA1/PA5 added is present);
 - `docs/source/how_to/pages/dvc.md:76-94, 363-392` (the "until #283" caveat removed; "curate
-  after the last `dvc repro`", D11; the exit-code table's `5` row and the text about `3`, N3);
+  after the last `dvc repro`", D11; the exit-code table's `5` row and the text about `3`, N3;
+  and spec R17's line: after upgrading, curate once (or re-run) a tree curated by an older GUI,
+  because until then its `measurements.tsv` holds the uncurated rows);
 - `docs/source/api_reference/cli_reference.rst`, `how_to/pages/{reference_metadata,migrate_ome_zarr,rembi_metadata,generate_reports}.md`,
   `tutorials/notebooks/07_measuring_and_exporting.ipynb` (edited as JSON text, never executed).
 

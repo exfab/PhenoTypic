@@ -1834,6 +1834,8 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><p><strong>R13. #282's waiter rewrite conflicts with PA4's</strong> (§1 step 4, review I2). The conflict is resolved in #282's rebase, not in PR A, and is pinned by the rebase gate tests (§6).</p></li>
 <li><p><strong>R14. D10 opens a concurrent-writer window against a local CLI run (corrected; D17).</strong> A local CLI process holds no liveness authority (<code>sdk_/_run_state.py:1078-1140</code>) and takes no output-wide lock, and a re-run of a run with failures always re-finalizes (§3.2). So the GUI can claim and launch into a confirmed output while a local CLI run is re-running it. Before D10 the gate refused every <code>failed</code> output; the same window already existed for <code>complete</code> outputs, whose re-run is a no-op. A SLURM CLI run is still fenced. Accepted and documented (D17); a CLI liveness record would be a CLI change outside both PRs.</p></li>
 <li><p><strong>R15. <code>phenotypic-wait</code> binds a stale cancelled fence after a local continuation.</strong> It reads the fence on disk at its first poll (<code>_cli_wait.py:513</code>), and a local run writes none, so after a SLURM generation is cancelled and the run is continued locally, the waiter follows the cancelled generation and exits <code>5</code>, even when the local run exits <code>3</code> and the verdict confirms it (PA4 step 4). The waiter exists to follow SLURM submissions; accepted and documented (PA8), with no waiter change.</p></li>
+<li><p><strong>R16. A failed finalize TSV write leaves an earlier run's text mirror</strong> (review-pa3, decided 2026-12-02). Finalize keeps the old text mirror when its TSV write fails (PA8), while curation unlinks it (PA5, I7). So after a failed finalize, <code>measurements.parquet</code> and the master are fresh while <code>measurements.tsv</code>, or a pre-#281 tree's <code>measurements.csv</code>, can still hold a previous finalization's rows, possibly from another pipeline or <code>--metadata</code>. Accepted: the run is not published, so no PhenoTypic reader trusts it, and the next successful finalize replaces it.</p></li>
+<li><p><strong>R17. An old-GUI-curated tree shows the uncurated TSV outside PhenoTypic</strong> (review-pa3, option (a), decided 2026-12-02). On a #281-era tree curated by the old GUI, <code>measurements_table_path</code> prefers <code>measurements.tsv</code>, which is the uncurated file, so DVC <code>plots:</code> and a human opening it see rows that were curated out, until the next curation or re-run rewrites it. PhenoTypic's readers use the Parquet and are unaffected (Review Focus 2). Accepted and documented: the DVC how-to says to curate once, or re-run, after upgrading (PA6). No viewer rewrite on load and no mtime heuristic.</p></li>
 </ul>
 <hr />
 <h2 id="8-follow-up-issue-draft-not-to-be-opened-by-this-work">8. Follow-up issue (draft, not to be opened by this work)</h2>
@@ -2241,6 +2243,25 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><strong>C4</strong> (approved in PA1 T5)</td>
 <td>PA4: <code>finished_run_outcome</code> returns <code>FinishedRunOutcome(code, failed_images)</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PA3 deep review</strong> (<code>reports/2026-11-24-gui-dvc-followups/review-pa3.md</code>; fixes in <code>review-pa3-fixes.md</code>), the decisions that changed the spec:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Decision 1</strong> Finalize keeps the old text mirror on a failed TSV write; curation unlinks it</td>
+<td>Kept as PA8 and PA5 state. New risk R16</td>
+</tr>
+<tr class="even">
+<td><strong>Decision 2</strong> An old-GUI-curated tree shows the uncurated TSV to DVC and humans</td>
+<td>Option (a): accepted; the DVC how-to says to curate once, or re-run, after upgrading (PA6). New risk R17</td>
 </tr>
 </tbody>
 </table></div>
