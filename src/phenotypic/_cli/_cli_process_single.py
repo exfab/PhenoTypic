@@ -1035,6 +1035,7 @@ def main(
                         input_root,
                         process_only_layer,
                         fmt=resolved_process_format,
+                        in_place=in_place,
                     )
                 },
                 commit_guard=commit_guard,

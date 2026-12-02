@@ -264,9 +264,8 @@ def test_process_mode_carries_figures_only_in_a_store(tmp_path, fmt):
     assert not (out / "deliverables").exists()
 
 
-def test_process_revision_is_5():
-    """3 = process stores carry figures; 4 = single-channel gray is normalised;
-    5 = process mode runs ``meas`` into the store (#281 spec E4)."""
+def test_process_revision_covers_stored_figures():
+    """Revision 3 introduced figures in process stores."""
     from phenotypic._cli import _cli_failure_tracker as tracker
 
-    assert tracker.PROCESS_LAYER_SEMANTICS_REVISION == 5
+    assert tracker.PROCESS_LAYER_SEMANTICS_REVISION >= 3

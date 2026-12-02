@@ -338,7 +338,9 @@ def store_tree_sha256(
 #:         ``meas``, so a tree whose pipeline already had a grid embedder
 #:         would otherwise resume onto stores that lack the tables it now
 #:         writes.
-PROCESS_LAYER_SEMANTICS_REVISION = 5
+#: 5 -> 6: copy exports bind embeddings to their exported pixels, and in-place
+#:         runs verify the live level-0 binding before reusing an owned run.
+PROCESS_LAYER_SEMANTICS_REVISION = 6
 
 #: What decoding a camera-RAW input means. Revision 1 is implicit: before spec
 #: 2026-09-24-cli-preflight §10.1, RAW suffixes were routed to skimage/Pillow,

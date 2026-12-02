@@ -1422,6 +1422,7 @@ def _migrate_legacy_success_evidence(
                         config.input_path,
                         config.process_only_layer,
                         fmt=config.process_format,
+                        in_place=config.in_place,
                     )
                 }
                 mode = "process"
@@ -2166,6 +2167,7 @@ def _print_process_only_dry_run_plan(
                     config.input_path,
                     layer,  # type: ignore[arg-type]
                     fmt=config.process_format,
+                    in_place=config.in_place,
                 )
             )
 

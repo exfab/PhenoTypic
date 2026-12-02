@@ -43,11 +43,12 @@ details that are load-bearing rather than incidental:
   reach for `set_provenance_status(image, "in_progress")` — that status is also
   non-terminal and raises the very error it looks like it prevents.
 - The change of meaning is fenced in the work id:
-  `PROCESS_LAYER_SEMANTICS_REVISION` (`_cli_failure_tracker.py`, currently `5`;
+  `PROCESS_LAYER_SEMANTICS_REVISION` (`_cli_failure_tracker.py`, currently `6`;
   2 → 3 is the per-image figures, see **Per-image figures** below; 3 → 4 is
   single-channel integer inputs normalised to float32 `[0, 1]` at construction;
   4 → 5 is process mode running `meas` into the store, see **Process mode runs
-  `meas`** below)
+  `meas`** below; 5 → 6 binds process tables to the exported series and
+  verifies in-place bindings against the live pixels)
   rides beside `process_format` in the process-only branch of
   `processing_configuration_digest_from_values`, **not** in the base payload —
   a base placement would cold-start every in-flight `full` and `measure`
@@ -140,6 +141,9 @@ rest.** `MODE_SLOTS["process"]` is `ops` + `meas`, and process mode never runs
   `ProcessMeasRefusedError` (a `ValueError`, never wrapped as a per-image
   failure), because AutoConvertRaw-GC calls the core directly.
   `write_process_only_layer` refuses `embeddings=` with a flat format too.
+  A gray-only store also refuses an RGB grid embedder before inference.
+  A gray grid embedder binds to the stored gray array in a gray export and
+  to the RGB array from which its pixels derive in an RGB export.
 - **Continuation:** `PROCESS_LAYER_SEMANTICS_REVISION` went 4 → 5, so a
   process tree resumed across the change re-derives its stores rather than
   reusing stores that lack the tables it now writes.
@@ -190,9 +194,10 @@ refused.
   the new root. A second `StoreRootChangedError` is raised **unwrapped**, so
   the image fails this invocation (exit `3`) without a terminal record, and a
   plain re-run retries it.
-- **Continuation.** A store already holding this pipeline's folder with
-  each of its embedders' payload keys present and `stale: false` does no
-  work (`_owned_run_is_current`; an empty folder is not current, M1). A root
+- **Continuation.** A store already holding this pipeline's folder skips
+  inference and rewriting when every expected payload key is fresh and its
+  binding matches the current level-0 pixels. The check reads each required
+  series once (`_owned_run_is_current`; an empty folder is not current, M1). A root
   unreadable at that check is a per-image `PerImageScientificError`, not an
   error retried for ever (M3). The skip warning is logged once per process
   (M5). The work

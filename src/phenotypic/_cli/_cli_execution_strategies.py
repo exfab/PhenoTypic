@@ -172,6 +172,7 @@ def _publish_local_image_success(
                 config.input_path,
                 config.process_only_layer,
                 fmt=config.process_format,
+                in_place=config.in_place,
             )
         }
         mode = "process"

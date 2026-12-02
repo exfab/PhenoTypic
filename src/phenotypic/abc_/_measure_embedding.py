@@ -520,7 +520,9 @@ class MeasureEmbedding(MeasureFeatures, ABC):
         canonical = json.dumps(params, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-    def payload(self, image: Image) -> EmbeddingPayload:
+    def payload(
+        self, image: Image, *, export_series: str | None = None
+    ) -> EmbeddingPayload:
         """Embed *image* and describe the table, for a store writer (spec D3).
 
         :meth:`ImagePipeline.embed` calls this for each embedder. The
@@ -534,6 +536,8 @@ class MeasureEmbedding(MeasureFeatures, ABC):
 
         Args:
             image: The image to embed.
+            export_series: The primary series the destination stores. A gray
+                embedding can bind to gray or to the RGB series it derives from.
 
         Returns:
             The payload, keyed :meth:`payload_key`.
@@ -542,8 +546,12 @@ class MeasureEmbedding(MeasureFeatures, ABC):
         from phenotypic.sdk_._embedding_tables import EmbeddingPayload
         from phenotypic.sdk_._measurement_tables import array_digest, objmap_digest
 
+        series = export_series
+        if series is None:
+            series = ngff_.primary_series(image._series_names())
+        elif series not in ("rgb", "gray") or (series == "gray" and self.layer == "rgb"):
+            raise ValueError(f"cannot bind a {self.layer} embedding to the {series!r} series")
         frame = self.measure(image)
-        series = ngff_.primary_series(image._series_names())
         binds: dict[str, Any]
         if self.regions == "objects":
             key = str(OBJECT.LABEL)

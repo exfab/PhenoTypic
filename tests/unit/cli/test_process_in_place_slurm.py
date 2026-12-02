@@ -11,6 +11,7 @@ import json
 import re
 from pathlib import Path
 
+import pytest
 from click.testing import CliRunner
 
 from phenotypic.sdk_ import image_record_path, list_table_runs
@@ -55,9 +56,11 @@ def test_the_worklist_carries_the_in_place_input_digest(
     assert rows == [in_place_input_digest(store) for store in stores]
 
 
+@pytest.mark.parametrize("suffix", [".ome.zarr", ".zarr"])
 def test_the_worker_writes_folder_2_and_publishes_its_record(
-    toy_process_store_tree, tmp_path, make_exec_config, registered_toy_embedder
+    toy_process_store_tree, tmp_path, make_exec_config, registered_toy_embedder, suffix
 ):
+    from phenotypic._cli._cli_completion import valid_image_success
     from phenotypic._cli._cli_failure_tracker import file_sha256, work_id_for_image
     from phenotypic._cli._cli_process_in_place import in_place_input_digest
     from phenotypic._cli._cli_process_single import main as worker
@@ -65,7 +68,7 @@ def test_the_worker_writes_folder_2_and_publishes_its_record(
     tree = toy_process_store_tree
     pipeline = toy_grid_process_pipeline(tmp_path, token="toy-v2")
     config = _in_place_config(make_exec_config, tree, pipeline)
-    store = _stores(tree)[0]
+    store = _stores(tree)[0].rename(tree / "ds" / f"plate_1{suffix}")
     work_id, _ = work_id_for_image(config, "ds", store)
     result = CliRunner().invoke(
         worker,
@@ -92,6 +95,7 @@ def test_the_worker_writes_folder_2_and_publishes_its_record(
         image_record_path(tree, "ds", "plate_1").read_text(encoding="utf-8")
     )
     assert record["work_id"] == work_id
-    assert record["artifacts"]["process_output"]["path"] == "ds/plate_1.ome.zarr"
+    assert record["artifacts"]["process_output"]["path"] == f"ds/plate_1{suffix}"
+    assert valid_image_success(tree, dataset="ds", image_stem="plate_1", work_id=work_id)
     # The worker's own write leaves its work id where it was.
     assert work_id_for_image(config, "ds", store)[0] == work_id

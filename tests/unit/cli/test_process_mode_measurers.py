@@ -91,12 +91,15 @@ def test_object_measurers_are_named_by_slot_path():
     assert object_measurers_in_process_mode(pipeline) == ["meas:size", "meas:shape"]
 
 
-def test_a_grid_embedder_into_a_store_is_admitted():
+def test_a_grid_embedder_requires_its_layer_in_the_export():
     from phenotypic import ImagePipeline
 
     pipeline = ImagePipeline(meas={"grid": grid_embedder()})
     assert process_meas_refusal(pipeline, layer="rgb", process_format="zarr") is None
-    assert process_meas_refusal(pipeline, layer="gray", process_format="zarr") is None
+    assert "meas:grid" in process_meas_refusal(pipeline, layer="gray", process_format="zarr")
+    gray = ImagePipeline(meas={"grid": grid_embedder(layer="gray")})
+    assert process_meas_refusal(gray, layer="gray", process_format="zarr") is None
+    assert process_meas_refusal(gray, layer="rgb", process_format="zarr") is None
 
 
 def test_an_object_measurer_is_never_refused():
@@ -254,16 +257,21 @@ def test_the_refusal_sits_above_every_mutation(tmp_path, tiny_inputs, flag):
     ]
 
 
-def test_the_refusal_survives_skip_validation(tmp_path, tiny_inputs):
+@pytest.mark.parametrize(
+    ("extra", "reason"),
+    [(TIFF_RGB, "lost"), (["--layer", "gray", "--process-format", "zarr"], "RGB pixels")],
+)
+def test_the_refusal_survives_skip_validation(tmp_path, tiny_inputs, extra, reason):
     result = run_cli(
         tiny_inputs,
         tmp_path / "out",
         mode="process",
         pipeline=with_meas(tmp_path, emb=grid_embedder()),
-        extra=[*TIFF_RGB, "--skip-validation"],
+        extra=[*extra, "--skip-validation"],
     )
     assert result.exit_code == 2, result.output
-    assert "lost" in result.output
+    assert reason in result.output
+    assert not (tmp_path / "out").exists()
 
 
 # ---------------------------------------------------------------------------
