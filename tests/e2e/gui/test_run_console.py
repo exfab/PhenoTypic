@@ -196,7 +196,7 @@ def test_metadata_preflight_shows_ambient_descriptor_but_defaults_to_omit(
     )
     metadata_entry.click()
     expect(page.locator("#shell-metadata-csv-modal-body")).to_contain_text(
-        "Selected CSV: one-image-metadata.csv"
+        "Selected table: one-image-metadata.csv"
     )
     page.locator("#shell-metadata-csv-confirm").click()
     expect(metadata_modal).not_to_be_visible()
