@@ -297,7 +297,9 @@ def read_stage4_signal(path: Path, *, work_id: str, run_id: str) -> Stage4Signal
 
     path = Path(path)
     try:
-        table = pq.read_table(path)
+        # This is one signal file. An ancestor such as batch=control is
+        # part of the path, rather than a Hive partition column.
+        table = pq.read_table(path, partitioning=None)
     except FileNotFoundError:
         return None
     except (pa.ArrowException, OSError) as exc:

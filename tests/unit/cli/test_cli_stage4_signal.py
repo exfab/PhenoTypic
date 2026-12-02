@@ -182,6 +182,17 @@ def test_signal_classification_reads_only_the_footer(tmp_path, image_with_object
     assert state.signals[payload.key].path == path
 
 
+def test_signal_read_uses_only_the_file_schema(tmp_path, image_with_objects_payload):
+    payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
+    out = tmp_path / "batch=control"
+    path = write_stage4_signal(out, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
+
+    assert _classify(out, [payload.key], live="r").valid == {payload.key}
+    signal = read_stage4_signal(path, work_id="w", run_id="1-x")
+    assert signal is not None
+    assert list(signal.payload.frame) == list(payload.frame)
+
+
 def test_transient_signal_reads_preserve_the_file(tmp_path, image_with_objects_payload, monkeypatch):
     import errno
     import pyarrow.parquet as pq
