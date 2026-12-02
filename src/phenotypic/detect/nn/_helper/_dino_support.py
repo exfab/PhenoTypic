@@ -210,10 +210,10 @@ def load_dino_backbone(
         dino_version: ``2`` (DINOv2, ungated) or ``3`` (DINOv3, gated).
         dino_size: ``"small"`` / ``"base"`` / ``"large"``.
         device: Resolved PyTorch device string (e.g. ``"cuda"``, ``"cpu"``).
-        revision: The Hugging Face revision (a commit, branch or tag) to load,
-            passed to both ``from_pretrained`` calls. ``None`` loads the hub's
-            default branch. :func:`resolved_revision` reports the commit that
-            was actually loaded. Weights load from ``.safetensors`` only,
+        revision: The Hugging Face revision (a commit, branch or tag) to load.
+            ``None`` resolves the hub's default branch. Both loaders use the
+            same resolved commit, which :func:`resolved_revision` reports.
+            Weights load from ``.safetensors`` only,
             whatever the revision, so a ref holding only pickle weights is
             refused rather than unpickled.
 
@@ -234,24 +234,17 @@ def load_dino_backbone(
             "Install with: pip install phenotypic[foundation]"
         ) from None
 
-    if dino_version == 3:
-        from phenotypic.detect.nn._helper._checkpoint_manager import (
-            Dinov3CheckpointManager,
-        )
-
-        # Never prompt inside a pipeline: a batch worker has no terminal, so
-        # input() would raise EOFError or hang (spec §10.3, F10).
-        Dinov3CheckpointManager(size=dino_size).download(interactive=False)
-
     dino_id = hf_dino_id(dino_version, dino_size)
+    commit = _pin_dino_revision(dino_version, dino_size, revision)
     # safetensors only: any ref (a community refs/pr/N, say) may carry pickle
     # .bin weights, and unpickling runs code. Every facebook/dinov2-* and
     # dinov3-*-lvd1689m repo ships model.safetensors. Never trust_remote_code.
     model = AutoModel.from_pretrained(
-        dino_id, revision=revision, use_safetensors=True
+        dino_id, revision=commit, use_safetensors=True
     ).to(device)
     model.eval()
-    processor = AutoImageProcessor.from_pretrained(dino_id, revision=revision)
+    model._phenotypic_revision = commit
+    processor = AutoImageProcessor.from_pretrained(dino_id, revision=commit)
     return model, processor
 
 
@@ -261,10 +254,43 @@ _COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 _SNAPSHOT_RE = re.compile(r"(?:^|[/\\])snapshots[/\\]([0-9a-f]{40})(?:[/\\]|$)")
 
 
+def _pin_dino_revision(
+    dino_version: "DinoVersion", dino_size: "DinoSize", revision: str | None
+) -> str:
+    """Resolve a DINO revision to a commit before loading its model or processor."""
+    if dino_version == 3:
+        from phenotypic.detect.nn._helper._checkpoint_manager import (
+            Dinov3CheckpointManager,
+        )
+
+        manager = Dinov3CheckpointManager(size=dino_size)
+        # Batch workers cannot prompt for license acceptance.
+        path = (
+            manager.download(interactive=False)
+            if revision is None
+            else manager.download(interactive=False, revision=revision)
+        )
+    elif revision is not None and _COMMIT_RE.fullmatch(revision):
+        return revision
+    else:
+        from huggingface_hub import hf_hub_download
+
+        path = hf_hub_download(
+            repo_id=hf_dino_id(dino_version, dino_size),
+            filename="config.json",
+            revision=revision,
+        )
+    snapshot = _SNAPSHOT_RE.search(path)
+    if snapshot is None:
+        raise RuntimeError(f"Cannot identify the DINO snapshot commit from {path!r}")
+    return snapshot.group(1)
+
+
 def resolved_revision(model: Any, revision: str | None = None) -> str | None:
     """The Hugging Face commit a loaded backbone's weights came from.
 
-    Tried in order, the first answer wins:
+    Backbones loaded here carry the commit pinned for both loads. For other
+    models, tried in order, the first answer wins:
 
     1. ``model.config._commit_hash``, which ``from_pretrained`` records on
        transformers before 5.18. From 5.18 (huggingface-hub 2.x) it is no
@@ -291,6 +317,9 @@ def resolved_revision(model: Any, revision: str | None = None) -> str | None:
         The 40-hex commit, or ``None`` when no source names one (a model
         built from a plain local directory, say). Never fabricated.
     """
+    pinned = getattr(model, "_phenotypic_revision", None)
+    if isinstance(pinned, str) and _COMMIT_RE.fullmatch(pinned):
+        return pinned
     config = getattr(model, "config", None)
     commit = getattr(config, "_commit_hash", None)
     if commit:
