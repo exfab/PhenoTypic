@@ -91,6 +91,16 @@ def test_discover_reads_legacy_tuning_spec_json(tmp_path):
     assert root.best_pipeline_path == best_pipeline_path(out)
 
 
+def test_discover_resolves_a_legacy_typed_winner(tmp_path):
+    spec = _optuna_spec(tmp_path, storage_url="sqlite:///legacy.db")
+    tuning_spec_path(tmp_path).parent.mkdir()
+    tuning_spec_path(tmp_path).write_text(spec.model_dump_json())
+    winner = best_pipeline_path(tmp_path).with_name("best_pipeline.json.pht-pipe")
+    winner.write_text(spec.pipeline.to_json())
+
+    assert TuneRunRoot.discover(tmp_path).best_pipeline_path == winner
+
+
 def test_discover_reads_run_marker_first(tmp_path):
     """``run.json`` wins: its URL + images_dir + study_name are authoritative."""
     out = tmp_path / "out"

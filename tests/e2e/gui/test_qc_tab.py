@@ -144,7 +144,7 @@ def _seed_qc_recipe(output_dir: Path, payload: dict | str) -> Path:
             string written verbatim (the corrupt-JSON edge case).
 
     Returns:
-        The absolute path of the canonical ``.json.pht-pipe`` config.
+        The absolute path of the canonical ``.pht-pipe.json`` config.
     """
     from phenotypic.sdk_ import pipeline_json_path
 

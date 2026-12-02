@@ -310,12 +310,12 @@ def build_settings_popover(sandbox: SandboxRoot) -> dbc.Popover:
                     ),
                     html.Div(
                         [
-                            html.Div("Metadata CSV", className="shell-settings-key"),
+                            html.Div("Metadata table", className="shell-settings-key"),
                             html.Div(
                                 "metadata: unset",
                                 id=SHELL_SETTINGS_METADATA_CSV_LABEL,
                                 className="shell-settings-value shell-settings-path",
-                                title="No metadata CSV selected",
+                                title="No metadata table selected",
                             ),
                             html.Div(
                                 [

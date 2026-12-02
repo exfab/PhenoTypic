@@ -33,7 +33,7 @@ from phenotypic._cli._cli_slurm_lifecycle import (
     read_lifecycle_ledger,
 )
 from phenotypic._gui.run_console._state import RunConsoleState, to_argv
-from phenotypic.sdk_ import JobMetadataKey, job_metadata_path
+from phenotypic.sdk_ import JobMetadataKey, RunExitCode, job_metadata_path
 
 __all__ = [
     "SlurmSubmitError",
@@ -823,7 +823,7 @@ def submit_slurm(
                 f"ambiguous. stderr:\n{stderr or '<empty>'}\n"
                 f"stdout:\n{stdout or '<empty>'}"
             )
-        elif returncode != 0:
+        elif returncode not in (RunExitCode.COMPLETE, RunExitCode.SUBMITTED):
             ambiguous_error = SlurmSubmitError(
                 "SLURM submission subprocess exited with code "
                 f"{returncode}. stderr:\n{stderr or '<empty>'}\n"

@@ -411,7 +411,7 @@ def build_metadata_preflight(
             pl.exceptions.PolarsError,
         ):
             compatibility = "blocked"
-            warnings.append("Ambient metadata CSV cannot be read.")
+            warnings.append("Ambient metadata must be a readable .csv or .tsv table.")
         else:
             if source_state != "resolved":
                 compatibility = "pending"

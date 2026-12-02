@@ -54,8 +54,12 @@ def _spec(tmp_path) -> TuningSpec:
 
 
 def test_export_winning_writes_typed_pipeline(tmp_path):
+    legacy = best_pipeline_path(tmp_path).with_name("best_pipeline.json.pht-pipe")
+    legacy.parent.mkdir()
+    legacy.write_text(_base().to_json())
     out = export_winning_pipeline(_base(), {"0.sigma": 2.5}, tmp_path)
     assert out == best_pipeline_path(tmp_path)
+    assert not legacy.exists()
     assert str(out).endswith(CONFIG_SUFFIX_PIPELINE)
     assert out.exists()
     reloaded = ImagePipeline.from_json(out.read_text())

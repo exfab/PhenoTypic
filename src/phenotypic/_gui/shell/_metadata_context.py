@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     import polars as pl
 
 from phenotypic.sdk_ import (
+    INPUT_TABLE_SUFFIXES,
+    delimiter_for,
     ensure_metadata_prefix,
     is_metadata_header,
     metadata_member_for_header,
@@ -456,7 +458,7 @@ def metadata_payload_from_path(
 
     Returns:
         Versioned payload for browser storage, or ``None`` when the candidate
-        escapes the sandbox, is not an existing ``.csv`` file, or cannot be
+        escapes the sandbox, is not an existing ``.csv`` or ``.tsv`` file, or cannot be
         read as CSV.
     """
     resolved = _resolve_candidate_csv(sandbox, path)
@@ -564,12 +566,12 @@ def metadata_csv_title(
             return str(resolution.path)
         if resolution.state in {"unavailable", "fingerprint_mismatch"}:
             return _UNAVAILABLE_LABEL
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     if not isinstance(payload, dict):
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     path = payload.get("absolute_path_at_selection", payload.get("abs_path"))
     if not isinstance(path, str) or not path:
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     return path
 
 
@@ -719,8 +721,8 @@ def _resolve_candidate_csv(sandbox: SandboxRoot, path: Path | str) -> Path | Non
     except (OSError, RuntimeError):
         logger.warning("metadata CSV stat failed: %s", resolved)
         return None
-    if resolved.suffix.lower() != ".csv":
-        logger.warning("metadata CSV does not use .csv suffix: %s", resolved)
+    if resolved.suffix.lower() not in INPUT_TABLE_SUFFIXES:
+        logger.warning("metadata file must use a .csv or .tsv suffix: %s", resolved)
         return None
     try:
         resolved.relative_to(sandbox.root)
@@ -764,7 +766,7 @@ def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]
     import pandas as pd
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        raw_rows = list(csv.reader(handle))
+        raw_rows = list(csv.reader(handle, delimiter=delimiter_for(path)))
     if not raw_rows:
         return [], []
     columns = [str(column) for column in raw_rows[0]]

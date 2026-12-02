@@ -29,7 +29,7 @@ from phenotypic._gui.shell._source_context import sandbox_fingerprint
 from phenotypic._gui.tune._space import apply_space_edits, space_to_spec
 from phenotypic.schema import IMAGE
 from phenotypic.sdk_ import (
-    CONFIG_SUFFIX_TUNING,
+    TUNING_CONFIG_SUFFIXES,
     PIPELINE_CONFIG_SUFFIXES,
     atomic_write_text,
     matches_any_suffix,
@@ -44,7 +44,7 @@ SETUP_DRAFT_VERSION = 2
 _SETUP_DRAFT_CACHE_SIZE = 256
 _SAFE_STEM = re.compile(r"[^A-Za-z0-9_.-]+")
 _METADATA_SUFFIXES = frozenset({".csv", ".parquet"})
-_PIPELINE_SUFFIXES = PIPELINE_CONFIG_SUFFIXES | frozenset({CONFIG_SUFFIX_TUNING})
+_PIPELINE_SUFFIXES = PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES
 
 
 def _normalize_setup_metadata_groupby(column: str) -> str:
@@ -353,7 +353,7 @@ def setup_draft_from_store(
 def load_pipeline_or_spec(path: Path) -> ImagePipeline | TuningSpec:
     """Load a selected pipeline or existing tuning spec from disk."""
     text = path.read_text(encoding="utf-8")
-    if matches_any_suffix(path, (CONFIG_SUFFIX_TUNING,)):
+    if matches_any_suffix(path, TUNING_CONFIG_SUFFIXES - PIPELINE_CONFIG_SUFFIXES):
         return TuningSpec.model_validate_json(text)
     return ImagePipeline.from_json(text)
 

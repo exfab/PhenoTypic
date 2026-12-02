@@ -10,7 +10,7 @@ from phenotypic._gui.builder._directory_browser import directory_tree
 from phenotypic._gui.shell import _ids as ids
 from phenotypic._gui.shell._sandbox import SandboxRoot
 
-_CSV_EXTS = frozenset({".csv"})
+from phenotypic.sdk_ import INPUT_TABLE_SUFFIXES
 
 __all__ = [
     "build_metadata_csv_picker_modal",
@@ -99,14 +99,14 @@ def render_metadata_csv_picker_tree(
     sandbox: SandboxRoot,
     current: Path | None = None,
 ) -> html.Div:
-    """Render the CSV-only metadata picker tree."""
+    """Render the CSV and TSV metadata picker tree."""
     selected_file = current if current is not None and current.is_file() else None
     browse_dir = selected_file.parent if selected_file is not None else current
     children = [
         directory_tree(
             sandbox.root,
             current=browse_dir,
-            extensions=_CSV_EXTS,
+            extensions=INPUT_TABLE_SUFFIXES,
             select_files=True,
             id_type=ids.SHELL_METADATA_CSV_ENTRY_TYPE,
         )
@@ -122,10 +122,10 @@ def render_metadata_csv_picker_tree(
 
 
 def build_metadata_csv_picker_modal(sandbox: SandboxRoot) -> dbc.Modal:
-    """Build the shell metadata CSV picker modal."""
+    """Build the shell metadata table picker modal."""
     return dbc.Modal(
         [
-            dbc.ModalHeader(dbc.ModalTitle("Pick metadata CSV")),
+            dbc.ModalHeader(dbc.ModalTitle("Pick metadata table")),
             dbc.ModalBody(
                 html.Div(
                     [
