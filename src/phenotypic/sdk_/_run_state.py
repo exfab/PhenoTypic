@@ -1246,10 +1246,11 @@ def run_proof_is_current(output_dir: Path) -> bool:
       claim than each agreeing with config, and it is why F4's
       versioned/unversioned tolerance question does not arise on this path.
     * the aggregate is read through :func:`_valid_aggregate_proof` rather
-      than the CLI's ``valid_aggregate_snapshot``. They are equivalent for
-      today's four deliverable files; the sdk one additionally dispatches on
-      ``kind``, so it stays correct if an aggregate output ever becomes a
-      store (gate finding F9).
+      than the CLI's ``valid_aggregate_snapshot``. They are **not**
+      equivalent: this one skips :data:`_GUI_WRITTEN_PROOF_DESCRIPTORS`
+      (O-3), so a curated tree passes here and fails the CLI's check, which
+      hashes every descriptor. It also dispatches on ``kind``, so it stays
+      correct if an aggregate output ever becomes a store (gate finding F9).
 
     ``success_markers_required`` is not consulted. Whether the bindings are
     *required* is the caller's policy -- ``valid_run_completion`` waives them
@@ -1305,11 +1306,12 @@ def run_proof_is_current(output_dir: Path) -> bool:
 
 #: Aggregate-proof descriptors that a **GUI** writer also owns (O-3).
 #:
-#: ``publish_aggregate_snapshot`` fences three artifacts by size + sha256, and
-#: ``CurationLabels._write_curated_mirror`` rewrites two of them on every
-#: curation save (``_curation_labels.py:846,848``) while republishing nothing.
-#: The proof's claim about those two -- *these are the bytes finalization
-#: published* -- becomes **false the moment a user marks one colony**, and it
+#: ``publish_aggregate_snapshot`` fences ``master_parquet``,
+#: ``measurements_tsv`` and ``measurements_parquet`` by size + sha256, and
+#: ``CurationLabels._write_curated_mirror`` rewrites the last two on every
+#: curation save while republishing nothing. The proof's claim about those
+#: two -- *these are the bytes finalization published* -- becomes **false the
+#: moment a user marks one colony**, and it
 #: becomes false **by design**: the curated mirror is deliberately not the
 #: CLI's output. The response to a certificate whose statement has become
 #: false is to stop making the statement, not to re-issue it under a weaker
@@ -1317,7 +1319,7 @@ def run_proof_is_current(output_dir: Path) -> bool:
 #: and not to mint a second one (``curation_labels.parquet`` is already the
 #: durable authority for what changed).
 #:
-#: **The proof still RECORDS all three.** Only enforcement narrows: the marker
+#: **The proof still RECORDS all of them.** Only enforcement narrows: the marker
 #: stays a complete record of what finalization published, which is
 #: provenance worth keeping, and being reader-side is what repairs the trees
 #: already on disk. *Record what happened; enforce what must not change.*
@@ -1328,10 +1330,20 @@ def run_proof_is_current(output_dir: Path) -> bool:
 #: GUI writer, so its claim survives curation and goes on being enforced --
 #: which is what makes this a narrowing rather than a disabling.
 #:
-#: ``measurements_tsv`` (spec B9) is the third mirror file and is listed for
-#: the same reason, one change early: no GUI code writes it until #283, which
-#: moves curation onto it, so a curated tree would otherwise turn stale the day
-#: #283 lands. Until then it is recorded and, like its two siblings, unenforced.
+#: ``measurements_csv`` is kept **only for proofs written before #283 PA8**.
+#: No writer produces the CSV any more, but such a proof still records it, and
+#: a curation retires the file while republishing nothing (a finalize writes a
+#: new proof without it); dropping the name would unfence every curated
+#: pre-PA8 run. Do not prune it as dead, and do not prune
+#: ``measurements_tsv`` as speculative: curation rewrites it.
+#: Pinned by ``test_curation_does_not_unfence_the_run.py::
+#: test_curating_a_run_leaves_it_discoverable`` and
+#: ``test_deliverables_tsv.py::test_a_curation_does_not_stale_the_proof``
+#: (the TSV entry; review PA3 R1), and by
+#: ``test_deliverables_tsv.py::test_a_pre_pa8_proof_still_validates_after_the_csv_goes``
+#: (the CSV entry). The CLI's ``valid_aggregate_snapshot`` enforces every
+#: descriptor, so to the CLI a curated tree is not current and its next
+#: forward continuation re-finalizes (D11).
 _GUI_WRITTEN_PROOF_DESCRIPTORS: frozenset[str] = frozenset(
     {"measurements_csv", "measurements_tsv", "measurements_parquet"}
 )

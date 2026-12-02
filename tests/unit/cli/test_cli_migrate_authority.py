@@ -69,7 +69,6 @@ from phenotypic.sdk_ import (
     aggregate_publication_marker_path,
     deliverables_dir,
     master_measurements_parquet_path,
-    measurements_csv_path,
     measurements_tsv_path,
     measurements_parquet_path,
     phenotypic_cache_dir,
@@ -1671,7 +1670,9 @@ def test_measurement_mirror_does_not_swallow_generation_rejection(
         )
 
     assert guard.entries == 1
-    assert not measurements_csv_path(run).exists()
+    # The TSV is the mirror's first write (PA8), so it is the file a write
+    # outside the guard would leave behind.
+    assert not measurements_tsv_path(run).exists()
     assert not measurements_parquet_path(run).exists()
 
 
@@ -1679,7 +1680,8 @@ def test_measurement_mirror_does_not_swallow_generation_rejection(
     ("reject_at", "expected_events"),
     (
         (1, []),
-        # 2-4 are the mirror seeds: measurements.tsv, .csv and .parquet.
+        # 2-4 are the mirror seeds: measurements.tsv, .parquet, and the
+        # retirement of a legacy measurements.csv (PA8).
         (5, ["legacy_qc"]),
         (7, ["legacy_qc", "rembi", "split"]),
     ),

@@ -95,6 +95,11 @@ def test_a_pre_pa8_proof_still_validates_after_the_csv_goes(tmp_path):
     the size and sha256 of a real CSV, exactly as a pre-PA8 finalize recorded
     it. Retiring the CSV (finalize or curation) must not unfence the run,
     because ``measurements_csv`` stays in ``_GUI_WRITTEN_PROOF_DESCRIPTORS``.
+
+    The claim covers ``_run_state._valid_aggregate_proof``, the GUI and
+    run-state reader behind ``aggregate_proof_is_current`` (review PA3 M-4).
+    The CLI's ``valid_aggregate_snapshot`` hashes every descriptor and still
+    refuses any curated tree, by O-3's design.
     """
     out = build_complete_run(tmp_path)
     csv = measurements_csv_path(out)

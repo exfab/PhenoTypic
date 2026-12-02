@@ -60,7 +60,7 @@ def write_master(root: Path, master: Any, *, parquet: bool = True) -> Path:
     """Write ``master_measurements.parquet`` under ``<root>/deliverables/``.
 
     **Parquet only since D8.** The ``csv=`` keyword is gone with the file: the
-    master is no longer the artifact a human opens, ``measurements.csv`` is,
+    master is no longer the artifact a human opens, ``measurements.tsv`` is,
     and a fixture that still seeded a master CSV would be building a tree no
     version of the CLI produces.
 
@@ -87,7 +87,7 @@ def write_measurements_mirror(
     parquet: bool = True,
     tsv: bool = True,
 ) -> Path:
-    """Write the post-applied ``measurements.{tsv,csv,parquet}`` mirror.
+    """Write the post-applied ``measurements.{tsv,parquet}`` mirror (and an old CSV).
 
     This is the frame the GUI viewer reads/curates (see CLAUDE.md
     "Master vs. mirror outputs"). Lives under ``<root>/deliverables/``.

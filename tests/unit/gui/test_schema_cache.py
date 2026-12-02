@@ -197,6 +197,50 @@ class TestTsvFirstTextMirror:
             "measurements"
         ) == ["x", "y"]
 
+    def test_a_new_tsv_invalidates_the_cached_csv_columns(
+        self, output_root, monkeypatch
+    ):
+        """Review PA3 M-2: the sentinel covers the TSV, not only the Parquet.
+
+        One instance, so a stale cache entry would be served. The Parquet is
+        unreadable and keeps its mtime, so only a text mirror in the sentinel
+        can tell the instance the columns changed.
+        """
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        self._break_parquet(output_root, monkeypatch)
+        parquet = _deliv(output_root) / "measurements.parquet"
+        csv = _deliv(output_root) / "measurements.csv"
+        tsv = _deliv(output_root) / "measurements.tsv"
+        base = parquet.stat().st_mtime_ns
+        pl.DataFrame({"x": [1], "y": [2]}).write_csv(csv)
+        os.utime(csv, ns=(base + 1_000_000_000, base + 1_000_000_000))
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["x", "y"]
+
+        write_tsv(pl.DataFrame({"t1": [1], "t2": [2]}), tsv)
+        os.utime(tsv, ns=(base + 2_000_000_000, base + 2_000_000_000))
+        assert schema.columns_for("measurements") == ["t1", "t2"]
+
+    def test_a_rewritten_csv_invalidates_the_cache(self, output_root, monkeypatch):
+        """A CSV-only tree (pre-#281) whose CSV changes is re-read too."""
+        import os
+
+        self._break_parquet(output_root, monkeypatch)
+        parquet = _deliv(output_root) / "measurements.parquet"
+        csv = _deliv(output_root) / "measurements.csv"
+        base = parquet.stat().st_mtime_ns
+        pl.DataFrame({"x": [1]}).write_csv(csv)
+        os.utime(csv, ns=(base + 1_000_000_000, base + 1_000_000_000))
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["x"]
+
+        pl.DataFrame({"y": [1], "z": [2]}).write_csv(csv)
+        os.utime(csv, ns=(base + 2_000_000_000, base + 2_000_000_000))
+        assert schema.columns_for("measurements") == ["y", "z"]
+
     def test_a_tsv_only_tree_reads_without_parquet(self, output_root):
         from phenotypic.sdk_ import write_tsv
 
@@ -219,6 +263,8 @@ class TestTsvFirstTextMirror:
         write_tsv(pl.DataFrame({"t": [1]}), bundle / "measurements.tsv")
         layout = BundleLayout.detect(bundle)
         assert layout.output_root is None
-        assert MeasurementSchema.from_layout(layout).columns_for(
-            "measurements"
-        ) == ["t"]
+        schema = MeasurementSchema.from_layout(layout)
+        assert schema.columns_for("measurements") == ["t"]
+        # Review PA3 M-5: the cache resolves through the caller's layout, which
+        # says the bundle has no output root, not through one it rebuilt.
+        assert schema._layout is layout

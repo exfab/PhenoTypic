@@ -20,8 +20,10 @@ from tests._tiny_run import run_cli
 #: Named deliverables C11 pins, beside every table found by suffix.
 STABLE = ("metrics.json", "schema.json")
 #: Every table under ``deliverables/`` (spec C11: "Parquet and TSV").
-#: ``.csv`` covers the two CSVs finalize still writes, ``error_analysis.csv`` and
-#: ``metadata.csv``; the retired ``measurements.csv`` is no longer among them.
+#: ``.csv`` covers ``metadata.csv``, the startup snapshot of ``--metadata``
+#: (written only by the metadata test). Finalize writes no CSV: the GUI writes
+#: ``error_analysis.csv``, and ``measurements.csv`` is retired (PA8), which
+#: ``_assert_identical_deliverables`` asserts.
 TABLE_SUFFIXES = (".parquet", ".tsv", ".csv")
 #: Folders whose every file is pinned, whatever its suffix.
 STABLE_DIRS = ("embeddings",)
@@ -124,6 +126,9 @@ def _assert_identical_deliverables(a: Path, b: Path) -> None:
         assert required in digests_a, sorted(digests_a)
     assert any(k.startswith("measurements_by_feature/") for k in digests_a)
     assert any(k.startswith("measurements_by_category/") for k in digests_a)
+    # PA8's premise for this test: the CSV mirror is gone from both runs.
+    assert "measurements.csv" not in digests_a, sorted(digests_a)
+    assert "measurements.csv" not in digests_b, sorted(digests_b)
     differing = sorted(
         k for k in digests_a.keys() | digests_b.keys() if digests_a.get(k) != digests_b.get(k)
     )

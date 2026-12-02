@@ -556,6 +556,14 @@ class FilteredMeasurements:
         viewer must :meth:`load` again (the session's release path
         already does this on next access) before further mutations.
 
+        **A weaker text-mirror contract than** ``CurationLabels``
+        (review PA3 M-3; spec PA5 keeps this class to a one-writer swap).
+        It never retires a legacy ``measurements.csv``, and a failed TSV
+        write leaves the previous ``measurements.tsv`` in place, so a
+        TSV-first reader can show rows from before this save. Only tests
+        construct this class. Before wiring it into a surface again, give it
+        ``CurationLabels._write_curated_mirror``'s publication order.
+
         Args:
             master_df: Optional override; defaults to the cached
                 :attr:`_master_df` reference captured at :meth:`load` time.

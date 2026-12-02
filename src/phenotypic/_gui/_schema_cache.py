@@ -62,22 +62,29 @@ class MeasurementSchema:
             ``measurements.csv``) and / or
             ``master_measurements.parquet`` (the master has no CSV half --
             see ``_FILES_BY_SOURCE`` above).
-        _deliverables_base: When set (via :meth:`from_layout`), the
-            deliverables folder is used *directly* instead of
-            ``deliverables_dir(output_root)``. This is what keeps a standalone
-            bundle — where ``output_root`` is already the deliverables folder —
-            from double-joining ``deliverables/``.
+        _layout: The bundle topology every path resolves through. Set by
+            :meth:`from_layout` to the caller's own layout, so a standalone
+            bundle (``output_root`` is already the deliverables folder, and
+            ``layout.output_root is None``) neither double-joins
+            ``deliverables/`` nor claims an output root it does not have.
+            ``None`` means a full run: ``__post_init__`` builds the layout
+            once from ``output_root``.
     """
 
     output_root: Path
-    #: Resolved deliverables folder override; ``None`` means resolve via
-    #: ``deliverables_dir(output_root)`` (the full-run path).
-    _deliverables_base: Path | None = None
+    _layout: BundleLayout | None = None
     #: ``source -> (sentinel mtime_ns, columns)``. The sentinel is the
     #: highest mtime observed across the parquet and both text mirrors, so a
     #: text-only refresh still invalidates the cache.
     _cache: dict[str, tuple[int, list[str]]] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def __post_init__(self) -> None:
+        if self._layout is None:
+            self._layout = BundleLayout(
+                deliverables_base=deliverables_dir(self.output_root),
+                output_root=self.output_root,
+            )
 
     @classmethod
     def from_layout(cls, layout: "BundleLayout") -> "MeasurementSchema":
@@ -97,7 +104,7 @@ class MeasurementSchema:
         base = layout.deliverables_base
         return cls(
             output_root=layout.output_root if layout.output_root is not None else base,
-            _deliverables_base=base,
+            _layout=layout,
         )
 
     def columns_for(self, source: "ColumnSource | str") -> list[str]:
@@ -131,15 +138,9 @@ class MeasurementSchema:
             logger.warning("Unknown column source %r; returning []", source_str)
             return []
 
-        deliverables = (
-            self._deliverables_base
-            if self._deliverables_base is not None
-            else deliverables_dir(self.output_root)
-        )
-        parquet_path = deliverables / files[0]
-        layout = BundleLayout(
-            deliverables_base=deliverables, output_root=self.output_root
-        )
+        layout = self._layout
+        assert layout is not None  # set by __post_init__
+        parquet_path = layout.deliverables_base / files[0]
         text_mirrors = (layout.mirror_tsv, layout.mirror_csv) if files[1] else ()
         sentinel = _max_mtime_ns(parquet_path, *text_mirrors)
 
