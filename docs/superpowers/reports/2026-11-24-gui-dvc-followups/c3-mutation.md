@@ -68,3 +68,24 @@ c. **Not mutated:** the `_CLICK_USAGE_ERROR_EXIT` constant's value and the ambig
    arm's own `cancel_inactive=True`. The latter is pinned by
    `S::test_the_timeout_arm_still_cancels_an_inactive_generation`, which passed before
    the change too (it pins behaviour the task keeps, not behaviour it adds).
+
+## Addendum: review-pa1 I-1 (2026-12-02)
+
+The PA1 deep review (`review-pa1.md`, I-1) found that exit `1`, the CLI's live-run refusal,
+bound the GUI record to another run's generation. The fix (`47418a71d`) snapshots the fence
+generation before the submitter is spawned; `_reconcile_submission(before_launch=...)` returns
+no jobs for it, without cancelling or reading its ledger. Mutated in a detached worktree at
+`a3d5b748f`, Slurm job 32633972, by
+`/bigdata/exfab/anguy344/gate-results/guiplan/pa1/fix-mutants/mutants.py` (same method:
+baseline green first, full-path backup, restore from bytes, sha256 checked):
+
+| # | Mutant | Must fail | Outcome | Verdict |
+|---|---|---|---|---|
+| k | the pre-launch guard deleted: `if before_launch is not None and generation == before_launch: return …` (`_reconcile_submission`) | `S::test_an_ambiguous_exit_never_touches_a_generation_from_before_launch`, all 12 cases (active/inactive × submitted/intent × exit 1/timeout/stream error) | 12 of 12 failed | killed |
+| l | the call site stops passing the snapshot: `before_launch=before_launch` deleted (`submit_slurm`) | the same 12 cases | 12 of 12 failed | killed |
+
+Kept, and still green on the fixed tree: `S::test_this_launchs_generation_is_still_reconciled_over_an_old_fence`
+(`[open]` binds this launch's generation after exit 1, `[closed]` cancels it after a timeout,
+and the older fence is never cancelled), and
+`S::test_the_timeout_arm_still_cancels_an_inactive_generation`, now with the fence written by
+the launch itself.
