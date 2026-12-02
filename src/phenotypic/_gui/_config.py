@@ -21,7 +21,7 @@ injection helper (:func:`_design.inject_design_tokens`) that this
 module shouldn't pull in.
 
 The CLI ↔ GUI shared output filenames (``MASTER_MEASUREMENTS_PARQUET``,
-``MEASUREMENTS_CSV``, ``MEASUREMENTS_PARQUET``, ``PIPELINE_JSON``,
+``MEASUREMENTS_TSV``, ``MEASUREMENTS_PARQUET``, ``PIPELINE_JSON``,
 ``PROGRESS_DIRNAME``, ``DELIVERABLES_DIRNAME``, ``DASHBOARD_FILENAME``)
 are re-exports of canonical constants in :mod:`phenotypic.sdk_._io_constants`.
 The single source of truth is one level up; this module re-exports for
@@ -67,6 +67,7 @@ from phenotypic.sdk_ import (
     MASTER_MEASUREMENTS_PARQUET,
     MEASUREMENTS_CSV,
     MEASUREMENTS_PARQUET,
+    MEASUREMENTS_TSV,
     PIPELINE_JSON,
     QC_REVIEW_STATE_JSON,
     RUN_LOG_DIRNAME,
@@ -135,6 +136,7 @@ __all__ = [
     "MASTER_MEASUREMENTS_PARQUET",
     "MEASUREMENTS_CSV",
     "MEASUREMENTS_PARQUET",
+    "MEASUREMENTS_TSV",
     "PIPELINE_JSON",
     "JOB_METADATA_JSON",
     "MANIFEST_JSON",
@@ -463,7 +465,8 @@ RAW_IMAGE_EXTS: frozenset[str] = frozenset(
 # keep working with zero downstream churn. Do NOT redefine these as inline literals.
 #
 # Available re-exports (imported at module top):
-#   MASTER_MEASUREMENTS_PARQUET, MEASUREMENTS_CSV, MEASUREMENTS_PARQUET,
+#   MASTER_MEASUREMENTS_PARQUET, MEASUREMENTS_TSV, MEASUREMENTS_PARQUET,
+#   MEASUREMENTS_CSV (read-only legacy name: no GUI writer since #283 PA5),
 #   PIPELINE_JSON, JOB_METADATA_JSON, MANIFEST_JSON, STDOUT_LOG,
 #   QC_REVIEW_STATE_JSON,
 #   DIR_RESULTS, DIR_PROGRESS, DIR_QC, DIR_DELIVERABLES, DASHBOARD_HTML

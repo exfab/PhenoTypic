@@ -29,7 +29,12 @@ from typing import Literal
 import polars as pl
 
 from phenotypic.schema import CURATION, IMAGE, OBJECT, ErrorCategory
-from phenotypic.sdk_ import BundleLayout, paths_fingerprint
+from phenotypic.sdk_ import (
+    BundleLayout,
+    paths_fingerprint,
+    remove_stale_csv_sibling,
+    write_tsv,
+)
 from phenotypic.sdk_._file_locking import ArtifactLockTimeout, exclusive_path_lock
 
 from ._metadata import normalize_viewer_frame
@@ -281,8 +286,8 @@ class CurationLabels:
         return self._layout.mirror_parquet
 
     @property
-    def measurements_csv(self) -> Path:
-        return self._layout.mirror_csv
+    def measurements_tsv(self) -> Path:
+        return self._layout.mirror_tsv
 
     # -- vocabulary ----------------------------------------------------------
     def categories(self) -> list[str]:
@@ -762,7 +767,7 @@ class CurationLabels:
         paths = [
             layout.master_parquet,
             layout.mirror_parquet,
-            layout.mirror_csv,
+            layout.mirror_tsv,
             layout.curation_labels_parquet,
             layout.custom_categories_json,
         ]
@@ -837,6 +842,19 @@ class CurationLabels:
         _atomic_write_parquet(df, path)
 
     def _write_curated_mirror(self) -> None:
+        """Write the curated Parquet, then its TSV, then retire a legacy CSV.
+
+        The Parquet is authoritative: every GUI reader reads it, so it is
+        written first and a failure there propagates. The TSV is the text
+        mirror a human opens (#283 PA5). Only after it lands is an older
+        run's ``measurements.csv`` unlinked, so a failed publication never
+        costs the previous text table before its replacement exists.
+
+        When the TSV write fails, both ``measurements.tsv`` and a pre-PA8
+        ``measurements.csv`` are removed (review I7): each predates this
+        curation, and a reader that resolves ``.tsv`` then ``.csv`` would
+        otherwise show exactly the rows the user just curated out.
+        """
         # Curate the POST-APPLIED mirror (keeps its post columns), not the
         # clean master — falls back to the clean master only when no mirror
         # frame was supplied (direct construction / legacy).
@@ -845,9 +863,33 @@ class CurationLabels:
         self.measurements_parquet.parent.mkdir(parents=True, exist_ok=True)
         _atomic_write_parquet(curated, self.measurements_parquet)
         try:
-            _atomic_write_csv(curated, self.measurements_csv)
+            write_tsv(curated, self.measurements_tsv)
         except Exception:
-            logger.exception("Failed to write curated CSV mirror at %s", self.measurements_csv)
+            logger.exception(
+                "Failed to write the curated TSV mirror at %s; removing the "
+                "text mirror so no reader shows rows from before this "
+                "curation. measurements.parquet holds the curated table.",
+                self.measurements_tsv,
+            )
+            self._remove_stale_text_mirrors()
+            return
+        try:
+            remove_stale_csv_sibling(self.measurements_tsv)
+        except OSError:
+            logger.exception(
+                "Wrote %s but could not retire the legacy %s; readers "
+                "resolve the TSV first.",
+                self.measurements_tsv,
+                self._layout.mirror_csv,
+            )
+
+    def _remove_stale_text_mirrors(self) -> None:
+        """Unlink the TSV and the legacy CSV after a failed TSV write (I7)."""
+        for path in (self.measurements_tsv, self._layout.mirror_csv):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Could not remove the stale text mirror %s", path)
 
     def _write_category_parquets(self) -> None:
         errs_dir = self._layout.errors_dir
@@ -955,12 +997,4 @@ def _atomic_write_parquet(df: pl.DataFrame, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     df.write_parquet(tmp)
-    os.replace(tmp, path)
-
-
-def _atomic_write_csv(df: pl.DataFrame, path: Path) -> None:
-    """Write a CSV via a sibling temp file + ``os.replace`` (atomic)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    df.write_csv(tmp)
     os.replace(tmp, path)

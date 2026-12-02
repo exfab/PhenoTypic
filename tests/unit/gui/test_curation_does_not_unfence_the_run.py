@@ -34,8 +34,9 @@ from phenotypic._gui.results_viewer._output_root import (
 from phenotypic.sdk_ import BundleLayout, aggregate_proof_is_current
 from tests._output_layout import build_complete_viewer_run
 
-# Scalar columns only: a nested column makes the mirror's CSV write raise
-# ``ComputeError: CSV format does not support nested data``.
+# Scalar columns only: a nested column makes the mirror's TSV write raise
+# ``ComputeError: CSV format does not support nested data`` (polars' message
+# for every delimited writer), and curation then removes the text mirror.
 FRAME = pl.DataFrame(
     {
         "Metadata_Dataset": ["plate", "plate"],

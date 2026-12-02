@@ -158,3 +158,67 @@ class TestRaceConditionRecovery:
         # Restore so other tests aren't affected by the fixture's monkeypatch
         # going out of scope without explicit reset.
         monkeypatch.setattr(pl, "scan_parquet", original_scan)
+
+
+class TestTsvFirstTextMirror:
+    """PA5: the text fallback resolves ``.tsv`` first, then a legacy ``.csv``."""
+
+    @staticmethod
+    def _break_parquet(output_root, monkeypatch):
+        pl.DataFrame({"pq": [1]}).write_parquet(
+            _deliv(output_root) / "measurements.parquet"
+        )
+
+        def fake_scan(*args, **kwargs):
+            raise RuntimeError("simulated parquet failure")
+
+        monkeypatch.setattr(pl, "scan_parquet", fake_scan)
+
+    def test_the_schema_cache_prefers_the_tsv_and_falls_back(
+        self, output_root, monkeypatch
+    ):
+        from phenotypic.sdk_ import write_tsv
+
+        self._break_parquet(output_root, monkeypatch)
+        # A comma inside a TSV header: only a tab-delimited read keeps it whole.
+        write_tsv(
+            pl.DataFrame({"dry, edge": [1], "Size_Area": [2]}),
+            _deliv(output_root) / "measurements.tsv",
+        )
+        pl.DataFrame({"x": [1], "y": [2]}).write_csv(
+            _deliv(output_root) / "measurements.csv"
+        )
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["dry, edge", "Size_Area"]
+
+        (_deliv(output_root) / "measurements.tsv").unlink()
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["x", "y"]
+
+    def test_a_tsv_only_tree_reads_without_parquet(self, output_root):
+        from phenotypic.sdk_ import write_tsv
+
+        write_tsv(
+            pl.DataFrame({"a": [1], "b": [2]}),
+            _deliv(output_root) / "measurements.tsv",
+        )
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["a", "b"]
+
+    def test_a_standalone_bundle_resolves_the_tsv_inside_it(
+        self, tmp_path, monkeypatch
+    ):
+        from phenotypic.sdk_ import BundleLayout, write_tsv
+
+        bundle = tmp_path / "bundle"
+        bundle.mkdir()
+        pl.DataFrame({"m": [1]}).write_parquet(bundle / "master_measurements.parquet")
+        write_tsv(pl.DataFrame({"t": [1]}), bundle / "measurements.tsv")
+        layout = BundleLayout.detect(bundle)
+        assert layout.output_root is None
+        assert MeasurementSchema.from_layout(layout).columns_for(
+            "measurements"
+        ) == ["t"]

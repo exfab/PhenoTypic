@@ -1123,9 +1123,15 @@ def _consumed_state_snapshot_paths(layout: BundleLayout) -> tuple[Path, ...]:
     :meth:`OutputRoot.snapshot_is_current` (audit S2). They are fingerprinted
     before and after a single discovery so a concurrent writer produces a
     retry instead of a torn binding.
+
+    Both text mirrors are here (#283 review Minor 11): curation and finalize
+    write ``measurements.tsv``, and finalize retires an older run's
+    ``measurements.csv`` after it, so either changing mid-discovery is a
+    concurrent write.
     """
     return (
         layout.mirror_parquet,
+        layout.mirror_tsv,
         layout.mirror_csv,
         layout.resolved_pipeline_config_path,
         layout.curation_labels_parquet,

@@ -87,9 +87,15 @@ def gui_sdk_imports(gui_root: Path) -> dict[str, set[str]]:
 
 
 def test_the_walk_finds_the_gui_imports_the_spec_names():
-    """The walk is not vacuous: it sees the names spec B8 lists by hand."""
+    """The walk is not vacuous: it sees a name the GUI is known to import.
+
+    Spec B8 named ``MEASUREMENTS_CSV`` and ``measurements_csv_path``. #283 PA5
+    removed the GUI's CSV writers, so ``measurements_csv_path`` has no GUI
+    import left and ``MEASUREMENTS_CSV`` survives only as ``_config``'s legacy
+    re-export; the text mirror the GUI names is ``MEASUREMENTS_TSV`` (N6).
+    """
     names = set().union(*gui_sdk_imports(GUI_ROOT).values())
-    assert {"MEASUREMENTS_CSV", "measurements_csv_path"} <= names
+    assert {"MEASUREMENTS_TSV"} <= names
 
 
 def test_every_gui_import_from_sdk_still_resolves():

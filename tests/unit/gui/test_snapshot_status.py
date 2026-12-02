@@ -17,9 +17,10 @@ different path sets, and they disagree on exactly one input: a write the GUI
 itself made. The processing inventory excludes GUI-owned mutable state, so a
 curation click no longer flips the badge to "Changed on disk" (audit S2).
 
-**Excluding the mirror is REQUIRED, not a cost.** ``_curation_labels.py:846,848``
-writes ``measurements.parquet`` and ``measurements.csv`` on every curation save,
-so the mirror is GUI-owned: putting it back into the currency axis reintroduces
+**Excluding the mirror is REQUIRED, not a cost.** ``_write_curated_mirror``
+(``_curation_labels.py``) writes ``measurements.parquet`` and
+``measurements.tsv`` on every curation save, and retires an older run's
+``measurements.csv`` (#283 PA5), so the mirror is GUI-owned: putting it back into the currency axis reintroduces
 audit S2 exactly, one click at a time. An earlier draft of this docstring framed
 its absence as a limitation, which would teach the next reader that restoring it
 is an improvement.
@@ -275,7 +276,8 @@ def test_no_badge_refresh_hashes_a_deliverable(
 
     ``measurements.parquet``, ``measurements.csv``, ``pipeline.json``,
     ``curation_labels.parquet``, ``custom_categories.json``, ``qc.duckdb``
-    and ``review_state.json``. The currency axis stats an inventory instead,
+    and ``review_state.json`` (``measurements.tsv`` has since joined that
+    consumed-state set, which curation now writes). The currency axis stats an inventory instead,
     so the badge constructs no hasher at all; reinstating
     ``refresh_state_is_current`` makes ``_cancellable_paths_fingerprint``
     build one and this assertion fail.

@@ -691,3 +691,279 @@ def test_curation_writes_into_deliverables_qc_for_standalone(tmp_path: Path):
     # Durable store must live INSIDE the bundle, not at base.parent/qc.
     assert (base / "qc" / "curation_labels.parquet").is_file()
     assert not (base.parent / "qc").exists()
+
+
+# ---------------------------------------------------------------------------
+# PA3 T3 (#283 PA5): the curated text mirror is ``measurements.tsv``
+# ---------------------------------------------------------------------------
+
+_CURATION_MODULE = "phenotypic._gui.results_viewer._curation_labels"
+
+
+def _text_frame() -> pl.DataFrame:
+    """A master whose text cells only a tab-delimited reader keeps whole.
+
+    ``Metadata_Note`` holds a comma and a null, so a comma-delimited read of
+    the TSV, or a writer that drops nulls, cannot agree with the Parquet.
+    """
+    return _master(4).with_columns(
+        pl.Series("Metadata_Note", ["dry, edge", None, "halo", "ok"])
+    )
+
+
+def _independent_rows(layout: BundleLayout) -> tuple[list[str], list[list[str]], list[list[str]]]:
+    """Read the TSV and the Parquet with readers the writers do not use.
+
+    Returns:
+        ``(columns, tsv_rows, parquet_rows)``, every cell as text: the TSV
+        through ``pandas.read_csv(sep="\\t", dtype=str,
+        keep_default_na=False)``, the Parquet through
+        ``pyarrow.parquet.read_table`` with a null rendered as ``""`` (the
+        TSV's spelling of a null).
+    """
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    text = pd.read_csv(
+        layout.mirror_tsv, sep="\t", dtype=str, keep_default_na=False
+    )
+    table = pq.read_table(layout.mirror_parquet)
+    assert list(text.columns) == table.column_names
+    tsv_rows = text.values.tolist()
+    columns = [
+        ["" if value is None else str(value) for value in table.column(name).to_pylist()]
+        for name in table.column_names
+    ]
+    parquet_rows = [list(row) for row in zip(*columns)]
+    return table.column_names, tsv_rows, parquet_rows
+
+
+def test_curation_writes_a_tsv_that_reads_back_as_the_parquet(tmp_path: Path):
+    """Minor 17: a read-back, by independent readers, not a bytes check."""
+    layout = _layout(tmp_path)
+    store = CurationLabels.load(layout, _text_frame())
+    store.mark("plateA", 2, "debris")
+
+    columns, tsv_rows, parquet_rows = _independent_rows(layout)
+    assert "Metadata_Note" in columns
+    assert tsv_rows == parquet_rows
+    labels = [row[columns.index("Object_Label")] for row in tsv_rows]
+    assert labels == ["1", "3", "4"]  # the curated row is gone from both
+    assert not layout.mirror_csv.exists()  # curation writes no CSV
+
+
+def test_curation_retires_a_pre_pa8_csv(tmp_path: Path):
+    from tests._output_layout import write_measurements_mirror
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)  # an older finalize
+    assert layout.mirror_csv.is_file()
+
+    CurationLabels.load(layout, _master()).mark("plateA", 2, "debris")
+
+    assert not layout.mirror_csv.exists()
+    assert layout.mirror_tsv.is_file()
+
+
+def test_the_csv_is_retired_only_after_the_tsv_lands(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Publish first, then unlink: the retirement sees the new TSV on disk."""
+    from tests._output_layout import write_measurements_mirror
+
+    import phenotypic._gui.results_viewer._curation_labels as module
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)
+    order: list[tuple[str, str]] = []
+    real_write = module.write_tsv
+    real_unlink = Path.unlink
+
+    def _recording_write(frame, path, **kwargs):
+        real_write(frame, path, **kwargs)
+        order.append(("write", Path(path).name))
+
+    def _recording_unlink(self, *args, **kwargs):
+        order.append(("unlink", self.name))
+        return real_unlink(self, *args, **kwargs)
+
+    monkeypatch.setattr(module, "write_tsv", _recording_write)
+    monkeypatch.setattr(Path, "unlink", _recording_unlink)
+
+    CurationLabels.load(layout, _master()).mark("plateA", 2, "debris")
+
+    assert ("write", "measurements.tsv") in order
+    assert ("unlink", "measurements.csv") in order
+    assert order.index(("write", "measurements.tsv")) < order.index(
+        ("unlink", "measurements.csv")
+    )
+
+
+def test_a_failed_tsv_write_leaves_no_text_mirror(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """I7: both text files predate this curation, so neither may survive it."""
+    from tests._output_layout import write_measurements_mirror
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)
+
+    def _fail(*_args, **_kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(f"{_CURATION_MODULE}.write_tsv", _fail)
+    store = CurationLabels.load(layout, _master())
+    store.mark("plateA", 2, "debris")
+
+    assert not layout.mirror_tsv.exists()
+    assert not layout.mirror_csv.exists()
+    assert layout.mirror_parquet.is_file()
+    curated = pl.read_parquet(layout.mirror_parquet)
+    assert 2 not in curated.get_column("Object_Label").to_list()
+    assert store.stale is False  # the Parquet publication still counts
+
+
+def test_a_column_tsv_cannot_hold_fails_the_write_and_removes_both(tmp_path: Path):
+    """The same I7 path, reached by a real polars refusal rather than a patch.
+
+    A nested column is legal in Parquet and refused by every delimited writer
+    (``ComputeError: CSV format does not support nested data``).
+    """
+    from tests._output_layout import write_measurements_mirror
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)
+    nested = _master().with_columns(
+        pl.Series("Shape_Profile", [[1.0, 2.0]] * 4)
+    )
+    CurationLabels.load(layout, nested).mark("plateA", 2, "debris")
+
+    assert not layout.mirror_tsv.exists()
+    assert not layout.mirror_csv.exists()
+    assert "Shape_Profile" in pl.read_parquet(layout.mirror_parquet).columns
+
+
+def test_save_refuses_an_external_tsv_rewrite(tmp_path: Path):
+    """The source fingerprint covers the text mirror curation now writes."""
+    from tests._output_layout import write_measurements_mirror
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master())
+    store = CurationLabels.load(layout, _master())
+    external = _master().head(1)
+    from phenotypic.sdk_ import write_tsv
+
+    write_tsv(external, layout.mirror_tsv)
+    externally_written = layout.mirror_tsv.read_bytes()
+
+    store.mark("plateA", 2, "debris")
+
+    assert store.stale is True
+    assert layout.mirror_tsv.read_bytes() == externally_written
+
+
+def test_curation_labels_names_the_tsv_mirror(tmp_path: Path):
+    """Minor 9: the store's text-mirror path is the TSV, not the legacy CSV."""
+    layout = _layout(tmp_path)
+    store = CurationLabels.load(layout, _master())
+    assert store.measurements_tsv == layout.mirror_tsv
+    assert not hasattr(store, "measurements_csv")
+
+
+def _old_gui_curated_tree(tmp_path: Path) -> Path:
+    """A #281-era run curated by the pre-PA3 GUI (Review Focus 2).
+
+    #281's finalize wrote ``measurements.{tsv,csv,parquet}`` from one frame;
+    the old GUI's curation then rewrote the Parquet and the CSV and never
+    touched the TSV. That GUI's CSV writer is deleted, so its two writes are
+    reproduced here: today's curation writes the curated Parquet and labels,
+    the CSV is written from that Parquet by polars ``write_csv`` (the deleted
+    ``_atomic_write_csv``'s writer), and the finalize-era uncurated TSV bytes
+    are put back.
+    """
+    from phenotypic._gui.results_viewer._filtered_state import (
+        KEY_IMAGE_FILE,
+        KEY_OBJECT_LABEL,
+    )
+    from phenotypic._gui.results_viewer._output_root import OutputRoot
+    from tests._output_layout import (
+        build_complete_viewer_run,
+        write_master,
+        write_measurements_mirror,
+    )
+
+    root = tmp_path / "run"
+    root.mkdir()
+    frame = pl.DataFrame(
+        {
+            "Metadata_Dataset": ["plate"] * 4,
+            KEY_IMAGE_FILE: ["a", "a", "b", "b"],
+            KEY_OBJECT_LABEL: [1, 2, 1, 2],
+            "Bbox_CenterRR": [10.0, 20.0, 30.0, 40.0],
+            "Bbox_CenterCC": [15.0, 25.0, 35.0, 45.0],
+            "Size_Area": [10.0, 20.0, 30.0, 40.0],
+        }
+    )
+    write_master(root, frame)
+    write_measurements_mirror(root, frame, csv=True)  # #281's finalize
+    build_complete_viewer_run(root, stems=("a", "b"), write_outputs=False)
+    layout = BundleLayout.detect(root)
+    uncurated_tsv = layout.mirror_tsv.read_bytes()
+
+    bound = OutputRoot.discover(root, cache_root=tmp_path / ".viewer-cache")
+    CurationLabels.load(bound.layout, bound.master_df).mark("a", 1, "debris")
+    pl.read_parquet(layout.mirror_parquet).write_csv(layout.mirror_csv)
+    layout.mirror_tsv.write_bytes(uncurated_tsv)
+    return root
+
+
+def _keys(frame) -> set[tuple[str, int]]:
+    """``(image, object label)`` pairs of a pandas or polars frame."""
+    from phenotypic._gui.results_viewer._filtered_state import (
+        KEY_IMAGE_FILE,
+        KEY_OBJECT_LABEL,
+    )
+
+    if isinstance(frame, pl.DataFrame):
+        frame = frame.to_pandas()
+    return {
+        (str(image), int(label))
+        for image, label in zip(frame[KEY_IMAGE_FILE], frame[KEY_OBJECT_LABEL])
+    }
+
+
+def test_an_old_gui_curated_tree_is_repaired_by_the_next_curation(tmp_path: Path):
+    """Review Focus 2: rows and keys, not columns (Minor 9).
+
+    Before the repair, no GUI reader shows the uncurated TSV's rows: rows are
+    read from the curated Parquet, and the text mirror's only GUI reader (the
+    schema cache) reads column names. After the next curation, the text
+    mirror every reader resolves (``.tsv`` first) holds the Parquet's keys and
+    the CSV is gone.
+    """
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    from phenotypic._gui.results_viewer._output_root import OutputRoot
+
+    root = _old_gui_curated_tree(tmp_path)
+    layout = BundleLayout.detect(root)
+    parquet_keys = _keys(pq.read_table(layout.mirror_parquet).to_pandas())
+    stale_tsv = pd.read_csv(layout.mirror_tsv, sep="\t", dtype=str, keep_default_na=False)
+    assert ("a", 1) in _keys(stale_tsv)  # the hazard is really on disk
+    assert ("a", 1) not in parquet_keys
+
+    bound = OutputRoot.discover(root, cache_root=tmp_path / ".viewer-cache")
+    assert _keys(bound.master_df) == parquet_keys
+
+    labels = CurationLabels.load(bound.layout, bound.master_df)
+    assert labels.labels == {("a", 1): "debris"}  # the old label survives
+    labels.mark("b", 2, "merged")
+
+    assert labels.stale is False
+    assert layout.measurements_table_path() == layout.mirror_tsv
+    text = pd.read_csv(layout.mirror_tsv, sep="\t", dtype=str, keep_default_na=False)
+    repaired_keys = _keys(pq.read_table(layout.mirror_parquet).to_pandas())
+    assert _keys(text) == repaired_keys == {("a", 2), ("b", 1)}
+    assert len(text) == pq.read_table(layout.mirror_parquet).num_rows
+    assert not layout.mirror_csv.exists()
