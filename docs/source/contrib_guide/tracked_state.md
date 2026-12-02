@@ -454,6 +454,7 @@ here when you add a consumer.
 | `_gui/_snapshot_status.py:121` | `.completion` | `shallow` | Live status for a bound snapshot |
 | `_gui/run_console/_slurm_observer.py:1334` | `.completion` | `shallow` | Whether a SLURM run is reconciling or done |
 | `_cli/_cli_wait.py` (`_completion`, `_published`; `phenotypic-wait`) | `.completion`; the fence's `closed_by`, both proofs' `execution_epoch` | `shallow` | Whether a SLURM submission has ended, and which exit code it ends with |
+| `_cli/_cli_wait.py` (`_run_snapshot`; `phenotypic-wait`, `finished_run_outcome`) | `run_finished_with_failures(state, output_dir)` and `excluded_store_names(state.images)` over the poll's one state; the aggregate marker's `execution_epoch` (`_proof_published_by`) | `shallow` | Whether a `failed` run exits `3` (the publication still covers it, or every image failed and nothing was published) or `5`, and which exit-5 line names the stores a finalize excluded |
 
 ### Consumers that deliberately ask something else
 

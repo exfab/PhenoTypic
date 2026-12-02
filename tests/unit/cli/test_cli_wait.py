@@ -123,7 +123,13 @@ def test_complete_and_published_is_0():
 
 def test_failed_and_published_is_3():
     assert (
-        decide_wait_outcome("failed", NONE, published=True, process_run=False)
+        decide_wait_outcome(
+            "failed",
+            NONE,
+            published=True,
+            process_run=False,
+            finished_with_failures=1,
+        )
         is RunExitCode.COMPLETE_WITH_FAILURES
     )
 
@@ -1151,7 +1157,13 @@ def test_i5_generation_failures_without_publication_are_still_5():
 def _failed_run_seams(monkeypatch, *, published=True):
     _patch_seams(
         monkeypatch,
-        completion=RunSnapshot("failed", accepted=3, verified=2, failed=1),
+        completion=RunSnapshot(
+            "failed",
+            accepted=3,
+            verified=2,
+            failed=1,
+            finished_with_failures=1,
+        ),
         jobs=[NONE],
         published=lambda d, g: published,
     )
@@ -1604,3 +1616,324 @@ def test_a_cancelled_end_does_not_blame_the_finalizer(monkeypatch, tmp_path):
     )
     assert not [line for line in lines if "finalizer log" in line]
     assert any("cancelled" in line for line in lines)
+
+
+# ---------------------------------------------------------------------------
+# #283 PA4 (PA1 T2): rule 3 composes the sdk_ verdict (D14), the exit-5
+# variant (N3, D15), and the all-failed run (D16)
+# ---------------------------------------------------------------------------
+
+NO_LIVE = NONE
+
+
+def count_calls(monkeypatch, target):
+    """Wrap *target* (``module.attr``) so each call appends ``1``."""
+    import importlib
+
+    module_name, attr = target.rsplit(".", 1)
+    module = importlib.import_module(module_name)
+    real = getattr(module, attr)
+    calls = []
+
+    def _counting(*args, **kwargs):
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(module, attr, _counting)
+    return calls
+
+
+def no_live_jobs(monkeypatch):
+    """Stub only the scheduler; every run-state rule is read for real."""
+    monkeypatch.setattr(_cli_wait, "_live_jobs", lambda d: NONE)
+    return {"sleep": lambda s: None, "echo": print}
+
+
+def no_live_jobs_published(monkeypatch, out):
+    """:func:`no_live_jobs`, asserting no fence is on disk.
+
+    So the waiter binds ``generation is None`` and the real ``_published``
+    returns ``True``. Neither ``_published`` nor ``_cancelled`` is stubbed.
+    """
+    assert load_slurm_lifecycle(out) is None
+    return no_live_jobs(monkeypatch)
+
+
+def finish_slurm_generation_all_failed(out):
+    """The ordinary SLURM finalizer over a run in which every image failed.
+
+    Its two real steps: ``aggregate_measurements`` finds nothing to publish
+    (no aggregate proof), and ``_publish_run_completion_marker`` closes the
+    fence ``closed_by: "finalizer"``, terminal-incomplete, with no run proof.
+    """
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_output_manager import aggregate_measurements
+
+    generation = "gen-all-failed"
+    initialize_slurm_lifecycle(out, generation=generation, mode="full")
+    assert (
+        aggregate_measurements(
+            output_dir=out, dataset_names=["plate"], execution_epoch=generation
+        )
+        is None
+    )
+    assert _publish_run_completion_marker(out, generation) is False
+    lifecycle = load_slurm_lifecycle(out)
+    assert lifecycle["active"] is False
+    assert lifecycle["closed_by"] == FENCE_CLOSED_BY_FINALIZER
+    assert not aggregate_publication_marker_path(out).exists()
+    return generation
+
+
+def write_run_pipeline(out, *, with_reference_measurer):
+    """Write the run's pipeline config; optionally one whose measurer reads
+    reference metadata (``SubtractBlank`` inside ``MeasureSymZones``'s
+    private detector), which ``--mode measure`` refuses."""
+    from phenotypic import ImagePipeline
+    from phenotypic.detect import OtsuDetector
+    from phenotypic.enhance import SubtractBlank
+    from phenotypic.measure import MeasureSize, MeasureSymZones
+    from tests._output_layout import write_pipeline_json
+
+    if with_reference_measurer:
+        private = ImagePipeline(ops={"sb": SubtractBlank(), "det": OtsuDetector()})
+        pipeline = ImagePipeline(
+            ops={"det": OtsuDetector()},
+            meas={"zones": MeasureSymZones(center_detector=private)},
+        )
+    else:
+        pipeline = ImagePipeline(
+            ops={"det": OtsuDetector()}, meas={"size": MeasureSize()}
+        )
+    write_pipeline_json(out, pipeline)
+
+
+def test_failed_published_and_current_is_3():
+    assert (
+        decide_wait_outcome(
+            "failed",
+            NO_LIVE,
+            published=True,
+            process_run=False,
+            unresolved=0,
+            finished_with_failures=2,
+        )
+        is RunExitCode.COMPLETE_WITH_FAILURES
+    )
+
+
+def test_failed_published_but_not_current_is_5():  # D14
+    assert (
+        decide_wait_outcome(
+            "failed",
+            NO_LIVE,
+            published=True,
+            process_run=False,
+            unresolved=0,
+            finished_with_failures=None,
+        )
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+
+
+def test_a_process_run_keeps_rule_four():
+    assert (
+        decide_wait_outcome(
+            "failed",
+            NO_LIVE,
+            published=False,
+            process_run=True,
+            unresolved=0,
+            finished_with_failures=None,
+        )
+        is RunExitCode.COMPLETE_WITH_FAILURES
+    )
+
+
+def test_the_verdict_comes_from_the_same_pass(monkeypatch, tmp_path):  # N1
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path)
+    calls = count_calls(monkeypatch, "phenotypic.sdk_.resolve_run_state")
+    snap = _cli_wait._run_snapshot(out)
+    assert calls == [1]
+    assert snap.finished_with_failures == 1
+
+
+def test_an_unprojectable_store_exits_5_naming_it(
+    monkeypatch, tmp_path, capsys
+):  # N3, D15, R2-C1
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    code = wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert "leave out plate/c" in text and "--mode measure" in text
+    assert "remove them from the input" not in text  # R3-M1
+
+
+def test_a_rolling_input_gap_exits_5_naming_no_store(
+    monkeypatch, tmp_path, capsys
+):  # R2-C1
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, late_stems=("c",))
+    assert (
+        wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+    text = capsys.readouterr().out
+    assert "no longer cover the run" in text and "plate/" not in text
+
+
+def test_a_stale_publication_exits_5_with_the_gap_line(
+    monkeypatch, tmp_path, capsys
+):
+    from tests._output_layout import (
+        build_run_with_failures,
+        bump_metadata_snapshot_digest,
+    )
+
+    out = build_run_with_failures(tmp_path)
+    bump_metadata_snapshot_digest(out)
+    assert (
+        wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+    assert "no longer cover the run" in capsys.readouterr().out
+
+
+def test_the_variant_needs_a_published_proof(
+    monkeypatch, tmp_path, capsys
+):  # C1
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path)
+    aggregate_publication_marker_path(out).unlink()
+    wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert "published nothing" in text
+    assert "no longer cover the run" not in text
+
+
+def test_the_excluded_names_come_from_the_same_pass(
+    monkeypatch, tmp_path
+):  # R2-I4
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    calls = count_calls(monkeypatch, "phenotypic.sdk_.resolve_run_state")
+    snap = _cli_wait._run_snapshot(out)
+    assert calls == [1] and snap.excluded_stores == ("plate/c",)
+
+
+def test_an_all_failed_run_exits_3(monkeypatch, tmp_path):  # D16, RF 1
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    assert (
+        _cli_wait.finished_run_outcome(out, None)
+        is RunExitCode.COMPLETE_WITH_FAILURES
+    )
+    assert (
+        wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+        is RunExitCode.COMPLETE_WITH_FAILURES
+    )
+
+
+def test_an_all_failed_slurm_run_exits_3(tmp_path):  # D16 on SLURM, R2-M3
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    gen = finish_slurm_generation_all_failed(out)
+    assert _cli_wait._published(out, gen) is True
+    assert (
+        _cli_wait.finished_run_outcome(out, gen)
+        is RunExitCode.COMPLETE_WITH_FAILURES
+    )
+
+
+def test_a_cancelled_slurm_then_local_all_failed_run_waiter_binds_the_stale_fence(
+    monkeypatch, tmp_path, capsys
+):  # R15
+    import subprocess
+
+    from phenotypic.sdk_ import resolve_run_state, run_finished_with_failures
+    from tests._output_layout import (
+        build_run_with_failures,
+        write_processing_state,
+    )
+
+    out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    # close_fence(out, how="cancelled"): an earlier SLURM generation
+    initialize_slurm_lifecycle(out, generation="gen-old", mode="full")
+    cancel_generation(
+        out,
+        "gen-old",
+        run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+    )
+    # continue_locally_all_failed(out): a local continuation writes no fence
+    payload = json.loads(
+        _processing_state_path(out).read_text(encoding="utf-8")
+    )
+    write_processing_state(out, work_ids=payload["config"]["work_ids"])
+    assert (
+        wait_for_run(out, **no_live_jobs(monkeypatch))
+        is RunExitCode.ENDED_UNPUBLISHED
+    )  # the real _published
+    assert "cancelled before it published" in capsys.readouterr().out
+    assert (
+        run_finished_with_failures(
+            resolve_run_state(out, depth="shallow"), out
+        )
+        == 2
+    )  # the verdict still confirms
+
+
+def test_a_reference_metadata_pipeline_gets_the_restart_remedy(
+    monkeypatch, tmp_path, capsys
+):  # rev-4 confirm item 3
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    write_run_pipeline(out, with_reference_measurer=True)
+    wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert "with `--restart`" in text and "cannot be re-measured" in text
+    assert "Re-measure those stores with `--mode measure`" not in text
+
+
+def test_a_plain_pipeline_keeps_the_measure_remedy(
+    monkeypatch, tmp_path, capsys
+):  # the control for the test above
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    write_run_pipeline(out, with_reference_measurer=False)
+    wait_for_run(out, **no_live_jobs_published(monkeypatch, out))
+    text = capsys.readouterr().out
+    assert "Re-measure those stores with `--mode measure`" in text
+    assert "with `--restart`" not in text
+
+
+def test_accept_failures_stays_strict(monkeypatch, tmp_path):  # D15
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path, unprojectable_stems=("c",))
+    assert (
+        wait_for_run(
+            out,
+            accept_failures=True,
+            **no_live_jobs_published(monkeypatch, out),
+        )
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+
+
+def _processing_state_path(out):
+    from phenotypic.sdk_ import resolve_processing_state_path
+
+    return resolve_processing_state_path(out)
