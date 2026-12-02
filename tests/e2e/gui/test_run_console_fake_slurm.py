@@ -20,6 +20,7 @@ from phenotypic._cli._cli_staged_orchestration import update_job_dependency
 from phenotypic.detect import OtsuDetector
 from phenotypic.sdk_ import (
     CONFIG_SUFFIX_PIPELINE,
+    RunExitCode,
     dashboard_html_path,
     ensure_typed_json_suffix,
     gui_launch_owner_path,
@@ -453,7 +454,7 @@ def _submit_process_export(
         env=env,
         text=True,
     )
-    assert submitted.returncode == 0, submitted.stderr
+    assert submitted.returncode == RunExitCode.SUBMITTED, submitted.stderr
     return output_dir, _wait_for_scheduler_terminal(state_path)
 
 
