@@ -64,8 +64,7 @@ from phenotypic.sdk_ import (
     gui_launch_owner_path,
     job_metadata_path,
     manifest_json_path,
-    master_measurements_parquet_path,
-    measurements_parquet_path,
+    measurement_deliverable_exists,
     resolve_processing_state_path,
     resolve_run_state,
     run_completion_marker_path,
@@ -172,6 +171,11 @@ def status_label(status: RunStatus, failed_images: int | None) -> str:
     Recent Runs cell, the run console's status banner and its no-dashboard
     message so the three cannot drift. Every other status reads as itself.
 
+    N can be unknown: a SLURM ``--mode measure`` resubmission or a process
+    run that exits ``3`` carries no run-level count (#283 review-pa1 I-3), so
+    ``complete_with_failures`` with ``None`` reads "complete · some images
+    failed" and never prints ``None``.
+
     Args:
         status: A :data:`RunStatus`.
         failed_images: The record's :attr:`RunRecord.failed_images`; read only
@@ -183,10 +187,14 @@ def status_label(status: RunStatus, failed_images: int | None) -> str:
     Example:
         >>> status_label("complete_with_failures", 3)
         'complete · 3 failed'
+        >>> status_label("complete_with_failures", None)
+        'complete · some images failed'
         >>> status_label("failed", None)
         'failed'
     """
     if status == "complete_with_failures":
+        if failed_images is None:
+            return "complete · some images failed"
         return f"complete · {failed_images} failed"
     return status
 
@@ -1724,10 +1732,7 @@ class RunRegistry:
                 return None
             if all(
                 image.verdict == "failed" for image in state.images.values()
-            ) and (
-                master_measurements_parquet_path(output_dir).exists()
-                or measurements_parquet_path(output_dir).exists()
-            ):
+            ) and measurement_deliverable_exists(output_dir):
                 # The verdict's own step-4 existence check (spec PA4): an
                 # all-failed finalize writes no deliverable, so one on disk
                 # is another generation's, and only `--overwrite` or a

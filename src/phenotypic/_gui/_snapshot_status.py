@@ -37,7 +37,7 @@ if TYPE_CHECKING:
     from phenotypic._gui.results_viewer._output_root import OutputRoot
     from phenotypic.sdk_ import RunState
 
-__all__ = ["snapshot_refresh_status"]
+__all__ = ["finished_with_failures_label", "snapshot_refresh_status"]
 
 #: The unfinished half of the badge: ``completion`` -> (label, colour).
 #:
@@ -102,7 +102,7 @@ def snapshot_refresh_status(
     # `complete` does (I4): returning above would badge a stale snapshot.
     if output_root.snapshot_is_current():
         if failed_images is not None:
-            label = f"Run complete · {failed_images} images failed"
+            label = finished_with_failures_label(failed_images)
             if not refresh_supported:
                 return f"{label} · restart app to refresh", "warning", True
             return label, "warning", False
@@ -112,6 +112,32 @@ def snapshot_refresh_status(
     if not refresh_supported:
         return "Changed on disk · restart standalone app", "danger", True
     return "Changed on disk", "danger", False
+
+
+def finished_with_failures_label(failed_images: int | None) -> str:
+    """Return the badge text for a run that finished with failures.
+
+    "Run complete · N images failed" ("N images" is the spec's fixed copy,
+    not pluralised), or "Run complete · some images failed" when N is
+    unknown, so the badge never prints ``None`` (#283 review-pa1 I-3). The
+    badge's own N comes from the verdict, which confirms a count or returns
+    ``None``, so :func:`snapshot_refresh_status` passes a number today.
+
+    Args:
+        failed_images: The run's failed-image count, or ``None``.
+
+    Returns:
+        The label, without the standalone app's restart suffix.
+
+    Example:
+        >>> finished_with_failures_label(2)
+        'Run complete · 2 images failed'
+        >>> finished_with_failures_label(None)
+        'Run complete · some images failed'
+    """
+    if failed_images is None:
+        return "Run complete · some images failed"
+    return f"Run complete · {failed_images} images failed"
 
 
 def _run_state(output_root: "OutputRoot") -> "RunState | None":

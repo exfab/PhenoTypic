@@ -1512,6 +1512,74 @@ def test_slurm_log_callback_reads_incrementally(
     assert "beta" in second
 
 
+def _slurm_record_with_unknown_count(
+    tmp_path: Path,
+) -> tuple[SandboxRoot, RunRegistry, RunRecord]:
+    """A SLURM record the observer ended ``complete_with_failures``, no N.
+
+    What a rule-2 ``--mode measure`` resubmission or a rule-4 process run
+    that exits 3 leaves (review I-3): the waiter's code carries no run-level
+    count.
+    """
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    output_dir = tmp_path / "out"
+    output_dir.mkdir()
+    record = registry.allocate(
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path="out",
+        command_digest="digest",
+        status="submitting",
+    )
+    assert record.generation is not None
+    assert registry.compare_and_set(
+        record.run_id,
+        record.generation,
+        status="complete_with_failures",
+        failed_images=None,
+        status_detail="SLURM run finished; some images failed",
+    )
+    landed = registry.get(record.run_id)
+    assert landed is not None
+    assert (landed.status, landed.failed_images) == (
+        "complete_with_failures",
+        None,
+    )
+    return sandbox, registry, landed
+
+
+def test_the_banner_renders_an_unknown_count_without_a_number(
+    tmp_path: Path,
+) -> None:
+    """Review I-3: the status banner never prints ``None``."""
+    sandbox, registry, record = _slurm_record_with_unknown_count(tmp_path)
+    app = create_app(sandbox, registry=registry)
+
+    _text, banner = _callback_by_name(app, "update_log_tail")(
+        1, _run_receipt(record)
+    )
+
+    assert "status=complete · some images failed" in banner
+    assert "None" not in banner
+
+
+def test_the_no_dashboard_message_renders_an_unknown_count_without_a_number(
+    tmp_path: Path,
+) -> None:
+    """Review I-3: the third ``status_label`` surface."""
+    sandbox, registry, record = _slurm_record_with_unknown_count(tmp_path)
+    app = create_app(sandbox, registry=registry)
+
+    result = _callback_by_name(app, "poll_dashboard")(
+        1, None, record.rel_path, _run_receipt(record)
+    )
+
+    message = result[3]
+    assert "Run status: complete · some images failed." in message
+    assert "None" not in message
+
+
 def test_recents_redraw_uses_registry_revision_without_rescan(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

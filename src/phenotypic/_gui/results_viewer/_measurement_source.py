@@ -6,9 +6,10 @@ behind the frame in view. This module answers them, and owns the two
 properties that make doing so affordable.
 
 **The column list costs no Parquet read.** Each store enumerates its own
-columns in ``attributes.phenotypic.tables.measurements.measurement_columns``,
-so populating a picker is a small JSON parse per image and never touches the
-~130-column payload.
+columns in the latest measuring run's descriptor
+(``attributes.phenotypic.tables.runs.<n>-<sha12>.measurements``), or in a v1
+store's flat one, so populating a picker is a small JSON parse per image and
+never touches the ~130-column payload.
 
 **Values are memoized on the payload's identity.** A grid re-render fires on
 every filter, axis, tile-size and dim change; re-reading 32 Parquet files each

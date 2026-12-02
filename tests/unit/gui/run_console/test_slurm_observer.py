@@ -1531,15 +1531,29 @@ def test_a_cancelled_fence_with_failures_stays_failed(
     bare verdict reads the same tree ``complete_with_failures``
     (``test_rehydration_confirms_a_cancelled_all_failed_slurm_run``).
     """
-    from phenotypic._cli._cli_slurm_lifecycle import load_slurm_lifecycle
+    import subprocess
+
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        cancel_generation,
+        load_slurm_lifecycle,
+    )
 
     registry, record = _registered_slurm_run_with_failures(
         tmp_path, failed_stems=failed_stems
     )
+    assert record.generation is not None
+    # The real closer (review Minor 5): a cancel deactivates the fence and
+    # leaves ``closed_by`` unset. ``run_command`` stands in for scancel and
+    # squeue, so nothing reaches the node's scheduler.
+    cancel_generation(
+        record.output_dir,
+        record.generation.hex,
+        run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+    )
     lifecycle = load_slurm_lifecycle(record.output_dir)
     assert lifecycle is not None
-    lifecycle["active"] = False
-    atomic_write_json(lifecycle_state_path(record.output_dir), lifecycle)
+    assert lifecycle["active"] is False
+    assert lifecycle.get("closed_by") is None
 
     _bound_observer(
         registry,
@@ -1597,3 +1611,121 @@ def test_a_staged_terminal_incomplete_reaches_the_hook(
         "complete_with_failures",
         1,
     )
+
+
+def _registered_measure_resubmission(
+    tmp_path: Path, *, journal_a_failure: bool
+) -> tuple[RunRegistry, RunRecord]:
+    """A SLURM ``--mode measure`` resubmission G over a complete forward run.
+
+    Review I-3, rule 2. The forward run's proof was published by an earlier
+    epoch (``"local"``). G's finalizer re-publishes nothing (the proof's
+    digests are unchanged, so the publisher keeps the old one) and closes
+    G's fence ``closed_by: "finalizer"``. So the observer sees an inactive
+    fence and no marker of G's, and asks ``finished_run_outcome``: completion
+    ``complete``, published by G. With *journal_a_failure*, G's measure
+    worker journalled one terminal failure under G, outside the forward
+    inventory: the waiter's code is 3, with no run-level N.
+    """
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_failure_tracker import (
+        MEASURE_FAILURE_STAGE,
+        append_terminal_failure,
+    )
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        load_slurm_lifecycle,
+    )
+    from tests._output_layout import build_complete_run
+
+    output_dir = build_complete_run(tmp_path)
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    generation = record.generation.hex
+    initialize_slurm_lifecycle(output_dir, generation=generation, mode="measure")
+    _write_jobs(
+        record,
+        {"chunk-0": ("901", "chunk"), "finalizer": ("902", "finalizer")},
+    )
+    if journal_a_failure:
+        assert append_terminal_failure(
+            output_dir,
+            work_id="measure-work-a",
+            dataset="plate",
+            relative_image_path="a.tif",
+            failed_stage=MEASURE_FAILURE_STAGE,
+            exception=ValueError("no colonies to measure"),
+            attempt_id="attempt",
+            lifecycle_epoch=generation,
+        )
+    assert _publish_run_completion_marker(output_dir, generation) is True
+    lifecycle = load_slurm_lifecycle(output_dir)
+    assert lifecycle is not None
+    assert lifecycle["closed_by"] == FENCE_CLOSED_BY_FINALIZER
+    marker = json.loads(
+        run_completion_marker_path(output_dir).read_text(encoding="utf-8")
+    )
+    # Not G's marker, so the observer takes the "inactive, no marker" branch.
+    assert marker["generation"] != generation
+    return registry, record
+
+
+def test_a_finished_measure_resubmission_is_complete(tmp_path: Path) -> None:
+    """Review I-3 / mutant MB: ``COMPLETE`` gives ``complete``.
+
+    The arm was reached by no test, so mapping ``COMPLETE`` to ``failed``
+    survived every observer test.
+    """
+    registry, record = _registered_measure_resubmission(
+        tmp_path, journal_a_failure=False
+    )
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == ("complete", None)
+    assert updated.status_detail == "SLURM run finished"
+
+
+def test_a_measure_resubmission_with_failures_has_no_count(
+    tmp_path: Path,
+) -> None:
+    """Review I-3, lead's call: ``complete_with_failures`` with N unknown.
+
+    The waiter's rule 2 carries no run-level count, so the record keeps
+    ``failed_images=None`` and its detail says so in words. Before the fix
+    the detail read "SLURM run finished; None images failed".
+    """
+    registry, record = _registered_measure_resubmission(
+        tmp_path, journal_a_failure=True
+    )
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        None,
+    )
+    assert updated.status_detail == "SLURM run finished; some images failed"

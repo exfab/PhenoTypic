@@ -2436,6 +2436,46 @@ def test_recent_runs_renders_every_status(status: str) -> None:
     assert cell.children == expected
 
 
+def test_recent_runs_renders_an_unknown_count_without_a_number() -> None:
+    """Review I-3: a SLURM run that exits 3 with no run-level N.
+
+    A rule-2 ``--mode measure`` resubmission or a rule-4 process run is
+    recorded ``complete_with_failures`` with ``failed_images=None``; the cell
+    says so in words and never prints ``None``.
+    """
+    from phenotypic._gui.run_console._layout import render_recents_table
+    from phenotypic._gui.run_console._recent_runs import RecentRunRow
+
+    row = RecentRunRow(
+        rel_path="r",
+        status="complete_with_failures",
+        has_dashboard=False,
+        last_modified_seconds=0.0,
+        mode="slurm",
+        failed_images=None,
+    )
+    (tr,) = render_recents_table([row])
+    cell = tr.children[2]
+    assert cell.children == "complete · some images failed"
+    assert "None" not in cell.children
+
+
+@pytest.mark.parametrize(
+    ("failed_images", "expected"),
+    [
+        (3, "complete · 3 failed"),
+        (None, "complete · some images failed"),
+    ],
+)
+def test_status_label_is_total_over_the_count(
+    failed_images: int | None, expected: str
+) -> None:
+    """Review I-3 / probe P2: ``None`` used to read "complete · None failed"."""
+    from phenotypic._gui.shell._runs_registry import status_label
+
+    assert status_label("complete_with_failures", failed_images) == expected
+
+
 def test_the_new_status_has_its_own_colour() -> None:
     """Spec PA4 [call]: orange, shared with ``incomplete``/``cancelled``."""
     import re
@@ -2522,13 +2562,20 @@ def test_a_stale_publication_refuses(tmp_path: Path) -> None:
 
 
 def test_a_process_tree_with_failures_refuses(tmp_path: Path) -> None:
-    """N4: the CLI would refuse a full-mode continuation of it anyway."""
+    """N4: the CLI would refuse a full-mode continuation of it anyway.
+
+    Every image failed (review Minor 8): with an image verified and no
+    aggregate proof, the verdict's proof arm refuses the tree whether or not
+    its process-run step exists, so only the all-failed tree reaches it.
+    """
     from tests._output_layout import build_run_with_failures
 
-    output = build_run_with_failures(tmp_path, process_only_layer="gray")
+    output = build_run_with_failures(
+        tmp_path, failed_stems=("a", "b"), process_only_layer="gray"
+    )
     msg = RunRegistry._foreign_run_conflict(output)
     assert msg is not None
-    assert "unfinished run with 1 failed image(s)" in msg
+    assert "unfinished run with 2 failed image(s)" in msg
 
 
 def test_an_active_run_still_refuses(tmp_path: Path) -> None:

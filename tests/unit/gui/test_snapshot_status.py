@@ -643,3 +643,27 @@ def test_an_unconfirmed_failed_run_still_reads_run_failed(
         "danger",
         False,
     )
+
+
+@pytest.mark.parametrize(
+    ("failed_images", "expected"),
+    [
+        (1, "Run complete · 1 images failed"),
+        (None, "Run complete · some images failed"),
+    ],
+)
+def test_the_badge_label_is_total_over_the_count(
+    failed_images: int | None, expected: str
+) -> None:
+    """Review I-3: the badge's finished-with-failures label never says None.
+
+    Today the badge's only N comes from the verdict, which confirms a count
+    or returns ``None``, so ``snapshot_refresh_status`` never reaches this
+    arm without one. The label is total anyway, as the lead's I-3 call
+    requires of every surface: an unknown count reads "some images failed".
+    """
+    from phenotypic._gui._snapshot_status import finished_with_failures_label
+
+    label = finished_with_failures_label(failed_images)
+    assert label == expected
+    assert "None" not in label

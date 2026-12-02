@@ -1363,7 +1363,12 @@ def _finished_without_marker_observation(
     ``phenotypic-wait``'s own, :func:`finished_run_outcome` bound to this
     generation, so the GUI and the waiter cannot disagree about the run:
 
-    * ``COMPLETE_WITH_FAILURES`` gives ``complete_with_failures`` with N;
+    * ``COMPLETE_WITH_FAILURES`` gives ``complete_with_failures`` with N.
+      N is ``None`` when the waiter's code carries no run-level count: a
+      ``--mode measure`` resubmission that journalled failures under this
+      generation (its rule 2) or a process run (rule 4). The record then
+      keeps ``failed_images=None`` and the detail says "some images failed"
+      (#283 review-pa1 I-3);
     * ``COMPLETE`` gives ``complete``;
     * anything else, ``ENDED_UNPUBLISHED`` included, keeps today's ``failed``.
 
@@ -1373,12 +1378,17 @@ def _finished_without_marker_observation(
     """
     outcome = finished_run_outcome(record.output_dir, generation.hex)
     if outcome.code is RunExitCode.COMPLETE_WITH_FAILURES:
+        failed = (
+            "some"
+            if outcome.failed_images is None
+            else str(outcome.failed_images)
+        )
         return _Observation(
             "complete_with_failures",
             job_ids,
             primary,
             logs,
-            f"SLURM run finished; {outcome.failed_images} images failed",
+            f"SLURM run finished; {failed} images failed",
             terminal=True,
             failed_images=outcome.failed_images,
         )
