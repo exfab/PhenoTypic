@@ -15,7 +15,7 @@ is fixed (spec §4.2): signals, then the store transaction
 **The validity rule** (plan review C4, C5), stated once, in
 :func:`classify_stage4_signals`. A key's signal is *valid* only when its file
 
-* reads, as a table whose schema fits its footer's descriptor;
+* has a readable schema that fits its footer's descriptor;
 * is fenced to this ``work_id`` and this ``run_id``;
 * names, in its footer, the key whose directory it sits in; and
 * was computed against the store root that is live **now**
@@ -26,7 +26,8 @@ A file present but failing any of these is *stale*: the caller deletes it
 neither. Validity is **per key**, so a round interrupted after one backbone
 keeps that backbone's keys and embeds only the rest; and it is against the
 **live** root, so a signal computed before a reprocess is never committed onto
-the reprocessed store.
+the reprocessed store. The commit reads and validates the table itself for
+one image at a time. A filesystem error leaves the signal for retry.
 
 Like the Stage-2 token, the signal is resume state and lives under
 ``progress/``, never in the store. ``--restart`` clears it with ``progress/``.
@@ -81,22 +82,29 @@ class Stage4Signal:
 
 
 @dataclass(frozen=True)
+class Stage4SignalRef:
+    """A signal's path and the store root named by its validated footer."""
+
+    path: Path
+    root_sha256: str
+
+
+@dataclass(frozen=True)
 class Stage4SignalState:
     """One image's signals, classified per key against the live root.
 
     Attributes:
-        valid: Keys whose signal can be committed as it stands.
+        valid: Keys whose signal metadata matches this commit.
         stale: Keys whose file is present but must be deleted and re-embedded:
             unreadable, fenced to another work id or run, filed under another
             key, or computed against another root.
-        signals: The valid keys' signals, as :func:`classify_stage4_signals`
-            read them, so a commit reads each file once (the classification
-            reads every file in full anyway). Not part of equality.
+        signals: The valid keys' references for loading at commit.
+            Not part of equality.
     """
 
     valid: frozenset[str]
     stale: frozenset[str]
-    signals: Mapping[str, Stage4Signal] = field(default_factory=dict, compare=False)
+    signals: Mapping[str, Stage4SignalRef] = field(default_factory=dict, compare=False)
 
 
 def _stage4_dataset_dir(output_dir: Path, dataset: str) -> Path:
@@ -185,9 +193,9 @@ def _unreadable(path: Path, reason: str) -> None:
     logger.warning("Ignoring the unreadable Stage-4 signal %s: %s", path, reason)
 
 
-def _read_footer(table: pa.Table) -> dict[str, Any] | str:
-    """The footer of *table*, or the reason it has none a reader can use."""
-    raw = (table.schema.metadata or {}).get(SIGNAL_METADATA_KEY)
+def _read_footer(schema: pa.Schema) -> dict[str, Any] | str:
+    """The footer of *schema*, or the reason it has none a reader can use."""
+    raw = (schema.metadata or {}).get(SIGNAL_METADATA_KEY)
     if raw is None:
         return f"no {SIGNAL_METADATA_KEY.decode()} footer"
     try:
@@ -204,29 +212,59 @@ def _read_footer(table: pa.Table) -> dict[str, Any] | str:
     return footer
 
 
+def _checked_footer(
+    path: Path, schema: pa.Schema, work_id: str, run_id: str
+) -> dict[str, Any] | None:
+    """Check the signal fence and schema without reading its rows."""
+    import pyarrow as pa  # type: ignore[import-untyped]
+
+    from phenotypic.sdk_._embedding_tables import EMBEDDING_COLUMN
+
+    footer = _read_footer(schema)
+    if isinstance(footer, str):
+        _unreadable(path, footer)
+        return None
+    if footer["key"] != _key_of_signal_path(path):
+        _unreadable(path, f"its footer names the key {footer['key']!r}")
+        return None
+    if footer["work_id"] != work_id or footer["run_id"] != run_id:
+        logger.debug("Stage-4 signal %s is fenced to another work id or run", path)
+        return None
+    dim = footer["descriptor"].get("dim")
+    names = schema.names
+    if (
+        not isinstance(dim, int)
+        or isinstance(dim, bool)
+        or dim < 1
+        or not names
+        or len(names) != len(set(names))
+        or names[-1] != EMBEDDING_COLUMN
+        or schema.field(names[-1]).type != pa.list_(pa.float16(), dim)
+        or any(schema.field(name).type != pa.int64() for name in names[:-1])
+    ):
+        _unreadable(path, "its columns do not fit its embedding descriptor")
+        return None
+    return footer
+
+
 def _payload_from_table(table: pa.Table, footer: dict[str, Any]) -> EmbeddingPayload | str:
     """Rebuild the payload *table* holds, or the reason the table does not fit *footer*."""
     import numpy as np
     import pandas as pd
-    import pyarrow as pa  # type: ignore[import-untyped]
 
     from phenotypic.sdk_._embedding_tables import EMBEDDING_COLUMN, EmbeddingPayload
 
     descriptor = footer["descriptor"]
-    dim = descriptor.get("dim")
-    if not isinstance(dim, int) or isinstance(dim, bool) or dim < 1:
-        return f"its descriptor's dim is {dim!r}"
+    dim = descriptor["dim"]
     names = table.column_names
-    if not names or names[-1] != EMBEDDING_COLUMN:
-        return f"its last column is not {EMBEDDING_COLUMN!r}"
     vectors = table.column(EMBEDDING_COLUMN)
-    if vectors.type != pa.list_(pa.float16(), dim) or vectors.null_count:
-        return f"its {EMBEDDING_COLUMN!r} column is {vectors.type}, not FixedSizeList<float16>[{dim}]"
+    if vectors.null_count:
+        return f"its {EMBEDDING_COLUMN!r} column contains null rows"
     keys = names[:-1]
-    if any(table.schema.field(name).type != pa.int64() for name in keys):
-        return "a key column is not int64"
     flat = vectors.combine_chunks().flatten().to_numpy(zero_copy_only=False)
     rows = np.asarray(flat, dtype=np.float16).reshape(table.num_rows, dim)
+    if not np.isfinite(rows).all():
+        return "its embedding column contains non-finite values"
     frame = pd.DataFrame({name: table.column(name).to_numpy() for name in keys})
     frame[EMBEDDING_COLUMN] = pd.Series(list(rows), index=frame.index, dtype=object)
     try:
@@ -250,6 +288,9 @@ def read_stage4_signal(path: Path, *, work_id: str, run_id: str) -> Stage4Signal
         does not fit its descriptor -- logs one warning naming it. The root is
         **not** checked here: :func:`classify_stage4_signals` compares it with
         the live root, and the commit uses it as ``expected_root_sha256``.
+
+    Raises:
+        OSError: A filesystem failure while reading an existing signal.
     """
     import pyarrow as pa  # type: ignore[import-untyped]
     import pyarrow.parquet as pq  # type: ignore[import-untyped]
@@ -260,17 +301,12 @@ def read_stage4_signal(path: Path, *, work_id: str, run_id: str) -> Stage4Signal
     except FileNotFoundError:
         return None
     except (pa.ArrowException, OSError) as exc:
+        if isinstance(exc, OSError) and exc.errno is not None:
+            raise
         _unreadable(path, str(exc))
         return None
-    footer = _read_footer(table)
-    if isinstance(footer, str):
-        _unreadable(path, footer)
-        return None
-    if footer["key"] != _key_of_signal_path(path):
-        _unreadable(path, f"its footer names the key {footer['key']!r}")
-        return None
-    if footer["work_id"] != work_id or footer["run_id"] != run_id:
-        logger.debug("Stage-4 signal %s is fenced to another work id or run", path)
+    footer = _checked_footer(path, table.schema, work_id, run_id)
+    if footer is None:
         return None
     payload = _payload_from_table(table, footer)
     if isinstance(payload, str):
@@ -291,11 +327,8 @@ def classify_stage4_signals(
 ) -> Stage4SignalState:
     """Classify each of *keys*' signals as valid, stale, or absent.
 
-    The one validity rule (module docstring): valid when
-    :func:`read_stage4_signal` returns a signal and its root is
-    *live_root_sha256*; stale when a file is present but either fails; absent
-    keys are in neither set. Every file is read in full, so "valid" means the
-    commit's own read will succeed.
+    Read only the Parquet schema and footer. The commit validates the rows
+    through :func:`read_stage4_signal`. Absent keys appear in neither set.
 
     Args:
         output_dir: Run output root.
@@ -307,17 +340,31 @@ def classify_stage4_signals(
         live_root_sha256: sha256 of the store root ``zarr.json`` as it is now.
 
     Returns:
-        The two key sets, and the valid keys' signals.
+        The two key sets and the valid keys' references.
+
+    Raises:
+        OSError: A filesystem failure while reading an existing signal.
     """
-    signals: dict[str, Stage4Signal] = {}
+    import pyarrow as pa  # type: ignore[import-untyped]
+    import pyarrow.parquet as pq  # type: ignore[import-untyped]
+
+    signals: dict[str, Stage4SignalRef] = {}
     stale: set[str] = set()
     for key in keys:
         path = stage4_signal_path(output_dir, dataset, key, stem)
-        if not path.is_file():
+        try:
+            schema = pq.read_schema(path)
+        except FileNotFoundError:
             continue
-        signal = read_stage4_signal(path, work_id=work_id, run_id=run_id)
-        if signal is not None and signal.root_sha256 == live_root_sha256:
-            signals[key] = signal
+        except (pa.ArrowException, OSError) as exc:
+            if isinstance(exc, OSError) and exc.errno is not None:
+                raise
+            _unreadable(path, str(exc))
+            stale.add(key)
+            continue
+        footer = _checked_footer(path, schema, work_id, run_id)
+        if footer is not None and footer["root_sha256"] == live_root_sha256:
+            signals[key] = Stage4SignalRef(path, live_root_sha256)
         else:
             stale.add(key)
     return Stage4SignalState(

@@ -38,7 +38,8 @@ import logging
 import os
 import re
 import traceback as traceback_module
-from collections.abc import Callable, Mapping, Sequence
+from collections import deque
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -61,11 +62,12 @@ from ._cli_completion import (
     publish_image_success,
 )
 from ._cli_stage4_signal import (
-    Stage4Signal,
+    Stage4SignalRef,
     classify_stage4_signals,
     delete_stage4_signal_keys,
     delete_stage4_signal_temps,
     delete_stage4_signals,
+    read_stage4_signal,
     stage4_signals_complete,
     write_stage4_signal,
 )
@@ -616,26 +618,18 @@ Stage4Action = Literal["commit", "publish", "embed"]
 
 @dataclass
 class _ImageWork:
-    """One image's Stage-4 state in this call.
-
-    ``payloads`` and ``reused`` hold the image's vectors only until it is
-    done: :meth:`release` drops them once its commit finishes (or it fails),
-    so a call's memory does not grow with the shard (review I3).
-    """
+    """One image's in-flight work and references to its on-disk signals."""
 
     entry: StagedManifestEntry
     run_id: str
     action: Stage4Action
-    reused: dict[str, Stage4Signal] = field(default_factory=dict)
+    signals: dict[str, Stage4SignalRef] = field(default_factory=dict)
     todo: list[str] = field(default_factory=list)
-    payloads: dict[str, EmbeddingPayload] = field(default_factory=dict)
-    roots: set[str] = field(default_factory=set)
     failed: bool = False
 
     def release(self) -> None:
-        """Drop this image's payloads and reused signals; nothing reads them again."""
-        self.payloads.clear()
-        self.reused.clear()
+        """Drop this image's in-memory signal references."""
+        self.signals.clear()
 
 
 @dataclass(frozen=True)
@@ -903,10 +897,13 @@ def _classify_image(
             ctx, entry, run.run_id, journalled_failure.exception_type, journalled_failure.exception_message
         )
     keys = list(embedders)
-    state = classify_stage4_signals(
-        ctx.output_dir, entry.dataset, entry.stem, keys,
-        work_id=entry.work_id, run_id=run.run_id, live_root_sha256=live,
-    )
+    try:
+        state = classify_stage4_signals(
+            ctx.output_dir, entry.dataset, entry.stem, keys,
+            work_id=entry.work_id, run_id=run.run_id, live_root_sha256=live,
+        )
+    except OSError as exc:
+        return _leave_pending(ctx, entry, str(exc), reason=PENDING_UNREADABLE, keep_signals=True)
     _event(ctx, entry, "started")
     if state.stale:
         ctx.check()
@@ -914,14 +911,14 @@ def _classify_image(
             ctx.output_dir, entry.dataset, entry.stem, state.stale, commit_guard=ctx.commit_guard
         )
     if stage4_signals_complete(state, keys):
-        return _ImageWork(entry, run.run_id, "commit", reused=dict(state.signals))
+        return _ImageWork(entry, run.run_id, "commit", signals=dict(state.signals))
     # No publish-only shortcut in republish mode: it always re-embeds, as an
     # inline --mode measure does, and carried embeddings must not satisfy it.
     if not ctx.republish and _store_holds_fresh_embeddings(store, run, embedders):
         return _ImageWork(entry, run.run_id, "publish")
     return _ImageWork(
         entry, run.run_id, "embed",
-        reused=dict(state.signals), todo=[key for key in keys if key not in state.valid],
+        signals=dict(state.signals), todo=[key for key in keys if key not in state.valid],
     )
 
 
@@ -1014,9 +1011,8 @@ def _leave_pending(
 def _commit_image(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
     """Commit one image whose signals are all valid: store, then record, then signals.
 
-    Runs on the one commit thread, so per-image order holds by construction
-    (plan review I5). However it ends, the image's payloads and reused
-    signals are released (:meth:`_ImageWork.release`, review I3).
+    Runs on the one commit thread. Materialize this image's signal payloads
+    here and release its references after the commit attempt.
 
     1. The live root must be the signals' root; otherwise they are deleted
        and the image stays pending (spec §4.8, plan review C5).
@@ -1042,9 +1038,7 @@ def _commit_image_once(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
         return _publish(ctx, work)
     entry = work.entry
     store = zarr_store_path(ctx.output_dir, entry.dataset, entry.stem)
-    payloads = {key: signal.payload for key, signal in work.reused.items()}
-    payloads.update(work.payloads)
-    roots = {signal.root_sha256 for signal in work.reused.values()} | work.roots
+    roots = {signal.root_sha256 for signal in work.signals.values()}
     ctx.check()
     try:
         live = _live_root_sha256(store)
@@ -1055,6 +1049,26 @@ def _commit_image_once(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
     if len(roots) != 1 or live not in roots:
         return _leave_pending(ctx, entry, "its store root changed since its signals were computed")
     (root,) = roots
+    payloads: dict[str, EmbeddingPayload] = {}
+    for key, ref in work.signals.items():
+        try:
+            signal = read_stage4_signal(ref.path, work_id=entry.work_id, run_id=work.run_id)
+        except OSError as exc:
+            return _leave_pending(ctx, entry, str(exc), reason=PENDING_UNREADABLE, keep_signals=True)
+        if signal is None:
+            ctx.check()
+            delete_stage4_signal_keys(
+                ctx.output_dir, entry.dataset, entry.stem, (key,), commit_guard=ctx.commit_guard
+            )
+            return _leave_pending(
+                ctx, entry, f"its signal for {key} became unreadable",
+                reason=PENDING_UNREADABLE, keep_signals=True,
+            )
+        if signal.root_sha256 != root:
+            return _leave_pending(
+                ctx, entry, f"its signal for {key} changed before commit", keep_signals=True
+            )
+        payloads[key] = signal.payload
     try:
         objmap_sha256, array_sha256 = _live_store_digests(store, list(payloads.values()))
     except Exception as exc:
@@ -1102,13 +1116,6 @@ def _commit_image_once(ctx: _Stage4Context, work: _ImageWork) -> CommitStatus:
     except StoreRootChangedError as exc:
         return _leave_pending(ctx, entry, str(exc))
     return _publish(ctx, work)
-
-
-def _raise_commit_failure(futures: Sequence[Future[CommitStatus]]) -> None:
-    """Re-raise the first commit that raised (a fence, an I/O error): the stage stops."""
-    for future in futures:
-        if future.done() and future.exception() is not None:
-            future.result()
 
 
 def _encoder_call(call: Callable[[], Any]) -> Any:
@@ -1258,14 +1265,13 @@ class _BackboneStream:
             self._fail(work, exc)
             return
         self.ctx.check()
-        write_stage4_signal(
+        path = write_stage4_signal(
             self.ctx.output_dir, work.entry.dataset, work.entry.stem, payload,
             work_id=work.entry.work_id, run_id=work.run_id, root_sha256=root,
             commit_guard=self.ctx.commit_guard,
         )
         self.outcome.signals_written += 1
-        work.payloads[key] = payload
-        work.roots.add(root)
+        work.signals[key] = Stage4SignalRef(path, root)
         work.todo.remove(key)
         if not work.todo:
             self.on_complete(work)
@@ -1519,12 +1525,25 @@ def run_stage4(
     device = stage4_device()
     configure_determinism(device=device)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="stage4-commit")
-    futures: list[Future[CommitStatus]] = []
-    identities: list[str] = []
+    commits: deque[tuple[str, Future[CommitStatus]]] = deque()
+
+    def _record_next_commit() -> None:
+        identity, future = commits[0]
+        result = future.result()
+        commits.popleft()
+        outcome.record(identity, result)
+
+    def _record_ready_commits() -> None:
+        while commits and commits[0][1].done():
+            _record_next_commit()
 
     def _submit(work: _ImageWork) -> None:
-        futures.append(pool.submit(_commit_image, ctx, work))
-        identities.append(work.entry.identity)
+        _record_ready_commits()
+        # One active commit and one waiting commit let the encoder and disk
+        # overlap while bounding the executor backlog.
+        if len(commits) >= 2:
+            _record_next_commit()
+        commits.append((work.entry.identity, pool.submit(_commit_image, ctx, work)))
 
     try:
         to_embed: list[_ImageWork] = []
@@ -1542,19 +1561,18 @@ def run_stage4(
             works = [w for w in to_embed if not w.failed and keys.intersection(w.todo)]
             if not works:
                 continue
-            _raise_commit_failure(futures)
+            _record_ready_commits()
             _embed_backbone(
                 ctx, backbone, group, works, device=device, image_type=image_type,
                 num_workers=num_workers, outcome=outcome, on_complete=_submit,
-                check_commits=lambda: _raise_commit_failure(futures),
+                check_commits=_record_ready_commits,
             )
     except BaseException:
         pool.shutdown(wait=True)
-        _log_commit_failures(futures, identities)
+        _log_commit_failures(commits)
         raise
     pool.shutdown(wait=True)
-    for identity, future in zip(identities, futures):
-        outcome.record(identity, future.result())
+    _record_ready_commits()
     return outcome
 
 
@@ -1570,13 +1588,13 @@ def _measure_pipeline_sha256(pipeline_path: Path) -> str | None:
     return pipeline_source_identity(pipeline_path)["sha256"]
 
 
-def _log_commit_failures(futures: Sequence[Future[CommitStatus]], identities: Sequence[str]) -> None:
+def _log_commit_failures(commits: Iterable[tuple[str, Future[CommitStatus]]]) -> None:
     """On the error path, log every commit that raised, so no error is lost (review M3).
 
     The exception that stops the stage propagates; a commit's own exception
     would otherwise never be read.
     """
-    for identity, future in zip(identities, futures):
+    for identity, future in commits:
         if future.done() and not future.cancelled() and future.exception() is not None:
             exc = future.exception()
             logger.error(

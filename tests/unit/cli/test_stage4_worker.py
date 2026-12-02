@@ -108,7 +108,7 @@ def test_a_published_store_holds_its_embeddings_fresh(staged_tree, stage4_cpu):
 def test_a_committed_images_payloads_are_released(staged_tree, stage4_cpu, monkeypatch, reuse):
     """Review I3: once an image's commit finishes, nothing in the call holds its vectors.
 
-    A weakref to each payload frame the commit received is dead right after
+    A weakref to each payload frame the commit reads is dead right after
     the commit returns, while the call is still running, so memory does not
     grow with the shard. ``reused-signals`` covers payloads read back from
     signals (commit only).
@@ -121,17 +121,25 @@ def test_a_committed_images_payloads_are_released(staged_tree, stage4_cpu, monke
     if reuse:
         write_valid_signals(staged_tree)
     real = _cli_stage4_worker._commit_image
+    read_signal = _cli_stage4_worker.read_stage4_signal
+    refs = []
     checked: list[list[bool]] = []
 
+    def _spy_read(*args, **kwargs):
+        signal = read_signal(*args, **kwargs)
+        assert signal is not None
+        refs.append(weakref.ref(signal.payload.frame))
+        return signal
+
     def _spy(ctx, work):
-        frames = [p.frame for p in work.payloads.values()] + [s.payload.frame for s in work.reused.values()]
-        refs = [weakref.ref(frame) for frame in frames]
-        del frames
+        assert work.signals and all(ref.path.is_file() for ref in work.signals.values())
+        start = len(refs)
         status = real(ctx, work)
         gc.collect()
-        checked.append([ref() is None for ref in refs])
+        checked.append([ref() is None for ref in refs[start:]])
         return status
 
+    monkeypatch.setattr(_cli_stage4_worker, "read_stage4_signal", _spy_read)
     monkeypatch.setattr(_cli_stage4_worker, "_commit_image", _spy)
     outcome = run_stage4_over(staged_tree)
     assert len(outcome.published) == n_images(staged_tree)
@@ -139,7 +147,23 @@ def test_a_committed_images_payloads_are_released(staged_tree, stage4_cpu, monke
     assert all(all(dead) for dead in checked), checked
 
 
-def test_backbone_major_one_load_per_backbone(staged_tree_two_backbones, stage4_cpu):
+def test_backbone_major_one_load_per_backbone(staged_tree_two_backbones, stage4_cpu, monkeypatch):
+    import weakref
+
+    from phenotypic._cli import _cli_stage4_worker
+
+    original = _cli_stage4_worker.write_stage4_signal
+    first_backbone_frames = []
+
+    def _write(out, dataset, stem, payload, **kwargs):
+        if payload.key == OBJECTS:
+            first_backbone_frames.append(weakref.ref(payload.frame))
+        else:
+            assert first_backbone_frames
+            assert all(ref() is None for ref in first_backbone_frames)
+        return original(out, dataset, stem, payload, **kwargs)
+
+    monkeypatch.setattr(_cli_stage4_worker, "write_stage4_signal", _write)
     outcome = run_stage4_over(staged_tree_two_backbones)
     assert [(c["dino_size"], c["dtype"]) for c in stage4_cpu.load_calls] == [
         ("base", "float32"), ("small", "float32"),
@@ -167,6 +191,36 @@ def test_a_second_round_embeds_only_the_keys_it_lacks(staged_tree_two_backbones,
     assert [c["dino_size"] for c in stage4_cpu.load_calls] == ["small"]
     assert len(outcome.published) == n_images(staged_tree_two_backbones)
     assert outcome.signals_written == n_images(staged_tree_two_backbones)
+
+
+def test_unreadable_signal_rows_retry_only_the_damaged_key(
+    staged_tree_two_backbones, stage4_cpu, monkeypatch
+):
+    from phenotypic._cli import _cli_stage4_signal as signals
+
+    tree = staged_tree_two_backbones
+    write_valid_signals(tree)
+    first, second = tree.manifest()
+    read_payload = signals._payload_from_table
+
+    def _damaged_rows(table, footer):
+        if footer["work_id"] == first.work_id and footer["key"] == OBJECTS:
+            return "injected unreadable rows"
+        return read_payload(table, footer)
+
+    stage4_cpu.load_calls.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(signals, "_payload_from_table", _damaged_rows)
+        outcome = run_stage4_over(tree)
+    assert outcome.pending == [first.identity]
+    assert outcome.published == [second.identity]
+    assert len(signal_files(tree.out, tree.items[0])) == 1
+    assert stage4_cpu.load_calls == []
+    assert terminal_failures(tree) == []
+
+    resumed = run_stage4_over(tree)
+    assert not resumed.pending and resumed.signals_written == 1
+    assert [call["dino_size"] for call in stage4_cpu.load_calls] == ["base"]
 
 
 def test_all_valid_signals_commit_without_a_load(staged_tree, stage4_cpu, monkeypatch):

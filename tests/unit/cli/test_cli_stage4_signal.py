@@ -170,6 +170,37 @@ def test_a_signal_from_another_root_is_stale_and_its_root_is_reported(tmp_path, 
     assert _classify(tmp_path, [payload.key], live="old").valid == {payload.key}
 
 
+def test_signal_classification_reads_only_the_footer(tmp_path, image_with_objects_payload, monkeypatch):
+    import pyarrow.parquet as pq
+
+    payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
+    path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
+    monkeypatch.setattr(pq, "read_table", lambda *a, **k: pytest.fail("read signal rows"))
+
+    state = _classify(tmp_path, [payload.key], live="r")
+    assert state.valid == {payload.key}
+    assert state.signals[payload.key].path == path
+
+
+def test_transient_signal_reads_preserve_the_file(tmp_path, image_with_objects_payload, monkeypatch):
+    import errno
+    import pyarrow.parquet as pq
+
+    payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
+    path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
+
+    def fail_read(*args, **kwargs):
+        raise OSError(errno.ESTALE, "stale file handle")
+
+    monkeypatch.setattr(pq, "read_schema", fail_read)
+    monkeypatch.setattr(pq, "read_table", fail_read)
+    with pytest.raises(OSError, match="stale file handle"):
+        _classify(tmp_path, [payload.key], live="r")
+    with pytest.raises(OSError, match="stale file handle"):
+        read_stage4_signal(path, work_id="w", run_id="1-x")
+    assert path.is_file()
+
+
 def test_a_signal_without_its_footer_is_unreadable_and_stale(tmp_path, image_with_objects_payload, caplog):
     payload = payloads_of(image_with_objects_payload)["toy-v1/rgb/objects"]
     path = write_stage4_signal(tmp_path, "ds", "img", payload, work_id="w", run_id="1-x", root_sha256="r")
