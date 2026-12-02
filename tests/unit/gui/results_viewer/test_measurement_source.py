@@ -25,7 +25,7 @@ from phenotypic._gui.results_viewer._measurement_source import (
 from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.schema import IMAGE, OBJECT
 from phenotypic.sdk_ import (
-    MEASUREMENT_TABLE_RELATIVE_PATH,
+    latest_measurement_run,
     PreparedImageTables,
     zarr_store_path,
 )
@@ -245,9 +245,9 @@ def test_a_rewritten_table_is_read_fresh(run: Path) -> None:
     )
     assert first[(DATASET, MEASURED, 1)] == 12.0
 
-    payload = zarr_store_path(run, DATASET, MEASURED) / (
-        MEASUREMENT_TABLE_RELATIVE_PATH
-    )
+    measuring_run = latest_measurement_run(zarr_store_path(run, DATASET, MEASURED))
+    assert measuring_run is not None
+    payload = measuring_run.measurements_path()
     table = pq.read_table(payload)
     rewritten = table.set_column(
         table.column_names.index("Size_Area"),

@@ -29,7 +29,7 @@ def preview_redraw_sandbox(
         ops=[BlurGauss(sigma=1.0), OtsuDetector()],
         name="preview-redraw-load",
     )
-    (sandbox / "preview-redraw.json.pht-pipe").write_text(
+    (sandbox / "preview-redraw.pht-pipe.json").write_text(
         pipeline.to_json(),
         encoding="utf-8",
     )
@@ -65,7 +65,7 @@ def _load_saved_pipeline(page: Page) -> None:
     expect(page.locator("#modal-load-picker")).to_be_visible()
     page.locator("#btn-load-json-choice").click()
     page.locator(".list-group-item").filter(
-        has_text="preview-redraw.json.pht-pipe"
+        has_text="preview-redraw.pht-pipe.json"
     ).click()
     expect(page.locator("#modal-load-picker")).to_be_hidden()
 

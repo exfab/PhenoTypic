@@ -178,6 +178,31 @@ def test_an_output_with_a_metadata_snapshot_meets_the_requirement(tmp_path):
     assert reference_metadata_requirement(pipeline, None, output) is None
 
 
+def test_tsv_metadata_snapshot_meets_the_requirement(tmp_path):
+    from phenotypic.sdk_ import metadata_snapshot_path
+
+    pipeline = _write(tmp_path, {"sb": SubtractBlank()})
+    output = _output_with_snapshot(tmp_path, snapshot=False)
+    table = metadata_snapshot_path(output, ".tsv")
+    table.parent.mkdir()
+    table.write_text("ImageName\tBlankImage\nt01\tt00\n", encoding="utf-8")
+
+    assert reference_metadata_requirement(pipeline, None, output) is None
+
+
+def test_ambiguous_metadata_snapshot_reports_both_paths(tmp_path):
+    from phenotypic.sdk_ import metadata_snapshot_path
+
+    pipeline = _write(tmp_path, {"sb": SubtractBlank()})
+    output = _output_with_snapshot(tmp_path, snapshot=True)
+    metadata_snapshot_path(output, ".tsv").touch()
+
+    message = reference_metadata_requirement(pipeline, None, output)
+    assert message is not None
+    assert "metadata.csv" in message
+    assert "metadata.tsv" in message
+
+
 def test_an_output_without_a_snapshot_is_still_blocked(tmp_path):
     pipeline = _write(tmp_path, {"sb": SubtractBlank()})
     output = _output_with_snapshot(tmp_path, snapshot=False)

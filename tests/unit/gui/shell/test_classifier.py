@@ -256,6 +256,13 @@ def test_typed_pipeline_config_detected(tmp_path: Path) -> None:
     assert caps.is_image_dir is False
 
 
+def test_tuning_spec_with_an_embedded_pipeline_is_not_a_pipeline(tmp_path: Path) -> None:
+    spec = tmp_path / "search.pht-tune.json"
+    spec.write_text(json.dumps({"pipeline": {"name": "demo", "operations": []}}))
+
+    assert classify(spec).has_pipeline_json is False
+
+
 def test_arbitrary_json_not_a_pipeline(tmp_path: Path) -> None:
     p = tmp_path / "not_a_pipeline.json"
     p.write_text(json.dumps({"foo": "bar", "baz": [1, 2, 3]}))

@@ -22,7 +22,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from phenotypic.sdk_ import atomic_write_text
 
 if TYPE_CHECKING:  # pragma: no cover - type-only
     from phenotypic import ImagePipeline
@@ -97,13 +96,16 @@ def write_winner(
     payload = pipeline.to_json()
     assert payload is not None
 
-    target = Path(root.best_pipeline_path)
+    from phenotypic.sdk_ import best_pipeline_path
+    from ._export import publish_typed_config
+
+    target = best_pipeline_path(root.path)
 
     # Atomic write: temp file in the target's directory +
     # ``os.replace``, so a reader never sees a partial file and a crash mid-write
     # can't corrupt an existing winner. A read-only output dir (HPCC) raises
     # PermissionError, which the helper re-raises after cleaning up the temp file.
-    atomic_write_text(target, payload)
+    publish_typed_config(target, payload)
     return target
 
 

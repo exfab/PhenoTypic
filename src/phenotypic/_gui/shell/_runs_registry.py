@@ -413,6 +413,7 @@ class RunRegistry:
                 self._assert_output_claimable_locked(
                     output_dir=output_dir,
                     rel_path=rel_path,
+                    mode=mode,
                 )
                 self._persist_record_locked(record)
             self._records[record.run_id] = record
@@ -1277,6 +1278,7 @@ class RunRegistry:
         *,
         output_dir: Path,
         rel_path: str,
+        mode: RunMode | None = None,
     ) -> None:
         """Reject conflicting durable state while ownership lock is held."""
         owner_path = _owner_record_path(output_dir)
@@ -1295,7 +1297,7 @@ class RunRegistry:
                     )
                 self._release_dead_owner_locked(persisted, reason=dead)
 
-        foreign_conflict = self._foreign_run_conflict(output_dir)
+        foreign_conflict = self._foreign_run_conflict(output_dir, mode=mode)
         if foreign_conflict is not None:
             raise RuntimeError(foreign_conflict)
 
@@ -1404,7 +1406,9 @@ class RunRegistry:
         )
 
     @staticmethod
-    def _foreign_run_conflict(output_dir: Path) -> str | None:
+    def _foreign_run_conflict(
+        output_dir: Path, *, mode: RunMode | None = None
+    ) -> str | None:
         """Return why a non-GUI run already here forbids claiming this output.
 
         One :func:`~phenotypic.sdk_.resolve_run_state` call replaces the three
@@ -1450,6 +1454,7 @@ class RunRegistry:
 
         Args:
             output_dir: The output root the GUI is about to claim.
+            mode: Upcoming operation, to distinguish a forward run from tuning.
 
         Returns:
             A refusal message, or ``None`` when the output is claimable.
@@ -1462,6 +1467,22 @@ class RunRegistry:
         if state.completion == "complete":
             return None
         if state.completion == "active":
+            if mode in {"local", "slurm", "validate"}:
+                from phenotypic._cli._cli_staged_orchestration import (
+                    _retirable_active_fence,
+                    live_slurm_job_ids,
+                    unledgered_active_fence,
+                )
+
+                # DVC can restore an active flag after its scheduler jobs end.
+                # Check the same evidence as the forward CLI. The GUI leaves
+                # the fence alone, and the CLI rechecks before retiring it.
+                if (
+                    _retirable_active_fence(output_dir) is not None
+                    and unledgered_active_fence(output_dir) is None
+                    and not live_slurm_job_ids(output_dir)
+                ):
+                    return None
             return (
                 "output has a non-GUI run in flight; a liveness record still "
                 "claims work for this output"

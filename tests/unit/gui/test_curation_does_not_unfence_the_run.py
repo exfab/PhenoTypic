@@ -1,7 +1,7 @@
 """Curating a run must not make it undiscoverable (O-3).
 
-`publish_aggregate_snapshot` fences three artifacts by size + sha256 --
-`master_measurements.parquet` and **both mirror files**. `CurationLabels`
+`publish_aggregate_snapshot` fences four artifacts by size + sha256 --
+`master_measurements.parquet` and **all three mirror files**. `CurationLabels`
 rewrites the mirror on every save and republishes nothing, so marking a
 colony breaks the proof and `OutputRoot.discover` refuses the run for good.
 
@@ -85,6 +85,9 @@ def test_curating_a_run_leaves_it_discoverable(
 
     assert core_readable(layout) is True
     assert aggregate_proof_is_current(published_run) is True
+    parquet = pl.read_parquet(layout.mirror_parquet)
+    assert parquet.height == FRAME.height - 1
+    assert pl.read_csv(layout.mirror_tsv, separator="\t").equals(parquet)
     OutputRoot.discover(published_run, cache_root=tmp_path / "cache-after")
 
 
@@ -121,7 +124,7 @@ def test_the_proof_still_records_every_published_artifact(
     """Record what happened; enforce what must not change.
 
     The writer is deliberately untouched: the proof stays a complete record of
-    what finalization published, including the two mirror descriptors it no
+    what finalization published, including the three mirror descriptors it no
     longer enforces. A fix that stopped *writing* them would lose provenance
     and could not repair the trees already on disk, which is the reason this
     is reader-side.
@@ -135,6 +138,7 @@ def test_the_proof_still_records_every_published_artifact(
     assert set(proof["required_outputs"]) == {
         "master_parquet",
         "measurements_csv",
+        "measurements_tsv",
         "measurements_parquet",
     }
 

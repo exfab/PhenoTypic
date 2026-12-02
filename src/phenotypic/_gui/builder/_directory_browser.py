@@ -21,7 +21,12 @@ import dash_bootstrap_components as dbc  # type: ignore[import-untyped]
 from dash import dcc, html
 
 from phenotypic._gui._config import IMAGE_EXTS  # re-exported for back-compat
-from phenotypic.sdk_ import PIPELINE_CONFIG_SUFFIXES, matches_any_suffix
+from phenotypic.sdk_ import (
+    CONFIG_SUFFIXES,
+    LEGACY_TYPED_CONFIG_SUFFIXES,
+    PIPELINE_CONFIG_SUFFIXES,
+    matches_any_suffix,
+)
 
 # ---------------------------------------------------------------------------
 # Public constants
@@ -30,6 +35,7 @@ from phenotypic.sdk_ import PIPELINE_CONFIG_SUFFIXES, matches_any_suffix
 #: Pipeline-config file extensions surfaced when the modal is loading a saved
 #: pipeline. Includes the typed pipeline suffix plus legacy plain JSON files.
 PIPELINE_EXTS: FrozenSet[str] = PIPELINE_CONFIG_SUFFIXES
+_TYPED_CONFIG_SUFFIXES = CONFIG_SUFFIXES.union(LEGACY_TYPED_CONFIG_SUFFIXES.values())
 
 #: Sentinel path injected into the path input when the user clicks
 #: "Use synthetic plate" and the bundled synthetic plate cannot be located on
@@ -148,6 +154,16 @@ def _entry_item(
     )
 
 
+def _matches_file_extensions(path: Path, extensions: FrozenSet[str] | None) -> bool:
+    """Filter typed configs by their full suffix before falling back to .json."""
+    if extensions is None:
+        return True
+    for suffix in _TYPED_CONFIG_SUFFIXES:
+        if matches_any_suffix(path, (suffix,)):
+            return suffix in extensions
+    return matches_any_suffix(path, extensions)
+
+
 def directory_tree(
     root: Path,
     current: Path | None = None,
@@ -255,9 +271,7 @@ def directory_tree(
             continue
         if is_dir:
             subdirs.append(entry)
-        elif select_files and (
-            extensions is None or matches_any_suffix(entry, extensions)
-        ):
+        elif select_files and _matches_file_extensions(entry, extensions):
             files.append(entry)
 
     subdirs.sort(key=lambda p: p.name.lower())
