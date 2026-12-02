@@ -51,6 +51,12 @@ accepts a directory this package has never written to.
 | `diagnostics` | `RunDiagnostics` | `accepted` / `verified` / `failed` counts |
 | `depth` | `Literal["shallow", "deep"]` | The depth **actually performed** |
 | `verified_at` | `datetime \| None` | When verification ran |
+| `finalization_digests` | `frozenset[str]` | `accepted_finalization_digests` of the run's config; configuration the resolver already read, not evidence |
+| `process_only_layer` | `str \| None` | The config's `--mode process` layer, or `None`; configuration, like the row above |
+
+The last two exist so `run_finished_with_failures(state, output_dir)` can judge
+the caller's own state without a second read of `processing_state.json`, which
+could describe a different instant.
 
 `RunIdentity` carries `processing_generation`, `restart_epoch`,
 `scheduler_epoch`, `owner_generation`, `inventory_digest`,

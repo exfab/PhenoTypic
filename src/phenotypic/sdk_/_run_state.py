@@ -60,6 +60,8 @@ from ._io_constants import (
     datasets_needing_migration,
     gui_launch_owner_path,
     image_record_path,
+    master_measurements_parquet_path,
+    measurements_parquet_path,
     resolve_processing_state_path,
     run_completion_marker_path,
     slurm_lifecycle_path,
@@ -115,11 +117,13 @@ __all__ = [
     "aggregate_proof_is_current",
     "assert_identity_current",
     "clear_verification_cache",
+    "excluded_store_names",
     "fenced_artifact_path",
     "finalization_input_digest",
     "finalization_input_object",
     "marker_rejection",
     "resolve_run_state",
+    "run_finished_with_failures",
     "run_identity",
     "run_proof",
     "run_proof_is_current",
@@ -1505,12 +1509,7 @@ def _run_proof_covers_current_inventory(
     proof = run_proof(output_dir)
     if proof is None:
         return False
-    if str(proof.get("inventory_digest") or "") != identity.inventory_digest:
-        return False
-    if (
-        str(proof.get("scientific_config_digest") or "")
-        != identity.scientific_config_digest
-    ):
+    if not _identity_digests_match(proof, identity):
         return False
 
     process_layer = config.get("process_only_layer")
@@ -1528,15 +1527,137 @@ def _run_proof_covers_current_inventory(
     binding = _source_set_binding(output_dir, proof)
     if binding is None:
         return False
-    verified = sorted(
+    return _source_set_matches(binding, _verified_work_ids(images))
+
+
+def _verified_work_ids(images: Mapping[str, ImageState]) -> list[str]:
+    """The work ids of the ``verified`` images, sorted."""
+    return sorted(
         work_id
         for work_id, image in images.items()
         if image.verdict == "verified"
     )
+
+
+def _identity_digests_match(
+    proof: Mapping[str, object], identity: RunIdentity
+) -> bool:
+    """Return whether *proof* was published over this inventory and pipeline.
+
+    Two of clause 2's five comparisons, shared by rule 1 (against the run
+    proof) and :func:`run_finished_with_failures` (against the aggregate
+    proof), so the two cannot drift (#283 PA4). Without ``inventory_digest``
+    a new image under a rolling input never invalidates a publication;
+    without ``scientific_config_digest`` a pipeline edit leaves it standing.
+    """
     return (
-        binding.get("source_set_digest") == canonical_digest(verified)
-        and binding.get("source_image_count") == len(verified)
+        str(proof.get("inventory_digest") or "") == identity.inventory_digest
+        and str(proof.get("scientific_config_digest") or "")
+        == identity.scientific_config_digest
     )
+
+
+def _source_set_matches(
+    binding: Mapping[str, object], verified: Sequence[str]
+) -> bool:
+    """Return whether *binding* certifies exactly the *verified* work ids.
+
+    The source-set pair of clause 2, shared like
+    :func:`_identity_digests_match`. *binding* is whichever proof carries
+    ``source_set_digest``/``source_image_count`` -- rule 1's
+    :func:`_source_set_binding`, or the aggregate proof itself. The count is
+    an arity cross-check on the digest: both move with the verified set, so
+    no tree separates them.
+    """
+    ordered = sorted(verified)
+    return binding.get("source_set_digest") == canonical_digest(
+        ordered
+    ) and binding.get("source_image_count") == len(ordered)
+
+
+def run_finished_with_failures(
+    state: RunState, output_dir: Path
+) -> int | None:
+    """Return N when *state* is a run that finished with N failed images.
+
+    The failed-run twin of rule 1 (#283 spec PA4): every accepted image is
+    resolved, at least one failed terminally, and the run's aggregate
+    publication still covers the run as it now stands -- or, for a run in
+    which every image failed, no publication exists at all. ``None``
+    otherwise, including for anything still live.
+
+    **It judges the caller's state** (N1): it never resolves one of its own
+    and never reads ``processing_state.json``, so each caller's verdict
+    describes the instant that caller resolved, at its own depth. The
+    configuration it needs rides on the state
+    (:attr:`RunState.finalization_digests`,
+    :attr:`RunState.process_only_layer`). Its disk reads are the aggregate
+    proof, and in the no-proof arm only, three existence checks.
+
+    1. ``completion == "failed"``: no liveness authority, and an image
+       failed.
+    2. Every accepted image is ``verified`` or ``failed``, stated over
+       ``state.images`` and never over ``diagnostics``. N is the number of
+       ``failed`` verdicts.
+    3. **The proof arm** (an image verified): the GUI-tolerant
+       :func:`_valid_aggregate_proof` -- never ``valid_aggregate_snapshot``,
+       whose strict hashing a curation save defeats -- and rule 1's clause 2
+       against it: the inventory and scientific digests, the finalization
+       input digest, and the source set and its count.
+    4. **The no-proof arm** (D16, no image verified): no aggregate marker
+       file exists, **tested by path** (an absent, wrong-version, empty or
+       tampered marker are all ``None`` to ``_valid_aggregate_proof``, and
+       any marker beside zero verified images is not a finished all-failed
+       run), and neither ``master_measurements.parquet`` nor
+       ``measurements.parquet`` exists: an all-failed finalize writes no
+       deliverable, so one on disk was left by another generation
+       (``--restart`` keeps ``deliverables/``). **No fence is read**
+       (R3-I1): a fence may belong to an earlier SLURM generation that a
+       local continuation, which writes none, outlived.
+    5. Not a ``--mode process`` run (N4): no caller needs a process arm.
+
+    Args:
+        state: The caller's own :func:`resolve_run_state` result.
+        output_dir: The run output root *state* was resolved from.
+
+    Returns:
+        The number of failed images, or ``None``.
+    """
+    if state.completion != "failed":
+        return None
+    if any(
+        image.verdict not in ("verified", "failed")
+        for image in state.images.values()
+    ):
+        return None
+    failed = sum(
+        1 for image in state.images.values() if image.verdict == "failed"
+    )
+    if state.process_only_layer:
+        return None
+    verified = _verified_work_ids(state.images)
+    if not verified:
+        if aggregate_publication_marker_path(output_dir).exists():
+            return None
+        if (
+            master_measurements_parquet_path(output_dir).exists()
+            or measurements_parquet_path(output_dir).exists()
+        ):
+            return None
+        return failed
+    proof = _valid_aggregate_proof(output_dir)
+    if proof is None:
+        return None
+    if not _identity_digests_match(proof, state.identity):
+        return None
+    if (
+        str(proof.get("finalization_input_digest") or "")
+        not in state.finalization_digests
+    ):
+        return None
+    if not _source_set_matches(proof, verified):
+        return None
+    return failed
 
 
 def _source_set_binding(
@@ -1681,13 +1802,7 @@ def _advisories(
             "Advisory only."
         )
 
-    excluded = sorted(
-        f"{image.dataset}/{image.image_stem}"
-        for image in images.values()
-        if image.verdict == "verified"
-        and _stage_value(image, _DECLARES_MEASUREMENTS) is True
-        and _stage_value(image, _PROJECTABLE_MEASUREMENTS) is False
-    )
+    excluded = excluded_store_names(images)
     if excluded:
         notes.append(
             "These images have a record that authorizes an embedded "
@@ -1714,6 +1829,42 @@ def _advisories(
             "clears the marking. Advisory only."
         )
     return tuple(notes)
+
+
+def excluded_store_names(
+    images: Mapping[str, ImageState],
+) -> tuple[str, ...]:
+    """Return ``"<dataset>/<image_stem>"`` of every store a finalize excludes.
+
+    A verified image whose record authorizes an embedded table
+    (``declares_measurements is True``) but whose store declares no column
+    list to project it onto (``projectable_measurements is False``). The
+    projection leaves such a store out of the master and out of the source
+    set the aggregate proof certifies, so re-running finalization reaches the
+    same verdict; the store has to be re-measured.
+
+    **Named from per-image stage facts, never from a set difference** (#283
+    plan re-review R2-C1): "verified minus the proof's sources" measures the
+    rolling-input gap too, and would name healthy stores. The one predicate,
+    shared by :func:`_advisories` and ``phenotypic-wait``'s exit-5 line. No
+    I/O: the facts were recorded during verification, so the answer is
+    depth-invariant.
+
+    Args:
+        images: ``RunState.images``.
+
+    Returns:
+        The names, sorted; empty when no store is demonstrably excluded.
+    """
+    return tuple(
+        sorted(
+            f"{image.dataset}/{image.image_stem}"
+            for image in images.values()
+            if image.verdict == "verified"
+            and _stage_value(image, _DECLARES_MEASUREMENTS) is True
+            and _stage_value(image, _PROJECTABLE_MEASUREMENTS) is False
+        )
+    )
 
 
 def _certified_source_count(output_dir: Path) -> int | None:
@@ -1949,4 +2100,6 @@ def resolve_run_state(
         ),
         depth=performed,
         verified_at=now,
+        finalization_digests=accepted_finalization_digests(config),
+        process_only_layer=_optional_str(config.get("process_only_layer")),
     )

@@ -825,6 +825,222 @@ def build_incomplete_run(tmp_path: Path) -> Path:
     return output
 
 
+def authorize_measurements(
+    root: Path, stem: str, *, projectable: bool = True
+) -> None:
+    """Make one image a master source, optionally one the master must skip.
+
+    The fixture's own records declare a store and an overlay but no
+    ``measurements`` artifact, so nothing in a :func:`build_complete_run` tree
+    is ever selected as a master source. This adds the artifact that selects
+    it -- the key ``authorized_measurement_sources`` picks on -- so the
+    exclusion the projection makes is reachable at all.
+
+    **This module's one sanctioned hand-edit** (against the real-publishers
+    rule in :func:`build_complete_run`'s docstring). With
+    ``projectable=False`` the store's run's ``measurements`` descriptor is
+    popped from the store's root ``zarr.json``: ``table.parquet`` stays on
+    disk with nothing declaring the column list to project it onto. No writer
+    produces such a store -- it is what a finalize's projection *excludes*,
+    so it can only be built by hand -- and
+    ``tests/unit/cli/test_finalize_run.py::_strip_measurement_descriptor``
+    builds the same shape for the same reason. Removing the descriptor
+    rewrites the store root and so invalidates the record that fingerprints
+    it, which is why the record is republished afterwards through the real
+    publisher either way -- without that the image stops being verified and
+    the tree would be incomplete for an unrelated reason.
+
+    Args:
+        root: Run output root holding a promoted store and overlay for
+            ``stem`` under :data:`FIXTURE_DATASET`.
+        stem: The image stem.
+        projectable: ``False`` to leave the store unprojectable.
+    """
+    from phenotypic._cli._cli_completion import publish_image_success
+    from phenotypic.sdk_ import (
+        atomic_write_json,
+        dataset_overlays_dir,
+        latest_measurement_run,
+        zarr_store_path,
+    )
+    from phenotypic.sdk_.ngff_ import (
+        MEASUREMENT_TABLE_GROUP,
+        STORE_ROOT_JSON,
+        PhenotypicAttr,
+    )
+
+    store = zarr_store_path(root, FIXTURE_DATASET, stem)
+    run = latest_measurement_run(store)
+    assert run is not None, f"{store} declares no measurements table"
+    table = run.measurements_path()
+    if not projectable:
+        root_json = store / STORE_ROOT_JSON
+        payload = json.loads(root_json.read_text(encoding="utf-8"))
+        payload["attributes"][PhenotypicAttr.ROOT][PhenotypicAttr.TABLES][
+            "runs"
+        ][run.run_id].pop(MEASUREMENT_TABLE_GROUP)
+        atomic_write_json(root_json, payload)
+    publish_image_success(
+        root,
+        work_id=f"work-{stem}",
+        dataset=FIXTURE_DATASET,
+        relative_image_path=f"{stem}.tif",
+        image_stem=stem,
+        mode="full",
+        attempt_id=f"attempt-{stem}",
+        lifecycle_epoch="local",
+        artifacts={
+            "store": store,
+            "measurements": table,
+            "overlay": dataset_overlays_dir(root, FIXTURE_DATASET)
+            / f"{stem}.png",
+        },
+    )
+
+
+def publish_verified_image(
+    root: Path, stem: str, *, projectable: bool = True, process: bool = False
+) -> None:
+    """Publish one image of a run the way a run that measured it does.
+
+    The store, the overlay and the record (:func:`_publish_one_image`), then
+    -- for a full run -- the record's ``measurements`` artifact
+    (:func:`authorize_measurements`), so the image is a master source as every
+    forward image is. A process image has no overlay and no master, so it
+    stops at the record.
+    """
+    _publish_one_image(
+        root,
+        stem=stem,
+        mode="process" if process else "full",
+        with_overlay=not process,
+    )
+    if not process:
+        authorize_measurements(root, stem, projectable=projectable)
+
+
+def record_terminal_failure(root: Path, stem: str) -> None:
+    """Journal one terminal failure for ``stem``, through the real writer.
+
+    No record, one journal row: what a terminal scientific failure leaves.
+    ``append_terminal_failure`` refuses while the image's record still
+    validates, so the return is asserted -- a test depending on a ``failed``
+    verdict cannot then pass for the wrong reason.
+    """
+    from phenotypic._cli._cli_failure_tracker import append_terminal_failure
+
+    assert append_terminal_failure(
+        root,
+        work_id=f"work-{stem}",
+        dataset=FIXTURE_DATASET,
+        relative_image_path=f"{stem}.tif",
+        failed_stage="measure",
+        exception=ValueError("no colonies detected"),
+        attempt_id=f"attempt-{stem}",
+        lifecycle_epoch="local",
+    ), f"append_terminal_failure refused {stem}: its record still validates"
+
+
+def build_run_with_failures(
+    tmp_path: Path,
+    *,
+    failed_stems: Sequence[str] = ("b",),
+    unresolved_stems: Sequence[str] = (),
+    unprojectable_stems: Sequence[str] = (),
+    late_stems: Sequence[str] = (),
+    process_only_layer: str | None = None,
+) -> Path:
+    """Return an output tree a run that ended with terminal failures leaves.
+
+    The inventory is :data:`FIXTURE_STEMS` plus every named stem, in one
+    dataset, :data:`FIXTURE_DATASET`, so a store is named ``plate/<stem>``.
+    Each stem is exactly one of:
+
+    * **failed**: a terminal-failure journal row and no record;
+    * **unresolved**: neither (an image never attempted);
+    * **verified** (every other stem): published by
+      :func:`publish_verified_image`. An *unprojectable* stem is verified
+      through ``authorize_measurements(projectable=False)``: its record
+      authorizes a table its store declares no column list for, as a real
+      exclusion leaves it. A *late* stem is verified and projectable but
+      published after the aggregate proof: the rolling-input gap.
+
+    Publication follows the contract's own order. With
+    ``process_only_layer`` there is no master, mirror or aggregate proof (a
+    process run publishes none); with no verified stem there is no aggregate
+    proof either (``publish_aggregate_snapshot`` refuses zero successes).
+    Otherwise the master and the mirror are written over, and the aggregate
+    proof certifies, the verified stems **minus** the unprojectable and late
+    ones -- the set a finalize that excluded those stores, or ran before the
+    late ones verified, publishes. No run proof is ever written: the writer
+    refuses one while any image failed.
+
+    The mirror goes through :func:`write_measurements_mirror`'s default, so
+    the builder follows whatever files finalize writes.
+
+    Args:
+        tmp_path: A directory to build under. ``<tmp_path>/run`` is created.
+        failed_stems: Stems that failed terminally.
+        unresolved_stems: Stems with no record and no failure.
+        unprojectable_stems: Verified stems whose store the projection
+            excludes.
+        late_stems: Verified stems published after the aggregate proof.
+        process_only_layer: Build a ``--mode process`` tree exporting this
+            layer instead.
+
+    Returns:
+        The run output root.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+
+    output = tmp_path / "run"
+    output.mkdir(parents=True, exist_ok=True)
+    stems = list(
+        dict.fromkeys(
+            [
+                *FIXTURE_STEMS,
+                *failed_stems,
+                *unresolved_stems,
+                *unprojectable_stems,
+                *late_stems,
+            ]
+        )
+    )
+    unpublished = set(failed_stems) | set(unresolved_stems)
+    process = process_only_layer is not None
+    on_time = [
+        s for s in stems if s not in unpublished and s not in late_stems
+    ]
+    for stem in on_time:
+        publish_verified_image(
+            output,
+            stem,
+            projectable=stem not in unprojectable_stems,
+            process=process,
+        )
+    write_processing_state(
+        output,
+        work_ids={FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in stems}},
+        process_only_layer=process_only_layer,
+    )
+    for stem in failed_stems:
+        record_terminal_failure(output, stem)
+
+    sources = [s for s in on_time if s not in unprojectable_stems]
+    if not process and on_time:
+        frame = _fixture_measurements_frame(
+            {FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in sources}}
+        )
+        write_master(output, frame)
+        write_measurements_mirror(output, frame)
+        publish_aggregate_snapshot(
+            output, source_work_ids=[f"work-{s}" for s in sources]
+        )
+    for stem in late_stems:
+        publish_verified_image(output, stem, process=process)
+    return output
+
+
 def seed_output_dir(
     root: Path,
     master: Any,

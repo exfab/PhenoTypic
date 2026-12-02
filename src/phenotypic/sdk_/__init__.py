@@ -455,8 +455,10 @@ from ._run_state import (  # noqa: E402
     aggregate_proof_is_current,
     assert_identity_current,
     clear_verification_cache,
+    excluded_store_names,
     finalization_input_object,
     resolve_run_state,
+    run_finished_with_failures,
     run_identity,
 )
 from .funcs_ import is_binary_mask, timed_execution  # noqa: E402
@@ -645,8 +647,12 @@ __all__ = [
     "aggregate_proof_is_current",
     "assert_identity_current",
     "clear_verification_cache",
+    # #283 PA4: the failed-run twin of rule 1, and the excluded-store names
+    # `_advisories` and `phenotypic-wait` share.
+    "excluded_store_names",
     "finalization_input_object",
     "resolve_run_state",
+    "run_finished_with_failures",
     "run_identity",
     # Typing aliases (closed value sets)
     "InputLayer",

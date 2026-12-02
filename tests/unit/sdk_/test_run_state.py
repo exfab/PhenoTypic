@@ -21,6 +21,7 @@ import json
 import pytest
 
 from phenotypic.sdk_ import clear_verification_cache
+from tests._output_layout import authorize_measurements
 
 
 @pytest.fixture(autouse=True)
@@ -60,6 +61,11 @@ def test_the_demoted_sources_live_only_under_diagnostics():
     state.diagnostics.accepted`, but it does pin WHERE the demoted evidence
     lives. manifest counts and the event log were evidence; §4.2 demoted them.
     If they reappear as top-level RunState fields, the demotion has been undone.
+
+    `finalization_digests` and `process_only_layer` (#283 PA4) are
+    configuration the resolver already read, not demoted evidence: they let
+    `run_finished_with_failures` judge the caller's state without a second
+    read of `processing_state.json`.
     """
     from phenotypic.sdk_ import RunDiagnostics, RunState
 
@@ -72,6 +78,8 @@ def test_the_demoted_sources_live_only_under_diagnostics():
         "diagnostics",
         "depth",
         "verified_at",
+        "finalization_digests",
+        "process_only_layer",
     }
     diag = {f.name for f in dataclasses.fields(RunDiagnostics)}
     assert diag == {"accepted", "verified", "failed"}, (
@@ -528,69 +536,6 @@ def _record_an_older_metadata_snapshot(root, stem, digest="e" * 64):
     )
 
 
-def _authorize_measurements(root, stem, *, projectable=True):
-    """Make one image a master source, optionally one the master must skip.
-
-    The fixture's own records declare a store and an overlay but no
-    ``measurements`` artifact, so nothing in a `build_complete_run` tree is
-    ever selected as a master source. This adds the artifact that selects it
-    -- the key ``authorized_measurement_sources`` picks on -- so the
-    exclusion the advisory is about is reachable at all.
-
-    With ``projectable=False`` the store's run's ``measurements``
-    descriptor is removed first, which is the shape
-    ``tests/unit/cli/test_finalize_run.py::_strip_measurement_descriptor``
-    drives the projection's Step 0b with: ``table.parquet`` still on disk,
-    nothing declaring the column list to project it onto. Removing the
-    descriptor rewrites the store root and so invalidates the record that
-    fingerprints it, which is why the record is republished afterwards
-    through the real publisher either way -- without that the image stops
-    being verified and the tree would be incomplete for an unrelated reason.
-    """
-    from phenotypic._cli._cli_completion import publish_image_success
-    from phenotypic.sdk_ import (
-        atomic_write_json,
-        dataset_overlays_dir,
-        latest_measurement_run,
-        zarr_store_path,
-    )
-    from phenotypic.sdk_.ngff_ import (
-        MEASUREMENT_TABLE_GROUP,
-        STORE_ROOT_JSON,
-        PhenotypicAttr,
-    )
-    from tests._output_layout import FIXTURE_DATASET
-
-    store = zarr_store_path(root, FIXTURE_DATASET, stem)
-    run = latest_measurement_run(store)
-    assert run is not None, f"{store} declares no measurements table"
-    table = run.measurements_path()
-    if not projectable:
-        root_json = store / STORE_ROOT_JSON
-        payload = json.loads(root_json.read_text(encoding="utf-8"))
-        payload["attributes"][PhenotypicAttr.ROOT][PhenotypicAttr.TABLES][
-            "runs"
-        ][run.run_id].pop(MEASUREMENT_TABLE_GROUP)
-        atomic_write_json(root_json, payload)
-    publish_image_success(
-        root,
-        work_id=f"work-{stem}",
-        dataset=FIXTURE_DATASET,
-        relative_image_path=f"{stem}.tif",
-        image_stem=stem,
-        mode="full",
-        attempt_id=f"attempt-{stem}",
-        lifecycle_epoch="local",
-        artifacts={
-            "store": store,
-            "measurements": table,
-            "overlay": dataset_overlays_dir(root, FIXTURE_DATASET)
-            / f"{stem}.png",
-        },
-    )
-    return store
-
-
 def _finalize_over(root, stems):
     """Re-publish both proofs over exactly *stems*, in publication order.
 
@@ -666,8 +611,8 @@ def _build_excluded_store_run(root, excluded, kept):
     against a proof published back when the master still carried them all.
     """
     _remove_run_proof(root)
-    _authorize_measurements(root, excluded, projectable=False)
-    _authorize_measurements(root, kept)
+    authorize_measurements(root, excluded, projectable=False)
+    authorize_measurements(root, kept)
     _publish_master_over(root, [kept])
 
 
@@ -682,8 +627,8 @@ def _build_rolling_input_run(root, published, pending):
     :func:`_build_excluded_store_run` except for that one difference.
     """
     _remove_run_proof(root)
-    _authorize_measurements(root, published)
-    _authorize_measurements(root, pending)
+    authorize_measurements(root, published)
+    authorize_measurements(root, pending)
     _publish_master_over(root, [published])
 
 
@@ -1336,7 +1281,7 @@ def test_a_master_that_carries_every_verified_image_names_no_store(
     from tests._output_layout import FIXTURE_STEMS
 
     for stem in FIXTURE_STEMS:
-        _authorize_measurements(complete_run, stem)
+        authorize_measurements(complete_run, stem)
     _finalize_over(complete_run, FIXTURE_STEMS)
 
     state = resolve_run_state(complete_run, depth="deep")
