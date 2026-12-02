@@ -164,13 +164,13 @@ def matches_any_suffix(path: str | Path, suffixes: Iterable[str]) -> bool:
     return has_config_suffix(path, suffixes)
 
 
-#: Every typed config suffix that is not a pipeline's, canonical and legacy.
-#: Each canonical one ends in ``.json``, which is also the plain legacy pipeline
-#: suffix, so a pipeline listing must exclude these explicitly.
-_NON_PIPELINE_TYPED_SUFFIXES: Final[frozenset[str]] = frozenset(
-    suffix
-    for canonical in CONFIG_SUFFIXES - {CONFIG_SUFFIX_PIPELINE}
-    for suffix in (canonical, LEGACY_TYPED_CONFIG_SUFFIXES[canonical])
+#: Every canonical typed config suffix that is not a pipeline's. Each ends in
+#: ``.json``, which is also the plain legacy pipeline suffix, so a pipeline
+#: listing must exclude them explicitly. Their legacy forms (``.json.pht-op``,
+#: ``.json.pht-cc``, ``.json.pht-tune``) end in no pipeline suffix, so
+#: :data:`PIPELINE_CONFIG_SUFFIXES` already refuses them.
+_NON_PIPELINE_TYPED_SUFFIXES: Final[frozenset[str]] = (
+    CONFIG_SUFFIXES - {CONFIG_SUFFIX_PIPELINE}
 )
 
 
@@ -179,8 +179,8 @@ def is_pipeline_config_path(path: str | Path) -> bool:
 
     True when ``path`` ends with one of :data:`PIPELINE_CONFIG_SUFFIXES`
     (canonical ``.pht-pipe.json``, legacy ``.json.pht-pipe`` or plain
-    ``.json``) and with none of the operation, colour-checker or tuning
-    suffixes, canonical or legacy. Matching is case-insensitive.
+    ``.json``) and is not an operation, colour-checker or tuning config,
+    canonical or legacy. Matching is case-insensitive.
 
     ``x.pht-tune.json`` ends in ``.json``, so a surface filtering by
     :data:`PIPELINE_CONFIG_SUFFIXES` alone would offer a tuning spec as a
