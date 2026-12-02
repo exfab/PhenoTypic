@@ -181,7 +181,7 @@ HINTS: dict[str, str] = {
     "PF-META-UNMATCHED": (
         "Add rows for the listed images, or check that ImageName values match "
         "file names without extensions; unmatched images are dropped from "
-        "measurements.csv (the master table keeps them)."
+        "measurements.tsv (the master table keeps them)."
     ),
     "PF-META-ORPHANS": (
         "Expected when the CSV describes wells or strains that grew nothing; "

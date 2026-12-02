@@ -819,11 +819,11 @@ def _build_body(execution_mode: str, logo_data_uri: str = "") -> str:
 
         <input type="hidden" id="dl-cutdirs" value="N">
 
-        <p class="download-section-title">1. Measurements (CSV)</p>
+        <p class="download-section-title">1. Measurements (TSV)</p>
         <p style="font-size:var(--text-sm);color:var(--color-muted)">
           Post-applied measurements with external metadata joined,
           across all datasets:</p>
-        <div class="download-cmd" id="cmd-csv"></div>
+        <div class="download-cmd" id="cmd-tsv"></div>
 
         <p class="download-section-title">2. Overlay images only</p>
         <p style="font-size:var(--text-sm);color:var(--color-muted)">
@@ -1014,9 +1014,9 @@ def _build_js(
       let auth = '';
       if (user) auth = ' --user=' + user + (pass ? " --password='" + pass + "'" : '');
 
-      // base = output root; measurements.csv lives in deliverables/ now.
-      document.getElementById('cmd-csv').textContent =
-        'wget' + auth + ' ' + base + 'deliverables/measurements.csv';
+      // base = output root; the measurements mirror lives in deliverables/.
+      document.getElementById('cmd-tsv').textContent =
+        'wget' + auth + ' ' + base + 'deliverables/measurements.tsv';
       document.getElementById('cmd-png').textContent =
         'wget -r -np -nH -e robots=off --cut-dirs=' + cutDirs + ' -A "*.png"' + auth + ' ' + base + 'deliverables/overlays/';
       document.getElementById('cmd-full').textContent =

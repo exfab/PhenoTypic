@@ -295,7 +295,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
     includes the phantom rows for colonies that were never detected. Two
     objects in one well therefore count **once** toward expected and twice
     toward detected, which is the divergence this check exists to show. This
-    is what makes the check usable on a delivered ``measurements.csv`` alone,
+    is what makes the check usable on a delivered ``measurements.tsv`` alone,
     with no layout file. The derivation is only sound when one metadata row
     means one position on one image, so
     :func:`~phenotypic.analysis.qc._expected_positions.expected_positions`
@@ -407,7 +407,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
         >>> chk.unmatched_groups  # doctest: +SKIP
         [('plate2.png',)]
 
-        No layout — a delivered ``measurements.csv`` on its own. The CLI's
+        No layout — a delivered ``measurements.tsv`` on its own. The CLI's
         metadata join left one phantom row (no ``Object_Label``,
         ``QC_MetadataOnly`` true) for the position on ``plate1.png`` where
         no colony was found, so the frame itself says four colonies were

@@ -13,6 +13,7 @@ from phenotypic.sdk_ import (
     delimiter_for,
     misdelimited_table_hint,
     read_delimited,
+    remove_stale_csv_sibling,
     write_tsv,
 )
 
@@ -142,3 +143,34 @@ def test_misdelimited_table_hint():
     assert misdelimited_table_hint(Path("m.CSV"), ["a\tb"]).endswith("name it .tsv")
     assert misdelimited_table_hint(Path("m.csv"), ["a", "b"]) == ""
     assert misdelimited_table_hint(Path("m.csv"), ["ab"]) == ""
+
+
+# ----------------------------------------------------------------------
+# The stale-CSV sweep (PA8, D1, D18): `measurements` leaves the kept set.
+# ----------------------------------------------------------------------
+
+
+def write_pair(folder: Path, stem: str) -> Path:
+    """Write ``<stem>.tsv`` and its ``<stem>.csv`` twin; return the TSV."""
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{stem}.csv").write_text("a\n1\n", encoding="utf-8")
+    tsv = folder / f"{stem}.tsv"
+    tsv.write_text("a\n1\n", encoding="utf-8")
+    return tsv
+
+
+def test_the_sweep_now_takes_measurements(tmp_path):
+    """D1: no writer keeps ``deliverables/measurements.csv``, so it is swept."""
+    tsv = write_pair(tmp_path / "deliverables", "measurements")
+    assert remove_stale_csv_sibling(tsv) is True
+    assert not tsv.with_suffix(".csv").exists()
+    assert tsv.is_file()
+
+
+@pytest.mark.parametrize("stem", ["error_analysis", "metadata"])
+def test_the_sweep_still_refuses_error_analysis_and_metadata(tmp_path, stem):
+    """D18 keeps ``error_analysis.csv``; the metadata snapshot is never swept."""
+    tsv = write_pair(tmp_path / "deliverables", stem)
+    with pytest.raises(ValueError, match="never swept"):
+        remove_stale_csv_sibling(tsv)
+    assert tsv.with_suffix(".csv").is_file()

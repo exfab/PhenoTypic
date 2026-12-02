@@ -134,7 +134,7 @@ def test_the_proof_still_records_every_published_artifact(
     )
     assert set(proof["required_outputs"]) == {
         "master_parquet",
-        "measurements_csv",
+        "measurements_tsv",
         "measurements_parquet",
     }
 

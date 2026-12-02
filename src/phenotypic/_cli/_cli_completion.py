@@ -25,7 +25,6 @@ from phenotypic.sdk_ import (
     file_fingerprint,
     image_completion_marker_path,
     master_measurements_parquet_path,
-    measurements_csv_path,
     measurements_parquet_path,
     measurements_tsv_path,
     metrics_json_path,
@@ -1184,19 +1183,22 @@ def publish_aggregate_snapshot(
     # longer the file a human opens, the mirror is -- and `finalize_run`
     # writes no master CSV, so certifying one would make every forward
     # finalization fail on a `resolve(strict=True)` for a file nothing writes.
-    # P1 (spec B9) adds the mirror's `.tsv` beside its `.csv` and `.parquet`,
-    # so there are four descriptors: one master and three mirror files. #281
-    # C4/C12 adds metrics.json and schema.json below, for six.
+    # PA8 (D1) does the same for the mirror's `measurements.csv`: finalize no
+    # longer writes it (and retires an older run's copy), so the mirror is
+    # its `.tsv` and `.parquet`. That is three descriptors here, one master
+    # and two mirror files; #281 C4/C12 adds metrics.json and schema.json
+    # below, for five.
     #
-    # O-3: the reader no longer validates whatever the proof LISTS, and that
-    # sentence used to stand here. All four are still WRITTEN -- the marker
-    # is a complete record of what finalization published, which is
-    # provenance worth keeping and is what lets a later reader say which
-    # artifacts a run declared. But `_run_state._valid_aggregate_proof` skips
-    # the mirror descriptors when it checks, because `CurationLabels`
-    # rewrites the `.csv` and `.parquet` on every curation save (and the
-    # `.tsv` once #283 lands): the proof's claim about them becomes false the
-    # moment a user marks one colony, and false by design.
+    # O-3: the reader does not validate whatever the proof LISTS. All of
+    # these are WRITTEN -- the marker is a complete record of what
+    # finalization published, which is provenance worth keeping and is what
+    # lets a later reader say which artifacts a run declared. But
+    # `_run_state._valid_aggregate_proof` skips the mirror descriptors when it
+    # checks, because GUI curation rewrites the mirror on every save: the
+    # proof's claim about it becomes false the moment a user marks one colony,
+    # and false by design. A proof written before PA8 still lists
+    # `measurements_csv`; that name stays in the reader's skip set, so
+    # retiring the CSV does not unfence such a run.
     #
     # So do NOT infer enforcement from this dict. Adding an entry here
     # records an artifact; whether it is enforced is decided by
@@ -1204,7 +1206,6 @@ def publish_aggregate_snapshot(
     # this module adds that nothing there names is enforced by default.
     required_paths = {
         "master_parquet": master_measurements_parquet_path(output_dir),
-        "measurements_csv": measurements_csv_path(output_dir),
         "measurements_tsv": measurements_tsv_path(output_dir),
         "measurements_parquet": measurements_parquet_path(output_dir),
     }

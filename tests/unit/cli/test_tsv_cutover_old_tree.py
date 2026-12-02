@@ -1,20 +1,81 @@
-"""A tree written before the TSV cutover still opens, and finalize sweeps its stale CSVs (spec B6)."""
+"""A tree written before the TSV cutover still opens, and finalize sweeps its stale CSVs (spec B6).
+
+Since PA8 (D1) that sweep includes ``deliverables/measurements.csv``: finalize
+no longer writes it, and retires an older run's copy only after the TSV is
+published, inside the commit guard when one is given.
+"""
 
 from __future__ import annotations
+
+from contextlib import contextmanager
+from pathlib import Path
 
 import polars as pl
 import pytest
 
 from phenotypic.sdk_ import (
     BundleLayout,
+    measurements_csv_path,
+    measurements_parquet_path,
     measurements_table_path,
+    measurements_tsv_path,
     remove_stale_csv_sibling,
 )
 from tests._tiny_run import run_cli
 
-#: CSVs the CLI itself writes and never sweeps. Every other CSV in a finalized
-#: tree is a stale generated one.
-KEPT = {"measurements.csv", "metadata.csv", "error_analysis.csv"}
+#: CSVs finalize never sweeps (D18 and the metadata snapshot rule). Every
+#: other CSV in a finalized tree is a stale generated one.
+KEPT = {"metadata.csv", "error_analysis.csv"}
+
+_OUTPUT_MANAGER = "phenotypic._cli._cli_output_manager"
+
+
+@pytest.fixture
+def tree_with_generated_csv(finished_tiny_run: Path) -> Path:
+    """A #281-era finished run: the mirror as ``.tsv``, ``.csv`` and ``.parquet``.
+
+    Built by a real run; the ``.csv`` is then written from the ``.tsv``'s rows,
+    as the finalize before PA8 wrote it beside the TSV (spec B9). The TSV is
+    present too, so a retirement that ignored whether *this* finalize's TSV
+    write succeeded would find a TSV on disk and sweep anyway.
+    """
+    tsv = measurements_tsv_path(finished_tiny_run)
+    pl.read_csv(tsv, separator="\t", infer_schema_length=0).write_csv(
+        measurements_csv_path(finished_tiny_run)
+    )
+    return finished_tiny_run
+
+
+def _record_mirror_fs_order(monkeypatch) -> list[tuple[str, str]]:
+    """Record each published write of, and unlink of, the deliverables mirror.
+
+    Wraps the ``write_tsv`` finalize calls (the event is recorded once the
+    write returned, i.e. once the TSV is published) and ``Path.unlink`` (any
+    route to deleting the CSV is seen, not only the sweep helper).
+    """
+    import phenotypic._cli._cli_output_manager as om
+
+    order: list[tuple[str, str]] = []
+    real_write_tsv = om.write_tsv
+    real_unlink = Path.unlink
+
+    def _is_mirror(path: Path) -> bool:
+        path = Path(path)
+        return path.parent.name == "deliverables" and path.stem == "measurements"
+
+    def write_tsv(frame, path, *args, **kwargs):
+        real_write_tsv(frame, path, *args, **kwargs)
+        if _is_mirror(path):
+            order.append(("write", Path(path).name))
+
+    def unlink(self, *args, **kwargs):
+        real_unlink(self, *args, **kwargs)
+        if _is_mirror(self):
+            order.append(("unlink", self.name))
+
+    monkeypatch.setattr(om, "write_tsv", write_tsv)
+    monkeypatch.setattr(Path, "unlink", unlink)
+    return order
 
 
 def _generated_csvs(deliverables):
@@ -53,7 +114,8 @@ def test_refinalize_old_tree_replaces_generated_csv(old_tree_with_measurements_c
     metadata_before = (d / "metadata.csv").read_bytes()
     result = run_cli(None, old_tree_with_measurements_csv, mode="recompile")
     assert result.exit_code == 0, result.output
-    assert (d / "measurements.tsv").is_file() and (d / "measurements.csv").is_file()
+    assert (d / "measurements.tsv").is_file()
+    assert not (d / "measurements.csv").exists()
     for split in ("measurements_by_feature", "measurements_by_category"):
         assert not list((d / split).glob("*.csv"))
         assert list((d / split).glob("*.tsv"))
@@ -68,21 +130,20 @@ def test_finalize_into_an_old_folder_keeps_the_csvs_that_stay(
     error_csv = d / "error_analysis.csv"
     error_csv.write_bytes(b"a,b\n1,2\n")
     metadata_before = (d / "metadata.csv").read_bytes()
-    # Review M2: a mirror finalize did not write, so the equality below can
-    # only hold if finalize rewrote measurements.csv rather than keeping it.
-    stale_mirror = b"stale_sentinel\n1\n"
-    (d / "measurements.csv").write_bytes(stale_mirror)
+    # A mirror finalize did not write (review M2): since PA8 finalize retires
+    # it rather than rewriting it.
+    (d / "measurements.csv").write_bytes(b"stale_sentinel\n1\n")
     result = run_cli(None, old_tree_with_measurements_csv, mode="recompile")
     assert result.exit_code == 0, result.output
     assert error_csv.read_bytes() == b"a,b\n1,2\n"
     assert (d / "metadata.csv").read_bytes() == metadata_before
-    assert (d / "measurements.csv").read_bytes() != stale_mirror
-    assert pl.read_csv(d / "measurements.csv").equals(
-        pl.read_csv(d / "measurements.tsv", separator="\t")
+    assert not (d / "measurements.csv").exists()
+    assert pl.read_csv(d / "measurements.tsv", separator="\t").height == (
+        pl.read_parquet(d / "measurements.parquet").height
     )
 
 
-@pytest.mark.parametrize("stem", ["measurements", "error_analysis", "metadata"])
+@pytest.mark.parametrize("stem", ["error_analysis", "metadata"])
 def test_the_sweep_refuses_the_csvs_that_stay(tmp_path, stem):
     d = tmp_path / "deliverables"
     d.mkdir()
@@ -141,3 +202,131 @@ def test_the_canonical_metadata_view_sweeps_its_csv_twin_and_keeps_the_snapshot(
     assert view.is_file()
     assert not (d / "metadata.canonical.csv").exists()
     assert (d / "metadata.csv").read_bytes() == snapshot
+
+
+# ----------------------------------------------------------------------
+# PA8 (D1): finalize retires measurements.csv, only after the TSV lands.
+# ----------------------------------------------------------------------
+
+
+def test_a_finalize_retires_an_old_csv_after_the_tsv(
+    tree_with_generated_csv, monkeypatch
+):
+    order = _record_mirror_fs_order(monkeypatch)
+    result = run_cli(None, tree_with_generated_csv, mode="recompile")
+    assert result.exit_code == 0, result.output
+    assert not measurements_csv_path(tree_with_generated_csv).exists()
+    assert ("unlink", "measurements.csv") in order, order
+    assert order.index(("write", "measurements.tsv")) < order.index(
+        ("unlink", "measurements.csv")
+    ), order
+
+
+def test_a_measure_finalize_retires_an_old_csv(tree_with_generated_csv):
+    """Every finalize path reaches the retirement; ``--mode measure`` is one."""
+    result = run_cli(None, tree_with_generated_csv, mode="measure")
+    assert result.exit_code == 0, result.output
+    assert not measurements_csv_path(tree_with_generated_csv).exists()
+    assert measurements_tsv_path(tree_with_generated_csv).is_file()
+
+
+def test_a_failed_tsv_write_keeps_the_old_csv(tree_with_generated_csv, monkeypatch):
+    """I9: the CSV goes only when *this* finalize published the TSV.
+
+    The fixture's older TSV is still on disk, so a retirement that did not
+    carry the write's success out of the best-effort wrapper would sweep.
+    """
+    import phenotypic._cli._cli_output_manager as om
+
+    real_write_tsv = om.write_tsv
+
+    def write_tsv(frame, path, *args, **kwargs):
+        if Path(path) == measurements_tsv_path(tree_with_generated_csv):
+            raise OSError("disk full")
+        return real_write_tsv(frame, path, *args, **kwargs)
+
+    monkeypatch.setattr(om, "write_tsv", write_tsv)
+    csv = measurements_csv_path(tree_with_generated_csv)
+    before = csv.read_bytes()
+    run_cli(None, tree_with_generated_csv, mode="recompile")
+    assert csv.read_bytes() == before
+
+
+def _mirror_frame() -> pl.DataFrame:
+    return pl.DataFrame({"Metadata_ImageName": ["a", "b"], "Size_Area": [1.0, 2.0]})
+
+
+def _old_mirror(out: Path) -> Path:
+    """A deliverables folder holding a #281-era ``.tsv``/``.csv`` pair."""
+    csv = measurements_csv_path(out)
+    csv.parent.mkdir(parents=True)
+    csv.write_text("old\n1\n", encoding="utf-8")
+    measurements_tsv_path(out).write_text("old\n1\n", encoding="utf-8")
+    return csv
+
+
+def test_the_retirement_runs_inside_the_commit_guard(tmp_path, monkeypatch):
+    """M5: with a guard given, the unlink happens inside one guarded window.
+
+    The guard is the SLURM finalizer's real one,
+    ``generation_publication_guard`` over an active generation, wrapped only
+    to record when it is entered and left.
+    """
+    from phenotypic._cli._cli_output_manager import _seed_measurements
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        generation_publication_guard,
+        initialize_slurm_lifecycle,
+    )
+
+    out = tmp_path / "out"
+    csv = _old_mirror(out)
+    initialize_slurm_lifecycle(out, generation="gen-1", mode="ordinary")
+    order = _record_mirror_fs_order(monkeypatch)
+
+    @contextmanager
+    def guard():
+        order.append(("enter", "guard"))
+        with generation_publication_guard(out, "gen-1"):
+            yield
+        order.append(("exit", "guard"))
+
+    _seed_measurements(out, _mirror_frame(), commit_guard=guard)
+
+    assert not csv.exists()
+    at = order.index(("unlink", "measurements.csv"))
+    assert order.index(("write", "measurements.tsv")) < at
+    before = order[:at]
+    last_enter = len(before) - 1 - before[::-1].index(("enter", "guard"))
+    assert ("exit", "guard") not in before[last_enter:], order
+    assert order[at + 1] == ("exit", "guard"), order
+
+
+def test_with_no_guard_the_retirement_still_follows_the_tsv(tmp_path, monkeypatch):
+    """Minor 7: ``commit_guard=None`` runs the unlink unguarded, still after the TSV."""
+    from phenotypic._cli._cli_output_manager import _seed_measurements
+
+    out = tmp_path / "out"
+    csv = _old_mirror(out)
+    order = _record_mirror_fs_order(monkeypatch)
+
+    _seed_measurements(out, _mirror_frame(), commit_guard=None)
+
+    assert not csv.exists()
+    assert order == [("write", "measurements.tsv"), ("unlink", "measurements.csv")]
+    assert pl.read_parquet(measurements_parquet_path(out)).height == 2
+
+
+def test_a_seed_with_a_failed_tsv_write_keeps_the_csv(tmp_path, monkeypatch):
+    """The unit twin of the finalize test: the write's failure is carried out."""
+    import phenotypic._cli._cli_output_manager as om
+
+    out = tmp_path / "out"
+    csv = _old_mirror(out)
+
+    def write_tsv(frame, path, *args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(om, "write_tsv", write_tsv)
+    om._seed_measurements(out, _mirror_frame())
+    assert csv.read_text(encoding="utf-8") == "old\n1\n"
+    assert measurements_parquet_path(out).is_file()
