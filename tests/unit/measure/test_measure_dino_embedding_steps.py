@@ -64,14 +64,16 @@ def test_crops_are_the_inline_crops(stub_backbone, detected_plate):
 
 
 @requires_torch
-def test_dense_tiles_are_the_processors_pixels(stub_backbone, detected_plate):
+@pytest.mark.parametrize("materialise", [True, False])
+def test_dense_tiles_are_the_processors_pixels(stub_backbone, detected_plate, materialise):
     from phenotypic.detect.nn._helper._dino_support import NATIVE_PROCESSOR_KWARGS
     from phenotypic.measure import _measure_dino_embedding as module
 
     m = MeasureDinoEmbedding(pooling="masked_dense", crop_px=112)
     _, processor = module.load_dino_backbone(2, "base", "cpu")  # the stub's
-    prepared = m.prepare_regions(detected_plate, processor=processor)
+    prepared = m.prepare_regions(detected_plate, processor=processor, materialise=materialise)
     assert prepared.inputs.kind == "tiles" and prepared.inputs.pooling == "patches"
+    assert isinstance(prepared.inputs.arrays, tuple)
     assert all(
         t.dtype == np.float32 and t.shape[1] % 14 == 0 and t.shape[2] % 14 == 0
         for t in prepared.inputs.arrays
@@ -186,12 +188,50 @@ def test_inline_dense_tiles_use_the_backbones_own_processor(stub_backbone, detec
 
 
 @requires_torch
+def test_inline_dense_releases_each_tile_before_normalising_the_next(
+    stub_backbone, detected_plate, monkeypatch
+):
+    import weakref
+
+    from phenotypic.detect.nn._helper import _dino_support
+    from tests._tiny_run import StubDinoProcessor
+
+    live_at_normalisation = []
+    pixels, grids = [], []
+    normalise = StubDinoProcessor.__call__
+    encode = _dino_support.patch_features_from_pixels
+
+    def tracked_processor(self, *args, **kwargs):
+        live_at_normalisation.append((
+            sum(ref() is not None for ref in pixels),
+            sum(ref() is not None for ref in grids),
+            len(grids),
+        ))
+        batch = np.asarray(normalise(self, *args, **kwargs)["pixel_values"]).copy()
+        pixels.append(weakref.ref(batch))
+        return {"pixel_values": batch}
+
+    def tracked_encoder(*args, **kwargs):
+        grid = encode(*args, **kwargs)
+        grids.append(weakref.ref(grid))
+        return grid
+
+    monkeypatch.setattr(StubDinoProcessor, "__call__", tracked_processor)
+    monkeypatch.setattr(_dino_support, "patch_features_from_pixels", tracked_encoder)
+    m = MeasureDinoEmbedding(pooling="masked_dense", crop_px=112, device="cpu")
+    payload = m.payload(detected_plate)
+    assert len(grids) > 2
+    assert live_at_normalisation == [(0, 0, index) for index in range(len(grids))]
+    assert payload.descriptor["compute"]["physical_batch"] == 1
+
+
+@requires_torch
 def test_dense_vectors_pool_the_encoders_tiles(stub_backbone, detected_plate):
     """``vectors_from`` assembles the tiles the encoder returns: a swapped-in
     encoder that returns the inline encoder's grids gives the inline vectors."""
     m = MeasureDinoEmbedding(pooling="masked_dense", crop_px=112, device="cpu")
     prepared = m.prepare_regions(detected_plate)
-    inline = m.encode(prepared, m.inline_encoder(detected_plate))
+    inline = m.encode(m._prepare_inline(detected_plate), m.inline_encoder(detected_plate))
     grids = m.inline_encoder(detected_plate).run(prepared.inputs)
     assert len(grids) == len(prepared.inputs.arrays)
 

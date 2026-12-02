@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Annotated, Any, ClassVar, Final, Optional, TypeAlias
 
 import numpy as np
@@ -564,7 +564,8 @@ class MeasureDinoEmbedding(MeasureEmbedding):
             materialise: ``False`` defers the crops: ``arrays[0]`` is then a
                 :class:`_DeferredCrops`, which holds the image's pixels and is
                 for the inline encoder in this process only, never for
-                pickling to a worker. ``masked_dense`` tiles ignore it.
+                pickling to a worker. Dense preparation always returns
+                normalised tiles here. The inline path streams them separately.
 
         Returns:
             The prepared regions, in table order.
@@ -580,7 +581,9 @@ class MeasureDinoEmbedding(MeasureEmbedding):
                 return processor
             return load_dino_processor(self.version, self.size, revision=self.revision)
 
-        return self._prepare_regions(image, processor_of=processor_of, materialise=materialise)
+        return self._prepare_regions(
+            image, processor_of=processor_of, materialise=materialise or self.pooling == "masked_dense"
+        )
 
     def _prepare_regions(
         self, image: Image, *, processor_of: Callable[[], Any], materialise: bool
@@ -592,7 +595,9 @@ class MeasureDinoEmbedding(MeasureEmbedding):
         needs_mask = self.mask_background or self.pooling == "masked_dense"
         objmap = np.asarray(image.objmap[:]) if labels is not None and needs_mask else None
         if self.pooling == "masked_dense":
-            inputs, pool_plan = self._dense_tiles(rgb, boxes, labels, objmap, processor_of)
+            inputs, pool_plan = self._dense_tiles(
+                rgb, boxes, labels, objmap, processor_of, materialise=materialise
+            )
             return self._prepared(image, keys, inputs, pool_plan)
 
         region_labels: list[int | None] = (
@@ -646,6 +651,8 @@ class MeasureDinoEmbedding(MeasureEmbedding):
         labels: np.ndarray | None,
         objmap: np.ndarray | None,
         processor_of: Callable[[], Any],
+        *,
+        materialise: bool,
     ) -> tuple[BackboneInputs, dict[str, Any] | None]:
         """``masked_dense``'s tiles and the plan to pool their patch grids.
 
@@ -658,8 +665,6 @@ class MeasureDinoEmbedding(MeasureEmbedding):
         """
         if len(boxes) == 0:
             return BackboneInputs(kind="tiles", arrays=(), pooling="patches"), None
-        from phenotypic.detect.nn._helper._dino_support import NATIVE_PROCESSOR_KWARGS
-
         patch = _PATCH_SIZE[int(self.version)]
         height, width = rgb.shape[:2]
         grid_h, grid_w = height // patch, width // patch
@@ -667,20 +672,15 @@ class MeasureDinoEmbedding(MeasureEmbedding):
             raise ValueError(
                 f"the image is {height} x {width}, smaller than one {patch}-px patch"
             )
-        processor = processor_of()
-        tiles: list[np.ndarray] = []
-        offsets: list[tuple[int, int]] = []
-        tile = self.crop_px
-        for y0 in range(0, grid_h * patch, tile):
-            for x0 in range(0, grid_w * patch, tile):
-                y1, x1 = min(y0 + tile, grid_h * patch), min(x0 + tile, grid_w * patch)
-                pixels = processor(
-                    images=_as_uint8_rgb(rgb[y0:y1, x0:x1]),
-                    return_tensors="np",
-                    **NATIVE_PROCESSOR_KWARGS,
-                )["pixel_values"]
-                tiles.append(np.asarray(pixels[0]))
-                offsets.append((y0 // patch, x0 // patch))
+        tile_patches = self.crop_px // patch
+        offsets = tuple(
+            (gy, gx)
+            for gy in range(0, grid_h, tile_patches)
+            for gx in range(0, grid_w, tile_patches)
+        )
+        deferred = _DenseTiles(
+            rgb[:grid_h * patch, :grid_w * patch], offsets, patch, self.crop_px, processor_of()
+        )
 
         masks: list[np.ndarray] = []
         for i, box in enumerate(boxes):
@@ -693,11 +693,27 @@ class MeasureDinoEmbedding(MeasureEmbedding):
         pool_plan = {
             "patch": patch,
             "grid_hw": (grid_h, grid_w),
-            "offsets": tuple(offsets),
+            "offsets": offsets,
             "origins": tuple((int(box[0]), int(box[1])) for box in boxes),
             "masks": tuple(masks),
         }
-        return BackboneInputs(kind="tiles", arrays=tuple(tiles), pooling="patches"), pool_plan
+        tiles = tuple(deferred) if materialise else deferred
+        return BackboneInputs(kind="tiles", arrays=tiles, pooling="patches"), pool_plan  # type: ignore[arg-type]
+
+    def encode(self, prepared: PreparedRegions, encoder: RegionEncoder) -> np.ndarray:
+        """Stream the inline dense tiles into the plate grid. Stage 4 supplies whole inputs."""
+        tiles = prepared.inputs.arrays
+        if not isinstance(tiles, _DenseTiles):
+            return super().encode(prepared, encoder)
+        plan = prepared.pool_plan
+        assert plan is not None
+
+        def encode_tile(index: int) -> np.ndarray:
+            inputs = BackboneInputs(kind="tiles", arrays=(tiles[index],), pooling="patches")
+            (grid,) = encoder.run(inputs)
+            return grid
+
+        return self._pool_dense_grids(plan, encode_tile)
 
     def inline_encoder(self, image: Image) -> RegionEncoder:
         """The cached backbone, on this embedder's device (after the license gate).
@@ -728,10 +744,21 @@ class MeasureDinoEmbedding(MeasureEmbedding):
                 f"the encoder returned {len(outputs)} patch grids for "
                 f"{len(plan['offsets'])} tiles"
             )
+        return self._pool_dense_grids(plan, outputs.__getitem__)
+
+    @staticmethod
+    def _pool_dense_grids(
+        plan: Mapping[str, Any], grid_at: Callable[[int], np.ndarray]
+    ) -> np.ndarray:
+        """Assemble each tile once and average the plate's features under each region mask."""
         grid_h, grid_w = plan["grid_hw"]
-        features = np.zeros((grid_h, grid_w, int(outputs[0].shape[-1])), dtype=np.float32)
-        for (gy, gx), dense in zip(plan["offsets"], outputs):
+        for index, (gy, gx) in enumerate(plan["offsets"]):
+            dense = grid_at(index)
+            if index == 0:
+                features = np.zeros((grid_h, grid_w, dense.shape[-1]), dtype=np.float32)
             features[gy : gy + dense.shape[0], gx : gx + dense.shape[1]] = dense
+            # Release the output before grid_at normalises the next input.
+            del dense
         vectors = np.empty((len(plan["masks"]), features.shape[-1]), dtype=np.float32)
         for i, (origin, region) in enumerate(zip(plan["origins"], plan["masks"])):
             vectors[i] = _pool_under_mask(features, region, origin, plan["patch"])
@@ -805,6 +832,34 @@ class MeasureDinoEmbedding(MeasureEmbedding):
             inside = np.where(colony[..., None], inside, np.uint8(0))
         canvas[ir0 - r0 : ir1 - r0, ic0 - c0 : ic1 - c0] = inside
         return canvas
+
+
+class _DenseTiles:
+    """Normalise one patch-aligned plate window on access, using the shared tile offsets."""
+
+    def __init__(
+        self, rgb: np.ndarray, offsets: tuple[tuple[int, int], ...],
+        patch: int, tile_px: int, processor: Any,
+    ) -> None:
+        self.rgb, self.offsets = rgb, offsets
+        self.patch, self.tile_px, self.processor = patch, tile_px, processor
+
+    def __len__(self) -> int:
+        return len(self.offsets)
+
+    def __iter__(self) -> Iterator[np.ndarray]:
+        return (self[index] for index in range(len(self)))
+
+    def __getitem__(self, index: int) -> np.ndarray:
+        from phenotypic.detect.nn._helper._dino_support import NATIVE_PROCESSOR_KWARGS
+
+        gy, gx = self.offsets[index]
+        y, x = gy * self.patch, gx * self.patch
+        pixels = self.processor(
+            images=_as_uint8_rgb(self.rgb[y:y + self.tile_px, x:x + self.tile_px]),
+            return_tensors="np", **NATIVE_PROCESSOR_KWARGS,
+        )["pixel_values"]
+        return np.asarray(pixels[0])
 
 
 class _DeferredCrops:
