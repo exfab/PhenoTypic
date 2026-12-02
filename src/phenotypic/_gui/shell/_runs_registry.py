@@ -59,13 +59,17 @@ from phenotypic._cli._cli_gui_lifecycle import (
 from phenotypic.sdk_ import (
     BundleLayout,
     JobMetadataKey,
+    RunExitCode,
     atomic_write_json,
     gui_launch_owner_path,
     job_metadata_path,
     manifest_json_path,
+    master_measurements_parquet_path,
+    measurements_parquet_path,
     resolve_processing_state_path,
     resolve_run_state,
     run_completion_marker_path,
+    run_finished_with_failures,
 )
 from phenotypic.sdk_._file_locking import exclusive_path_lock
 
@@ -80,6 +84,7 @@ __all__ = [
     "RunRecord",
     "RunRegistry",
     "run_status_is_nonterminal",
+    "status_label",
 ]
 
 # Mode and status tags typed as Literal aliases. We keep them as ``str``
@@ -100,6 +105,13 @@ RunMode = Literal["local", "slurm", "validate", "unknown"]
 #: :meth:`RunRegistry._release_dead_owner_locked` coerces any nonterminal
 #: verdict to ``failed`` before persisting precisely so a repaired record can
 #: never carry it.
+#:
+#: ``complete_with_failures`` (#283 PA4) **is terminal**: a run that
+#: :func:`~phenotypic.sdk_.run_finished_with_failures` confirms -- every
+#: accepted image resolved, at least one failed, and the publication still
+#: covering the run (or, every image having failed, none at all). It carries
+#: its count in :attr:`RunRecord.failed_images`, and gating code that tests
+#: ``== "complete"`` keeps its meaning, because this is a different word.
 RunStatus = Literal[
     "queued",
     "submitting",
@@ -107,6 +119,7 @@ RunStatus = Literal[
     "reconciling",
     "cancelling",
     "complete",
+    "complete_with_failures",
     "incomplete",
     "failed",
     "cancelled",
@@ -124,6 +137,7 @@ _RUN_STATUSES: frozenset[str] = frozenset(
         "reconciling",
         "cancelling",
         "complete",
+        "complete_with_failures",
         "incomplete",
         "failed",
         "cancelled",
@@ -131,11 +145,37 @@ _RUN_STATUSES: frozenset[str] = frozenset(
     }
 )
 _TERMINAL_STATUSES: frozenset[str] = frozenset(
-    {"complete", "failed", "cancelled"}
+    {"complete", "complete_with_failures", "failed", "cancelled"}
 )
 _OWNER_RECORD_VERSION = 1
 _UNSET = object()
 _BACKUP_NAME_SUFFIXES = ("-backup", "_backup", ".backup")
+
+
+def status_label(status: RunStatus, failed_images: int | None) -> str:
+    """Return the reader-facing text for a run status.
+
+    The one spelling of ``complete · N failed`` (#283 PA4), shared by the
+    Recent Runs cell, the run console's status banner and its no-dashboard
+    message so the three cannot drift. Every other status reads as itself.
+
+    Args:
+        status: A :data:`RunStatus`.
+        failed_images: The record's :attr:`RunRecord.failed_images`; read only
+            for ``complete_with_failures``.
+
+    Returns:
+        The label to render.
+
+    Example:
+        >>> status_label("complete_with_failures", 3)
+        'complete · 3 failed'
+        >>> status_label("failed", None)
+        'failed'
+    """
+    if status == "complete_with_failures":
+        return f"complete · {failed_images} failed"
+    return status
 
 
 def run_status_is_nonterminal(status: object) -> bool:
@@ -272,6 +312,14 @@ class RunRecord:
         submitted_at: Scheduler submission timestamp, if applicable.
         terminal_at: Timestamp when terminal evidence was observed.
         returncode: Local process or submitter return code, if known.
+        failed_images: The run's failed-image count N, set only while
+            ``status == "complete_with_failures"`` and ``None`` for every other
+            status -- :meth:`RunRegistry.compare_and_set` and
+            :meth:`RunRegistry.observe_local_exit` reset it on any other
+            outcome, so a later ``complete`` can never carry a stale N. It is
+            the **run's** count (the ``failed`` verdicts in
+            :attr:`~phenotypic.sdk_.RunState.images`), which can differ in
+            value from the CLI's per-invocation count (#283 spec PA4).
         status_detail: Reader-facing lifecycle diagnostic.
         lifecycle_epoch: Durable epoch/fence identity. Defaults to generation.
         record_revision: Persisted per-record mutation revision.
@@ -293,6 +341,7 @@ class RunRecord:
     submitted_at: datetime | None = None
     terminal_at: datetime | None = None
     returncode: int | None = None
+    failed_images: int | None = None
     status_detail: str | None = None
     command_digest: str | None = None
     lifecycle_epoch: str | None = None
@@ -467,6 +516,8 @@ class RunRegistry:
             if record.status == status:
                 return True
             record.status = status
+            if status != "complete_with_failures":
+                record.failed_images = None
             if status in _TERMINAL_STATUSES and record.terminal_at is None:
                 record.terminal_at = datetime.now(timezone.utc)
             self._commit_mutation_locked(record)
@@ -514,6 +565,7 @@ class RunRegistry:
         submitted_at: datetime | None | object = _UNSET,
         terminal_at: datetime | None | object = _UNSET,
         returncode: int | None | object = _UNSET,
+        failed_images: int | None | object = _UNSET,
         status_detail: str | None | object = _UNSET,
         lifecycle_epoch: str | None | object = _UNSET,
     ) -> bool:
@@ -522,6 +574,13 @@ class RunRegistry:
         Returns ``False`` for a missing record, a stale generation, or a
         failed expected-status/revision check. No rejected update is persisted
         and the registry revision is unchanged.
+
+        ``failed_images`` is the slot the SLURM observer fills beside
+        ``status="complete_with_failures"`` (#283 plan review I2). It is
+        **reset to ``None`` whenever the resulting status is anything else**,
+        whether or not the caller passed it, so the same record moving on to
+        ``complete`` (a ``--retry-failures`` that fixed every image) cannot
+        keep the old count.
         """
         with self._lock:
             record = self._records.get(run_id)
@@ -571,6 +630,13 @@ class RunRegistry:
             changed |= self._set_if_changed(
                 candidate, "returncode", returncode
             )
+            changed |= self._set_if_changed(
+                candidate, "failed_images", failed_images
+            )
+            if candidate.status != "complete_with_failures":
+                changed |= self._set_if_changed(
+                    candidate, "failed_images", None
+                )
             changed |= self._set_if_changed(
                 candidate, "status_detail", status_detail
             )
@@ -647,6 +713,16 @@ class RunRegistry:
         complete only when the canonical manifest proves that this launch
         published a successful terminal inventory and the CLI's atomic
         completion marker carries the exact durable GUI generation.
+
+        **Exit 3** (``RunExitCode.COMPLETE_WITH_FAILURES``, #283 PA4) from a
+        ``local`` run is ``complete_with_failures`` only when the output's own
+        evidence confirms it: one shallow
+        :func:`~phenotypic.sdk_.resolve_run_state`, then
+        :func:`~phenotypic.sdk_.run_finished_with_failures` over that state.
+        The exit code alone is not enough, for the same reason exit 0 is not:
+        it says what the process believed, not what the tree still proves.
+        Unconfirmed, it is ``failed`` exactly as before. ``failed_images`` is
+        the verdict's N there and ``None`` on every other outcome.
         """
         with self._lock:
             record = self._records.get(run_id)
@@ -655,8 +731,21 @@ class RunRegistry:
             candidate = replace(record)
             status: RunStatus
             detail: str | None
+            failed_images: int | None = None
             if record.status in {"cancelling", "cancelled"}:
                 status = "cancelled"
+                detail = None
+            elif (
+                returncode == RunExitCode.COMPLETE_WITH_FAILURES
+                and record.mode == "local"
+                and (
+                    failed_images := self._confirmed_failed_images(
+                        record.output_dir
+                    )
+                )
+                is not None
+            ):
+                status = "complete_with_failures"
                 detail = None
             elif returncode != 0:
                 status = "failed"
@@ -675,6 +764,7 @@ class RunRegistry:
                 )
             candidate.status = status
             candidate.returncode = returncode
+            candidate.failed_images = failed_images
             candidate.terminal_at = datetime.now(timezone.utc)
             candidate.status_detail = detail
             candidate.record_revision += 1
@@ -686,6 +776,17 @@ class RunRegistry:
             self._records[run_id] = candidate
             self._revision += 1
             return True
+
+    @staticmethod
+    def _confirmed_failed_images(output_dir: Path) -> int | None:
+        """Return N when *output_dir* holds a run that finished with failures.
+
+        One shallow resolution, and the verdict over that same state (#283
+        N1): the verdict never resolves its own, so the count and the
+        decision describe one instant.
+        """
+        state = resolve_run_state(output_dir, depth="shallow")
+        return run_finished_with_failures(state, output_dir)
 
     @staticmethod
     def _local_completion_evidence_conflict(
@@ -859,7 +960,9 @@ class RunRegistry:
                 continue
             if owner_record is None:
                 mode, slurm_job_id = self._submission_identity(output_dir)
-                status, detail = self._rehydrated_status(output_dir)
+                status, detail, failed_images = self._rehydrated_status(
+                    output_dir
+                )
                 record = RunRecord(
                     run_id=run_id,
                     generation=None,
@@ -869,6 +972,7 @@ class RunRegistry:
                     status=status,
                     slurm_job_id=slurm_job_id,
                     status_detail=detail,
+                    failed_images=failed_images,
                 )
             else:
                 record = owner_record
@@ -884,7 +988,7 @@ class RunRegistry:
                     # this cluster -- lost the verdict entirely and fixing
                     # `_rehydrated_status` alone would have left most of the
                     # symptom standing.
-                    status, detail = self._rehydrated_status(
+                    status, detail, failed_images = self._rehydrated_status(
                         record.output_dir
                     )
                     if status == "running":
@@ -898,6 +1002,7 @@ class RunRegistry:
                         status = "unknown"
                         detail = "its liveness cannot be re-established"
                     record.status = status
+                    record.failed_images = failed_images
                     record.status_detail = (
                         "GUI restarted before local process exit was "
                         f"observed; {detail}"
@@ -1023,7 +1128,9 @@ class RunRegistry:
         return layout.output_root if layout.output_root is not None else path
 
     @staticmethod
-    def _rehydrated_status(output_dir: Path) -> tuple[RunStatus, str]:
+    def _rehydrated_status(
+        output_dir: Path,
+    ) -> tuple[RunStatus, str, int | None]:
         """Return the boot status + detail for an output with no GUI owner.
 
         Replaces the manifest-count reader retired here (spec §11, §4.2).
@@ -1067,39 +1174,58 @@ class RunRegistry:
         resolving at all. The tree that pays a full pass is a current-build
         run whose cache has not been written yet, once.
 
+        **``complete_with_failures`` (#283 PA4, I3)** is a ``failed``
+        verdict that :func:`~phenotypic.sdk_.run_finished_with_failures`
+        confirms over the same shallow state, and it is the only arm that
+        returns a count. Both consumers -- :meth:`rehydrate_from_sandbox` and
+        :meth:`_release_dead_owner_locked` -- persist that count, so a
+        restarted GUI and a released owner read the N the run finished with.
+        The verdict reads no SLURM fence, so a *cancelled* all-failed SLURM
+        run reads ``complete_with_failures`` here while the live observer
+        reported ``failed`` for it; that disagreement is accepted (#283 plan
+        re-review R2-M4): every accepted image did fail.
+
         Args:
             output_dir: A discovered CLI output root.
 
         Returns:
-            ``(status, status_detail)`` for the rehydrated record.
+            ``(status, status_detail, failed_images)`` for the rehydrated
+            record; ``failed_images`` is ``None`` unless the status is
+            ``complete_with_failures``.
         """
         if not _output_holds_a_run(output_dir):
             return (
                 "unknown",
                 "no run state under this directory, so it has no status to "
                 "report",
+                None,
             )
-        completion = resolve_run_state(output_dir, depth="shallow").completion
-        if completion == "complete":
+        state = resolve_run_state(output_dir, depth="shallow")
+        if state.completion == "complete":
             return (
                 "complete",
                 "historical output has no GUI launch generation",
+                None,
             )
-        if completion == "failed":
+        if state.completion == "failed":
+            failed_images = run_finished_with_failures(state, output_dir)
             return (
-                "failed",
+                "failed" if failed_images is None else "complete_with_failures",
                 "historical output has no GUI launch generation",
+                failed_images,
             )
-        if completion == "active":
+        if state.completion == "active":
             return (
                 "running",
                 "a liveness record claims work for this output, but no GUI "
                 "launch generation owns it",
+                None,
             )
         return (
             "incomplete",
             "this run did not finish, and no liveness record claims it; "
             "re-running the same command resumes it",
+            None,
         )
 
     @staticmethod
@@ -1244,6 +1370,10 @@ class RunRegistry:
                 returncode=RunRegistry._optional_int(
                     payload.get("returncode")
                 ),
+                # Read tolerantly: a record written before #283 has no key.
+                failed_images=RunRegistry._optional_int(
+                    payload.get("failed_images")
+                ),
                 status_detail=RunRegistry._optional_str(
                     payload.get("status_detail")
                 ),
@@ -1380,13 +1510,17 @@ class RunRegistry:
         The caller holds ``exclusive_path_lock`` on the owner record, so this
         write cannot race another GUI's claim.
         """
-        status, detail = self._rehydrated_status(record.output_dir)
+        status, detail, failed_images = self._rehydrated_status(
+            record.output_dir
+        )
         if status not in _TERMINAL_STATUSES:
             status = "failed"
             detail = "no terminal publication evidence survives it"
+            failed_images = None
         repaired = replace(
             record,
             status=status,
+            failed_images=failed_images,
             pid=None,
             terminal_at=datetime.now(timezone.utc),
             status_detail=(
@@ -1415,13 +1549,33 @@ class RunRegistry:
         ``completion``, and asking it once is what stops the GUI and the CLI
         answering it differently.
 
-        **Fires when** the output holds a non-GUI run that has not finished:
-        one a liveness authority still claims (``active``), one with a failed
-        image (``failed``), or one whose accepted work never verified
-        (``incomplete``) -- which includes the case
-        ``_publication_evidence_conflict`` covered, where every image is done
-        but no run proof was ever published over them. Returns ``None`` for a
-        finished run, and for a directory holding no run at all.
+        **It never looks at the owner record**, so it judges a GUI-launched
+        and a CLI-launched run alike (#283 review C2); the caller has already
+        let a terminal owner through.
+
+        **Fires when** the output holds a run that has not finished:
+
+        * one a liveness authority still claims (``active``);
+        * a ``failed`` run that
+          :func:`~phenotypic.sdk_.run_finished_with_failures` does **not**
+          confirm: an unresolved image, no aggregate proof although an image
+          verified, an aggregate marker beside zero verified images, a
+          publication that no longer covers the run, or a ``--mode process``
+          tree (N4). Its state is mid-way, and a new launch would mix with
+          it. When every accepted image failed and a master or mirror Parquet
+          survives from an earlier generation (``--restart`` keeps
+          ``deliverables/``), the message names the two ways out instead
+          (#283 plan re-review R3-I2): a plain re-run cannot clear it;
+        * one whose accepted work never verified (``incomplete``) -- which
+          includes the case ``_publication_evidence_conflict`` covered, where
+          every image is done but no run proof was ever published over them.
+
+        Returns ``None`` for a finished run -- ``complete``, or a ``failed``
+        run the verdict confirms (``complete_with_failures``, #283 PA11 /
+        D10), claimable for Run, ``--retry-failures``, Validate and Measure --
+        and for a directory holding no run at all. A local CLI process holds
+        no liveness authority, so a confirmed output it is re-running at this
+        moment is claimable too (D17, documented rather than locked).
 
         **The existence gate is not redundant with the verdict, and has to
         stay ahead of it.** ``resolve_run_state`` reports ``incomplete`` both
@@ -1467,10 +1621,28 @@ class RunRegistry:
                 "claims work for this output"
             )
         if state.completion == "failed":
+            if run_finished_with_failures(state, output_dir) is not None:
+                return None
+            if all(
+                image.verdict == "failed" for image in state.images.values()
+            ) and (
+                master_measurements_parquet_path(output_dir).exists()
+                or measurements_parquet_path(output_dir).exists()
+            ):
+                # The verdict's own step-4 existence check (spec PA4): an
+                # all-failed finalize writes no deliverable, so one on disk
+                # is another generation's, and only `--overwrite` or a
+                # retry that verifies an image moves the run off it.
+                return (
+                    f"output has {counts.failed} failed image(s) and a master "
+                    "from an earlier run; re-run with --retry-failures from "
+                    "the CLI until an image verifies, or start over with "
+                    "--overwrite"
+                )
             return (
-                "output has failed non-GUI processing state with "
-                f"{counts.failed} failed image(s) of {counts.accepted} "
-                "accepted"
+                f"output has an unfinished run with {counts.failed} failed "
+                f"image(s) of {counts.accepted} accepted; re-run it from the "
+                "CLI or wait for it to finish"
             )
         return (
             "output has incompatible non-GUI processing state: "
@@ -1499,6 +1671,7 @@ class RunRegistry:
                 "submitted_at": self._format_datetime(record.submitted_at),
                 "terminal_at": self._format_datetime(record.terminal_at),
                 "returncode": record.returncode,
+                "failed_images": record.failed_images,
                 "status_detail": record.status_detail,
                 "command_digest": record.command_digest,
                 "lifecycle_epoch": record.lifecycle_epoch,

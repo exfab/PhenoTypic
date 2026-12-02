@@ -169,6 +169,7 @@ def _owner_blocker(layout: BundleLayout) -> str | None:
         "cancelling",
         "unknown",
         "complete",
+        "complete_with_failures",
         "incomplete",
         "failed",
         "cancelled",

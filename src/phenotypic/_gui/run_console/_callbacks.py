@@ -95,7 +95,12 @@ from phenotypic._gui.shell._ids import (
 from phenotypic._gui.shell._metadata_context import (
     resolve_metadata_csv,
 )
-from phenotypic._gui.shell._runs_registry import RunMode, RunRecord, RunRegistry
+from phenotypic._gui.shell._runs_registry import (
+    RunMode,
+    RunRecord,
+    RunRegistry,
+    status_label,
+)
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic._gui.shell._source_context import (
     resolve_source_image_root,
@@ -859,7 +864,9 @@ _COMPLETED_SLURM: dict[tuple[str, UUID], _SlurmCompletion] = {}
 _MAX_SLURM_COMPLETIONS = 128
 _MAX_SLURM_LOG_GENERATIONS = 64
 _PENDING_SLURM_LOCK = threading.Lock()
-_TERMINAL_RUN_STATUSES = frozenset({"complete", "failed", "cancelled"})
+_TERMINAL_RUN_STATUSES = frozenset(
+    {"complete", "complete_with_failures", "failed", "cancelled"}
+)
 
 
 class _SlurmLogTailCache:
@@ -2554,8 +2561,9 @@ def register_callbacks(
                     {"display": "none"},
                     {"display": "flex"},
                     (
-                        f"Run status: {record.status}. {detail} "
-                        "Use Refresh to check again."
+                        "Run status: "
+                        f"{status_label(record.status, record.failed_images)}. "
+                        f"{detail} Use Refresh to check again."
                     ),
                     True,
                 )
@@ -2596,7 +2604,8 @@ def register_callbacks(
             text = slurm_log_cache.read(record)
             banner = (
                 f"slurm | {record.rel_path} | "
-                f"generation={generation_label} | status={record.status}"
+                f"generation={generation_label} | "
+                f"status={status_label(record.status, record.failed_images)}"
             )
             if record.status_detail:
                 banner += f" | {record.status_detail}"
@@ -2611,7 +2620,11 @@ def register_callbacks(
             run_id,
             generation=record.generation,
         )
-        status = "running" if running else record.status
+        status = (
+            "running"
+            if running
+            else status_label(record.status, record.failed_images)
+        )
         banner = (
             f"{record.mode} | {record.rel_path} | "
             f"generation={generation_label} | status={status}"

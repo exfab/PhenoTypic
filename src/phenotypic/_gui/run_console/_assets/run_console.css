@@ -339,6 +339,13 @@
   color: var(--oi-orange-text);
 }
 
+/* #283 PA4: finished, but not everything you asked for -- orange, as
+   `cancelled` and `incomplete` are. Not green (a clean success) and not
+   vermilion (DESIGN.md reserves it for error and alert). */
+.run-console-recents-status-complete_with_failures {
+  color: var(--oi-orange-text);
+}
+
 /* Shares `cancelled`'s orange: both are "stopped without finishing", which is
    the honest grouping. Deliberately NOT vermilion -- that is `failed`, and an
    incomplete run is resumable, so colouring it as an outcome would be the same

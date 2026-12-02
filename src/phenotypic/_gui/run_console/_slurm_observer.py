@@ -59,7 +59,9 @@ __all__ = [
     "discover_log_files",
 ]
 
-_TERMINAL_RUN_STATUSES = frozenset({"complete", "failed", "cancelled"})
+_TERMINAL_RUN_STATUSES = frozenset(
+    {"complete", "complete_with_failures", "failed", "cancelled"}
+)
 _QUEUED_STATES = frozenset(
     {
         "PENDING",

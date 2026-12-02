@@ -23,7 +23,7 @@ def test_status_read_finds_new_layout(tmp_path: Path) -> None:
     output = build_complete_run(tmp_path)
     assert processing_state_path(output).is_file()
 
-    status, _ = RunRegistry._rehydrated_status(output)
+    status, _, _ = RunRegistry._rehydrated_status(output)
 
     assert status == "complete"
 
@@ -42,7 +42,7 @@ def test_status_read_finds_legacy_layout(tmp_path: Path) -> None:
     current.unlink()
     assert not processing_state_path(output).exists()
 
-    status, _ = RunRegistry._rehydrated_status(output)
+    status, _, _ = RunRegistry._rehydrated_status(output)
 
     assert status == "complete"
 
@@ -62,6 +62,6 @@ def test_a_manifest_alone_is_not_a_status(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    status, _ = RunRegistry._rehydrated_status(output)
+    status, _, _ = RunRegistry._rehydrated_status(output)
 
     assert status == "unknown"

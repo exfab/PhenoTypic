@@ -448,8 +448,9 @@ here when you add a consumer.
 | `phenotypicCLI.py:714` (`_output_was_migrated`) | `migration_manifest.json` | — | Whether to refuse continuation and name `--restart` |
 | `_cli/_cli_checkpoint_handler.py:310` | `diagnostics.verified` | `deep` | Raise vs. close a terminal-incomplete lifecycle |
 | `_cli/_cli_completion.py` | the three proofs | — | Publishes them; the writer side |
-| `_gui/shell/_runs_registry.py:1082` | `.completion` | `shallow` | Status of a historical output with no GUI launch generation |
-| `_gui/shell/_runs_registry.py:1460` | `.completion`, `.diagnostics` | `shallow` | The run's row in the runs list |
+| `_gui/shell/_runs_registry.py:1203` (`_rehydrated_status`) | `.completion`; `run_finished_with_failures(state, output_dir)` over the same state | `shallow` | Status of a historical output with no GUI launch generation, and of a released dead owner: `complete_with_failures` with its N when the verdict confirms a `failed` run |
+| `_gui/shell/_runs_registry.py:1614` (`_foreign_run_conflict`) | `.completion`, `.images` verdicts; `run_finished_with_failures(state, output_dir)`; `.diagnostics` for the message only | `shallow` | The claim gate: a `complete` or a confirmed `failed` run is claimable; an unconfirmed `failed` run refuses, with its own remedy when every image failed beside an earlier generation's master |
+| `_gui/shell/_runs_registry.py:788` (`observe_local_exit`, via `_confirmed_failed_images`) | `run_finished_with_failures(state, output_dir)` | `shallow` | Whether a local exit `3` is `complete_with_failures` (with N) or stays `failed` |
 | `_gui/results_viewer/_output_root.py:364` | full `RunState` | `deep` | Binds run state at discovery; gates opening via `core_readable` |
 | `_gui/_snapshot_status.py:121` | `.completion` | `shallow` | Live status for a bound snapshot |
 | `_gui/run_console/_slurm_observer.py:1334` | `.completion` | `shallow` | Whether a SLURM run is reconciling or done |

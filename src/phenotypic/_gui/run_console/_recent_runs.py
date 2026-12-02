@@ -41,9 +41,11 @@ class RecentRunRow:
         rel_path: Path of the output dir relative to sandbox root. Used
             both as a display label and as the iframe-src component
             (``/runs/<rel>/deliverables/dashboard.html``).
-        status: One of :data:`RunStatus`. The five this surface can show are
-            ``"running"``, ``"complete"``, ``"incomplete"``, ``"failed"`` and
-            ``"cancelled"``, plus ``"unknown"``, which means **this directory
+        status: One of :data:`RunStatus`. The six this surface can show are
+            ``"running"``, ``"complete"``, ``"complete_with_failures"``
+            (rendered ``complete · N failed``, #283 PA4), ``"incomplete"``,
+            ``"failed"`` and ``"cancelled"``, plus ``"unknown"``, which means
+            **this directory
             holds no run of ours** and nothing else. ``"incomplete"`` -- a run
             the verdict knows did not finish -- was folded into ``"unknown"``
             until O-4, which is what made a run killed by OOM look the same as
@@ -59,6 +61,9 @@ class RecentRunRow:
             removed the last reader, so an output with no submission
             record reads ``"unknown"`` rather than defaulting to
             ``"local"``.
+        failed_images: The record's N for ``"complete_with_failures"``, else
+            ``None``; rendered through
+            :func:`~phenotypic._gui.shell._runs_registry.status_label`.
     """
 
     rel_path: str
@@ -66,6 +71,7 @@ class RecentRunRow:
     has_dashboard: bool
     last_modified_seconds: float
     mode: RunMode
+    failed_images: int | None = None
 
 
 def scan_recent_runs(
@@ -146,6 +152,7 @@ def scan_recent_runs(
                 has_dashboard=caps.has_dashboard,
                 last_modified_seconds=stat_info.st_mtime,
                 mode=record.mode,
+                failed_images=record.failed_images,
             )
         )
     rows.sort(key=lambda r: r.last_modified_seconds, reverse=True)
