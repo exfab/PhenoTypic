@@ -109,3 +109,32 @@ def test_a_reused_capture_dataset_drops_its_old_typed_pipeline(
     assert sorted(p.name for p in dataset.glob("pipeline*")) == [
         "pipeline.pht-pipe.json"
     ]
+
+
+def test_a_neutral_dataset_dir_moves_every_path_a_frame_shows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``--dataset-dir`` relocates the whole fixture, unresolved (I-2).
+
+    Frames show the sandbox root and the run's paths, so a capture meant for
+    the docs must not serve the dataset from the checkout's own path.
+    """
+    for name in (
+        "DATASET_DIR",
+        "PLATES_DIR",
+        "METADATA_CSV",
+        "PIPELINE_JSON",
+        "OUTPUT_DIR",
+    ):
+        monkeypatch.setattr(capture, name, getattr(capture, name))
+    neutral = tmp_path / "phenotypic-tutorial"
+
+    capture._use_dataset_dir(neutral)
+
+    assert capture.DATASET_DIR == neutral
+    assert capture.PLATES_DIR == neutral / "plates"
+    assert capture.METADATA_CSV == neutral / "metadata.csv"
+    assert capture.PIPELINE_JSON == neutral / "pipeline.pht-pipe.json"
+    assert capture.OUTPUT_DIR == neutral / "results"
+    assert capture._shown(capture.OUTPUT_DIR) == str(neutral / "results")
+    assert capture._shown(capture.REPO_ROOT / "docs") == "docs"
