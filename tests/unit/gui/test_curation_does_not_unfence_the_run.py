@@ -266,3 +266,92 @@ def test_an_unrecognized_descriptor_is_enforced_not_skipped(
     reason = aggregate_proof_refusal(published_run)
     assert reason is not None
     assert "future_artifact" in reason
+
+
+# ----------------------------------------------------------------------
+# #283 PA10: curating a run that finished with failures moves no verdict.
+# ----------------------------------------------------------------------
+
+
+def _enforced_descriptor_names(root: Path) -> set[str]:
+    """The proof's descriptors no GUI writer owns, read from the marker."""
+    import json
+
+    from phenotypic.sdk_ import aggregate_publication_marker_path
+    from phenotypic.sdk_._run_state import _GUI_WRITTEN_PROOF_DESCRIPTORS
+
+    proof = json.loads(
+        aggregate_publication_marker_path(root).read_text(encoding="utf-8")
+    )
+    return set(proof["required_outputs"]) - _GUI_WRITTEN_PROOF_DESCRIPTORS
+
+
+def _enforced_descriptors_match(root: Path, names: set[str]) -> bool:
+    """Whether each named descriptor still matches the bytes it fenced."""
+    import json
+
+    from phenotypic.sdk_ import aggregate_publication_marker_path
+    from phenotypic.sdk_._run_state import fenced_artifact_path
+
+    outputs = json.loads(
+        aggregate_publication_marker_path(root).read_text(encoding="utf-8")
+    )["required_outputs"]
+    resolved = root.resolve()
+    return all(
+        fenced_artifact_path(resolved, outputs[name]) is not None
+        for name in names
+    )
+
+
+def test_a_curation_write_keeps_the_verdict_and_the_fence(
+    tmp_path: Path,
+) -> None:
+    """PA10 "Fencing after a curation write on such a run".
+
+    The write goes through the guard first, as every GUI write does, and the
+    guard authorizes the same run again afterwards: curation never turns a
+    confirmed run into an unwritable one.
+    """
+    from phenotypic._gui.results_viewer._mutation_guard import (
+        OutputMutationGuard,
+    )
+    from phenotypic.sdk_ import (
+        clear_verification_cache,
+        measurements_parquet_path,
+        resolve_run_state,
+        run_finished_with_failures,
+    )
+    from phenotypic.sdk_._run_state import run_proof
+    from tests._output_layout import build_run_with_failures
+
+    clear_verification_cache()
+    out = build_run_with_failures(tmp_path, viewer_bindable=True)
+    before = resolve_run_state(out, depth="deep")
+    enforced = _enforced_descriptor_names(out)
+    rows_before = pl.read_parquet(measurements_parquet_path(out)).height
+    assert "master_parquet" in enforced
+    assert run_finished_with_failures(before, out) == 1
+
+    bound = OutputRoot.discover(out, cache_root=tmp_path / "cache-bind")
+    OutputMutationGuard(bound, None).authorize(
+        "curation", presented_generation=None
+    )
+    _curate_one_colony(out, tmp_path / "cache-curate")
+
+    after = resolve_run_state(out, depth="deep")
+    assert pl.read_parquet(measurements_parquet_path(out)).height == (
+        rows_before - 1
+    )
+    assert aggregate_proof_is_current(out) is True
+    assert run_finished_with_failures(after, out) == 1
+    assert after.completion == "failed"
+    assert (after.identity.digest(), after.diagnostics) == (
+        before.identity.digest(),
+        before.diagnostics,
+    )
+    assert _enforced_descriptors_match(out, enforced)
+    assert run_proof(out) is None
+    receipt = OutputMutationGuard(
+        OutputRoot.discover(out, cache_root=tmp_path / "cache-after"), None
+    ).authorize("curation", presented_generation=None)
+    assert receipt.failed_images == 1

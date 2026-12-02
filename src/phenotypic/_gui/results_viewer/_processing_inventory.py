@@ -89,12 +89,21 @@ def load_or_scan_processing_inventory(
 ) -> ProcessingInventory:
     """Reuse a valid terminal inventory or scan a fresh read-only snapshot.
 
-    Persistent reuse is deliberately restricted to complete runs. Active,
-    incomplete and failed outputs are scanned on every discovery and never
+    Persistent reuse is deliberately restricted to terminal runs the GUI may
+    write to: the predicate is the mutation guard's own
+    ``run_permits_mutation`` (#283 PA10), true for a complete run and for a
+    run that ``run_finished_with_failures`` confirms. Active, incomplete and
+    unconfirmed failed outputs are scanned on every discovery and never
     update a persistent cache record. ``run_state`` is ``None`` for a
     standalone bundle, which is reusable: it has no run to be unfinished.
     """
-    reusable = run_state is None or run_state.completion == "complete"
+    # Imported here, not at module scope: `_mutation_guard` imports
+    # `_output_root`, which imports this module.
+    from phenotypic._gui.results_viewer._mutation_guard import (
+        run_permits_mutation,
+    )
+
+    reusable = run_permits_mutation(run_state, layout.output_root)
     cache_path = processing_inventory_cache_path(
         source_root,
         cache_root=cache_root,

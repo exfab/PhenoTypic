@@ -967,3 +967,109 @@ def test_an_old_gui_curated_tree_is_repaired_by_the_next_curation(tmp_path: Path
     assert _keys(text) == repaired_keys == {("a", 2), ("b", 1)}
     assert len(text) == pq.read_table(layout.mirror_parquet).num_rows
     assert not layout.mirror_csv.exists()
+
+
+# ---------------------------------------------------------------------------
+# #283 PA10 / D11: a CLI re-run after curating a run that finished with
+# failures. A REAL run over ``tiny_inputs_one_bad`` (two plates measure, one
+# truncated plate fails terminally), not a fixture tree.
+# ---------------------------------------------------------------------------
+
+
+def _mirror_keys(out: Path) -> set[tuple[str, int]]:
+    """The mirror's ``(image, label)`` keys, read independently of the writer.
+
+    The Parquet through ``pyarrow`` and the TSV through ``pandas`` with every
+    cell a string (the PA3 independent-reader rule), and the two must agree,
+    so a reseed that reached only one of them cannot pass.
+    """
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    from phenotypic.schema import OBJECT
+
+    image, label = str(IMAGE.IMAGE_NAME), str(OBJECT.LABEL)
+    table = pq.read_table(tools_.measurements_parquet_path(out)).to_pydict()
+    from_parquet = {
+        (str(i), int(n))
+        for i, n in zip(table[image], table[label], strict=True)
+        if n is not None
+    }
+    text = pd.read_csv(
+        tools_.measurements_tsv_path(out),
+        sep="\t",
+        dtype=str,
+        keep_default_na=False,
+    )
+    from_tsv = {
+        (i, int(float(n)))
+        for i, n in zip(text[image], text[label], strict=True)
+        if n != ""
+    }
+    assert from_parquet == from_tsv
+    return from_parquet
+
+
+def _bind_and_load(out: Path, cache_root: Path):
+    """Bind the viewer and load its curation store, as a viewer (re)load does."""
+    from phenotypic._gui.results_viewer._output_root import OutputRoot
+
+    viewer = OutputRoot.discover(out, cache_root=cache_root)
+    return viewer, CurationLabels.load(viewer.layout, viewer.master_df)
+
+
+def _guarded_mark(viewer, labels: CurationLabels, key: tuple[str, int]) -> None:
+    """One Colony-radial write: the guard's receipt, then the mark."""
+    from phenotypic._gui.results_viewer._mutation_guard import (
+        OutputMutationGuard,
+    )
+
+    receipt = OutputMutationGuard(viewer, None).authorize(
+        "curation", presented_generation=None
+    )
+    assert receipt.failed_images == 1
+    labels.mark(key[0], key[1], labels.categories()[0])
+
+
+def test_a_cli_rerun_after_curation_reseeds_and_the_gui_reapplies(
+    tiny_inputs_one_bad: Path, tmp_path: Path
+) -> None:
+    """D11: labels and ``errors/`` survive, the mirror is reseeded uncurated,
+    and the next GUI write after a viewer refresh re-applies the labels.
+
+    The refresh is required (re-review C4 note): the re-finalize moved the
+    curation fingerprint, so the session bound before the re-run refuses to
+    publish (``_publish_if_current``), and a write from it changes nothing.
+    """
+    from phenotypic.sdk_ import RunExitCode, clear_verification_cache
+    from tests._tiny_run import run_cli
+
+    clear_verification_cache()
+    out = tmp_path / "out"
+    first = run_cli(tiny_inputs_one_bad, out)
+    assert first.exit_code == RunExitCode.COMPLETE_WITH_FAILURES, first.output
+
+    viewer, labels = _bind_and_load(out, tmp_path / "cache-1")
+    keys = sorted(_mirror_keys(out))
+    removed, second_pick = keys[0], keys[-1]
+    _guarded_mark(viewer, labels, removed)
+    assert removed not in _mirror_keys(out)
+
+    rerun = run_cli(tiny_inputs_one_bad, out)
+    assert rerun.exit_code == RunExitCode.COMPLETE_WITH_FAILURES, rerun.output
+
+    layout = BundleLayout.detect(out)
+    assert layout.curation_labels_parquet.is_file()
+    assert layout.errors_dir.is_dir()
+    assert removed in _mirror_keys(out)  # reseeded uncurated
+
+    labels.mark(second_pick[0], second_pick[1], labels.categories()[0])
+    assert removed in _mirror_keys(out)  # the stale session published nothing
+    assert second_pick in _mirror_keys(out)
+
+    viewer, labels = _bind_and_load(out, tmp_path / "cache-2")
+    assert removed in labels.labels
+    _guarded_mark(viewer, labels, second_pick)
+    after = _mirror_keys(out)
+    assert removed not in after
+    assert second_pick not in after

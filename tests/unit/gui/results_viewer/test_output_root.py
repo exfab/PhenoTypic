@@ -62,3 +62,51 @@ def test_discover_full_run_lights_up_results(tmp_path: Path) -> None:
     )
     assert root.has_results is True
     assert root.store_path("plate1", "img001") is not None
+
+
+def test_a_confirmed_run_gets_an_exhaustive_reusable_inventory(
+    tmp_path: Path,
+) -> None:
+    """#283 PA10: a run that finished with failures is terminal.
+
+    The inventory reuse rule asks the same predicate as the mutation guard,
+    so a confirmed run is scanned exhaustively, persisted, and reused by the
+    next binding exactly as a complete run is.
+    """
+    from phenotypic._gui.results_viewer._processing_inventory import (
+        processing_inventory_cache_path,
+    )
+    from phenotypic.sdk_ import clear_verification_cache
+    from tests._output_layout import build_run_with_failures
+
+    clear_verification_cache()
+    output = build_run_with_failures(tmp_path, viewer_bindable=True)
+    cache_root = tmp_path / "viewer-cache"
+
+    first = OutputRoot.discover(output, cache_root=cache_root)
+    assert first.run_failed_images == 1
+    assert first.has_exhaustive_processing_inventory
+    assert first.processing_inventory.cache_hit is False
+    assert processing_inventory_cache_path(output, cache_root=cache_root).is_file()
+
+    second = OutputRoot.discover(output, cache_root=cache_root)
+    assert second.processing_inventory.cache_hit is True
+    assert second.has_exhaustive_processing_inventory
+
+
+def test_an_unconfirmed_failed_run_stays_read_only_bounded(
+    tmp_path: Path,
+) -> None:
+    """The control: a failed image beside an unresolved one is not terminal."""
+    from phenotypic.sdk_ import clear_verification_cache
+    from tests._output_layout import build_run_with_failures
+
+    clear_verification_cache()
+    output = build_run_with_failures(
+        tmp_path, unresolved_stems=("c",), viewer_bindable=True
+    )
+    bound = OutputRoot.discover(output, cache_root=tmp_path / "viewer-cache")
+
+    assert bound.run_failed_images is None
+    assert bound.run_permits_mutation is False
+    assert bound.processing_inventory.assurance == "read_only_bounded"
