@@ -500,8 +500,14 @@ user-facing guide `docs/source/how_to/pages/embeddings.md`.
   (`_cli_stage4_signal.py`, `DIR_STAGE4_PAYLOAD`), whose key-value footer
   carries `{work_id, run_id, root_sha256, key, descriptor}`. A signal is valid
   only at the **live** store root and for its own key (`classify_stage4_signals`);
-  a stale one is deleted and that key re-embedded. Validity is per key, so a
-  round killed after one backbone keeps that backbone's keys.
+  a stale one is deleted and that key re-embedded. Classification reads the
+  Parquet schema and footer. The single commit worker reads and validates one
+  image's rows at a time. A round interrupted after one backbone keeps that
+  backbone's signals, and a transient read error leaves them available for retry.
+- **Pipeline identity.** Local staged work IDs and the SLURM controller use
+  the submitted pipeline digest. Each staged worker verifies the bytes it
+  parsed before processing. Restore the submitted pipeline bytes to resume
+  after an edit.
 - **The commit order, per image, never another** (`_cli_stage4_worker.py`):
   signals → the store transaction `replace_run_embeddings(store, run_id,
   payloads, expected_root_sha256=<the signals' root>)` (root last, only that
@@ -908,9 +914,11 @@ site, never a bare literal.
   fence of that generation carrying a `terminal_status` overrides all three**
   (#282 U16): a SLURM `--mode measure` finalizer closes so, in one
   `mark_generation_failed(..., closed_by=FENCE_CLOSED_BY_FINALIZER)` write,
-  when its pass left any forward-published manifest image neither
-  republished under its epoch nor journalled (`unfinished_measure_entries`),
-  and logs each such image by name. Those images keep forward records that
+  when its pass left any forward-published manifest image unfinished
+  (`unfinished_measure_entries`), and logs each such image by name. A
+  journalled measure-core failure resolves an image before its measure-done
+  marker. A Stage-4 failure after that marker also requires the fallback
+  record under this pass's epoch. Unfinished images may keep forward records that
   verify, so the run state alone reads `complete`; the waiter exits `5`. The
   pass's measure steps write a per-epoch measure-done marker
   (`progress/measure_done/<epoch>/<ds>/<stem>.json`, #282 U18) after their
@@ -1179,8 +1187,8 @@ persisting the returned ID.
   step and Stage 4 refuse a file that no longer hashes to it. The
   **measure-mode finalizer** publishes no forward run proof, counts
   `measure_failed` from the journal under the epoch, and, when
-  `unfinished_measure_entries` finds a forward-published image neither
-  republished under the epoch nor journalled, logs each by name
+  `unfinished_measure_entries` finds a forward-published image awaiting a
+  new or fallback record, logs each by name
   (`unfinished_measure_line`) and closes the fence failed, `closed_by:
   finalizer` and a `terminal_status` in one write (U16).
 
