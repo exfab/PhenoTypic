@@ -1575,6 +1575,28 @@ def _source_set_matches(
     ) and binding.get("source_image_count") == len(ordered)
 
 
+def measurement_deliverable_exists(output_dir: Path) -> bool:
+    """Return whether ``deliverables/`` holds the master or the mirror Parquet.
+
+    The verdict's no-proof arm (D16) and the GUI claim gate (PA11) ask the
+    same question of an all-failed run: an all-failed finalize writes
+    neither, so either one on disk was left by another generation. This is
+    its one spelling, so the two existence checks cannot drift (#283
+    review-pa1 Minor 4).
+
+    Args:
+        output_dir: The run output root.
+
+    Returns:
+        ``True`` when ``master_measurements.parquet`` or
+        ``measurements.parquet`` exists.
+    """
+    return (
+        master_measurements_parquet_path(output_dir).exists()
+        or measurements_parquet_path(output_dir).exists()
+    )
+
+
 def run_finished_with_failures(
     state: RunState, output_dir: Path
 ) -> int | None:
@@ -1633,16 +1655,19 @@ def run_finished_with_failures(
     failed = sum(
         1 for image in state.images.values() if image.verdict == "failed"
     )
+    if failed == 0:
+        # "N, or None", never 0: a falsy 0 reads as unconfirmed to an
+        # ``if n:`` caller and as confirmed to an ``is not None`` one.
+        # ``resolve_run_state`` reads ``failed`` only beside a failed image,
+        # so no real tree reaches this (#283 review-pa1 Minor 1).
+        return None
     if state.process_only_layer:
         return None
     verified = _verified_work_ids(state.images)
     if not verified:
         if aggregate_publication_marker_path(output_dir).exists():
             return None
-        if (
-            master_measurements_parquet_path(output_dir).exists()
-            or measurements_parquet_path(output_dir).exists()
-        ):
+        if measurement_deliverable_exists(output_dir):
             return None
         return failed
     proof = _valid_aggregate_proof(output_dir)

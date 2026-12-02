@@ -457,6 +457,7 @@ from ._run_state import (  # noqa: E402
     clear_verification_cache,
     excluded_store_names,
     finalization_input_object,
+    measurement_deliverable_exists,
     resolve_run_state,
     run_finished_with_failures,
     run_identity,
@@ -651,6 +652,9 @@ __all__ = [
     # `_advisories` and `phenotypic-wait` share.
     "excluded_store_names",
     "finalization_input_object",
+    # review-pa1 Minor 4: the all-failed existence check the verdict and the
+    # GUI claim gate share.
+    "measurement_deliverable_exists",
     "resolve_run_state",
     "run_finished_with_failures",
     "run_identity",

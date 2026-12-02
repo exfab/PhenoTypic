@@ -401,3 +401,21 @@ def test_resolve_fills_the_process_only_layer(tmp_path):
 
 def test_rule_one_still_proves_a_complete_run(tmp_path):
     assert _state(build_complete_run(tmp_path)).completion == "complete"
+
+
+def test_a_failed_state_with_no_images_returns_none_not_zero(tmp_path):
+    """Review Minor 1 / probe P1: the verdict is "N, or ``None``", never ``0``.
+
+    No real tree reaches it (``resolve_run_state`` reads ``failed`` only
+    when an image's verdict is ``failed``), but the function is exported, and
+    ``0`` is falsy, so an ``if n:`` caller would read a confirmed run as
+    unconfirmed while an ``is not None`` caller reads it as confirmed.
+    """
+    import dataclasses
+
+    out = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    state = _state(out)
+    assert run_finished_with_failures(state, out) == 2  # the control
+    empty = dataclasses.replace(state, images={})
+    assert empty.completion == "failed"
+    assert run_finished_with_failures(empty, out) is None
