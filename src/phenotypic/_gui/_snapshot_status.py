@@ -17,6 +17,13 @@ second read also fixes audit S2: the GUI's own curation write is no longer
 reported back to the user as external drift, because the currency axis is
 ``snapshot_is_current``, which deliberately excludes GUI-owned mutable
 state.
+
+**A run that finished with failures** (#283 D3, I4) is ``failed`` by
+completion, but when the sdk_ verdict
+:func:`~phenotypic.sdk_.run_finished_with_failures` confirms it over the same
+shallow state, its badge is a *finished* one and is asked the currency
+question like ``complete``: "Run complete · N images failed" while the
+snapshot is current, "Changed on disk" once it is not.
 """
 
 from __future__ import annotations
@@ -24,11 +31,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
-from phenotypic.sdk_ import resolve_run_state
+from phenotypic.sdk_ import resolve_run_state, run_finished_with_failures
 
 if TYPE_CHECKING:
     from phenotypic._gui.results_viewer._output_root import OutputRoot
-    from phenotypic.sdk_._run_state import Completion
+    from phenotypic.sdk_ import RunState
 
 __all__ = ["snapshot_refresh_status"]
 
@@ -66,7 +73,8 @@ def snapshot_refresh_status(
     Returns:
         ``(label, bootstrap colour, Refresh disabled)``.
     """
-    completion = _run_completion(output_root)
+    state = _run_state(output_root)
+    completion = state.completion if state is not None else None
     if output_root.active_run_is_currently_running() or completion == "active":
         if not refresh_supported:
             return (
@@ -81,15 +89,23 @@ def snapshot_refresh_status(
         if not refresh_supported:
             return "Run finished · restart standalone app", "info", True
         return "Run finished · refresh snapshot", "info", False
+    failed_images = _confirmed_failed_images(state, output_root)
     unfinished = _UNFINISHED_BADGE.get(completion or "")
-    if unfinished is not None:
+    if unfinished is not None and failed_images is None:
         label, color = unfinished
         return (
             f"{label} · {_remedy(refresh_supported)}",
             color,
             not refresh_supported,
         )
+    # A confirmed run with failures falls through to the currency check, as
+    # `complete` does (I4): returning above would badge a stale snapshot.
     if output_root.snapshot_is_current():
+        if failed_images is not None:
+            label = f"Run complete · {failed_images} images failed"
+            if not refresh_supported:
+                return f"{label} · restart app to refresh", "warning", True
+            return label, "warning", False
         if not refresh_supported:
             return "Current · restart app to refresh", "success", True
         return "Current", "success", False
@@ -98,8 +114,12 @@ def snapshot_refresh_status(
     return "Changed on disk", "danger", False
 
 
-def _run_completion(output_root: "OutputRoot") -> "Completion | None":
-    """Return the run's completion, or ``None`` for a standalone bundle.
+def _run_state(output_root: "OutputRoot") -> "RunState | None":
+    """Return the run's shallow state, or ``None`` for a standalone bundle.
+
+    The whole state, not only its completion, so the finished-with-failures
+    verdict judges the same instant the badge's completion describes
+    (#283 N1).
 
     ``None`` fires on exactly one input: a portable ``deliverables/`` bundle,
     where :class:`~phenotypic.sdk_.BundleLayout` resolves ``output_root`` to
@@ -118,7 +138,23 @@ def _run_completion(output_root: "OutputRoot") -> "Completion | None":
     root = output_root.layout.output_root
     if root is None:
         return None
-    return resolve_run_state(root, depth="shallow").completion
+    return resolve_run_state(root, depth="shallow")
+
+
+def _confirmed_failed_images(
+    state: "RunState | None", output_root: "OutputRoot"
+) -> int | None:
+    """Return N when the verdict confirms a ``failed`` run finished, else ``None``.
+
+    Asked only of a ``failed`` state, over the state :func:`_run_state`
+    already resolved, so it adds no ``resolve_run_state`` call.
+    """
+    if state is None or state.completion != "failed":
+        return None
+    root = output_root.layout.output_root
+    if root is None:
+        return None
+    return run_finished_with_failures(state, root)
 
 
 def _remedy(refresh_supported: bool) -> str:

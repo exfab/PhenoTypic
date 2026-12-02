@@ -266,8 +266,21 @@ def _write_overlay(root: Path, *, dataset: str, stem: str) -> Path:
     return path
 
 
-def _fixture_measurements_frame(work_ids: dict[str, dict[str, str]]) -> Any:
-    """Return the master/mirror frame matching ``work_ids``' inventory."""
+def _fixture_measurements_frame(
+    work_ids: dict[str, dict[str, str]],
+    *,
+    viewer_bindable: bool = False,
+    size_area: float = 16.0,
+) -> Any:
+    """Return the master/mirror frame matching ``work_ids``' inventory.
+
+    Args:
+        work_ids: ``{dataset: {image name: work id}}``.
+        viewer_bindable: Also carry ``Metadata_ImageName``, the key
+            ``OutputRoot.discover`` requires (``_ensure_required_columns``).
+        size_area: The one measurement value, so a caller can re-finalize
+            the same inventory into different bytes.
+    """
     import polars as pl
 
     from phenotypic.schema import OBJECT
@@ -276,8 +289,9 @@ def _fixture_measurements_frame(work_ids: dict[str, dict[str, str]]) -> Any:
         {
             "Metadata_Dataset": dataset,
             "Metadata_ImageFile": image_name,
+            **({"Metadata_ImageName": image_name} if viewer_bindable else {}),
             str(OBJECT.LABEL): 1,
-            "Size_Area": 16.0,
+            "Size_Area": size_area,
         }
         for dataset, images in work_ids.items()
         for image_name in images
@@ -949,6 +963,7 @@ def build_run_with_failures(
     unprojectable_stems: Sequence[str] = (),
     late_stems: Sequence[str] = (),
     process_only_layer: str | None = None,
+    viewer_bindable: bool = False,
 ) -> Path:
     """Return an output tree a run that ended with terminal failures leaves.
 
@@ -987,6 +1002,10 @@ def build_run_with_failures(
         late_stems: Verified stems published after the aggregate proof.
         process_only_layer: Build a ``--mode process`` tree exporting this
             layer instead.
+        viewer_bindable: Give the master and mirror ``Metadata_ImageName``
+            so ``OutputRoot.discover`` can bind the tree (the snapshot badge
+            tests); off by default so every other caller's bytes are as
+            before.
 
     Returns:
         The run output root.
@@ -1029,7 +1048,8 @@ def build_run_with_failures(
     sources = [s for s in on_time if s not in unprojectable_stems]
     if not process and on_time:
         frame = _fixture_measurements_frame(
-            {FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in sources}}
+            {FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in sources}},
+            viewer_bindable=viewer_bindable,
         )
         write_master(output, frame)
         write_measurements_mirror(output, frame)
