@@ -642,7 +642,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>every</strong> accepted image's verdict is <code>failed</code>. <code>resolve_run_state</code> matches failure records against the <strong>current</strong> inventory's work ids, which bind the processing configuration and the input (<code>_cli/_cli_failure_tracker.py:276, 507</code>), so a changed configuration or input set leaves an image unresolved rather than failed, and step 2 already refuses that;</li>
 <li><code>completion == "failed"</code> (step 1), so no liveness authority claims the run. A first run killed mid-image leaves that image unresolved. A killed <code>--retry-failures</code> relaunch that verified nothing leaves every earlier failure row in the append-only journal (<code>_run_state.py:995-996</code>), so the run reads confirmed again, unchanged; that is benign, and it stays claimable (PA11, N7);</li>
 <li><strong>no aggregate publication marker file exists</strong>, tested by path: <code>aggregate_publication_marker_path(output_dir).exists()</code> is false. Never through <code>_valid_aggregate_proof</code>, which returns <code>None</code> alike for an absent, wrong-version, empty or tampered marker (<code>_run_state.py:1350-1377</code>; plan re-review R2-I2). A marker of any kind beside zero verified images is not a finished all-failed run;</li>
-<li><strong>no deliverable from another generation:</strong> neither <code>master_measurements.parquet</code> nor <code>measurements.parquet</code> exists under <code>deliverables/</code>. An all-failed finalize writes no deliverable: locally it returns before writing ("No valid measurements found", <code>_cli_finalize_run.py:883-885</code>), and a SLURM finalizer logs and closes the lifecycle terminal-incomplete (<code>_cli_checkpoint_handler.py:317-331</code>). So either file beside zero verified images was left by an earlier generation: <code>--restart</code> clears <code>.phenotypic/</code>, journal and marker included, but keeps <code>deliverables/</code> (<code>phenotypicCLI.py:3493-3500</code>). Such a tree reads <code>failed</code>, not finished. A plain re-run, another <code>--restart</code>, or a <code>--retry-failures</code> that verifies nothing leaves it so. What clears it is <code>--overwrite</code>, or a <code>--retry-failures</code> run from the CLI that verifies at least one image, which then publishes a proof and moves the run to the proof arm (plan re-review R3-I2). The claim gate says exactly that (PA11).</li>
+<li><strong>no deliverable from another generation:</strong> neither <code>master_measurements.parquet</code> nor <code>measurements.parquet</code> exists under <code>deliverables/</code>. An all-failed finalize writes no deliverable: locally it returns before writing ("No valid measurements found", <code>_cli_finalize_run.py:883-885</code>), and a SLURM finalizer logs and closes the lifecycle terminal-incomplete (<code>_cli_checkpoint_handler.py:317-331</code>). So either file beside zero verified images was left by an earlier generation: <code>--restart</code> clears <code>.phenotypic/</code>, journal and marker included, but keeps <code>deliverables/</code> (<code>phenotypicCLI.py:3493-3500</code>). Such a tree reads <code>failed</code>, not finished. A plain re-run, another <code>--restart</code>, or a <code>--retry-failures</code> that verifies nothing leaves it so. What clears it is <code>--overwrite</code>, or a <code>--retry-failures</code> run from the CLI that verifies at least one image, which then publishes a proof and moves the run to the proof arm (plan re-review R3-I2). The claim gate says exactly that (PA11), and so does <code>phenotypic-wait</code>: such a tree ends <code>5</code> with its own line, never "re-run the same command" or "the finalizer failed" (PR A final review I-1).</li>
 </ul>
 <p>No finalization input is compared: nothing was published, so nothing can be stale. N is the number of accepted images.</p>
 <p><strong>The arm reads no fence (plan re-review R3-I1).</strong> A fence on disk may belong to an earlier generation: a local run never writes or closes one (<code>phenotypicCLI.py:1152-1168</code>), so a cancelled SLURM generation's fence outlives a later local continuation. A fence check would veto that continuation (and a later <code>--mode measure</code> pass's failed fence, #282 U16). So:</p>
@@ -1860,6 +1860,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </ul>
 </blockquote>
 <ul>
+<li><strong>Two tutorial frames still picture an unpainted surface, as <code>main</code>'s do</strong> (PR A final review I-2, recapture of 2026-12-02). <code>view_results/06_colony_camera.png</code> shows the Colony grid's tiles empty, because the capture waits for the zoom readout, not for a tile's first frame; <code>browse/02_viewer.png</code> shows the viewer without OpenSeadragon's zoom buttons, which hide when the pointer is not over the viewer. Neither was introduced by PR A. A wait on a painted Colony tile, and a hover before the Browse shot, would close them.</li>
 <li><strong>The analysis tab's <code>MergeMetadata</code> default is broken</strong> (found in execution, C10). <code>analysis/_callbacks.py:95</code> passes <code>{"metadata_path": "metadata.csv", "on": ...}</code>, but <code>phenotypic.post.MergeMetadata</code> takes <code>columns</code>, <code>label</code> and <code>delimiter</code>, so <code>_instantiate</code> logs and returns <code>None</code> whenever a user adds it. Pre-existing, independent of the CSV/TSV work.</li>
 </ul>
 <hr />
@@ -2309,6 +2310,61 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><strong>M-6</strong> <code>RecipeState</code> and <code>QcRecipe</code> reported a failed retirement differently</td>
 <td><code>QcRecipe</code> now logs a failed unlink of the old-typed twin and reports the write, as <code>RecipeState</code> does; returning <code>False</code> had also rolled back an edit the canonical file already held</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PR A final review</strong> (<code>reports/2026-11-24-gui-dvc-followups/pr-a-final-review.md</code>; fixes in <code>pr-a-final-review-fixes.md</code>), the lead's decisions (2026-12-02):</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>I-1</strong> An all-failed run beside an earlier generation's master exits <code>5</code> with a line that blames the finalizer</td>
+<td>Kept at <code>5</code> (the verdict refuses it, D16). <code>_report_outcome</code> gives it its own line, in the claim gate's terms: re-run with <code>--retry-failures</code> until an image verifies, or start over with <code>--overwrite</code>. Decided from the poll's snapshot (every accepted image failed) and <code>measurement_deliverable_exists</code>. PA4 step 4, <code>_cli/CLAUDE.md</code>, the DVC how-to and the waiter's <code>--help</code> list it</td>
+</tr>
+<tr class="even">
+<td><strong>I-2</strong> The regenerated screenshots carried visible regressions</td>
+<td>Recaptured, all 49, under the neutral root <code>/tmp/phenotypic-tutorial</code> (<code>--dataset-dir</code>), with an emoji font for the sidebar icons and fatal waits for Browse and Scatter; every frame read before committing. No frame shows a user name, home or worktree path. Two frames that were already unpainted at <code>main</code> are in §8</td>
+</tr>
+<tr class="odd">
+<td><strong>I-3</strong> The SLURM tutorial said a relaunch of a finished run with failures submits nothing</td>
+<td>§3.1 holds: with a verified image Run submits a recompile, which re-finalizes and reseeds the mirror (D11). The tutorial and <code>FEATURES.md</code> say so; only a complete or all-failed run submits nothing</td>
+</tr>
+<tr class="even">
+<td><strong>Minors 1, 2</strong> Two wrong <code>FEATURES.md</code> rows</td>
+<td><code>CurationLabels._write_curated_mirror</code>; the ambiguous exits are a timeout, a stream error or an unclassified code, not <code>4</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Minor 3</strong> Stale <code>tracked_state.md</code> citations</td>
+<td>The new Known-consumers rows cite by function name</td>
+</tr>
+<tr class="even">
+<td><strong>Minor 4</strong> The capture fixture wrote <code>measurements.csv</code></td>
+<td>It writes the full TSV beside the full Parquet and removes a cached CSV</td>
+</tr>
+<tr class="odd">
+<td><strong>Minor 5</strong> The Cancel toast printed the raw status</td>
+<td><code>status_label</code></td>
+</tr>
+<tr class="even">
+<td><strong>Minor 6</strong> "The failed images have no rows"</td>
+<td>"no measured rows; with <code>--metadata</code> their metadata rows remain, flagged <code>QC_MetadataOnly</code>" in three tutorials and <code>FEATURES.md</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Minor 7</strong> R6's Excel note was missing</td>
+<td>One sentence in the README generator and the DVC how-to</td>
+</tr>
+<tr class="even">
+<td><strong>Minor 8</strong> <code>_measure_refused</code> failed open, and failed on a deep output</td>
+<td>It reads the config's text (<code>from_json</code> reads a path of 256+ characters as JSON) and fails closed: an unloadable pipeline names both remedies</td>
+</tr>
+<tr class="odd">
+<td><strong>Minor 9</strong> Review Focus 4 and the SLURM recompile relaunch had no flow test</td>
+<td>A relaunch on a new generation that fixes the last image reads <code>complete</code>, no N, badge <code>Current</code>; a relaunch whose recompile-mode generation the finalizer closes reads <code>complete_with_failures</code> with N</td>
 </tr>
 </tbody>
 </table></div>

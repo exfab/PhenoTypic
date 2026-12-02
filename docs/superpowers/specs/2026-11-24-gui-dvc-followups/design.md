@@ -659,7 +659,8 @@ judges the state it already resolved, at its own depth:
      `--retry-failures` that verifies nothing leaves it so. What clears it is `--overwrite`, or
      a `--retry-failures` run from the CLI that verifies at least one image, which then
      publishes a proof and moves the run to the proof arm (plan re-review R3-I2). The claim gate
-     says exactly that (PA11).
+     says exactly that (PA11), and so does `phenotypic-wait`: such a tree ends `5` with its own
+     line, never "re-run the same command" or "the finalizer failed" (PR A final review I-1).
 
    No finalization input is compared: nothing was published, so nothing can be stale. N is
    the number of accepted images.
@@ -1932,6 +1933,12 @@ FEATURES row:
 >   retiring `error_analysis.csv` after publishing (drop `"error_analysis"` from
 >   `_KEPT_CSV_STEMS`).
 
+- **Two tutorial frames still picture an unpainted surface, as `main`'s do** (PR A final
+  review I-2, recapture of 2026-12-02). `view_results/06_colony_camera.png` shows the Colony
+  grid's tiles empty, because the capture waits for the zoom readout, not for a tile's first
+  frame; `browse/02_viewer.png` shows the viewer without OpenSeadragon's zoom buttons, which
+  hide when the pointer is not over the viewer. Neither was introduced by PR A. A wait on a
+  painted Colony tile, and a hover before the Browse shot, would close them.
 - **The analysis tab's `MergeMetadata` default is broken** (found in execution, C10). `analysis/_callbacks.py:95` passes `{"metadata_path": "metadata.csv", "on": ...}`, but `phenotypic.post.MergeMetadata` takes `columns`, `label` and `delimiter`, so `_instantiate` logs and returns `None` whenever a user adds it. Pre-existing, independent of the CSV/TSV work.
 
 ---
@@ -2189,3 +2196,20 @@ that changed the spec:
 | **M-4** Curation against a local CLI re-finalize | Accepted, no code change: R14 and D17 name curation and both orders. A lost curation write is recovered by D11's re-apply at the next GUI write; repaired rows lost from the mirror are restored only by the next finalize (a plain re-run), because the viewer curates the mirror it read. PA6 T1 carries it into the tutorial and the DVC how-to |
 | **M-5** The D11 test did not pin the CLI's `errors/` re-emit | PA10's re-run test asserts the re-run rewrote each `errors/*.parquet` (new inode or mtime) and wrote `error_analysis.parquet`, which a GUI mark does not |
 | **M-6** `RecipeState` and `QcRecipe` reported a failed retirement differently | `QcRecipe` now logs a failed unlink of the old-typed twin and reports the write, as `RecipeState` does; returning `False` had also rolled back an edit the canonical file already held |
+
+**PR A final review** (`reports/2026-11-24-gui-dvc-followups/pr-a-final-review.md`; fixes in
+`pr-a-final-review-fixes.md`), the lead's decisions (2026-12-02):
+
+| Finding | Fix |
+|---|---|
+| **I-1** An all-failed run beside an earlier generation's master exits `5` with a line that blames the finalizer | Kept at `5` (the verdict refuses it, D16). `_report_outcome` gives it its own line, in the claim gate's terms: re-run with `--retry-failures` until an image verifies, or start over with `--overwrite`. Decided from the poll's snapshot (every accepted image failed) and `measurement_deliverable_exists`. PA4 step 4, `_cli/CLAUDE.md`, the DVC how-to and the waiter's `--help` list it |
+| **I-2** The regenerated screenshots carried visible regressions | Recaptured, all 49, under the neutral root `/tmp/phenotypic-tutorial` (`--dataset-dir`), with an emoji font for the sidebar icons and fatal waits for Browse and Scatter; every frame read before committing. No frame shows a user name, home or worktree path. Two frames that were already unpainted at `main` are in §8 |
+| **I-3** The SLURM tutorial said a relaunch of a finished run with failures submits nothing | §3.1 holds: with a verified image Run submits a recompile, which re-finalizes and reseeds the mirror (D11). The tutorial and `FEATURES.md` say so; only a complete or all-failed run submits nothing |
+| **Minors 1, 2** Two wrong `FEATURES.md` rows | `CurationLabels._write_curated_mirror`; the ambiguous exits are a timeout, a stream error or an unclassified code, not `4` |
+| **Minor 3** Stale `tracked_state.md` citations | The new Known-consumers rows cite by function name |
+| **Minor 4** The capture fixture wrote `measurements.csv` | It writes the full TSV beside the full Parquet and removes a cached CSV |
+| **Minor 5** The Cancel toast printed the raw status | `status_label` |
+| **Minor 6** "The failed images have no rows" | "no measured rows; with `--metadata` their metadata rows remain, flagged `QC_MetadataOnly`" in three tutorials and `FEATURES.md` |
+| **Minor 7** R6's Excel note was missing | One sentence in the README generator and the DVC how-to |
+| **Minor 8** `_measure_refused` failed open, and failed on a deep output | It reads the config's text (`from_json` reads a path of 256+ characters as JSON) and fails closed: an unloadable pipeline names both remedies |
+| **Minor 9** Review Focus 4 and the SLURM recompile relaunch had no flow test | A relaunch on a new generation that fixes the last image reads `complete`, no N, badge `Current`; a relaunch whose recompile-mode generation the finalizer closes reads `complete_with_failures` with N |

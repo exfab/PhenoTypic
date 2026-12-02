@@ -1059,6 +1059,26 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <td>review-pa4-pa5 M-6</td>
 <td>A failed unlink of <code>pipeline.json.pht-pipe</code> after the publish is logged and the write returns success; returning <code>False</code> had also rolled back the in-memory edit that the canonical file already held</td>
 </tr>
+<tr class="odd">
+<td>An all-failed run beside an earlier generation's master keeps waiter exit <code>5</code>, with its own line</td>
+<td>PR A final review I-1, the lead's call (2026-12-02)</td>
+<td>The line names the claim gate's remedy (<code>--retry-failures</code> until an image verifies, or <code>--overwrite</code>) and never the finalizer or a plain re-run. Pinned by <code>test_an_all_failed_restart_beside_an_old_master_exits_5_naming_the_real_remedy</code>, through the real writers; deleting the arm fails it. Spec PA4 step 4</td>
+</tr>
+<tr class="even">
+<td>The tutorial screenshots are recaptured under a neutral root</td>
+<td>PR A final review I-2, the lead's call</td>
+<td><code>capture_gui_tutorial_screenshots.py --dataset-dir /tmp/phenotypic-tutorial</code>, an emoji font for the run only (<code>FONTCONFIG_FILE</code>), fatal waits for Browse and Scatter. All 49 frames recaptured and read. Two frames unpainted at <code>main</code> too are spec §8 follow-ups</td>
+</tr>
+<tr class="odd">
+<td><code>_measure_refused</code> fails closed</td>
+<td>PR A final review Minor 8</td>
+<td>It reads the config's text and, when the pipeline cannot be loaded, the exit-5 line names both <code>--mode measure</code> and <code>--restart</code></td>
+</tr>
+<tr class="even">
+<td>Minor review findings fixed in place</td>
+<td>PR A final review Minors 1-7, 9</td>
+<td><code>FEATURES.md</code> rows, <code>tracked_state.md</code> citations by function name, the capture fixture's TSV, the Cancel toast's <code>status_label</code>, "no measured rows" with <code>--metadata</code>, the Excel note, and two flow tests. Record: <code>reports/2026-11-24-gui-dvc-followups/pr-a-final-review-fixes.md</code></td>
+</tr>
 </tbody>
 </table></div>
 </section><section class="doc"><h2 class="doctitle" id="d1-top">PA1 · The verdict, the waiter, exit codes and the new status</h2><div class="meta"><p><strong>Spec:</strong> §3.1, §3.2, PA1, PA4, PA11; D10, D13–D16; re-review N1–N4, N7; plan review C1, C2, I1–I5, I10</p>
