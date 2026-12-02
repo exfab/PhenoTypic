@@ -676,24 +676,46 @@ def _signal_submitter_tree(
         process.terminate()
 
 
+def _generation_before_launch(output_dir: Path) -> UUID | None:
+    """Return the lifecycle fence's generation before a launch, if any.
+
+    Active or not. Every SLURM submission mints a new generation
+    (``new_slurm_generation``), so this one can never be the launch about to
+    start (#283 PA1 I-1). Only the fence is read: exit ``0``/``3`` reads no
+    job set (spec PA1), and :func:`read_submitted_job_set` resolves its
+    generation from the fence whenever one exists.
+    """
+    state = load_slurm_lifecycle(output_dir)
+    return _uuid_from_generation(state.get("generation") if state else None)
+
+
 def _reconcile_submission(
     output_dir: Path,
     *,
     cancel_inactive: bool,
+    before_launch: UUID | None = None,
 ) -> _SubmissionReconciliation:
     """Resolve metadata, ledger, and generation comments after ambiguity.
 
     Args:
         output_dir: CLI output root.
         cancel_inactive: What to do with a fence that is already inactive.
-            ``True`` (the timeout and stream-error arms only) cancels that
-            generation, as an ambiguous exit always has. ``False`` (exit
-            ``SUBMITTED`` with no job set yet) returns "no jobs" at once,
-            **without reading its ledger or scheduler comments**: an inactive
-            fence names an earlier generation, and reconciling it would hand
-            back that generation's unresolved tokens, raise
-            :class:`SlurmSubmitPending` for it, and let the caller bind the
-            GUI record to it (#283 spec N2).
+            ``True`` (the ambiguous arms: a timeout, a stream error, an
+            unclassified code) cancels that generation, as an ambiguous exit
+            always has. ``False`` (exit ``SUBMITTED`` with no job set yet)
+            returns "no jobs" at once, **without reading its ledger or
+            scheduler comments**: an inactive fence names an earlier
+            generation, and reconciling it would hand back that generation's
+            unresolved tokens, raise :class:`SlurmSubmitPending` for it, and
+            let the caller bind the GUI record to it (#283 spec N2).
+        before_launch: The fence generation
+            :func:`_generation_before_launch` found before the submitter was
+            spawned. A fence still naming it is another run's, never this
+            launch's: it returns "no jobs" at once, is never cancelled, and
+            its ledger and scheduler comments are never read, **whether that
+            fence is active or not** (#283 PA1 I-1). The CLI's live-run
+            refusal exits ``1`` beside an active fence; without this, that
+            run's job set was returned and bound as this launch's.
     """
     jobs = read_submitted_job_set(output_dir)
     state = load_slurm_lifecycle(output_dir)
@@ -701,6 +723,8 @@ def _reconcile_submission(
     generation = _uuid_from_generation(generation_raw)
     if generation is None:
         return _SubmissionReconciliation(jobs, None, (), False)
+    if before_launch is not None and generation == before_launch:
+        return _SubmissionReconciliation(None, generation, (), True)
     if state is not None and state.get("active") is False:
         if not cancel_inactive:
             return _SubmissionReconciliation(None, generation, (), True)
@@ -824,7 +848,12 @@ def submit_slurm(
     * A timeout, a log-streaming failure or any other code is ambiguous: the
       lifecycle is reconciled with ``cancel_inactive=True`` and the failure
       is raised unless durable jobs prove a submission, in which case a
-      reconciled result is returned instead of orphaning that work.
+      reconciled result is returned instead of orphaning that work. Only a
+      generation this launch created is reconciled: the fence generation
+      already on disk before the submitter was spawned (snapshotted by
+      :func:`_generation_before_launch`) is never bound, cancelled or
+      reconciled, active or not (#283 PA1 I-1). The CLI exits ``1`` when it
+      refuses beside another run's live fence.
 
     Args:
         state: Validated Run Console request.
@@ -859,6 +888,7 @@ def submit_slurm(
     if record_generation is not None:
         env["PHENOTYPIC_GUI_RECORD_GENERATION"] = str(record_generation)
     log_generation = record_generation or uuid4()
+    before_launch = _generation_before_launch(output_dir)
     try:
         completed = _run_submitter_streamed(
             argv,
@@ -920,7 +950,7 @@ def submit_slurm(
     jobs = read_submitted_job_set(output_dir)
     if ambiguous_error is not None:
         reconciliation = _reconcile_submission(
-            output_dir, cancel_inactive=True
+            output_dir, cancel_inactive=True, before_launch=before_launch
         )
     elif jobs is None:
         reconciliation = _reconcile_submission(
