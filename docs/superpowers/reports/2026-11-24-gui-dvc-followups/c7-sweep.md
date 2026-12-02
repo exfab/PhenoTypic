@@ -70,3 +70,26 @@ Helper callers with the default `write_measurements_mirror(root, df)` and no CSV
 `tests/e2e/gui/*` (9), `tests/gui/results_viewer/error_tab/*` (2), `tests/integration/gui/*` (8),
 `tests/unit/gui/results_viewer/*` (8), `test_runs_registry.py`, `test_snapshot_status.py`,
 `test_run_finished_with_failures.py`: they follow the flipped default; the gate decides whether any needs more.
+
+## Final state and gate result
+
+Edits landed in `ef6bde150` (the helper default, 13 K1 reads, the K3 fixtures). The third
+`test_cli_reference_e2e.py` red needed no separate edit: the two read edits covered all three.
+K3 edits to the fixtures that seed core paths removed only the CSV entry; no assertion was dropped.
+Docstring-only K0 files (`test_snapshot_status.py`, `test_measure_grid_quality.py`,
+`test_expected_vs_detected_optional_metadata.py`) are unchanged. `ruff check --fix` on the changed
+files: clean.
+
+**Gate** (Slurm `32634141`, `batch`, 32 CPU, detached worktree at `ef6bde150`, `dirty_end=0`,
+log `/bigdata/exfab/anguy344/gate-results/guiplan/c7/32634141.log`): the 81 non-e2e files that import
+`tests/_output_layout.py` or are in the union, run with `-n 32 -m "not slow"`:
+
+`1 failed, 1989 passed, 2 skipped, 3 xfailed in 326.91s`
+
+| Red | Attribution |
+|---|---|
+| `tests/integration/gui/test_run_console_callbacks.py::test_immediate_local_exit_terminalizes_allocated_generation` | pre-existing 10 s subprocess deadline under load, in `known-issues.md` (fails at base `6da353a5f`); not about the CSV. Not re-run alone. |
+
+The 13 inherited reds (`TestAggregateMeasurements` x9, the recompile finalizer test, the 3 reference
+e2e tests) are green. Not run: `tests/e2e/gui/*` (Playwright, needs `PLAYWRIGHT=1`); those nine files
+only call the helper with its default, and none reads the CSV.
