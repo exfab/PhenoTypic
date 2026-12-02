@@ -1074,12 +1074,36 @@ def test_a_cli_rerun_after_curation_reseeds_and_the_gui_reapplies(
         out, {"master_parquet", "metrics_json", "schema_json"}
     )
 
+    # The GUI's mark wrote errors/ and no error analysis. Record each error
+    # partition's identity so the re-run's own re-emit is visible below
+    # (review-pa4-pa5 M-5: `errors/` merely existing is the GUI's write).
+    from phenotypic.sdk_ import error_analysis_parquet_path
+
+    errors_dir = BundleLayout.detect(out).errors_dir
+    gui_partitions = {
+        path.name: (path.stat().st_ino, path.stat().st_mtime_ns)
+        for path in errors_dir.glob("*.parquet")
+    }
+    assert gui_partitions
+    assert not error_analysis_parquet_path(out).exists()
+
     rerun = run_cli(tiny_inputs_one_bad, out)
     assert rerun.exit_code == RunExitCode.COMPLETE_WITH_FAILURES, rerun.output
 
     layout = BundleLayout.detect(out)
     assert layout.curation_labels_parquet.is_file()
     assert layout.errors_dir.is_dir()
+    # Spec PA10: the re-run re-emits errors/ and error_analysis.* from
+    # curation_labels.parquet (`reemit_error_deliverables`).
+    cli_partitions = {
+        path.name: (path.stat().st_ino, path.stat().st_mtime_ns)
+        for path in layout.errors_dir.glob("*.parquet")
+    }
+    assert cli_partitions.keys() == gui_partitions.keys()
+    assert all(
+        cli_partitions[name] != gui_partitions[name] for name in gui_partitions
+    )
+    assert error_analysis_parquet_path(out).is_file()
     assert removed in _mirror_keys(out)  # reseeded uncurated
 
     labels.mark(second_pick[0], second_pick[1], labels.categories()[0])

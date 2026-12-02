@@ -1182,8 +1182,10 @@ class RecipeState:
         ``QcRecipe._retire_old_typed_sibling`` does. Called only after the
         canonical file is published, so a failed write leaves the old file in
         place. A plain ``pipeline.json`` has no typed twin and is never removed.
-        A failed unlink is logged, not raised: the canonical file is on disk,
-        and readers resolve it before the old name.
+        A failed unlink is logged, not raised, and :meth:`save` still returns
+        ``True``: the canonical file is on disk, and readers resolve it before
+        the old name. ``QcRecipe``, the other writer of this file, follows the
+        same rule (review-pa4-pa5 M-6).
         """
         old_typed = old_typed_config_sibling(self.path)
         if old_typed is None:

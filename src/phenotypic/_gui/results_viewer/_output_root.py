@@ -439,10 +439,12 @@ class OutputRoot:
         # Imported here, not at module scope: `_mutation_guard` imports
         # this module.
         from phenotypic._gui.results_viewer._mutation_guard import (
-            mutation_failed_images,
+            judge_mutation,
         )
 
-        run_failed_images = mutation_failed_images(
+        # One verdict gives both N and the inventory's reuse rule, so the
+        # aggregate proof is hashed once here, not once per question.
+        inventory_reusable, run_failed_images = judge_mutation(
             run_state, layout.output_root
         )
         inventory = load_or_scan_processing_inventory(
@@ -450,6 +452,7 @@ class OutputRoot:
             source_root=source_root,
             cache_root=cache_root,
             run_state=run_state,
+            reusable=inventory_reusable,
             cancellation=cancellation,
             progress=progress_callback,
         )

@@ -36,6 +36,7 @@ from phenotypic._gui.tune._run_picker import build_run_picker_modal, build_run_p
 from phenotypic._gui.builder._directory_browser import directory_tree
 from phenotypic.sdk_ import CONFIG_SUFFIX_TUNING, PIPELINE_CONFIG_SUFFIXES
 from phenotypic._gui.tune._command import DEFAULT_STORAGE_ENV
+from phenotypic._gui.tune._setup_authoring import SETUP_METADATA_SUFFIXES
 from phenotypic.tune.strategy._config import STRATEGY_CHOICES
 
 if TYPE_CHECKING:
@@ -270,8 +271,6 @@ def _build_setup_picker_modals(
     sandbox: "SandboxRoot",
 ) -> list[dbc.Modal]:
     """Build the pipeline/spec and metadata file pickers."""
-    from phenotypic._gui.tune._setup_authoring import SETUP_METADATA_SUFFIXES
-
     pipeline_suffixes = PIPELINE_CONFIG_SUFFIXES | frozenset(
         {CONFIG_SUFFIX_TUNING}
     )

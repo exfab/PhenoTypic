@@ -55,13 +55,17 @@ def mutation_failed_images(
     return run_finished_with_failures(state, output_dir)
 
 
-def _judge_mutation(
+def judge_mutation(
     state: RunState | None, output_dir: Path | None
 ) -> tuple[bool, int | None]:
     """Return ``(run_permits_mutation, mutation_failed_images)`` in one read.
 
     The guard needs both answers about the same instant, so the verdict is
-    asked once and both are derived from it.
+    asked once and both are derived from it. Output discovery
+    (``OutputRoot._discover_snapshot``) needs the same pair for the bound
+    state (N, and whether the processing inventory may be reused), and asks
+    here once for the same reason: each verdict on a ``failed`` run hashes
+    every enforced descriptor of the aggregate proof (review-pa4-pa5 M-2).
     """
     if state is None or state.completion == "complete":
         return True, None
@@ -93,7 +97,7 @@ def run_permits_mutation(
         state: The caller's own resolved state, or ``None`` for a bundle.
         output_dir: The run output root *state* was resolved from.
     """
-    return _judge_mutation(state, output_dir)[0]
+    return judge_mutation(state, output_dir)[0]
 
 
 def _completion(state: RunState | None) -> str:
@@ -192,7 +196,7 @@ class OutputMutationGuard:
             self.output_root.layout, depth="deep"
         )
         fresh_digest = _identity_digest(fresh_state)
-        fresh_permits, fresh_failed = _judge_mutation(fresh_state, output_dir)
+        fresh_permits, fresh_failed = judge_mutation(fresh_state, output_dir)
         if not fresh_permits:
             detail = "; ".join(_advisories(fresh_state))
             raise OutputMutationBlocked(
@@ -225,7 +229,7 @@ class OutputMutationGuard:
         verified_state = resolve_output_run_state(
             self.output_root.layout, depth="deep"
         )
-        verified_permits, verified_failed = _judge_mutation(
+        verified_permits, verified_failed = judge_mutation(
             verified_state, output_dir
         )
         # `has_active_owner` was `owner_status in {...}` with NO liveness
@@ -328,6 +332,7 @@ __all__ = [
     "OutputMutationBlocked",
     "OutputMutationGuard",
     "OutputMutationReceipt",
+    "judge_mutation",
     "mutation_failed_images",
     "output_mutations_disabled",
     "output_read_only_diagnostic",

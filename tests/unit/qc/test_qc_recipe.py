@@ -264,3 +264,57 @@ class TestSidecarMigration:
 
         assert pipeline.read_bytes() == before_pipeline
         assert sidecar.read_bytes() == before_sidecar
+
+
+class TestOldTypedRetirement:
+    """``QcRecipe`` and ``RecipeState`` report a failed retirement alike.
+
+    Review-pa4-pa5 M-6: both write ``deliverables/pipeline.pht-pipe.json``.
+    An unlink of the old-typed twin that fails after the publish is logged,
+    and the write still succeeds, because the canonical file is on disk.
+    """
+
+    def _seed_old_typed(self, output_dir: Path) -> Path:
+        pipe = ImagePipeline(ops=[OtsuDetector()], meas=[MeasureShape()])
+        old_typed = output_dir / "deliverables" / "pipeline.json.pht-pipe"
+        old_typed.parent.mkdir(parents=True, exist_ok=True)
+        old_typed.write_text(pipe.to_json() or "")
+        return old_typed
+
+    def test_a_publish_retires_the_old_typed_twin(self, tmp_path: Path) -> None:
+        old_typed = self._seed_old_typed(tmp_path)
+        recipe = QcRecipe.load(tmp_path)
+
+        assert recipe.add(ReplicateAgreement, _se_params()) is not None
+        assert pipeline_json_path(tmp_path).is_file()
+        assert not old_typed.exists()
+
+    def test_a_failed_retirement_still_reports_the_publish(
+        self, tmp_path: Path, monkeypatch
+    ) -> None:
+        from phenotypic.sdk_ import _io_constants
+
+        old_typed = self._seed_old_typed(tmp_path)
+        recipe = QcRecipe.load(tmp_path)
+        real_candidates = _io_constants._pipeline_config_candidates_in
+
+        class _Unremovable:
+            def unlink(self, missing_ok: bool = False) -> None:
+                raise PermissionError("read-only folder")
+
+        def _candidates(folder: Path):
+            new, _old, plain = real_candidates(folder)
+            return new, _Unremovable(), plain
+
+        monkeypatch.setattr(
+            _io_constants, "_pipeline_config_candidates_in", _candidates
+        )
+
+        iid = recipe.add(ReplicateAgreement, _se_params())
+
+        assert iid is not None
+        assert [e.instance_id for e in recipe.entries] == [iid]
+        doc = json.loads(pipeline_json_path(tmp_path).read_text())
+        assert [e["instance_id"] for e in doc["qc"]] == [iid]
+        assert old_typed.is_file()
+        assert recipe.is_stale() is False

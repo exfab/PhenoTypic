@@ -44,7 +44,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Final, List, Optional, Tuple
 from uuid import UUID
 
 import dash
@@ -307,6 +307,14 @@ def _sandboxed_output_dir(sandbox: SandboxRoot, value: object) -> Path | None:
         return None
 
 
+BOTH_METADATA_SNAPSHOTS_MESSAGE: Final = (
+    "This output folder holds both deliverables/metadata.csv and "
+    "deliverables/metadata.tsv. The run console does not start a run from "
+    "it while both exist: remove the one that is not this run's metadata "
+    "table, or pick a metadata table."
+)
+
+
 def reference_metadata_requirement(
     pipeline_path: object, metadata_csv: object, output_dir: Path | None = None
 ) -> str | None:
@@ -317,6 +325,22 @@ def reference_metadata_requirement(
     back to that snapshot when no ``--metadata`` is given. Its existence is
     checked on every call, never cached. An unreadable pipeline is not
     reported here: the CLI's pipeline validation owns that message.
+
+    **Both snapshots at once is a GUI refusal, deliberately wider than the
+    CLI's** (review-pa4-pa5 M-1). While ``metadata.csv`` and
+    ``metadata.tsv`` both exist and no table is picked, this returns
+    :data:`BOTH_METADATA_SNAPSHOTS_MESSAGE` before it reads the pipeline, so
+    it refuses every pipeline, in every mode, with or without
+    ``--overwrite``. The CLI refuses that state only where it would read the
+    snapshot: ``--mode full`` without ``--metadata``, or ``--mode measure``,
+    for any pipeline, and never under ``--overwrite``
+    (``phenotypicCLI._refuse_ambiguous_metadata_snapshot``). In the other
+    direction, a picked table returns ``None`` here, and a ``--mode measure``
+    launch over the two snapshots then fails at the CLI, never silently. The
+    state is rare (an interrupted suffix switch) and removing one file ends
+    it, so the console does not reproduce the CLI's mode and flag
+    conditions. The text therefore says that the console refuses, never that
+    the run would fail.
 
     Args:
         pipeline_path: The selected pipeline file.
@@ -332,9 +356,9 @@ def reference_metadata_requirement(
         try:
             if resolve_metadata_snapshot_path(output_dir) is not None:
                 return None
-        except ValueError as exc:
-            # Both snapshot suffixes exist: the resolver's text is the alert.
-            return str(exc)
+        except ValueError:
+            # Both snapshot suffixes exist (the resolver's only ValueError).
+            return BOTH_METADATA_SNAPSHOTS_MESSAGE
     try:
         stat = Path(pipeline_path).stat()
         needs = _pipeline_reference_columns(

@@ -1,8 +1,11 @@
 """Every GUI metadata picker and reader takes a ``.tsv`` (spec PA9, D8; plan review I8).
 
-Each test drives the surface's real entry point. The Excel/R case (Review
-Focus 3) is a BOM plus a quoted field holding a tab, read through both Browse's
-metadata panel and the run console's preflight.
+Each test drives the surface's real entry point. Review Focus 3 names two
+authors. Excel's case is a BOM plus a quoted field holding a tab, read the same
+way through Browse's metadata panel and the run console's preflight. R's
+default ``write.table(df, sep="\t")`` writes row names, so each data row has
+one more field than the header: the CLI's polars reader refuses that file, and
+Browse refuses it too, naming the row (review-pa4-pa5 I-1).
 """
 
 from __future__ import annotations
@@ -116,6 +119,77 @@ def test_an_excel_tsv_passes_the_run_console_preflight(tmp_path):
     assert "Ambient metadata" not in " ".join(verdicts["plates.tsv"][4])
 
 
+# R's default ``write.table(df, "plates.tsv", sep="\t")``: quoted fields, and
+# a row name ahead of every data row but none ahead of the header.
+_R_ROW_NAMED_TSV = (
+    f'"{IMAGE.IMAGE_NAME}"\t"Strain"\n'
+    '"1"\t"plate_a"\t"WT"\n'
+    '"2"\t"plate_b"\t"WT"\n'
+).encode()
+
+
+def test_an_r_row_named_tsv_is_refused_by_browse_and_the_cli(tmp_path):
+    """Review-pa4-pa5 I-1: never shifted one column left, as row[:width] did."""
+    import polars as pl
+
+    from phenotypic._cli._metadata_join import read_metadata_csv
+    from phenotypic._gui.shell._metadata_context import (
+        metadata_payload_from_path,
+        read_metadata_csv_table,
+    )
+
+    tsv = tmp_path / "plates.tsv"
+    tsv.write_bytes(_R_ROW_NAMED_TSV)
+
+    with pytest.raises(ValueError, match=r"line 2 has 3 fields but the header has 2"):
+        read_metadata_csv_table(tsv)
+    assert metadata_payload_from_path(SandboxRoot.from_path(tmp_path), tsv) is None
+    with pytest.raises(pl.exceptions.ComputeError):
+        read_metadata_csv(tsv)
+
+
+def test_an_r_row_named_tsv_gets_one_verdict_in_browse_and_the_preflight(tmp_path):
+    """Browse's lookup and the run console's preflight both refuse the R file.
+
+    The payload is the CSV twin's, pointed at the R file, as a payload stored
+    before the file was replaced would be.
+    """
+    from phenotypic._gui.run_console._request_safety import build_metadata_preflight
+    from phenotypic._gui.shell._metadata_context import (
+        metadata_payload_from_path,
+        read_metadata_row_for_image_stem,
+    )
+
+    source = tmp_path / "images"
+    source.mkdir()
+    (source / "plate_a.tif").write_bytes(b"x")
+    sandbox = SandboxRoot.from_path(tmp_path)
+    payload = metadata_payload_from_path(sandbox, _write_table(tmp_path / "t.csv", ","))
+    assert payload is not None
+    (tmp_path / "plates.tsv").write_bytes(_R_ROW_NAMED_TSV)
+    payload = {**payload, "relative_path": "plates.tsv", "rel_path": "plates.tsv"}
+
+    lookup = read_metadata_row_for_image_stem(sandbox, payload, "plate_a")
+    preflight = build_metadata_preflight(sandbox, str(source), payload)
+    assert lookup.state == "unavailable"
+    assert preflight.compatibility == "blocked"
+
+
+def test_a_short_row_is_padded_as_the_cli_fills_it(tmp_path):
+    """A row with fewer fields than the header is read, by both readers."""
+    from phenotypic._cli._metadata_join import read_metadata_csv
+    from phenotypic._gui.shell._metadata_context import read_metadata_csv_table
+
+    tsv = tmp_path / "plates.tsv"
+    tsv.write_text(f"{IMAGE.IMAGE_NAME}\tStrain\tNote\nplate_a\tWT\n", encoding="utf-8")
+
+    _cols, rows = read_metadata_csv_table(tsv)
+    assert rows == [
+        {str(IMAGE.IMAGE_NAME): "plate_a", "Metadata_Strain": "WT", "Metadata_Note": ""}
+    ]
+    assert read_metadata_csv(tsv).height == 1
+
+
 def test_a_txt_table_is_refused_naming_both_suffixes(tmp_path):
     from phenotypic._gui.run_console._request_safety import build_metadata_preflight
     from phenotypic._gui.shell._metadata_context import metadata_payload_from_path
@@ -176,13 +250,48 @@ def test_the_reference_requirement_is_met_by_a_tsv_snapshot(tmp_path):
     assert reference_metadata_requirement(pipeline, None, output) is None
 
 
-def test_both_snapshots_show_the_resolvers_message(tmp_path):
-    from phenotypic._gui.run_console._callbacks import reference_metadata_requirement
+def _plain_pipeline(tmp_path) -> str:
+    from phenotypic import ImagePipeline
+    from phenotypic.detect import OtsuDetector
 
-    pipeline = _reference_pipeline(tmp_path)
+    path = tmp_path / "plain.json"
+    path.write_text(ImagePipeline(ops={"d": OtsuDetector()}).to_json(), encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.parametrize("pipeline_kind", ["reference", "plain"])
+def test_both_snapshots_show_the_resolvers_message(tmp_path, pipeline_kind):
+    """Review-pa4-pa5 M-1: the console refuses both snapshots for any pipeline.
+
+    The refusal is the console's own and wider than the CLI's, so its text
+    says the console will not start the run and names the remedy, and never
+    claims the CLI would refuse.
+    """
+    from phenotypic._gui.run_console._callbacks import (
+        BOTH_METADATA_SNAPSHOTS_MESSAGE,
+        reference_metadata_requirement,
+    )
+
+    pipeline = (
+        _reference_pipeline(tmp_path)
+        if pipeline_kind == "reference"
+        else _plain_pipeline(tmp_path)
+    )
     output = _tsv_snapshot_output(tmp_path, "metadata.tsv", "metadata.csv")
     message = reference_metadata_requirement(pipeline, None, output)
-    assert message is not None and "metadata.tsv" in message and "metadata.csv" in message
+    assert message == BOTH_METADATA_SNAPSHOTS_MESSAGE
+    assert "metadata.tsv" in message and "metadata.csv" in message
+    assert "run console does not start a run" in message
+    assert "remove the one" in message
+    assert "--metadata" not in message
+
+
+def test_a_picked_table_lifts_the_two_snapshot_refusal(tmp_path):
+    from phenotypic._gui.run_console._callbacks import reference_metadata_requirement
+
+    output = _tsv_snapshot_output(tmp_path, "metadata.tsv", "metadata.csv")
+    picked = str(_write_table(tmp_path / "picked.tsv", "\t"))
+    assert reference_metadata_requirement(_plain_pipeline(tmp_path), picked, output) is None
 
 
 def test_the_tune_setup_metadata_picker_callback_lists_a_tsv(tmp_path):
