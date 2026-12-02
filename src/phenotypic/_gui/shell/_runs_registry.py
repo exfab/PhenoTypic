@@ -749,7 +749,6 @@ class RunRegistry:
             record = self._records.get(run_id)
             if record is None or record.generation != generation:
                 return False
-            candidate = replace(record)
             status: RunStatus
             detail: str | None
             failed_images: int | None = None
@@ -783,20 +782,14 @@ class RunRegistry:
                     "local exit observer received unsupported run mode "
                     f"{record.mode!r}"
                 )
-            candidate.status = status
-            candidate.returncode = returncode
-            candidate.failed_images = failed_images
-            candidate.terminal_at = datetime.now(timezone.utc)
-            candidate.status_detail = detail
-            candidate.record_revision += 1
-            if not self._persist_candidate_if_current_locked(
-                current=record,
-                candidate=candidate,
-            ):
-                return False
-            self._records[run_id] = candidate
-            self._revision += 1
-            return True
+            return self._commit_terminal_locked(
+                run_id,
+                record,
+                status=status,
+                returncode=returncode,
+                failed_images=failed_images,
+                detail=detail,
+            )
 
     def observe_finished_without_submission(
         self,
@@ -868,21 +861,50 @@ class RunRegistry:
                     f"{detail}, but its exit {returncode} does not confirm "
                     "a finished run on disk"
                 )
-            candidate = replace(record)
-            candidate.status = status
-            candidate.returncode = returncode
-            candidate.failed_images = failed_images
-            candidate.terminal_at = datetime.now(timezone.utc)
-            candidate.status_detail = detail
-            candidate.record_revision += 1
-            if not self._persist_candidate_if_current_locked(
-                current=record,
-                candidate=candidate,
-            ):
-                return False
-            self._records[run_id] = candidate
-            self._revision += 1
-            return True
+            return self._commit_terminal_locked(
+                run_id,
+                record,
+                status=status,
+                returncode=returncode,
+                failed_images=failed_images,
+                detail=detail,
+            )
+
+    def _commit_terminal_locked(
+        self,
+        run_id: str,
+        record: RunRecord,
+        *,
+        status: RunStatus,
+        returncode: int,
+        failed_images: int | None,
+        detail: str | None,
+    ) -> bool:
+        """Persist *record*'s terminal outcome; the caller holds ``_lock``.
+
+        The shared tail of :meth:`observe_local_exit` and
+        :meth:`observe_finished_without_submission`: a copy of *record* with
+        the outcome, a fresh ``terminal_at`` and the next revision, written
+        only while *record* is still the persisted one.
+
+        Returns:
+            ``False`` when the persisted record moved on, else ``True``.
+        """
+        candidate = replace(record)
+        candidate.status = status
+        candidate.returncode = returncode
+        candidate.failed_images = failed_images
+        candidate.terminal_at = datetime.now(timezone.utc)
+        candidate.status_detail = detail
+        candidate.record_revision += 1
+        if not self._persist_candidate_if_current_locked(
+            current=record,
+            candidate=candidate,
+        ):
+            return False
+        self._records[run_id] = candidate
+        self._revision += 1
+        return True
 
     @staticmethod
     def _confirmed_failed_images(output_dir: Path) -> int | None:

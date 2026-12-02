@@ -676,6 +676,21 @@ def _signal_submitter_tree(
         process.terminate()
 
 
+def _exit_code_error(
+    returncode: int, *, stdout: str, stderr: str
+) -> SlurmSubmitError:
+    """The error for a submitter exit that is neither finished nor submitted.
+
+    One message for the usage-error refusal and the ambiguous arm, which
+    differ only in whether the lifecycle is reconciled first.
+    """
+    return SlurmSubmitError(
+        "SLURM submission subprocess exited with code "
+        f"{returncode}. stderr:\n{stderr or '<empty>'}\n"
+        f"stdout:\n{stdout or '<empty>'}"
+    )
+
+
 def _generation_before_launch(output_dir: Path) -> UUID | None:
     """Return the lifecycle fence's generation before a launch, if any.
 
@@ -931,16 +946,10 @@ def submit_slurm(
                 stderr=stderr,
             )
         elif returncode == _CLICK_USAGE_ERROR_EXIT:
-            raise SlurmSubmitError(
-                "SLURM submission subprocess exited with code "
-                f"{returncode}. stderr:\n{stderr or '<empty>'}\n"
-                f"stdout:\n{stdout or '<empty>'}"
-            )
+            raise _exit_code_error(returncode, stdout=stdout, stderr=stderr)
         elif returncode != RunExitCode.SUBMITTED:
-            ambiguous_error = SlurmSubmitError(
-                "SLURM submission subprocess exited with code "
-                f"{returncode}. stderr:\n{stderr or '<empty>'}\n"
-                f"stdout:\n{stdout or '<empty>'}"
+            ambiguous_error = _exit_code_error(
+                returncode, stdout=stdout, stderr=stderr
             )
     except FileNotFoundError as err:
         raise SlurmSubmitError(

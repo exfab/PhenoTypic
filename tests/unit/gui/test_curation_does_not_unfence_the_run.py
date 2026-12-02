@@ -32,7 +32,10 @@ from phenotypic._gui.results_viewer._output_root import (
     core_readable,
 )
 from phenotypic.sdk_ import BundleLayout, aggregate_proof_is_current
-from tests._output_layout import build_complete_viewer_run
+from tests._output_layout import (
+    build_complete_viewer_run,
+    enforced_descriptors_match,
+)
 
 # Scalar columns only: a nested column makes the mirror's TSV write raise
 # ``ComputeError: CSV format does not support nested data`` (polars' message
@@ -286,23 +289,6 @@ def _enforced_descriptor_names(root: Path) -> set[str]:
     return set(proof["required_outputs"]) - _GUI_WRITTEN_PROOF_DESCRIPTORS
 
 
-def _enforced_descriptors_match(root: Path, names: set[str]) -> bool:
-    """Whether each named descriptor still matches the bytes it fenced."""
-    import json
-
-    from phenotypic.sdk_ import aggregate_publication_marker_path
-    from phenotypic.sdk_._run_state import fenced_artifact_path
-
-    outputs = json.loads(
-        aggregate_publication_marker_path(root).read_text(encoding="utf-8")
-    )["required_outputs"]
-    resolved = root.resolve()
-    return all(
-        fenced_artifact_path(resolved, outputs[name]) is not None
-        for name in names
-    )
-
-
 def test_a_curation_write_keeps_the_verdict_and_the_fence(
     tmp_path: Path,
 ) -> None:
@@ -349,7 +335,7 @@ def test_a_curation_write_keeps_the_verdict_and_the_fence(
         before.identity.digest(),
         before.diagnostics,
     )
-    assert _enforced_descriptors_match(out, enforced)
+    assert enforced_descriptors_match(out, enforced)
     assert run_proof(out) is None
     receipt = OutputMutationGuard(
         OutputRoot.discover(out, cache_root=tmp_path / "cache-after"), None

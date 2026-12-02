@@ -1061,6 +1061,27 @@ def build_run_with_failures(
     return output
 
 
+
+def enforced_descriptors_match(root: Path, names: set[str]) -> bool:
+    """Whether each named aggregate-proof descriptor still fences its bytes.
+
+    Reads ``required_outputs`` from the aggregate publication marker and asks
+    :func:`phenotypic.sdk_._run_state.fenced_artifact_path` about each name,
+    so a curation test can show the descriptors no GUI writer owns survive a
+    write.
+    """
+    from phenotypic.sdk_ import aggregate_publication_marker_path
+    from phenotypic.sdk_._run_state import fenced_artifact_path
+
+    outputs = json.loads(
+        aggregate_publication_marker_path(root).read_text(encoding="utf-8")
+    )["required_outputs"]
+    resolved = root.resolve()
+    return all(
+        fenced_artifact_path(resolved, outputs[name]) is not None
+        for name in names
+    )
+
 def seed_output_dir(
     root: Path,
     master: Any,

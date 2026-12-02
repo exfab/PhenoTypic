@@ -11,8 +11,6 @@ from phenotypic._gui.shell import _ids as ids
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic.sdk_ import INPUT_TABLE_SUFFIXES
 
-_TABLE_EXTS = INPUT_TABLE_SUFFIXES
-
 __all__ = [
     "build_metadata_csv_picker_modal",
     "build_source_picker_modal",
@@ -107,7 +105,7 @@ def render_metadata_csv_picker_tree(
         directory_tree(
             sandbox.root,
             current=browse_dir,
-            extensions=_TABLE_EXTS,
+            extensions=INPUT_TABLE_SUFFIXES,
             select_files=True,
             id_type=ids.SHELL_METADATA_CSV_ENTRY_TYPE,
         )

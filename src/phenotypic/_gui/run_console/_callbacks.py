@@ -100,6 +100,7 @@ from phenotypic._gui.shell._runs_registry import (
     RunMode,
     RunRecord,
     RunRegistry,
+    RunStatus,
     status_label,
 )
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -1202,6 +1203,12 @@ def _complete_finished_without_submission(
     return _SlurmCompletion(finished=result) if updated else None
 
 
+#: The statuses a SLURM record holds while its submitter's result is awaited.
+_AWAITING_SUBMITTER_STATUSES: frozenset[RunStatus] = frozenset(
+    {"submitting", "reconciling", "unknown"}
+)
+
+
 def _complete_submitted(
     result: SlurmSubmitResult,
     *,
@@ -1212,81 +1219,69 @@ def _complete_submitted(
     slurm_canceller: Callable[..., Any] | None,
 ) -> _SlurmCompletion | None:
     """Bind a submitted job set to its GUI generation and queue the record."""
-    completion: _SlurmCompletion | None
     jobs = result.submitted_jobs or read_submitted_job_set(
         result.output_dir
     )
     if jobs is None:
-        detail = "SLURM submission returned no generation-bound job set"
-        updated = registry.compare_and_set(
+        return _mark_submission_unknown(
+            registry,
             run_id,
             generation,
-            expected_statuses={"submitting", "reconciling", "unknown"},
-            status="unknown",
-            status_detail=detail,
+            "SLURM submission returned no generation-bound job set",
         )
-        completion = _SlurmCompletion(error=detail) if updated else None
-    else:
-        binding = _persist_and_bind_scheduler_generation(
-            registry=registry,
-            observer=observer,
-            run_id=run_id,
-            record_generation=generation,
-            output_dir=result.output_dir,
-            scheduler_generation=jobs.generation,
+    binding = _persist_and_bind_scheduler_generation(
+        registry=registry,
+        observer=observer,
+        run_id=run_id,
+        record_generation=generation,
+        output_dir=result.output_dir,
+        scheduler_generation=jobs.generation,
+    )
+    if binding is None:
+        return _mark_submission_unknown(
+            registry,
+            run_id,
+            generation,
+            "Could not durably bind the GUI run to the scheduler generation",
         )
-        if binding is None:
-            detail = (
-                "Could not durably bind the GUI run to the scheduler "
-                "generation"
-            )
-            updated = registry.compare_and_set(
-                run_id,
-                generation,
-                expected_statuses={
-                    "submitting",
-                    "reconciling",
-                    "unknown",
-                },
-                status="unknown",
-                status_detail=detail,
-            )
-            completion = (
-                _SlurmCompletion(error=detail) if updated else None
-            )
-        else:
-            record = registry.get(run_id)
-            if (
-                record is not None
-                and record.generation == generation
-                and record.status == "cancelling"
-            ):
-                _cancel_bound_generation(
-                    record,
-                    binding,
-                    slurm_canceller=slurm_canceller,
-                )
-                completion = _SlurmCompletion(result=result)
-            else:
-                updated = registry.compare_and_set(
-                    run_id,
-                    generation,
-                    expected_statuses={
-                        "submitting",
-                        "reconciling",
-                        "unknown",
-                    },
-                    status="queued",
-                    scheduler_ids=jobs.all_ids,
-                    primary_scheduler_id=jobs.primary_id,
-                    submitted_at=datetime.now(timezone.utc),
-                    returncode=result.returncode,
-                    status_detail=None,
-                )
-                completion = (
-                    _SlurmCompletion(result=result) if updated else None
-                )
-    return completion
+    record = registry.get(run_id)
+    if (
+        record is not None
+        and record.generation == generation
+        and record.status == "cancelling"
+    ):
+        _cancel_bound_generation(
+            record,
+            binding,
+            slurm_canceller=slurm_canceller,
+        )
+        return _SlurmCompletion(result=result)
+    updated = registry.compare_and_set(
+        run_id,
+        generation,
+        expected_statuses=_AWAITING_SUBMITTER_STATUSES,
+        status="queued",
+        scheduler_ids=jobs.all_ids,
+        primary_scheduler_id=jobs.primary_id,
+        submitted_at=datetime.now(timezone.utc),
+        returncode=result.returncode,
+        status_detail=None,
+    )
+    return _SlurmCompletion(result=result) if updated else None
+
+
+def _mark_submission_unknown(
+    registry: RunRegistry, run_id: str, generation: UUID, detail: str
+) -> _SlurmCompletion | None:
+    """Record a submission whose job set cannot be bound as ``unknown``."""
+    updated = registry.compare_and_set(
+        run_id,
+        generation,
+        expected_statuses=_AWAITING_SUBMITTER_STATUSES,
+        status="unknown",
+        status_detail=detail,
+    )
+    return _SlurmCompletion(error=detail) if updated else None
 
 
 def _track_pending_slurm(

@@ -363,12 +363,17 @@ def _ambient_metadata_descriptor_warning(state: str, payload: object) -> str:
     resolver with no detail, so the allowed suffixes are named here, as the
     CLI's own refusal does.
     """
-    if isinstance(payload, dict):
-        raw = payload.get("relative_path", payload.get("rel_path"))
-        if isinstance(raw, str) and Path(raw).suffix.lower() not in INPUT_TABLE_SUFFIXES:
+    raw = (
+        payload.get("relative_path", payload.get("rel_path"))
+        if isinstance(payload, dict)
+        else None
+    )
+    if isinstance(raw, str):
+        table = Path(raw)
+        if table.suffix.lower() not in INPUT_TABLE_SUFFIXES:
             return (
-                f"Ambient metadata {Path(raw).name!r} must be a .csv or .tsv table "
-                f"(got suffix {Path(raw).suffix!r})."
+                f"Ambient metadata {table.name!r} must be a .csv or .tsv table "
+                f"(got suffix {table.suffix!r})."
             )
     return f"Ambient metadata descriptor is {state}."
 
@@ -408,9 +413,11 @@ def build_metadata_preflight(
         compatibility: MetadataCompatibilityState = "absent"
     elif metadata_path is None:
         compatibility = "blocked"
-        warnings.append(_ambient_metadata_descriptor_warning(
-            metadata_resolution.state, metadata_payload
-        ))
+        warnings.append(
+            _ambient_metadata_descriptor_warning(
+                metadata_resolution.state, metadata_payload
+            )
+        )
     else:
         try:
             metadata_hash = _fingerprint_file(metadata_path)
