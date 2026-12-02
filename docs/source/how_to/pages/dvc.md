@@ -394,6 +394,10 @@ uncurated rows. A complete run's re-run is a no-op and keeps the curated mirror.
 records a local CLI run's liveness, so the GUI cannot see it and may claim an
 output a CLI process is still writing.
 
+Don't curate an output while a local CLI run is re-running it. If you did, run
+the same command again once it finishes, then curate once more: your labels are
+kept.
+
 (dvc-exit-codes)=
 ## Exit Codes
 
