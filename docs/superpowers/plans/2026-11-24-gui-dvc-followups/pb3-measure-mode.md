@@ -51,7 +51,7 @@ def test_switching_cli_mode_keeps_the_input_slot():                         # Re
     s = full_state(input_dir="/p/in"); s2 = replace(replace(s, cli_mode="measure"), cli_mode="full")
     assert s2.input_dir == "/p/in" and "--input" in to_argv(s2)
 
-def test_an_old_preset_loads_as_full(): ...
+# test_an_old_preset_loads_with_both_defaults (PB1 T2) gains: assert run_state_from_json(OLD_PRESET).cli_mode == "full"
 ```
 
 And the argv acceptance test (Minor 18), in `test_gui_measure_argv.py`:

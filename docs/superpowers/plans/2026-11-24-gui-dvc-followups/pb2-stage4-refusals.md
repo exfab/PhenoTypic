@@ -112,7 +112,7 @@ def test_a_dino_only_pipeline_shows_the_section_on_slurm(dino_file):
     assert launch_plan(**form(dino_file, exec_mode="slurm")).gpu_section_visible
 def test_a_cpu_pinned_dino_pipeline_hides_it(dino_cpu_file): ...
 def test_local_never_shows_it(dino_file): ...
-def test_a_gpu_detector_alone_shows_it_in_full_and_not_in_measure(detector_file, finished_run): ...
+def test_a_gpu_detector_alone_shows_it_in_full_and_not_in_measure(detector_file, finished_run): ...  # the only test of the rule's cli_mode half (simplify 11)
 
 def test_hidden_tokens_never_count_as_a_profile(dino_cpu_file):                 # I10
     plan = launch_plan(**form(dino_cpu_file, exec_mode="slurm", gpu_slurm_text="partition=exfab"))
@@ -123,8 +123,9 @@ def test_the_hint_shows_adoption_on_a_pre_282_continuation(dino_file, continuati
     plan = launch_plan(**form(dino_file, exec_mode="slurm", gpu_slurm_text="partition=exfab", output_dir=out))
     assert plan.hint.startswith("Auto → inline") and "this run was started with --embed-stage inline" in plan.hint
 
-def test_a_gpu_continuation_of_a_detector_pipeline_is_not_refused(detector_dino_file, continuation_recorded):  # A1
-    plan = launch_plan(**form(detector_dino_file, exec_mode="slurm", gpu_slurm_text="", output_dir=continuation_recorded("gpu")))
+def test_a_gpu_continuation_of_a_detector_pipeline_is_not_refused(detector_pinned_dino_file, continuation_recorded):  # A1
+    # a GpuDetector + a CPU-pinned DINO: auto resolves inline, so adoption's profile rule decides
+    plan = launch_plan(**form(detector_pinned_dino_file, exec_mode="slurm", gpu_slurm_text="", output_dir=continuation_recorded("gpu")))
     assert plan.blockers == () and plan.stage == "gpu"
 
 def test_r2_is_a_blocker_in_both_modes(dino_cpu_file, finished_run): ...        # "pinned to device='cpu'"
@@ -133,9 +134,10 @@ def test_r3_is_a_blocker_on_a_full_continuation(dino_file, continuation_recorded
                                                                        output_dir=continuation_recorded("gpu"))).blockers[0]
 def test_r3_is_never_a_blocker_in_measure(dino_file, continuation_recorded): ...
 def test_the_unstageable_detector_refusal_is_full_only(nested_domain_detector_file, finished_run): ...
-def test_measure_without_a_run_is_blocked(dino_file, tmp_path):
-    for out in (None, tmp_path / "new", empty_dir(tmp_path)):
-        assert launch_plan(**form(dino_file, cli_mode="measure", output_dir=out)).blockers[0].startswith("Measure re-measures")
+@pytest.mark.parametrize("output", ["none", "missing", "empty"])               # one test (simplify 11)
+def test_measure_without_a_run_is_blocked(dino_file, tmp_path, output):
+    out = {"none": None, "missing": tmp_path / "new", "empty": empty_dir(tmp_path)}[output]
+    assert launch_plan(**form(dino_file, cli_mode="measure", output_dir=out)).blockers[0].startswith("Measure re-measures")
 def test_measure_refuses_a_reference_pipeline_with_the_cli_text(reference_file, finished_run):
     assert "--mode measure cannot re-measure a pipeline that reads reference metadata" in \
         launch_plan(**form(reference_file, cli_mode="measure", output_dir=finished_run)).blockers[0]

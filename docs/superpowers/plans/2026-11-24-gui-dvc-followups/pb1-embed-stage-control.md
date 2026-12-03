@@ -68,46 +68,42 @@ it. The form carries the control that feeds it.
 - [ ] **Step 1: Write the failing tests.**
 
 ```python
-# The existing table (test_cli_embed_stage.py:39-56) becomes a module constant; both tests use it.
-@pytest.mark.parametrize(RESOLUTION_FIELDS, RESOLUTION_TABLE)
-def test_resolution_table(...): ...                                   # unchanged body
+# One test of the new function, with no ExecutionConfig. The case altitude A1 found needs an
+# embedder that makes `auto` resolve inline (a CPU pin), so that adoption, and its GPU-profile
+# rule, is actually consulted: with a stageable embedder a detector already resolves `gpu`.
+PINNED_DINO = EmbedderFact("dino", "MeasureDinoEmbedding", cpu_pinned=True, stage4=True)
+DINO = EmbedderFact("dino", "MeasureDinoEmbedding", cpu_pinned=False, stage4=True)
 
-@pytest.mark.parametrize(RESOLUTION_FIELDS, RESOLUTION_TABLE)
-def test_the_decision_resolves_as_the_table(requested, mode, slurm, detector, gpu_slurm, embedders, cpu_pinned, expected):
-    facts = EmbedStageFacts(embedders=(EmbedderFact("emb", "MeasureDinoEmbedding", cpu_pinned, True),) if embedders else (),
-                            has_gpu_detector=detector)
-    got = decide_embed_stage(facts, requested, mode=mode, is_slurm=slurm, gpu_slurm_given=gpu_slurm,
-                             recorded=None, continuing=False)
-    assert got.stage == expected
-
-def test_a_gpu_continuation_of_a_detector_pipeline_needs_no_gpu_slurm():      # altitude A1
-    facts = EmbedStageFacts(embedders=(EmbedderFact("dino", "MeasureDinoEmbedding", False, True),), has_gpu_detector=True)
-    got = decide_embed_stage(facts, "auto", mode="full", is_slurm=True, gpu_slurm_given=False,
-                             recorded="gpu", continuing=True)
-    assert got.stage == "gpu"
-
-def test_u12_still_refuses_a_gpu_continuation_with_no_profile_at_all():
-    facts = EmbedStageFacts(embedders=(EmbedderFact("dino", "MeasureDinoEmbedding", False, True),), has_gpu_detector=False)
-    with pytest.raises(click.UsageError, match="re-run with the run's --gpu-slurm options"):
-        decide_embed_stage(facts, "auto", mode="full", is_slurm=True, gpu_slurm_given=False, recorded="gpu", continuing=True)
-
-def test_the_adoption_note_is_separate_from_the_resolution_notes():          # the CLI prints them at two sites
-    got = decide_embed_stage(dino_facts(), "auto", mode="full", is_slurm=True, gpu_slurm_given=True,
-                             recorded=None, continuing=True)
-    assert got.stage == "inline" and got.adopted_note.startswith("this run was started with --embed-stage inline")
+@pytest.mark.parametrize("embedder, detector, gpu_slurm, recorded, expected", [
+    (PINNED_DINO, True,  False, "gpu", ("gpu", "this run was started with --embed-stage gpu")),  # A1: the detector is the profile
+    (PINNED_DINO, False, False, "gpu", "re-run with the run's --gpu-slurm options"),            # U12: no profile at all
+    (DINO,        False, True,  None,  ("inline", "this run was started with --embed-stage inline")),  # pre-#282 adopts inline
+])
+def test_decide_embed_stage_adopts_with_the_clis_profile_rule(embedder, detector, gpu_slurm, recorded, expected):
+    facts = EmbedStageFacts(embedders=(embedder,), has_gpu_detector=detector)
+    call = lambda: decide_embed_stage(facts, "auto", mode="full", is_slurm=True, gpu_slurm_given=gpu_slurm,
+                                      recorded=recorded, continuing=True)
+    if isinstance(expected, str):
+        with pytest.raises(click.UsageError, match=re.escape(expected)): call()
+    else:
+        got = call()
+        assert got.stage == expected[0] and got.adopted_note.startswith(expected[1])
 
 def test_the_cli_adopts_a_gpu_detector_continuation_without_gpu_slurm(tmp_path, ...):
-    # CliRunner, a full SLURM continuation recorded gpu, a FakeGpuDetector+DINO pipeline
-    # (tests._fakes.register_fake_gpu), no --gpu-slurm: not exit 2. A regression pin for the
-    # refactor: it passes before the change too.
+    # CliRunner, a full SLURM continuation recorded gpu, a FakeGpuDetector + CPU-pinned DINO
+    # pipeline (tests._fakes.register_fake_gpu), no --gpu-slurm: not exit 2. The only test of
+    # the CLI's second call site; it passes before the change too (a regression pin).
 ```
 
-Not written (simplify findings 2, 11): a pipeline-vs-config equivalence test (the table now
-drives both), a separate "measure ignores a detector alone" test (table row 6), and a second
-copy of the verbatim CPU-pin note (pinned at `test_cli_embed_stage.py:97`).
+**The proof that the refactor changed nothing is the existing file, unedited and green**
+(simplify finding 2): `test_resolution_table` (`test_cli_embed_stage.py:39-56`), the verbatim
+U9 note (`:275-283`), "measure ignores a detector alone" (`:239`), and every
+`resolve_embed_stage_for_config` and `adopt_recorded_embed_stage` test. Not written: a
+parametrisation of the new function over the resolution table (a duplicate), and any
+"new function equals the config function" test (it cannot fail once the config function
+delegates).
 - [ ] **Step 2: Run; the new ones fail.**
-- [ ] **Step 3: Implement.** Every existing test in the file stays green **unedited**,
-  apart from the table's move into a constant.
+- [ ] **Step 3: Implement.** Every existing test in the file stays green **unedited**.
 - [ ] **Step 4: Run** `$PT tests/unit/cli/test_cli_embed_stage.py
   tests/unit/cli/test_preflight_embed_stage.py tests/unit/cli/test_cli_preflight_ordering.py`;
   all pass.
@@ -153,7 +149,8 @@ copy of the verbatim CPU-pin note (pinned at `test_cli_embed_stage.py:97`).
 ```python
 def test_auto_emits_no_flag(): assert "--embed-stage" not in to_argv(state(embed_stage="auto"))
 def test_gpu_and_inline_emit_the_flag(): assert to_argv(state(embed_stage="gpu"))[-2:] == ["--embed-stage", "gpu"]
-def test_an_old_preset_loads_as_auto(): assert run_state_from_json(OLD_PRESET).embed_stage == "auto"
+def test_an_old_preset_loads_with_both_defaults():                              # one test (simplify 11)
+    assert run_state_from_json(OLD_PRESET).embed_stage == "auto"             # PB3 T1 adds `.cli_mode == "full"` here
 
 def test_defaults_leave_the_json_and_the_digest_unchanged():                   # reuse 14
     s = state()                                                                 # embed_stage/cli_mode at defaults

@@ -1391,7 +1391,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tbody>
 </table></div>
 <p><strong>[call]</strong> Pick (c). The pure pieces already exist (<code>resolve_embed_stage</code> at <code>:132</code>, <code>pipeline_embedders</code> at <code>:88</code>). Only <code>_cpu_pinned</code>, <code>_cpu_pinned_key</code>, <code>_has_stage4_encoder</code>, <code>_unstageable_embedder</code> and <code>_has_gpu_detector</code> (<code>:104-129, 471</code>) are private, and (c) keeps them private. The GUI passes <code>mode="full"</code> or <code>mode="measure"</code> from PB5's selector. <code>resolve_embed_stage</code>'s <code>gpu_profile = gpu_slurm_given or (mode == "full" and has_gpu_detector)</code> (<code>:173</code>) then applies §4.1's measure rule with no GUI-side copy.</p>
-<p><em>Amended (§12, "PR B plan review"; altitude A1): (c) is widened from the resolution alone to the whole decision.</em> A resolver-only factoring left the GUI re-sequencing the CLI's steps (resolve, R2, then U12 adoption) and computing adoption's GPU profile itself, and the plan got it wrong: the CLI's <code>has_slurm_gpu_profile</code> counts a <code>GpuDetector</code> in any mode, so a detector+DINO continuation recorded <code>gpu</code>, with no <code>--gpu-slurm</code>, is accepted by the CLI and was refused by the GUI. So <code>_cli_embed_stage.py</code> gains one public <code>decide_embed_stage(facts, requested, *, mode, is_slurm, gpu_slurm_given, recorded, continuing) -&gt; EmbedStageDecision(stage, notes, adopted_note)</code>: R1, resolution (with the gate and its notes), R2, then, when continuing, U12 adoption with the CLI's own profile rule. Both CLI sites call it (<code>_resolve_embed_stage</code>, and the resume block's adoption, each in its place, so the CLI's order is unchanged), and <code>has_slurm_gpu_profile</code> is removed. It takes <code>EmbedStageFacts</code>, a frozen summary built by <code>embed_stage_facts(pipeline)</code>, so the GUI can cache it instead of a mutable <code>ImagePipeline</code>.</p>
+<p><em>Amended (§12, "PR B plan review"; altitude A1): (c) is widened from the resolution alone to the whole decision.</em> A resolver-only factoring left the GUI re-sequencing the CLI's steps (resolve, R2, then U12 adoption) and computing adoption's GPU profile itself, and the plan got it wrong: the CLI's <code>has_slurm_gpu_profile</code> counts a <code>GpuDetector</code> in any mode, so a detector pipeline whose embedder makes <code>auto</code> resolve inline (a CPU-pinned DINO, say), continuing a run recorded <code>gpu</code> with no <code>--gpu-slurm</code>, is accepted by the CLI, which adopts <code>gpu</code>, and was refused by the GUI. So <code>_cli_embed_stage.py</code> gains one public <code>decide_embed_stage(facts, requested, *, mode, is_slurm, gpu_slurm_given, recorded, continuing) -&gt; EmbedStageDecision(stage, notes, adopted_note)</code>: R1, resolution (with the gate and its notes), R2, then, when continuing, U12 adoption with the CLI's own profile rule. Both CLI sites call it (<code>_resolve_embed_stage</code>, and the resume block's adoption, each in its place, so the CLI's order is unchanged), and <code>has_slurm_gpu_profile</code> is removed. It takes <code>EmbedStageFacts</code>, a frozen summary built by <code>embed_stage_facts(pipeline)</code>, so the GUI can cache it instead of a mutable <code>ImagePipeline</code>.</p>
 <p><strong>Visibility, derived from the resolver</strong> (review I10). With <code>P = resolve_embed_stage_for_pipeline(pipeline, control, mode=cli_mode, is_slurm=True, gpu_slurm_given=True)</code>, the section is shown when <code>mode == "slurm"</code> and either:</p>
 <ul>
 <li><code>cli_mode == "full"</code> and the pipeline holds a <code>GpuDetector</code> (today's rule, Stage 2); or</li>
@@ -2438,54 +2438,58 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <td>PB5: once the fence is inactive and every job terminal, <code>finished_run_outcome</code> decides every run; staged evidence only drives <code>reconciling</code> while jobs drain; a measure pass never depends on the staged-completion marker. A real-tree test fails without it</td>
 </tr>
 <tr class="odd">
+<td><strong>Scope note: blocker 2 reaches every staged run</strong> (the lead's call, 2026-12-02)</td>
+<td>The fix is not measure-only: an observer that turns a run the waiter calls complete into <code>failed</code> after its grace period is wrong for any staged run. Accepted on PR A's principle (one verdict; the observer agrees with the waiter). Safeguards: explicit <code>failed</code> evidence and the <code>cancelling</code> arm keep their precedence; every observer test whose answer changes is named in its commit with the waiter's answer for the same tree; a change the waiter would not give is a stop</td>
+</tr>
+<tr class="even">
 <td><strong>Altitude A1</strong> The GUI re-sequenced the CLI's embed-stage decision and got U12's GPU profile wrong</td>
 <td>PB2: one public <code>decide_embed_stage</code> (R1, resolution, R2, R3/U12 with the CLI's profile rule) over frozen <code>EmbedStageFacts</code>, called by both CLI sites and the GUI; <code>has_slurm_gpu_profile</code> removed</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Altitude A2</strong> Separate predicates over one pipeline, each wired three times</td>
 <td>PB2, PB3: one Dash-free <code>launch_plan</code> with one cached pipeline load; one callback; the seam asks it too</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Altitude A3</strong> A derived <code>gpu_section_shown</code> flag on state</td>
 <td>PB2: no field; the seam replaces the hidden GPU fields before the digest; <code>_build_subprocess_argv</code> unchanged</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Reuse</strong> A new token normaliser</td>
 <td>PB2: the form's <code>_parse_key_value_lines</code></td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Efficiency</strong> <code>load_processing_state</code> on a form callback</td>
 <td>PB3: <code>sdk_.recorded_embed_stage</code>, a plain read of the state's <code>config</code> block, cached on stat</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Altitude A4</strong> The observer reading private CLI seams and re-reading the fence</td>
 <td>PB5, D13: <code>FinishedRunOutcome</code> gains <code>generation_failures</code>, <code>cancelled</code>, <code>terminal_error</code>; <code>terminal_error</code> is the detail for every run</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Altitude A5</strong> The CLI's last line only for measure</td>
 <td>PB1: every non-zero local exit records the CLI's last output line</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Altitude A8</strong> The two-snapshot refusal and measure</td>
 <td>PB5: stays in <code>reference_metadata_requirement</code> for every mode; in measure it refuses even with a picked table, and its text drops "or pick a metadata table". The console's text (PA4–PA5 amendment). Full mode, and the PA9 order row above, unchanged</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Altitude A9, reuse</strong> The reference helper move</td>
 <td>PB5: only the message moves into <code>_cli_reference.py</code>; the GUI calls <code>reference_operation_paths</code> on its loaded pipeline</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Altitude D4</strong> Local measure N</td>
 <td>PB5's [call] settled: no per-pass count exists; N <code>None</code> and the CLI's own line</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Reuse</strong> The command digest at defaults</td>
 <td>PB1: <code>run_state_to_json</code> omits <code>embed_stage</code>/<code>cli_mode</code> at their defaults</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><strong>Simplify</strong> The measure metadata re-check against the hidden input</td>
 <td>PB5: built without the input folder in measure mode</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td><strong>Simplify, efficiency</strong> Screenshots, tutorial text</td>
 <td>PB4: only the two run frames are recaptured; all tutorial text in one task</td>
 </tr>

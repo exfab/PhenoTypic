@@ -1450,8 +1450,9 @@ them private. The GUI passes `mode="full"` or `mode="measure"` from PB5's select
 the whole decision.* A resolver-only factoring left the GUI re-sequencing the CLI's steps
 (resolve, R2, then U12 adoption) and computing adoption's GPU profile itself, and the plan got
 it wrong: the CLI's `has_slurm_gpu_profile` counts a `GpuDetector` in any mode, so a
-detector+DINO continuation recorded `gpu`, with no `--gpu-slurm`, is accepted by the CLI and
-was refused by the GUI. So `_cli_embed_stage.py` gains one public
+detector pipeline whose embedder makes `auto` resolve inline (a CPU-pinned DINO, say),
+continuing a run recorded `gpu` with no `--gpu-slurm`, is accepted by the CLI, which adopts
+`gpu`, and was refused by the GUI. So `_cli_embed_stage.py` gains one public
 `decide_embed_stage(facts, requested, *, mode, is_slurm, gpu_slurm_given, recorded, continuing)
 -> EmbedStageDecision(stage, notes, adopted_note)`: R1, resolution (with the gate and its
 notes), R2, then, when continuing, U12 adoption with the CLI's own profile rule. Both CLI
@@ -2346,6 +2347,7 @@ the plan's "Revision 5" maps every finding to its task:
 |---|---|
 | **Sequencing** (blocker) #282 merged to `main` before PR A, so "#282 rebases onto a `main` with PR A" cannot happen | §1 steps 4–5, D5, R13: PR A's merge with `main` (#286) did step 4's work; PR B is cut from `origin/main` after #286 merges, and re-runs `test_cli_wait.py` at the cut. Citations are re-found by name; a changed behaviour is a spec question |
 | **Blocker 2** A staged SLURM measure pass that finished read `failed` | PB5: once the fence is inactive and every job terminal, `finished_run_outcome` decides every run; staged evidence only drives `reconciling` while jobs drain; a measure pass never depends on the staged-completion marker. A real-tree test fails without it |
+| **Scope note: blocker 2 reaches every staged run** (the lead's call, 2026-12-02) | The fix is not measure-only: an observer that turns a run the waiter calls complete into `failed` after its grace period is wrong for any staged run. Accepted on PR A's principle (one verdict; the observer agrees with the waiter). Safeguards: explicit `failed` evidence and the `cancelling` arm keep their precedence; every observer test whose answer changes is named in its commit with the waiter's answer for the same tree; a change the waiter would not give is a stop |
 | **Altitude A1** The GUI re-sequenced the CLI's embed-stage decision and got U12's GPU profile wrong | PB2: one public `decide_embed_stage` (R1, resolution, R2, R3/U12 with the CLI's profile rule) over frozen `EmbedStageFacts`, called by both CLI sites and the GUI; `has_slurm_gpu_profile` removed |
 | **Altitude A2** Separate predicates over one pipeline, each wired three times | PB2, PB3: one Dash-free `launch_plan` with one cached pipeline load; one callback; the seam asks it too |
 | **Altitude A3** A derived `gpu_section_shown` flag on state | PB2: no field; the seam replaces the hidden GPU fields before the digest; `_build_subprocess_argv` unchanged |
