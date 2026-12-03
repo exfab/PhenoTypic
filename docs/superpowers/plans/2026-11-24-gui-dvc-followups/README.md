@@ -1,8 +1,9 @@
 # GUI Follow-ups Implementation Plan (#283 PR A, #282 GUI items PR B)
 
-**Status:** revision 4 · 2026-11-25 · revised per `reports/2026-11-24-gui-dvc-followups/plan-review.md`
-(the review and its re-reviews of revisions 2 and 3) and the user's decisions D15–D18; see
-"Revision 2" to "Revision 4" at the end
+**Status:** revision 5 · 2026-12-02 · PR B revised per the four-angle PR B review (reuse,
+simplification and parallelism, efficiency, altitude) and the lead's calls; revision 4
+(2026-11-25) revised per `reports/2026-11-24-gui-dvc-followups/plan-review.md` and the user's
+decisions D15–D18; see "Revision 2" to "Revision 5" at the end
 **Spec:** `docs/superpowers/specs/2026-11-24-gui-dvc-followups/design.md`, as committed with this
 revision (decisions D1–D18, no open question)
 **Reviews behind the spec:** `docs/superpowers/reports/2026-11-24-gui-dvc-followups/spec-review.md`
@@ -11,9 +12,9 @@ revision (decisions D1–D18, no open question)
   `.claude/worktrees/gui-followups`, cut from `origin/feat/dvc-embeddings-refactor` @
   `36b9e840e` (#281). Every PR A `file:line` below is read there. PA7 rebases onto
   `origin/main` after #281 merges (D9), then re-verifies every anchor by name.
-- **PR B** is cut only after #282 is rebased or merged onto a `main` that contains PR A
-  (spec §1 step 4, PB0). PR B anchors are read at `origin/feat/gpu-embedding-staging` @
-  `0993c8e06`; PB0 re-finds them on the new base by name.
+- **PR B** is cut from `origin/main` after #286 (PR A, which merged #282 in at
+  `91c7f70e3`) merges (spec §1 steps 4–5, PB0). PR B anchors are read at `7d6c5aaa7`, PR A ×
+  `main`, re-found by symbol name; each cluster re-finds its own on the cut.
 
 ---
 
@@ -32,9 +33,11 @@ shown, curated and relaunched as such, and the run console reaches #282's Stage 
   A new terminal status `complete_with_failures` carries `failed_images` (PA1).
 - **TSV everywhere a writer exists**; the CSV mirror is retired by finalize and by curation
   after the TSV lands, never before (PA3).
-- **PR B** factors `resolve_embed_stage_for_pipeline` out of `_cli_embed_stage.py`, so the
-  form's visibility, hint and refusals are the CLI's own functions (PB1–PB2), and adds a
-  `cli_mode` selector for `--mode measure` (PB3).
+- **PR B** adds one public `decide_embed_stage` to `_cli_embed_stage.py`, which the CLI and
+  the GUI both call (PB1), and one Dash-free `launch_plan` that every pre-launch question of
+  the form reads, the launch seam included (PB2). It adds a `cli_mode` selector for
+  `--mode measure`, and makes `finished_run_outcome` decide every finished SLURM run, a
+  staged measure pass included (PB3).
 
 **Tech Stack:** Python 3.12, Dash/Flask, polars, pyarrow, zarr v3, click, pytest
 (+ Playwright under `PLAYWRIGHT=1`), Slurm. Renderer: `~/.claude/tools/render_md_artifact.py`.
@@ -145,7 +148,9 @@ Inputs the spec implies but no spec test names. Each is pinned in the task named
 - **Fixtures are built with the real publishers**, never hand-written JSON (the
   `tests/_output_layout.py` rule, `:448-470`). New shared helpers live in
   `tests/_output_layout.py`; the first task that needs one creates it under
-  **Create (helpers)**, later tasks reuse it.
+  **Create (helpers)**, later tasks reuse it. **PR B's lanes are the exception:** a lane's
+  helpers stay in its own test modules, never `tests/_output_layout.py`, so the lanes share
+  no file.
 - **Mutation checks** (the `porting-a-reference-algorithm` discipline), by **deletion** of one
   conjunct at a time, never by inversion (plan review C2): the verdict (PA1 T1), waiter rule 3
   (PA1 T2), the claim-gate condition and the N reset (PA1 T3), the cancel/bind paths (PA1 T4),
@@ -189,13 +194,16 @@ Inputs the spec implies but no spec test names. Each is pinned in the task named
 | PA6 | [pa6-docs-ledgers-simplify.md](pa6-docs-ledgers-simplify.md) | PA1–PA5 | 3 | docs build; ledger gates; e2e; simplify |
 | PA7 | [pa7-rebase-and-merge.md](pa7-rebase-and-merge.md) | PA6; **#281 merged (stop 1)** | 2 | re-verified anchors; reds; live CPU SLURM; full regression |
 | **PR B** | | | | |
-| PB0 | [pb0-cut-point.md](pb0-cut-point.md) | PR A merged; **#282 on a main with PR A (stop 2)** | 1 | #282 rebase-gate tests |
-| PB1 | [pb1-embed-stage-control.md](pb1-embed-stage-control.md) | PB0 | 2 | |
-| PB2 | [pb2-stage4-refusals.md](pb2-stage4-refusals.md) | PB1 | 1 | |
-| PB3 | [pb3-measure-mode.md](pb3-measure-mode.md) | PB2 | 3 | **deep review PB1–PB3** |
-| PB4 | [pb4-ledgers-live-gpu-regression.md](pb4-ledgers-live-gpu-regression.md) | PB3 | 3 | ledger gates; **live GPU (stop 3)**; full regression |
+| PB0 | [pb0-cut-point.md](pb0-cut-point.md) | **#286 merged (stop 2)** | 1 | `test_cli_wait.py` on the cut |
+| PB1 | [pb1-embed-stage-control.md](pb1-embed-stage-control.md) | PB0 | 2 (T1 L1, T2 L2) | per task |
+| PB2 | [pb2-stage4-refusals.md](pb2-stage4-refusals.md) | PB1 T1 | 1 (L1) | per task |
+| PB3 | [pb3-measure-mode.md](pb3-measure-mode.md) | T1 after PB1 T2; T2–T3 after PB0; T4 after every Wave-1 task | 4 (T1 L2, T2–T3 L3, T4 J) | affected surface once; **deep review PB1–PB3** |
+| PB4 | [pb4-ledgers-live-gpu-regression.md](pb4-ledgers-live-gpu-regression.md) | PB3's gate | 3 | ledger gates; **live GPU (stop 3)**; one full regression |
 
-28 tasks in all: 18 in PR A, 10 in PR B (D18 removed PA3's error-analysis task).
+29 tasks in all: 18 in PR A, 11 in PR B (D18 removed PA3's error-analysis task). Revision 5
+merged the old PB1 T2's visibility and hint with the old PB2 T1 into the launch plan (PB2
+T1), left their state and form halves in PB1 T2 and PB3 T1, and moved every `_callbacks.py`
+edit into one new task, PB3 T4.
 
 ## Execution
 
@@ -215,23 +223,33 @@ PA1.T1 (verdict) ─► PA1.T2 (waiter) ─► PA1.T3 (status, rehydration, clai
 Lane V (own worktree, merged after PA1's gate):
 PA2.T1 (viewer tables, reds #8–13)
 
-PR B (after PR A merged, [stop 2: #282 on main + PR A]):
-PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─► PB3.T3 ─► PB4.T1 ─► [stop 3] PB4.T2 ─► PB4.T3
+PR B ([stop 2: #286 merged], cut from origin/main):
+PB0.T1 (cut; orchestrator)
+  │  Wave 1: three lanes, zero file overlap, each in its own worktree off the cut
+  ├─► L1  PB1.T1 (decide_embed_stage) ─► PB2.T1 (launch_plan, recorded_embed_stage, message move)
+  ├─► L2  PB1.T2 (embed_stage field, form) ─► PB3.T1 (cli_mode, measure argv)
+  ├─► L3  PB3.T2 (registry) ─► PB3.T3 (FinishedRunOutcome, observer, blocker 2)
+  └─► L4  PB4.T2 step 1 (live GPU harness, written, not run; optional)
+  │  Wave 2: every Wave-1 task merged
+  └─► J   PB3.T4 (all _callbacks.py wiring) ─► [PB1–PB3 gate + deep review]
+  │  Wave 3
+  └─► PB4.T1 (ledgers, frames, text) ─► [stop 3] PB4.T2 steps 2–5 (live GPU)
+        ─► PB4.T3 (simplify ─► surface ─► review ─► fixes ─► one full regression ─► PR)
 ```
 
 **Shared files** (force sequencing):
 
 | File | Tasks |
 |---|---|
-| `sdk_/_run_state.py`, `sdk_/__init__.py` | PA1 T1, PA4 T1 (`is_pipeline_config_path` goes in `_io_constants.py`, export in `__init__`) |
-| `_cli/_cli_wait.py` | PA1 T2 |
+| `sdk_/_run_state.py`, `sdk_/__init__.py` | PA1 T1, PA4 T1 (`is_pipeline_config_path` goes in `_io_constants.py`, export in `__init__`); PB2 T1 (L1, `recorded_embed_stage`) |
+| `_cli/_cli_wait.py` | PA1 T2; PB3 T3 (L3, `FinishedRunOutcome` fields) |
 | `sdk_/_state_types.py` | PA1 T1 |
 | `_cli/_cli_completion.py` | PA3 T1 (`required_paths`) |
 | `tests/unit/sdk_/test_run_state.py` | PA1 T1 (field set; moved `authorize_measurements`) |
-| `_gui/shell/_runs_registry.py` | PA1 T3, T4, PB3 T2 |
-| `_gui/run_console/_slurm.py` | PA1 T4 |
-| `_gui/run_console/_callbacks.py` | PA1 T3 (`_TERMINAL_RUN_STATUSES`), T4, PA4 T1, T2, PB1 T2, PB2 T1, PB3 T1 |
-| `_gui/run_console/_slurm_observer.py` | PA1 T5, PB3 T3 |
+| `_gui/shell/_runs_registry.py` | PA1 T3, T4; PB3 T2 (L3) |
+| `_gui/run_console/_slurm.py` | PA1 T4 (PR B leaves it untouched) |
+| `_gui/run_console/_callbacks.py` | PA1 T3 (`_TERMINAL_RUN_STATUSES`), T4, PA4 T1, T2; PB3 T4 (J) **only** in PR B (PB3 T2's exit-detail and `cli_mode` wiring lands there) |
+| `_gui/run_console/_slurm_observer.py` | PA1 T5; PB3 T3 (L3) |
 | `_gui/_snapshot_status.py` | PA1 T6 |
 | `_gui/results_viewer/_output_root.py` | PA3 T3, PA5 T1 |
 | `_gui/results_viewer/_curation_labels.py` | PA3 T3 |
@@ -239,10 +257,16 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 | `sdk_/_io_constants.py`, `tests/unit/sdk_/test_io_constants.py` | PA3 T1 (docstrings), T2 (sweep), PA4 T1 |
 | `tests/unit/gui/test_snapshot_status.py` | PA1 T6, PA3 T2 |
 | `tests/_output_layout.py` | PA1 T1 (helper), PA3 T2 (default flip) |
-| `_gui/run_console/_state.py`, `_form.py`, `_ids.py` | PB1 T2, PB3 T1 |
-| `_cli/_cli_embed_stage.py` | PB1 T1 |
-| `phenotypicCLI.py`, `_cli/_cli_reference.py` | PB3 T1 (moved reference helpers) |
-| `_gui/FEATURES.md`, `WORKFLOWS.md`, capture script | PA6 T2, PB4 T1 |
+| `_gui/run_console/_state.py`, `_form.py`, `_ids.py` | PB1 T2, PB3 T1 (both L2) |
+| `_cli/_cli_embed_stage.py` | PB1 T1, PB2 T1 (`EMBED_STAGE_CONFIG_KEY` from `sdk_`) (both L1) |
+| `phenotypicCLI.py` | PB1 T1 (the two `decide_embed_stage` calls), PB2 T1 (the moved message's import) (both L1) |
+| `_cli/_cli_reference.py`, `docs/source/contrib_guide/tracked_state.md` | PB2 T1 (L1); `tracked_state.md` also PA rows |
+| `_gui/run_console/_launch_plan.py` (new) | PB2 T1 (L1) |
+| `_gui/run_console/_recent_runs.py`, `_layout.py` | PB3 T2 (L3, the Mode cell) |
+| `tests/unit/cli/test_measure_pass_completion.py`, `test_cli_wait.py` | PB3 T3 (L3) |
+| `tests/_support/live_slurm.py` | PB4 T2 (L4) |
+| `_gui/FEATURES.md`, `WORKFLOWS.md`, `_gui/CLAUDE.md`, capture script | PA6 T1–T2, PB4 T1 |
+| `docs/source/tutorials/gui/04_run_local.md`, `05_run_slurm.md` | PA6 T2, PB4 T1 (all PR B tutorial text) |
 
 **Parallel lanes** (zero file overlap with the line they run beside, each in its own
 worktree off the branch tip, merged back by the orchestrator):
@@ -255,6 +279,43 @@ worktree off the branch tip, merged back by the orchestrator):
   and `tests/unit/sdk_/test_io_constants.py` with PA1 and PA4. Before PA3 T1 lands,
   `publish_aggregate_snapshot` still resolves `measurements.csv` strictly, so PA1 T1's helper
   must write it; it does, through `write_measurements_mirror`'s default.
+
+**PR B's schedule** (revision 5). Three waves, each lane in its own worktree off the cut,
+merged back by the orchestrator after its light gate:
+- **Wave 1, three lanes with zero file overlap** (the shared-files table above):
+  - **L1, CLI and probe** (C17): PB1 T1, then PB2 T1. Files: `_cli_embed_stage.py`,
+    `phenotypicCLI.py`, `_cli_reference.py`, `sdk_/_run_state.py`, `sdk_/__init__.py`,
+    `tracked_state.md`, the new `run_console/_launch_plan.py`, and their tests.
+  - **L2, state, form and argv** (C18): PB1 T2, then PB3 T1. Files: `run_console/_state.py`,
+    `_form.py`, `_ids.py`, `test_state.py`, `test_form.py`, the new
+    `tests/integration/cli/test_gui_measure_argv.py`.
+  - **L3, registry and observer** (C19): PB3 T2, then PB3 T3. Files:
+    `shell/_runs_registry.py`, `run_console/_recent_runs.py`, `_layout.py`,
+    `_slurm_observer.py`, `_cli/_cli_wait.py`, and their tests.
+  - **L4, optional** (C20): PB4 T2 step 1, the live GPU harness, written but not run.
+
+  A lane reads another lane's file only where it already exists at the cut
+  (`_output_holds_a_run`, `_parse_key_value_lines`); it never edits one.
+- **Wave 2, J** (C21, one Opus agent): PB3 T4, every PR B edit to `run_console/_callbacks.py`.
+  Then the PB1–PB3 gate, once.
+- **Wave 3:** PB4.
+
+**The cross-lane interfaces**, fixed in the task that produces each and named identically
+everywhere:
+
+| Name | Signature | Producer | Consumers |
+|---|---|---|---|
+| `EmbedStageFacts`, `EmbedderFact`, `embed_stage_facts` | `embed_stage_facts(pipeline: ImagePipeline \| None) -> EmbedStageFacts` | PB1 T1 | PB2 T1 |
+| `decide_embed_stage` | `(facts, requested, *, mode, is_slurm, gpu_slurm_given, recorded, continuing) -> EmbedStageDecision(stage, notes, adopted_note)` | PB1 T1 | the CLI (PB1 T1), PB2 T1 |
+| `recorded_embed_stage` | `(output_dir: Path) -> RecordedEmbedStage \| None` | PB2 T1 | PB2 T1 |
+| `refuse_measuring_reference_pipeline` | `(paths) -> NoReturn`, in `_cli_reference.py` | PB2 T1 | the CLI, PB2 T1 |
+| `LaunchPlan`, `launch_plan` | `launch_plan(*, pipeline_path, cli_mode, exec_mode, embed_stage, gpu_slurm_text, output_dir) -> LaunchPlan(stage, hint, gpu_section_visible, embed_control_enabled, blockers, validate_allowed)` | PB2 T1 | PB3 T4 |
+| `pipeline_facts` | `(path_value) -> PipelineFacts \| None` | PB2 T1 | PB3 T4 (`_pipeline_reference_columns`) |
+| `state_from_controls` | `(..., embed_stage="auto", cli_mode="full")` | PB1 T2, PB3 T1 | PB3 T4 |
+| `RunConsoleState.embed_stage`, `.cli_mode`; `RC_RADIO_EMBED_STAGE`, `RC_EMBED_STAGE_HINT`, `RC_RADIO_CLI_MODE` | | PB1 T2, PB3 T1 | PB3 T4 |
+| `RunRegistry.allocate` | `(..., cli_mode="full")` | PB3 T2 | PB3 T4 |
+| `RunRegistry.observe_local_exit` | `(run_id, generation, returncode, *, detail=None)` | PB3 T2 | PB3 T4 |
+| `FinishedRunOutcome` | `(code, failed_images, generation_failures=0, cancelled=False, terminal_error=None)` | PB3 T3 | PB3 T3 (observer) |
 
 ### Shapes and clusters
 
@@ -278,13 +339,15 @@ references). A reviewer is never weaker than its implementer.
 | C13 | PA6 T2 — ledgers, tutorial text, screenshots | Sweep | Sonnet, medium | `check_features_md.py --strict`, `check_workflows_md.py -v`, e2e |
 | C14 | PA6 T3 — simplify | code-simplifier, Opus | — | affected surface |
 | C15 | PA7 T1, T2 — rebase, re-verify, final gates, PR | orchestrator; **user approves push/PR** | — | full sharded regression |
-| C16 | PB0 T1 — cut point and rebase gate | orchestrator | — | rebase-gate tests |
-| C17 | PB1 T1, T2 — resolver refactor, control, visibility, hint | Keystone | Opus, high | light |
-| C18 | PB2 T1 — refusal probe | Seam | Opus, high | light |
-| C19 | PB3 T1–T3 — measure mode | Keystone | Opus, high | **deep: PB1–PB3** |
-| C20 | PB4 T1 — ledgers, tutorial, screenshots | Sweep | Sonnet, medium | ledger gates, e2e |
-| C21 | PB4 T2 — live GPU launch | orchestrator; **user approves (stop 3)** | — | the live assertions |
-| C22 | PB4 T3 — simplify, full regression, PR | code-simplifier (Opus), then orchestrator | — | full sharded regression |
+| — | PB0 T1 — cut from `origin/main` (no cluster; C16 dropped) | orchestrator | — | `test_cli_wait.py` |
+| C17 | PB1 T1, PB2 T1 — `decide_embed_stage`, `launch_plan`, the reader, the message move (L1) | Keystone | Opus, high | light |
+| C18 | PB1 T2, PB3 T1 — state fields, form chrome, measure argv, CliRunner argv test (L2) | Seam | Opus, medium | light |
+| C19 | PB3 T2, T3 — registry `cli_mode`, exit detail, `FinishedRunOutcome`, observer, blocker 2 (L3) | Keystone | Opus, high | light |
+| C20 | PB4 T2 step 1 — live GPU harness, not run (L4, optional) | Leaf | Sonnet, medium | the harness test |
+| C21 | PB3 T4 — every `_callbacks.py` edit (J, Wave 2) | Seam | Opus, high | affected surface; **deep: PB1–PB3** |
+| C22 | PB4 T1 — ledgers, frames, tutorial text | Sweep | Sonnet, medium | ledger gates, e2e |
+| C23 | PB4 T2 steps 2–5 — live GPU launch | orchestrator; **user approves (stop 3)** | — | the live assertions |
+| C24 | PB4 T3 — simplify, surface, review, fixes, one full regression, PR | code-simplifier (Opus), then orchestrator | — | full sharded regression |
 
 **Rules for every cluster.**
 - The agent runs its own tests and lint, and commits its own work with explicit paths.
@@ -303,8 +366,8 @@ references). A reviewer is never weaker than its implementer.
 1. **The D9 rebase step (PA7).** PR A is done and reviewed on #281's branch. #281 is held
    until then; the user merges #281, and PR A is rebased and merged back to back. No push, no
    PR, no merge without the user's go.
-2. **PR B's cut point (PB0).** Only after #282 is rebased or merged onto a `main` that holds
-   PR A, and #282's rebase-gate tests pass.
+2. **PR B's cut point (PB0): #286 merged.** #282 is already on `main`, and PR A's merge with
+   it holds the waiter composition and its gate tests.
 3. **The D7 live GPU launch (PB4 T2).** It spends GPU time; it runs only on the user's
    go-ahead.
 4. **Any design question** a task meets that the spec does not settle: the cluster stops
@@ -337,14 +400,21 @@ references). A reviewer is never weaker than its implementer.
 | PA7 ledgers, tutorial text (D4, D11, N7) | PA6 T2 |
 | PA8 docs list, exit-5 surfaces (N3), Known consumers rows | PA6 T1 (rows also land with each reader's task) |
 | §6 simplify, gates, regression | PA6 T3, PA7 T2, PB4 T3 |
-| §1 step 4, I2, R13 #282 rebase obligation | PB0 T1 |
-| G7, PB1 control | PB1 T2 |
-| PB2 resolver refactor | PB1 T1 |
-| PB2 visibility, no hidden flags (I10), hint with adoption (I9), wording | PB1 T2 |
-| G8, PB3 refusals | PB2 T1 |
-| D6, PB5 measure mode: selector, form rules, validate, static refusals | PB3 T1 |
-| PB5 registry `cli_mode`, local exits, N (I3) | PB3 T2 |
-| PB5 observer outcomes, D13 terminal `failed`, `terminal_status` read; CliRunner argv test | PB3 T3 |
+| §1 steps 4–5, I2, R13 (amended: met by PR A's merge; PR B cuts from `main` after #286) | PB0 T1 |
+| G7, PB1 control: field, argv, preset tolerance, digest unchanged at defaults | PB1 T2 |
+| PB1 control's enabled state and the no-CUDA local exit's line | PB2 T1 (`embed_control_enabled`), PB3 T2 (`detail=`), PB3 T4 (wiring) |
+| PB2 one decision (amended: `decide_embed_stage`, called by the CLI and the GUI) | PB1 T1 |
+| PB2 visibility, no hidden flags (I10), hint with adoption (I9) | PB2 T1 (rules), PB3 T4 (callback, seam `replace`) |
+| PB2 wording ("GPU stages", shards help) | PB1 T2 (form), PB4 T1 (tutorial) |
+| G8, PB3 refusals (amended: launch-plan blockers) | PB2 T1 (rules), PB3 T4 (alert, seam) |
+| D6, PB5 selector, measure argv, input kept in state | PB3 T1 |
+| PB5 form rules, disabled Validate, seam refusal of a stale validate, metadata re-check | PB3 T4 |
+| PB5 static refusals: output, reference pipeline, R2 | PB2 T1 |
+| PB5 two-snapshot refusal (amended: every mode, measure even with a picked table) | PB3 T4 |
+| PB5 registry `cli_mode`, local exits by code (shared mapping), local N fallback | PB3 T2 |
+| PB5 observer outcomes, D13, SLURM N (I3), `terminal_error` detail (amended) | PB3 T3 |
+| PB5 a finished staged SLURM measure pass reads its real outcome (amendment, blocker 2) | PB3 T3 |
+| PB5 CliRunner argv test (Minor 18) | PB3 T1 |
 | PB4 ledgers, frames, tutorial | PB4 T1 |
 | D7 live GPU launch | PB4 T2 |
 | §8 follow-up issue | drafted in the spec; not a task |
@@ -355,9 +425,10 @@ Recorded here for the orchestrator.
 
 1. **D14 and `--accept-failures`.** Settled by **D15**: it stays strict, and the exit-5 line
    names the excluded stores (PA1 T2).
-2. **Local measure N (PB5).** The spec's [call] defers where a local pass's own failure count
-   lives on disk. PB3 T2 Step 1 locates it first and stops the cluster if no per-pass count
-   exists (the spec's fallback wording then applies).
+2. **Local measure N (PB5).** Settled in revision 5: there is no per-pass count on disk (a
+   local measure pass journals under the forward run's `processing_generation`), so a local
+   exit `3` shows the CLI's own last line with no N. PB3 T2 Step 1 records it; it is no longer
+   a stop.
 3. **The re-run test needs a Refresh** (re-review C4 note, already in spec PA10). PA5 T1
    writes it that way.
 
@@ -434,6 +505,49 @@ Revised 2026-11-25 against `plan-review.md`, "Re-review of revision 3" (`e8cfd9d
 | **R3-M4** A test that cannot fail | PA1 T1: the killed-retry-verified-nothing test is marked documentation only and is not in the mutation table |
 | **Confirm item 1** The waiter binds the stale cancelled fence (exit `5`, not `3`) | Accepted (team lead): PA1 T2's test renamed `test_a_cancelled_slurm_then_local_all_failed_run_waiter_binds_the_stale_fence` and flipped to exit `5`, through the real `_published` (the fixtures stub neither `_published` nor `_cancelled`); spec PA4 step 4 corrected; spec R15; PA6 T1 carries the docs line (spec PA8). T1 (confirmed) and T3 (claimable) unchanged |
 | **Confirm item 3** `--mode measure` refuses reference-metadata pipelines | PA1 T2: `_measure_refused(output_dir)` over the run's pipeline; the line names `--restart` instead; `test_a_reference_metadata_pipeline_gets_the_restart_remedy` |
+
+## Revision 5 (PR B review)
+
+Revised 2026-12-02 against a four-angle review of PB0–PB4 (reuse, simplification and
+parallelism, efficiency, altitude; the altitude review cited `main` at `dab321874`) and the
+lead's calls on it. Every PR B anchor is re-found by name at `7d6c5aaa7`. Spec amendments are
+in spec §12, "PR B plan review".
+
+| Finding | Fix |
+|---|---|
+| **Sequencing** (altitude D1, blocker): #282 merged first, so PB0 could not run | PB0: after #286 merges, cut from `origin/main`, `uv sync`, run `test_cli_wait.py`; anchors re-found by name, a changed behaviour is stop 4. C16 dropped; stop 2 is "#286 merged". Spec §1, D5, R13 amended |
+| **A staged SLURM measure pass that finished reads `failed`** (altitude D3, blocker 2) | PB3 T3: once the fence is inactive and every job terminal, `finished_run_outcome` decides every run; measure never depends on the staged-completion marker. Pinned on real trees through `_run_finalize` in `test_measure_pass_completion.py`; fails at `7d6c5aaa7` |
+| **One decision function** (altitude A1, reuse 1): the GUI re-sequenced the CLI's decision and got U12's GPU profile wrong | PB1 T1: `decide_embed_stage` (R1, resolution, R2, R3/U12 with the CLI's `has_slurm_gpu_profile` rule), over frozen `EmbedStageFacts`; both CLI sites call it; `has_slurm_gpu_profile` is deleted. The detector+DINO continuation test; the existing resolution table drives the new test; duplicate tests dropped (simplify 2, 11) |
+| **One launch plan** (altitude A2, simplify 6, efficiency 1, 4) | PB2 T1: Dash-free `run_console/_launch_plan.py`, `launch_plan(...) -> LaunchPlan`, fed by one `lru_cache` keyed on `(path, st_mtime_ns, st_size)` that caches frozen `PipelineFacts`; `find_gpu_detectors` on the loaded pipeline, `load_pipeline_or_none` without `submitted_sha256=`; it replaces `_staged_gpu_capability`, `_gpu_section_visible`, `embed_stage_hint`, `_launch_refusal`. One callback and the seam read it (PB3 T4). Old C17 and C18 are one lane |
+| **No `gpu_section_shown`** (simplify 4, altitude A3) | PB3 T4: the seam `dataclasses.replace(state, gpu_slurm_args=(), gpu_shards=1)` before the digest; `_slurm.py` untouched |
+| **No new token normaliser** (simplify 5, reuse 3) | `_parse_key_value_lines(text, field_name="GPU-stage SLURM")`, `ValueError` caught, in the plan (PB2 T1) and the form sync (PB3 T4) |
+| **The recorded-stage reader** (efficiency 3, simplify 7) | PB2 T1: `sdk_.recorded_embed_stage(output_dir)` over `_read_state_config`, never `load_processing_state`; cached on the state file's stat; Known-consumers row; `EMBED_STAGE_CONFIG_KEY` defined once in `sdk_` |
+| **Callback inputs** (efficiency 2, 5) | PB3 T4: six named inputs; `debounce=True` on the GPU textarea (PB3 T1); the measure Run rule is a blocker; `update_run_disabled` reads only the alerts |
+| **The reference refusal** (simplify 8, reuse 6, altitude A9) | PB2 T1: only the message moves, as `_cli_reference.refuse_measuring_reference_pipeline`; the GUI calls `reference_operation_paths(pipeline, "measure")` on the loaded pipeline. R2-M6's grep-and-re-export step dropped (no test names either helper) |
+| **The two-snapshot refusal in measure** (simplify 9, reuse 5, altitude A8) | PB3 T4: `reference_metadata_requirement(..., cli_mode=)` keeps the arm for every mode; in measure it skips only the reference-columns half and refuses even with a picked table, with text that drops "or pick a metadata table"; the console's own text (PA4–PA5 amendment) |
+| **`FinishedRunOutcome` fields** (altitude A4, reuse 8, efficiency 7) | PB3 T3: `generation_failures`, `cancelled`, `terminal_error` from one snapshot and one fence read; no private `_cli_wait` import in the observer; D13 needs no measure arm. The U16 test stays as a regression pin |
+| **The local exit detail** (altitude A5) | PB3 T2: `observe_local_exit(..., detail=)`, the CLI's last line, for every non-zero exit |
+| **The registry's measure mapping** (reuse 10) | PB3 T2: one shared mapping in both `observe_local_exit` and `observe_finished_without_submission`, through `_commit_terminal_locked`; Files list `_callbacks.py` (wired in T4) and `_layout.py` |
+| **Local measure N** (reuse 7, altitude D4) | PB3 T2 Step 1 records that no per-pass count exists; the CLI's line is the detail. No longer a stop |
+| **The command digest** (reuse 14) | PB1 T2: `run_state_to_json` omits fields at their defaults; a test pins the pre-PR-B JSON |
+| **Measure-mode metadata re-check** (simplify note) | PB3 T4 item 5: `input_dir=None` in measure mode at both preflight sites, with a test; stop 4 if no no-input preflight exists |
+| **Tests and gates** (simplify 3, 10; efficiency 8, 10) | Per task, the touched files by name; one PB1–PB3 gate after T4 over the importer-derived list (PB3); the measure argv test: two forms × embed stage × exec mode through the GUI's builders, a module-scoped finished run, `PHENOTYPIC_STAGE4_DEVICE=cpu`, a tree digest before and after |
+| **Review and regression order** (simplify 13, efficiency 9) | PB4 T3: simplify, surface, whole-branch review (diff since the reviewed PB3 SHA plus simplify and PB4), fixes, **one** full regression on the final SHA, PR |
+| **Screenshots** (simplify 15, efficiency 11) | PB4 T1: only `run_local/` and `run_slurm/`; `--only` or commit only those; PR A's `--dataset-dir` and emoji-font recipe; no user name |
+| **The live GPU launch** (reuse 12, efficiency) | PB4 T2: #282's `live_smoke.sh` `nodet` pipeline at its pinned revision; 0:30; `--test-only` with the real shape on `exfab` and `short_gpu`; the pytest as a small batch job; never `preempt` |
+| **Tutorial text** (simplify 14) | PB4 T1 holds all of it, `05_run_slurm.md` included |
+| **Parallel schedule** (simplify 2(b)) | Three Wave-1 lanes (L1–L3) plus optional L4, Wave 2 J, Wave 3 PB4; the DAG, the shared-files table and the clusters (C17–C24) redrawn; the cross-lane interface table above |
+
+**Deviation from the lead's literal signature, forced by two of the lead's calls together.**
+The lead wrote `decide_embed_stage(pipeline, ...)` and also asked the GUI to cache a frozen
+facts tuple rather than a mutable `ImagePipeline`. A function over the pipeline cannot be fed
+from a cache that holds no pipeline, so `decide_embed_stage` takes `EmbedStageFacts`, built by
+`embed_stage_facts(pipeline)`. The CLI builds the facts from the pipeline it already loads.
+
+**Not applied:** altitude D5 (the observer briefly shows `cancelling` while #282's trailing
+recovery controller drains after a finished-with-failures or U16 run) is PR A scope and
+unchanged here. Altitude A6 (trust the exit code for every local run) and A7 (a CLI-side table
+of measure refusals) are out of scope, as the review recommends.
 
 ## Render
 

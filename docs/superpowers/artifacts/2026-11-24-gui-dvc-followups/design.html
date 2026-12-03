@@ -77,6 +77,9 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><p><strong>Revision 3:</strong> the independent spec review</p>
 <p>(<code>docs/superpowers/reports/2026-11-24-gui-dvc-followups/spec-review.md</code>) and the user's</p>
 <p>answers to its questions (D10–D13). §12 maps each finding to its fix.</p></li>
+<li><p><strong>PR B plan review (2026-12-02):</strong> PR B's sequencing, one embed-stage decision, one launch</p>
+<p>plan, and a staged measure pass's outcome; amendments marked in place and listed at the end</p>
+<p>of §12.</p></li>
 </ul>
 <p><strong>Issue:</strong> #283 (PR A); the #282 GUI items (PR B)</p>
 <p><strong>Bases, read for every citation below:</strong></p>
@@ -132,13 +135,13 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><code>git fetch origin</code> and rebase <code>feat/gui-dvc-followups</code> onto the latest <code>origin/main</code>, which will by then contain #281;</li>
 <li>re-verify every PR A citation in this spec against the rebased tree. Line numbers will move. A cited behaviour that changed is a spec change, not a plan detail.</li>
 </ul></li>
-<li><strong>#282 is rebased or merged onto a <code>main</code> that contains PR A.</strong> That is #282's obligation, and it includes one real conflict (I2, R13):
+<li><em>Amended (§12, "PR B plan review"): #282 merged to <code>main</code> first (#287, <code>dab321874</code>), so this step was done by PR A's merge with <code>main</code> (#286, <code>91c7f70e3</code>), not by #282's rebase. The conflict below was resolved there (§12, "Merge with <code>main</code>"), and its gate tests are in <code>tests/unit/cli/test_cli_wait.py</code> on PR A. The original text follows.</em> <strong>#282 is rebased or merged onto a <code>main</code> that contains PR A.</strong> That is #282's obligation, and it includes one real conflict (I2, R13):
 <ul>
 <li>#282 rewrites <code>_cli/_cli_wait.py</code>: <code>_published</code> gains the U16 <code>terminal_status</code> override (<code>0993c8e06 _cli_wait.py:204-279</code>, override at <code>:228-257</code>), <code>_ledgered_jobs</code> is added (<code>:182-195</code>), and <code>wait_for_run</code> gains a frozen-outcome drain (<code>:506+</code>).</li>
 <li>PA4 makes <code>decide_wait_outcome</code> compose the new sdk_ verdict, and adds the generation-bound wrapper the SLURM observer uses.</li>
 <li>The rebase keeps both. A test after it pins two things: the wrapper returns <code>ENDED_UNPUBLISHED</code> for a same-generation fence carrying <code>terminal_status</code>, and the waiter still drains <code>_ledgered_jobs</code> (§6).</li>
 </ul></li>
-<li><strong>PR B is cut only after step 4.</strong> PR B needs PA1, because a Stage-4 SLURM submission exits <code>4</code> like any other, and it needs PA4's verdict (PB5).</li>
+<li><strong>PR B is cut from <code>origin/main</code> after #286 (PR A) merges</strong> (amended, §12). PR B needs PA1, because a Stage-4 SLURM submission exits <code>4</code> like any other, and it needs PA4's verdict (PB5). The cut runs <code>tests/unit/cli/test_cli_wait.py</code>; every PR B citation is re-found by name, and a changed behaviour is a spec question.</li>
 </ol>
 <p>#281's own merge gate says "#281 does not merge to <code>main</code> before #283 fixes these" (#281 spec §2.2). D9 keeps its intent: the two merge back to back, so <code>main</code> carries the §3 breaks only for the gap between the merges. See §7 R9 and D9.</p>
 <hr />
@@ -1321,6 +1324,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <hr />
 <h2 id="5-pr-b-run-console-stage-4-and-measure-mode-282-gui-items">5. PR B: run-console Stage 4 and measure mode (#282 GUI items)</h2>
 <p><strong>Base:</strong> <code>origin/feat/gpu-embedding-staging</code> @ <code>0993c8e06</code>. PR B is cut after #282 is rebased or merged onto a <code>main</code> that contains PR A (§1). All citations in this section are at that base and are re-verified when PR B is cut.</p>
+<p><em>Amended (§12, "PR B plan review"):</em> PR B is cut from <code>origin/main</code> after #286 merges (§1 step 5). The PR B plan re-finds every citation below by name at <code>7d6c5aaa7</code> (PR A × <code>main</code>); the line numbers here are left at <code>0993c8e06</code> as the review record. Where a design below is amended, the amendment is marked in place and listed in §12.</p>
 <p><strong>What #282 requires of the GUI.</strong> #282's spec names only the control ("A run-console control for <code>--embed-stage</code> is a GUI follow-up. It needs the FEATURES.md and WORKFLOWS.md ledgers", <code>design.md:418</code>). The rules the GUI must mirror are:</p>
 <ul>
 <li><strong>U2</strong> (<code>:77</code>): <code>auto</code> is <code>gpu</code> on SLURM with a GPU profile, otherwise <code>inline</code>; a local run is <code>inline</code> unless <code>gpu</code>.</li>
@@ -1344,8 +1348,8 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Where it lives.</strong> In the always-visible run options, beside <code>--retry-failures</code>, not inside the SLURM-only GPU section, because <code>gpu</code> applies to a local run too (U2).</li>
 <li><strong>When it is enabled.</strong> Only when the pipeline has an in-scope embedder (<code>pipeline_embedders</code>, <code>_cli/_cli_embed_stage.py:88</code>). Otherwise it is disabled, with the help text "This pipeline has no embedder; nothing runs in Stage 4" (the O5 note's meaning).</li>
 <li><strong>The state field.</strong> <code>RunConsoleState.embed_stage: Literal["auto","gpu","inline"] = "auto"</code>. <code>from_json</code> reads it tolerantly, so older presets load as <code>auto</code> (pattern at <code>_state.py:146-147, 179-195</code>). It is passed into the positional <code>_action_control_states</code>/<code>values[...]</code> mapping (<code>run_console/_callbacks.py:411, 515-516, 552-553</code>).</li>
-<li><strong>The argv.</strong> <code>to_argv</code> emits <code>--embed-stage &lt;v&gt;</code> only when <code>v != "auto"</code>, so existing argv, presets and the command digest are unchanged for every current user.</li>
-<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong></li>
+<li><strong>The argv.</strong> <code>to_argv</code> emits <code>--embed-stage &lt;v&gt;</code> only when <code>v != "auto"</code>, so existing argv, presets and the command digest are unchanged for every current user. <em>Amended (§12): for the digest and presets to stay unchanged, <code>run_state_to_json</code> also omits <code>embed_stage</code> and <code>cli_mode</code> at their defaults; a test pins the pre-PR-B JSON.</em></li>
+<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong> <em>Amended (§12): the registry records the CLI's last output line as the detail of every non-zero local exit, full and measure mode alike, which is what makes this bullet true.</em></li>
 </ul>
 <h3 id="pb2-gpu-section-visibility-and-the-auto-hint-match-the-clis-resolution">PB2. GPU section visibility and the Auto hint match the CLI's resolution</h3>
 <p><strong>Today.</strong></p>
@@ -1387,18 +1391,21 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tbody>
 </table></div>
 <p><strong>[call]</strong> Pick (c). The pure pieces already exist (<code>resolve_embed_stage</code> at <code>:132</code>, <code>pipeline_embedders</code> at <code>:88</code>). Only <code>_cpu_pinned</code>, <code>_cpu_pinned_key</code>, <code>_has_stage4_encoder</code>, <code>_unstageable_embedder</code> and <code>_has_gpu_detector</code> (<code>:104-129, 471</code>) are private, and (c) keeps them private. The GUI passes <code>mode="full"</code> or <code>mode="measure"</code> from PB5's selector. <code>resolve_embed_stage</code>'s <code>gpu_profile = gpu_slurm_given or (mode == "full" and has_gpu_detector)</code> (<code>:173</code>) then applies §4.1's measure rule with no GUI-side copy.</p>
+<p><em>Amended (§12, "PR B plan review"; altitude A1): (c) is widened from the resolution alone to the whole decision.</em> A resolver-only factoring left the GUI re-sequencing the CLI's steps (resolve, R2, then U12 adoption) and computing adoption's GPU profile itself, and the plan got it wrong: the CLI's <code>has_slurm_gpu_profile</code> counts a <code>GpuDetector</code> in any mode, so a detector+DINO continuation recorded <code>gpu</code>, with no <code>--gpu-slurm</code>, is accepted by the CLI and was refused by the GUI. So <code>_cli_embed_stage.py</code> gains one public <code>decide_embed_stage(facts, requested, *, mode, is_slurm, gpu_slurm_given, recorded, continuing) -&gt; EmbedStageDecision(stage, notes, adopted_note)</code>: R1, resolution (with the gate and its notes), R2, then, when continuing, U12 adoption with the CLI's own profile rule. Both CLI sites call it (<code>_resolve_embed_stage</code>, and the resume block's adoption, each in its place, so the CLI's order is unchanged), and <code>has_slurm_gpu_profile</code> is removed. It takes <code>EmbedStageFacts</code>, a frozen summary built by <code>embed_stage_facts(pipeline)</code>, so the GUI can cache it instead of a mutable <code>ImagePipeline</code>.</p>
 <p><strong>Visibility, derived from the resolver</strong> (review I10). With <code>P = resolve_embed_stage_for_pipeline(pipeline, control, mode=cli_mode, is_slurm=True, gpu_slurm_given=True)</code>, the section is shown when <code>mode == "slurm"</code> and either:</p>
 <ul>
 <li><code>cli_mode == "full"</code> and the pipeline holds a <code>GpuDetector</code> (today's rule, Stage 2); or</li>
 <li><code>P.stage == "gpu"</code>: Stage 4 would run if a GPU profile were given.</li>
 </ul>
 <p>The second bullet needs no GUI copy of "Stage-4 capable". The pin, stageless-embedder and no-embedder cases all resolve <code>inline</code> inside the resolver.</p>
-<p><strong>No hidden flags.</strong> <code>_build_subprocess_argv</code> sends <code>--gpu-slurm</code> and <code>--gpu-shards</code> <strong>only while the section is shown</strong>. <code>gpu_slurm_given</code>, for the hint and for PB3's U12 check, is computed from the same normalized token list the builder sends: the stripped, non-empty lines of <code>_callbacks.py:1964-1968</code>. So the CLI never counts a GPU profile the user cannot see. The tokens stay in the form state, and are sent again when the section reappears.</p>
+<p><em>Amended (§12): visibility, the hint, the embed control's enabled state, Validate's state and every pre-launch refusal (PB3, PB5) are the fields of one <code>LaunchPlan</code>, returned by a Dash-free <code>launch_plan(...)</code> in <code>run_console/_launch_plan.py</code>. It loads a pipeline once per file version (a cache keyed on path, <code>st_mtime_ns</code> and <code>st_size</code>) and keeps only frozen facts. One callback writes all of its fields, and the launch seam asks the same function.</em></p>
+<p><strong>No hidden flags.</strong> <code>_build_subprocess_argv</code> sends <code>--gpu-slurm</code> and <code>--gpu-shards</code> <strong>only while the section is shown</strong>. <code>gpu_slurm_given</code>, for the hint and for PB3's U12 check, is computed from the same normalized token list the builder sends: the stripped, non-empty lines of <code>_callbacks.py:1964-1968</code>. So the CLI never counts a GPU profile the user cannot see. The tokens stay in the form state, and are sent again when the section reappears. <em>Amended (§12): the mechanism is the launch seam, not the builder: when the plan hides the section, the seam sends <code>dataclasses.replace(state, gpu_slurm_args=(), gpu_shards=1)</code>, before the command digest, so <code>_build_subprocess_argv</code> is unchanged and the digest describes what was sent. No state field records visibility. <code>gpu_slurm_given</code> is the visible section's tokens parsed by the form's existing <code>_parse_key_value_lines(..., field_name="GPU-stage SLURM")</code>.</em></p>
 <p><strong>The Auto hint, with U12 adoption</strong> (review I9). Under <code>auto</code>, the hint below the control states what the CLI will run. It is computed in the CLI's order:</p>
 <ol type="1">
 <li><code>resolve_embed_stage_for_pipeline(..., gpu_slurm_given=&lt;sent tokens non-empty&gt;)</code>;</li>
 <li>then, in full mode on a continuation (PB3's rule: the output holds a processing state), <code>adopt_recorded_embed_stage(recorded, "auto", resolved, is_slurm=…, stage4_available=True, gpu_profile=…)</code> (<code>_cli_embed_stage.py:284-347</code>), as the CLI does at <code>phenotypicCLI.py:3384-3402</code>.</li>
 </ol>
+<p><em>Amended (§12): both steps are one <code>decide_embed_stage(..., recorded=, continuing=)</code> call, whose <code>gpu_profile</code> is the CLI's rule, not a GUI copy.</em></p>
 <p>The hint shows the final stage and the CLI's own note:</p>
 <ul>
 <li>the resolver's U9/O3 note, for example "meas 'dino' is pinned to device='cpu', so --embed-stage auto resolves to inline";</li>
@@ -1452,25 +1459,27 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </table></div>
 <p><strong>Behaviour.</strong></p>
 <ul>
-<li><strong>The probe.</strong> It becomes <code>_launch_refusal(pipeline_path, cli_mode, exec_mode, embed_stage, gpu_slurm_tokens, output_dir) -&gt; str | None</code>. It runs the CLI's checks in the CLI's order (<code>phenotypicCLI.py:3310-3314, 3334, 3384-3402</code>), catching <code>click.UsageError</code>:
+<li><p><strong>The probe.</strong> It becomes <code>_launch_refusal(pipeline_path, cli_mode, exec_mode, embed_stage, gpu_slurm_tokens, output_dir) -&gt; str | None</code>. It runs the CLI's checks in the CLI's order (<code>phenotypicCLI.py:3310-3314, 3334, 3384-3402</code>), catching <code>click.UsageError</code>:</p>
 <ul>
 <li>the <code>UnstageableGpuDetectorError</code> check, <strong>in full mode only</strong>, because <code>uses_staged_gpu_strategy</code> returns <code>False</code> for measure (§3.4);</li>
 <li>R2;</li>
 <li>R3/U12, in full mode only;</li>
 <li>PB5's measure refusals, in measure mode.</li>
-</ul></li>
-<li><strong>The alert text</strong> is the CLI's message, unchanged, under the existing "This pipeline cannot be run:" prefix.</li>
-<li><strong>Inputs.</strong> The callback adds:
+</ul>
+<p><em>Amended (§12): the probe is <code>launch_plan</code>'s <code>blockers</code> (PB2's amendment), in the CLI's order; R1–R3 and U12 come from one <code>decide_embed_stage</code> call. The GUI never imports <code>pipeline_requires_gpu</code> for this: it asks <code>find_gpu_detectors</code> of the pipeline it already loaded.</em></p></li>
+<li><p><strong>The alert text</strong> is the CLI's message, unchanged, under the existing "This pipeline cannot be run:" prefix.</p></li>
+<li><p><strong>Inputs.</strong> The callback adds:</p>
 <ul>
 <li><code>RC_RADIO_EMBED_STAGE</code>;</li>
 <li>PB5's mode selector;</li>
 <li>the GPU-profile textarea, normalized and gated by visibility as in PB2;</li>
 <li><code>RC_STORE_FORM_STATE</code>, for the output directory. That last pattern already exists in <code>show_reference_metadata_requirement</code>.</li>
-</ul></li>
-<li><strong>The recorded stage</strong> is read with <code>load_processing_state</code> (<code>_cli_state_management.py:249</code>). A missing state means no R3/U12 check.</li>
-<li><strong>[call]</strong> The run console has no <code>--restart</code> or <code>--overwrite</code> (<code>_state.py:67-113</code>), so in full mode an output holding a processing state is a continuation. That matches the CLI's <code>continuing</code> (<code>phenotypicCLI.py:3242-3248</code>) for every full-mode argv the GUI can produce.</li>
-<li><strong>The launch seam</strong> (<code>_callbacks.py:2039-2041</code>) calls the same function, so a click racing a form change is refused before allocating.</li>
-<li><strong>The claim gate</strong> (PA11) still runs at <code>allocate</code>. A refusal there is a separate message, not this alert.</li>
+</ul>
+<p><em>Amended (§12): only the specific inputs (pipeline path, execution mode, embed stage, CLI mode, output directory, GPU textarea, debounced), never the whole form-state store; the output directory is resolved inside the sandbox first.</em></p></li>
+<li><p><strong>The recorded stage</strong> is read with <code>load_processing_state</code> (<code>_cli_state_management.py:249</code>). A missing state means no R3/U12 check. <em>Amended (§12): it is read with a new <code>phenotypic.sdk_.recorded_embed_stage(output_dir)</code>, a plain read of <code>processing_state.json</code>'s <code>config</code> block (<code>_read_state_config</code>), cached on the file's stat. <code>load_processing_state</code> migrates legacy files and replays the event log, which a form callback must not do.</em></p></li>
+<li><p><strong>[call]</strong> The run console has no <code>--restart</code> or <code>--overwrite</code> (<code>_state.py:67-113</code>), so in full mode an output holding a processing state is a continuation. That matches the CLI's <code>continuing</code> (<code>phenotypicCLI.py:3242-3248</code>) for every full-mode argv the GUI can produce.</p></li>
+<li><p><strong>The launch seam</strong> (<code>_callbacks.py:2039-2041</code>) calls the same function, so a click racing a form change is refused before allocating.</p></li>
+<li><p><strong>The claim gate</strong> (PA11) still runs at <code>allocate</code>. A refusal there is a separate message, not this alert.</p></li>
 </ul>
 <p><strong>Approaches for R3/U12:</strong></p>
 <div class="scroll"><table>
@@ -1523,9 +1532,9 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li>Update <code>run_local</code> (<code>:40</code>) and <code>run_slurm</code> (<code>:41</code>) to name measure mode and Stage 4.</li>
 <li><code>_capture_run_slurm</code> (<code>scripts/capture_gui_tutorial_screenshots.py:1085</code>) sets GPUs to 0 (<code>:1139</code>) and never opens the GPU section.</li>
 <li><strong>[call]</strong> Add one frame of the GPU section for a DINO-only pipeline with Auto → GPU, and one frame of the mode selector set to Measure in <code>_capture_run_local</code> (<code>scripts/capture_gui_tutorial_screenshots.py:1058</code>). These show new chrome, which D4 (a status, not chrome) does not cover. No new workflow row: measure is a variant of the two run workflows, not a new end-to-end flow.</li>
-<li>Regenerate the full set.</li>
+<li>Regenerate the full set. <em>Amended (§12): only the <code>run_local/</code> and <code>run_slurm/</code> frames change, so only they are recaptured and committed, with PR A's neutral-root and emoji-font recipe.</em></li>
 </ul></li>
-<li><strong>Tutorial text:</strong> <code>04_run_local.md</code> and <code>05_run_slurm.md</code> gain a measure-mode section, with what it refuses (§3.4) and what the GUI cannot do (PB5).</li>
+<li><strong>Tutorial text:</strong> <code>04_run_local.md</code> and <code>05_run_slurm.md</code> gain a measure-mode section, with what it refuses (§3.4) and what the GUI cannot do (PB5). PB2's <code>05_run_slurm.md</code> wording lands with it, in one task.</li>
 </ul>
 <h3 id="pb5-measure-mode-in-the-run-console-d6">PB5. Measure mode in the run console (D6)</h3>
 <p><strong>Today.</strong></p>
@@ -1599,6 +1608,12 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>An output with both <code>metadata.csv</code> and <code>metadata.tsv</code>.</strong> Shown with the <code>resolve_metadata_snapshot_path</code> message (#281 B5).</li>
 <li><strong>R2</strong>, from PB3.</li>
 </ul>
+<p><em>Amended (§12, "PR B plan review"; altitude A8):</em></p>
+<ul>
+<li><em>The output check and the reference-pipeline refusal are <code>launch_plan</code> blockers, the latter with the CLI's own text from <code>_cli_reference.refuse_measuring_reference_pipeline</code> (moved out of <code>phenotypicCLI.py</code>, message unchanged) over <code>reference_operation_paths(pipeline, "measure")</code>.</em></li>
+<li><em>The two-snapshot refusal stays in <code>reference_metadata_requirement</code> (<code>rc-reference-metadata-required</code>), for every mode, with the console's own text (the PA4–PA5 amendment, not the resolver's). It gains a <code>cli_mode</code> argument. In measure mode the CLI refuses two snapshots whatever <code>--metadata</code> says (<code>phenotypicCLI.py</code>, the <code>_refuse_ambiguous_metadata_snapshot</code> call guarded by <code>cli_mode == "measure" or ...</code>), so the console refuses them <strong>even when a table is picked</strong>, and its measure text drops the "or pick a metadata table" remedy. Only the reference-columns half of that alert is skipped in measure mode, so "stays closed in measure mode" above holds except for two snapshots.</em></li>
+<li><em>The seam's metadata preflight re-check is built without the hidden input folder in measure mode, so a stale or missing input never refuses a measure launch.</em></li>
+</ul>
 <p><strong>Validate in measure mode.</strong> The CLI refuses <code>--dry-run</code> with measure (<code>:2811-2814</code>), so there is no dry run to drive.</p>
 <div class="scroll"><table>
 <thead>
@@ -1647,6 +1662,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Local.</strong> If this pass's failure count is positive, N is that count. The source is the terminal-failure journal rows this pass wrote, with measure work ids (#281 P2 I5): "N images failed to re-measure; their previous measurements and embeddings are kept" (U8). Otherwise N is the forward run's <code>diagnostics.failed</code>: "measure pass complete; the run still has N failed images, which a measure pass does not retry". This matches <code>_run_failure_count</code> (<code>phenotypicCLI.py:1528-1550</code>).</li>
 <li><strong>SLURM.</strong> If <code>_generation_failures(output_dir, generation)</code> (<code>0993c8e06 _cli_wait.py:304-322</code>) is positive, N is that count, with the first wording. Otherwise N is the forward <code>diagnostics.failed</code>, with the second.</li>
 <li><strong>[call]</strong> If the plan finds no per-pass count on disk for a local pass, the first branch is unavailable, and the second is used only when the forward run has failures. Otherwise the detail says "complete with failures; see the log".</li>
+<li><em>Amended (§12): settled. There is no per-pass count on disk: a local measure pass journals under the forward run's <code>processing_generation</code> (or <code>"local-unfenced"</code>), and measure keeps no processing state of its own. So a local exit <code>3</code> is <code>complete_with_failures</code> with N <code>None</code>, and its detail is the CLI's own last output line (its summary), which is better than either fixed wording. The mapping by exit code is one shared rule, applied by <code>observe_local_exit</code> and by <code>observe_finished_without_submission</code> alike.</em></li>
 </ul></li>
 </ul>
 <p><strong>A SLURM measure: what the observer shows.</strong> The GUI never runs <code>phenotypic-wait</code>, so it never sees exit <code>5</code>. At the inactive-fence branch (<code>_slurm_observer.py:661-671</code>) it derives the same outcome through <code>finished_run_outcome</code> (PA4). On #282's base that wrapper includes the <code>terminal_status</code> override (<code>_cli_wait.py:228-257</code>; §1 step 4):</p>
@@ -1681,14 +1697,19 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 </tbody>
 </table></div>
+<p><em>Amended (§12, "PR B plan review"):</em></p>
+<ul>
+<li><em>Blocker 2. A staged (GPU Stage-4) SLURM measure pass that <strong>finished</strong> read <code>failed</code>, so the first two rows were unreachable for it. The measure controller keeps the forward run's staged-completion marker and the measure finalizer writes none of its own, so the observer's staged evidence stayed <code>reconciling</code> (the marker's epoch never matched), was returned before the inactive-fence branch, and became terminal <code>failed</code> after the 30-second publication grace; <code>finished_run_outcome</code> was never asked. The fix: once the fence is inactive and every ledgered job terminal, <code>finished_run_outcome</code> decides, for every run, staged or not, below only the <code>cancelling</code> arm and explicit <code>failed</code> evidence. Staged and marker evidence drive <code>reconciling</code> while jobs drain. A measure pass never depends on the staged-completion marker. A test on a real staged measure tree, finalized by the real <code>_run_finalize</code>, fails without the fix.</em></li>
+<li><em>Altitude A4. <code>FinishedRunOutcome</code> gains <code>generation_failures</code>, <code>cancelled</code> and <code>terminal_error</code>, from the same snapshot and one fence read inside <code>_cli_wait</code>. The observer uses them and imports nothing private, so the SLURM N above comes from <code>generation_failures</code>, not a direct <code>_generation_failures</code> call. The detail is <code>terminal_error</code> whenever the fence carries one, for every run and mode: it also covers a forward fence closed failed by a chunk-submission failure. Status mapping is unchanged.</em></li>
+</ul>
 <p><strong>D13 (review C3).</strong> A U16 leftover is <code>failed</code>, a terminal status, <strong>not</strong> <code>incomplete</code>. <code>incomplete</code> is non-terminal by design (<code>_runs_registry.py:89-100</code>; <code>_TERMINAL_STATUSES</code> <code>:133-135</code>). A persisted <code>incomplete</code> would have two effects:</p>
 <ul>
 <li>the observer would never stop polling the record;</li>
 <li>every relaunch would meet "output already has a durable nonterminal launch generation" (<code>:1288-1294</code>), because <code>_dead_owner_reason</code> returns <code>None</code> for every SLURM launch.</li>
 </ul>
 <p>That is a permanent lock against the "re-run the same command" U16 prescribes. With <code>failed</code>, the observer stops and the output is claimable for the re-run: the forward run still verifies, so its completion is <code>complete</code> or a confirmed <code>failed</code> (PA11).</p>
-<p>The observer gains a read of the fence's <code>terminal_status</code>/<code>terminal_error</code> for the detail; today it reads neither.</p>
-<p><strong>The embed-stage resolver in measure mode.</strong> <code>resolve_embed_stage_for_pipeline</code> (PB2) is called with <code>mode="measure"</code>:</p>
+<p>The observer gains a read of the fence's <code>terminal_status</code>/<code>terminal_error</code> for the detail; today it reads neither. <em>Amended (§12): it reads <code>FinishedRunOutcome.terminal_error</code>, which <code>finished_run_outcome</code> fills from its own fence read, for every run. D13 therefore needs no measure-specific arm in the observer.</em></p>
+<p><strong>The embed-stage resolver in measure mode.</strong> <code>resolve_embed_stage_for_pipeline</code> (PB2) is called with <code>mode="measure"</code> (<em>amended, §12: <code>decide_embed_stage</code>, with <code>continuing=False</code></em>):</p>
 <ul>
 <li>only <code>--gpu-slurm</code> counts as a GPU profile, so the GPU section is shown for a pipeline that resolves to GPU with a profile, and never for a <code>GpuDetector</code> alone;</li>
 <li>R2 applies;</li>
@@ -1832,7 +1853,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><p><strong>R10. Rebase drift.</strong> PA citations are at <code>36b9e840e</code>. #281 may change again before it merges, and <code>main</code> will hold other merges. Every citation, and the 13-red table, is re-verified after the rebase, and the reds are re-run there (§1).</p></li>
 <li><p><strong>R11. PA9 changes a public analyzer's accepted input</strong> (<code>ExpectedVsDetectedCount</code> gains <code>.tsv</code>). It widens the input set and refuses nothing it accepted before.</p></li>
 <li><p><strong>R12. The 60-second submitter timeout</strong> (PA1, review Minor 14). A SLURM recompile that falls back to local work inside the submitter, and takes longer than 60 s, is killed and treated as ambiguous. It predates the spec and is not changed here.</p></li>
-<li><p><strong>R13. #282's waiter rewrite conflicts with PA4's</strong> (§1 step 4, review I2). The conflict is resolved in #282's rebase, not in PR A, and is pinned by the rebase gate tests (§6).</p></li>
+<li><p><strong>R13. #282's waiter rewrite conflicts with PA4's</strong> (§1 step 4, review I2). The conflict is resolved in #282's rebase, not in PR A, and is pinned by the rebase gate tests (§6). <em>Amended (§12, "PR B plan review"): #282 merged first, so the conflict was resolved in PR A's merge with <code>main</code> (#286), and the gate tests live in <code>test_cli_wait.py</code> there. PR B inherits it from <code>origin/main</code> and re-runs that file at its cut.</em></p></li>
 <li><p><strong>R14. D10 opens a concurrent-writer window against a local CLI run (corrected; D17).</strong> A local CLI process holds no liveness authority (<code>sdk_/_run_state.py:1078-1140</code>) and takes no output-wide lock, and a re-run of a run with failures always re-finalizes (§3.2). So the GUI can claim and launch into a confirmed output while a local CLI run is re-running it. Before D10 the gate refused every <code>failed</code> output; the same window already existed for <code>complete</code> outputs, whose re-run is a no-op. A SLURM CLI run is still fenced. Accepted and documented (D17); a CLI liveness record would be a CLI change outside both PRs. <strong>Curation is inside the same window</strong> (review-pa4-pa5 M-4, accepted 2026-12-02). PA10 makes a confirmed run curatable, and a plain local re-run of it re-finalizes, writing the master and the mirror without <code>curation_labels.lock</code>. A curation write at the same moment can therefore lose either side, depending on the order:</p>
 <ul>
 <li><strong>the re-finalize lands last:</strong> the curation's mirror write is lost and the mirror is reseeded uncurated (D11). The labels survive in <code>curation_labels.parquet</code>, and the next guarded GUI write after a viewer refresh re-applies them;</li>
@@ -1902,14 +1923,14 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>D2. Curation of a <code>complete_with_failures</code> run is allowed</strong> (PA10). <em>Its original second sentence, "claiming a CLI-launched run for <code>--retry-failures</code> stays refused", is superseded by D10.</em></li>
 <li><strong>D3. The snapshot badge is in scope:</strong> "Run complete · N images failed" (PA4).</li>
 <li><strong>D4. No new tutorial frame for the status.</strong> It is documented in text (PA7).</li>
-<li><strong>D5. PR A targets <code>main</code> after #281 merges.</strong> It is built on #281's branch now, and before it is opened it is rebased onto the latest <code>origin/main</code>, with every citation re-verified. PR B is cut after #282 has been rebased or merged onto a <code>main</code> that contains PR A (§1).</li>
+<li><strong>D5. PR A targets <code>main</code> after #281 merges.</strong> It is built on #281's branch now, and before it is opened it is rebased onto the latest <code>origin/main</code>, with every citation re-verified. PR B is cut after #282 has been rebased or merged onto a <code>main</code> that contains PR A (§1). <em>Amended (§12, "PR B plan review"): #282 reached <code>main</code> first, and PR A merged it in (#286); PR B is cut from <code>origin/main</code> once #286 merges.</em></li>
 <li><strong>D6. Measure mode joins the run console in PR B</strong> (PB5).</li>
 <li><strong>D7. One live GPU-stage SLURM launch from the GUI in PR B,</strong> on <code>exfab</code> or <code>short_gpu</code>, never <code>preempt</code> (§6).</li>
 <li><strong>D8. TSV-capable metadata pickers join PR A</strong> (PA9).</li>
 <li><strong>D10 (review Q1). A run with failed images is claimable from the GUI even when it is not GUI-owned,</strong> for Run, <code>--retry-failures</code>, Validate and Measure. The claim gate still refuses a live or unfinished run, and every other state it refuses for safety (PA11).</li>
 <li><strong>D11 (review Q2). A CLI re-run or <code>dvc repro</code> of a run with failures re-finalizes and reseeds the mirror without curation; this is accepted and documented.</strong> The labels file survives, and the GUI re-applies the labels at its next write. There is no CLI change. Curate after the last re-run (PA7, PA8, PA10).</li>
 <li><strong>D12 (review Q3). The user's ucr_029/ucr_033 plotting scripts are left alone.</strong> The user will update them. They are a known external consumer that breaks at the next finalize (R6a).</li>
-<li><strong>D13 (review Q4). A SLURM measure run that ends with unfinished images reads <code>failed</code>, terminal,</strong> with the detail "re-run the same command" (PB5).</li>
+<li><strong>D13 (review Q4). A SLURM measure run that ends with unfinished images reads <code>failed</code>, terminal,</strong> with the detail "re-run the same command" (PB5). <em>Amended (§12, "PR B plan review"): the detail is the fence's <code>terminal_error</code>, carried on <code>FinishedRunOutcome.terminal_error</code> and shown for any run whose fence has one, so the observer needs no measure arm.</em></li>
 <li><strong>D9. Hold #281, then merge back to back</strong> (settles R9, the <code>main</code> window). PR A is built and reviewed on #281's branch first. When PR A is ready, #281 merges to <code>main</code>; PR A is then rebased onto the fresh <code>origin/main</code>, its citations, the 13-red table and its checks are re-run there, and it merges at once. <code>main</code> never sits on the §3 breaks beyond that short gap.</li>
 <li><strong>D14. <code>phenotypic-wait</code> adopts the currency check</strong> (user, 2026-11-24; settles the Revision 3 question). The waiter's rule 3 goes through the shared sdk_ verdict, so a run whose published outputs no longer cover the current run (e.g. the metadata snapshot changed after finalize) exits <code>5</code> (<code>ENDED_UNPUBLISHED</code>), not <code>3</code>. Exit-code values are unchanged; exit <code>3</code> now always means the published outputs are current. The GUI and a DVC stage give one answer. The waiter's tests gain that case. <em>The realistic trigger (re-review N3) is a finalize that excluded an unprojectable store, whose proof omits a verified image; the metadata example above rarely falls inside the waiter's window. PA4 names it, tests it, and gives the exit-5 line a variant; PA8 lists the docs that describe exit 5.</em></li>
 <li><strong>D15 (user, 2026-11-25; plan finding 1). <code>--accept-failures</code> stays strict.</strong> It maps only a final <code>3</code> to <code>0</code>. D14's exit <code>5</code> for an excluded unreadable store stays <code>5</code>, and the waiter's line names the excluded stores and says to fix or remove them (PA4). <em>The names come from the per-image unprojectable-store predicate, never from a set difference (plan re-review R2-C1). The remedy is worded as <code>--mode measure</code>; "remove" is dropped because no cheap test pins it (R3-M1).</em></li>
@@ -2396,6 +2417,77 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><strong>M-3</strong> <code>tune/_layout.py</code> imported <code>SETUP_METADATA_SUFFIXES</code></td>
 <td>It now imports <code>_config.TUNE_METADATA_SUFFIXES</code> (#282's constant, the one definition), still at module scope. <code>SETUP_METADATA_SUFFIXES</code> aliases it</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PR B plan review</strong> (2026-12-02; a four-angle review of the PR B plan: reuse, simplification and parallelism, efficiency, altitude; the lead's calls). The amendments are marked in place; the plan's "Revision 5" maps every finding to its task:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Amendment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Sequencing</strong> (blocker) #282 merged to <code>main</code> before PR A, so "#282 rebases onto a <code>main</code> with PR A" cannot happen</td>
+<td>§1 steps 4–5, D5, R13: PR A's merge with <code>main</code> (#286) did step 4's work; PR B is cut from <code>origin/main</code> after #286 merges, and re-runs <code>test_cli_wait.py</code> at the cut. Citations are re-found by name; a changed behaviour is a spec question</td>
+</tr>
+<tr class="even">
+<td><strong>Blocker 2</strong> A staged SLURM measure pass that finished read <code>failed</code></td>
+<td>PB5: once the fence is inactive and every job terminal, <code>finished_run_outcome</code> decides every run; staged evidence only drives <code>reconciling</code> while jobs drain; a measure pass never depends on the staged-completion marker. A real-tree test fails without it</td>
+</tr>
+<tr class="odd">
+<td><strong>Altitude A1</strong> The GUI re-sequenced the CLI's embed-stage decision and got U12's GPU profile wrong</td>
+<td>PB2: one public <code>decide_embed_stage</code> (R1, resolution, R2, R3/U12 with the CLI's profile rule) over frozen <code>EmbedStageFacts</code>, called by both CLI sites and the GUI; <code>has_slurm_gpu_profile</code> removed</td>
+</tr>
+<tr class="even">
+<td><strong>Altitude A2</strong> Separate predicates over one pipeline, each wired three times</td>
+<td>PB2, PB3: one Dash-free <code>launch_plan</code> with one cached pipeline load; one callback; the seam asks it too</td>
+</tr>
+<tr class="odd">
+<td><strong>Altitude A3</strong> A derived <code>gpu_section_shown</code> flag on state</td>
+<td>PB2: no field; the seam replaces the hidden GPU fields before the digest; <code>_build_subprocess_argv</code> unchanged</td>
+</tr>
+<tr class="even">
+<td><strong>Reuse</strong> A new token normaliser</td>
+<td>PB2: the form's <code>_parse_key_value_lines</code></td>
+</tr>
+<tr class="odd">
+<td><strong>Efficiency</strong> <code>load_processing_state</code> on a form callback</td>
+<td>PB3: <code>sdk_.recorded_embed_stage</code>, a plain read of the state's <code>config</code> block, cached on stat</td>
+</tr>
+<tr class="even">
+<td><strong>Altitude A4</strong> The observer reading private CLI seams and re-reading the fence</td>
+<td>PB5, D13: <code>FinishedRunOutcome</code> gains <code>generation_failures</code>, <code>cancelled</code>, <code>terminal_error</code>; <code>terminal_error</code> is the detail for every run</td>
+</tr>
+<tr class="odd">
+<td><strong>Altitude A5</strong> The CLI's last line only for measure</td>
+<td>PB1: every non-zero local exit records the CLI's last output line</td>
+</tr>
+<tr class="even">
+<td><strong>Altitude A8</strong> The two-snapshot refusal and measure</td>
+<td>PB5: stays in <code>reference_metadata_requirement</code> for every mode; in measure it refuses even with a picked table, and its text drops "or pick a metadata table". The console's text (PA4–PA5 amendment). Full mode, and the PA9 order row above, unchanged</td>
+</tr>
+<tr class="odd">
+<td><strong>Altitude A9, reuse</strong> The reference helper move</td>
+<td>PB5: only the message moves into <code>_cli_reference.py</code>; the GUI calls <code>reference_operation_paths</code> on its loaded pipeline</td>
+</tr>
+<tr class="even">
+<td><strong>Altitude D4</strong> Local measure N</td>
+<td>PB5's [call] settled: no per-pass count exists; N <code>None</code> and the CLI's own line</td>
+</tr>
+<tr class="odd">
+<td><strong>Reuse</strong> The command digest at defaults</td>
+<td>PB1: <code>run_state_to_json</code> omits <code>embed_stage</code>/<code>cli_mode</code> at their defaults</td>
+</tr>
+<tr class="even">
+<td><strong>Simplify</strong> The measure metadata re-check against the hidden input</td>
+<td>PB5: built without the input folder in measure mode</td>
+</tr>
+<tr class="odd">
+<td><strong>Simplify, efficiency</strong> Screenshots, tutorial text</td>
+<td>PB4: only the two run frames are recaptured; all tutorial text in one task</td>
 </tr>
 </tbody>
 </table></div>
