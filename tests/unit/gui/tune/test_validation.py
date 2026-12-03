@@ -93,9 +93,11 @@ def test_pipeline_path_requires_authored_tuning_spec_before_deploy():
     issue = spec_path_issue("pipeline.json.pht-pipe")
     assert issue is not None
     assert issue.blocks == "deploy"
+    assert ".pht-tune.json" in issue.message
 
 
 def test_tuning_spec_path_is_deployable():
+    assert spec_path_issue("tuning_spec.pht-tune.json") is None
     assert spec_path_issue("tuning_spec.json.pht-tune") is None
 
 

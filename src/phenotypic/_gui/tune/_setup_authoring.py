@@ -29,8 +29,9 @@ from phenotypic._gui.shell._source_context import sandbox_fingerprint
 from phenotypic._gui.tune._space import apply_space_edits, space_to_spec
 from phenotypic.schema import IMAGE
 from phenotypic.sdk_ import (
-    TUNING_CONFIG_SUFFIXES,
+    CONFIG_SUFFIX_TUNING,
     PIPELINE_CONFIG_SUFFIXES,
+    TUNING_CONFIG_SUFFIXES,
     atomic_write_text,
     matches_any_suffix,
 )
@@ -531,7 +532,7 @@ def authored_setup_spec_path(
     suffix = hashlib.sha256(encoded).hexdigest()[:20]
     return (
         tune_presets_dir(sandbox_root)
-        / f"{_safe_stem(source_path)}-{suffix}.setup.json.pht-tune"
+        / f"{_safe_stem(source_path)}-{suffix}.setup{CONFIG_SUFFIX_TUNING}"
     )
 
 

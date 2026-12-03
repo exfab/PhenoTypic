@@ -198,7 +198,7 @@ def build_setup_view(
                                 id=ids.TUNE_SETUP_METADATA_INPUT,
                                 type="text",
                                 debounce=True,
-                                placeholder="Metadata layout CSV/Parquet",
+                                placeholder="Metadata layout CSV, TSV, or Parquet",
                                 className="tune-setup-path-input",
                             ),
                             html.Button(
