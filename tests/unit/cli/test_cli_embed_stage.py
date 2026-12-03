@@ -460,3 +460,75 @@ def test_the_autonomous_job_metadata_records_the_stage(
     with pytest.raises(_Stop):
         strategy.execute([Dataset("ds", [image], tmp_path, out)], out)
     assert seen["metadata"][JobMetadataKey.EMBED_STAGE] == "gpu"
+
+
+# ---------------------------------------------------------------------------
+# One decision for the CLI and the GUI (#283 PR B, PB1 T1; altitude A1)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cpu_pinned, detector, gpu_slurm, recorded, expected", [
+    # A1: a CPU pin makes auto resolve inline, so adoption decides; the detector is the profile.
+    (True, True, False, "gpu", ("gpu", "this run was started with --embed-stage gpu")),
+    # U12: no detector and no --gpu-slurm is no profile at all.
+    (True, False, False, "gpu", "re-run with the run's --gpu-slurm options"),
+    # A pre-#282 state reads inline, and auto adopts it.
+    (False, False, True, None, ("inline", "this run was started with --embed-stage inline")),
+], ids=["detector-is-the-profile", "no-profile", "pre-282-adopts-inline"])
+def test_decide_embed_stage_adopts_with_the_clis_profile_rule(cpu_pinned, detector, gpu_slurm, recorded, expected):
+    import re
+
+    from phenotypic._cli._cli_embed_stage import EmbedderFact, EmbedStageFacts, decide_embed_stage
+
+    embedder = EmbedderFact("dino", "MeasureDinoEmbedding", cpu_pinned=cpu_pinned, stage4=True)
+    facts = EmbedStageFacts(embedders=(embedder,), has_gpu_detector=detector)
+
+    def call():
+        return decide_embed_stage(facts, "auto", mode="full", is_slurm=True, gpu_slurm_given=gpu_slurm,
+                                  recorded=recorded, continuing=True)
+
+    if isinstance(expected, str):
+        with pytest.raises(click.UsageError, match=re.escape(expected)):
+            call()
+    else:
+        got = call()
+        assert got.stage == expected[0] and got.adopted_note.startswith(expected[1])
+
+
+def test_the_cli_adopts_a_gpu_detector_continuation_without_gpu_slurm(
+    tmp_path: Path, tiny_inputs: Path, monkeypatch: pytest.MonkeyPatch, submissions: list[str],
+) -> None:
+    """A1 through the CLI's second call site: the detector is the continuation's GPU profile.
+
+    A full SLURM continuation of a run recorded ``gpu``, over a ``GpuDetector``
+    and a CPU-pinned DINO (so ``auto`` resolves inline and adoption decides),
+    with no ``--gpu-slurm``: the CLI adopts ``gpu`` and does not refuse (exit
+    2). It passes before PB1 T1 too: a regression pin of the CLI's profile
+    rule, which ``decide_embed_stage`` now owns. Torch-free: nothing loads
+    the embedder, validation is skipped, and every scheduler seam is faked.
+    """
+    import phenotypic
+    from phenotypic.sdk_ import processing_state_path
+    from tests._fakes.fake_gpu_detector import FakeGpuDetector
+    from tests._tiny_run import run_cli
+
+    out = tmp_path / "out"
+    first = run_cli(tiny_inputs, out)
+    assert first.exit_code == 0, first.output
+    state_path = processing_state_path(out)
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state["config"]["embed_stage"] = "gpu"
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+
+    monkeypatch.setattr(phenotypic, "FakeGpuDetector", FakeGpuDetector, raising=False)
+    pipeline = tmp_path / "detector-pinned-dino.json"
+    pipeline.write_text(ImagePipeline(
+        ops=[FakeGpuDetector(threshold=0.3)],
+        meas={"size": MeasureSize(), "dino": MeasureDinoEmbedding(device="cpu")},
+    ).to_json(), encoding="utf-8")
+
+    result = run_cli(tiny_inputs, out, pipeline=pipeline, slurm=True, extra=("--skip-validation",))
+
+    assert result.exit_code != 2, result.output
+    assert "no GPU profile" not in result.output
+    assert "this run was started with --embed-stage gpu, so --embed-stage auto continues it as gpu" in result.output

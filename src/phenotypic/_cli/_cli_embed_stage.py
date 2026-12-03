@@ -37,6 +37,12 @@ the read-only half, outside ``--skip-validation`` and above ``--restart``,
 - **R3** (:func:`refuse_embed_stage_switch`): a continuation whose resolved
   stage differs from the recorded one (U3).
 
+**One decision** (#283 PR B, PB1): :func:`decide_embed_stage` runs R1, the
+resolution with its notes, R2 and, for a continuation, U12 adoption with R3,
+in the CLI's order, over :class:`EmbedStageFacts` (frozen, built by
+:func:`embed_stage_facts`). Both CLI call sites and the GUI's launch plan
+ask it, so nothing else restates the sequence or the GPU-profile rule.
+
 **The interim gate** (#282 P3-P4 review C1) is lifted: :func:`stage4_supported`
 admits every mode that embeds, full and ``--mode measure``, local and on
 SLURM (P5 T2 lifted SLURM full runs, P6 T1 local measure, P6 T2 SLURM
@@ -61,7 +67,7 @@ from __future__ import annotations
 import os
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
 import click
 
@@ -106,14 +112,6 @@ def _cpu_pinned(embedder: "MeasureEmbedding") -> bool:
     return getattr(embedder, "device", None) == "cpu"
 
 
-def _cpu_pinned_key(pipeline: "ImagePipeline") -> str | None:
-    """The first in-scope embedder's ``meas`` key pinned to ``device="cpu"``, or ``None``."""
-    for key, embedder in pipeline_embedders(pipeline):
-        if _cpu_pinned(embedder):
-            return key
-    return None
-
-
 def _has_stage4_encoder(embedder: "MeasureEmbedding") -> bool:
     """Whether Stage 4 can batch *embedder*: today only ``MeasureDinoEmbedding`` (O3)."""
     from phenotypic.measure import MeasureDinoEmbedding
@@ -121,11 +119,97 @@ def _has_stage4_encoder(embedder: "MeasureEmbedding") -> bool:
     return isinstance(embedder, MeasureDinoEmbedding)
 
 
-def _unstageable_embedder(pipeline: "ImagePipeline") -> tuple[str, str] | None:
+class EmbedderFact(NamedTuple):
+    """One in-scope embedder, as the embed-stage decision sees it.
+
+    Attributes:
+        key: Its root ``meas`` key.
+        cls: Its class name, for the refusals' and notes' words.
+        cpu_pinned: Whether it is pinned to ``device="cpu"`` (U9).
+        stage4: Whether Stage 4 can batch it (O3: only ``MeasureDinoEmbedding``).
+    """
+
+    key: str
+    cls: str
+    cpu_pinned: bool
+    stage4: bool
+
+
+class EmbedStageFacts(NamedTuple):
+    """Everything :func:`decide_embed_stage` needs from a pipeline, frozen.
+
+    Built by :func:`embed_stage_facts`. Immutable, so a caller that asks
+    repeatedly (the GUI's launch plan) caches it rather than a mutable
+    ``ImagePipeline``.
+
+    Attributes:
+        embedders: The root ``meas`` embedders, in ``meas`` order
+            (:func:`pipeline_embedders`).
+        has_gpu_detector: Whether the pipeline holds a ``GpuDetector``
+            anywhere in its tree.
+    """
+
+    embedders: tuple[EmbedderFact, ...]
+    has_gpu_detector: bool
+
+
+class EmbedStageDecision(NamedTuple):
+    """What :func:`decide_embed_stage` decided.
+
+    Attributes:
+        stage: Where the run embeds.
+        notes: The resolution's one-line notes (U9, O3, O5, the gate's), verbatim.
+        adopted_note: U12's note, when a continuation adopted its recorded stage.
+    """
+
+    stage: EmbedStage
+    notes: tuple[str, ...]
+    adopted_note: str | None
+
+
+def _embedder_facts(pipeline: "ImagePipeline") -> tuple[EmbedderFact, ...]:
+    """:func:`pipeline_embedders`, as frozen facts."""
+    return tuple(
+        EmbedderFact(
+            key=key,
+            cls=type(embedder).__name__,
+            cpu_pinned=_cpu_pinned(embedder),
+            stage4=_has_stage4_encoder(embedder),
+        )
+        for key, embedder in pipeline_embedders(pipeline)
+    )
+
+
+def embed_stage_facts(pipeline: "ImagePipeline | None") -> EmbedStageFacts:
+    """The facts :func:`decide_embed_stage` reads from *pipeline*.
+
+    ``None`` (a pipeline that failed to load) has no embedder and no
+    detector, so it resolves ``inline``; the pipeline validation reports
+    the failure in its own words. Those facts are a pipeline with no
+    embedder, so under ``--embed-stage gpu`` the decision carries O5's
+    note; the CLI prints no note for a pipeline it could not load.
+    """
+    if pipeline is None:
+        return EmbedStageFacts(embedders=(), has_gpu_detector=False)
+    return EmbedStageFacts(
+        embedders=_embedder_facts(pipeline),
+        has_gpu_detector=_has_gpu_detector(pipeline),
+    )
+
+
+def _cpu_pinned_key(embedders: tuple[EmbedderFact, ...]) -> str | None:
+    """The first in-scope embedder's ``meas`` key pinned to ``device="cpu"``, or ``None``."""
+    for fact in embedders:
+        if fact.cpu_pinned:
+            return fact.key
+    return None
+
+
+def _unstageable_embedder(embedders: tuple[EmbedderFact, ...]) -> tuple[str, str] | None:
     """The first in-scope embedder with no Stage-4 encoder, as ``(key, class)``, or ``None``."""
-    for key, embedder in pipeline_embedders(pipeline):
-        if not _has_stage4_encoder(embedder):
-            return key, type(embedder).__name__
+    for fact in embedders:
+        if not fact.stage4:
+            return fact.key, fact.cls
     return None
 
 
@@ -209,19 +293,25 @@ def refuse_unstageable_embedders(
     Raises:
         click.UsageError: Naming the first such ``meas`` key and its class.
     """
+    _refuse_unstageable(_embedder_facts(pipeline), requested, resolved)
+
+
+def _refuse_unstageable(
+    embedders: tuple[EmbedderFact, ...], requested: EmbedStageRequest, resolved: EmbedStage
+) -> None:
+    """R2 over the facts: :func:`refuse_unstageable_embedders`'s body."""
     if requested != "gpu" or resolved != "gpu":
         return
-    for key, embedder in pipeline_embedders(pipeline):
-        cls = type(embedder).__name__
-        if _cpu_pinned(embedder):
+    for fact in embedders:
+        if fact.cpu_pinned:
             raise click.UsageError(
-                f"--embed-stage gpu was given, but meas '{key}' ({cls}) is "
+                f"--embed-stage gpu was given, but meas '{fact.key}' ({fact.cls}) is "
                 "pinned to device='cpu'; set device='auto' or 'cuda', or drop "
                 "--embed-stage gpu to embed inline"
             )
-        if not _has_stage4_encoder(embedder):
+        if not fact.stage4:
             raise click.UsageError(
-                f"--embed-stage gpu was given, but meas '{key}' ({cls}) has "
+                f"--embed-stage gpu was given, but meas '{fact.key}' ({fact.cls}) has "
                 "no GPU Stage-4 encoder; pass --embed-stage inline"
             )
 
@@ -309,9 +399,10 @@ def adopt_recorded_embed_stage(
         resolved: What *requested* resolved to.
         is_slurm: Passed to the refusal's remedy.
         stage4_available: :func:`stage4_supported` for this invocation.
-        gpu_profile: Whether this invocation has a GPU profile
-            (:func:`has_slurm_gpu_profile`); consulted only for a SLURM
-            ``auto`` that would adopt ``gpu``.
+        gpu_profile: Whether this invocation has a GPU profile (U2:
+            ``--gpu-slurm`` given, or a ``GpuDetector`` in the pipeline, in
+            any mode; :func:`decide_embed_stage` computes it); consulted only
+            for a SLURM ``auto`` that would adopt ``gpu``.
 
     Returns:
         The stage to run, and the one-line note to print when it differs
@@ -347,17 +438,9 @@ def adopt_recorded_embed_stage(
     return resolved, None  # pragma: no cover - the refusal always raises here
 
 
-def has_slurm_gpu_profile(config: "ExecutionConfig") -> bool:
-    """U2's GPU profile: ``--gpu-slurm`` given, or a ``GpuDetector`` in the pipeline.
-
-    A pipeline that cannot be loaded has none; the validation reports it.
-    """
-    if config.gpu_slurm_args:
-        return True
-    pipeline = getattr(config, "staged_pipeline", None) or load_pipeline_or_none(
-        config.pipeline_json
-    )
-    return pipeline is not None and _has_gpu_detector(pipeline)
+def _stage4_available(mode: "RunMode") -> bool:
+    """:func:`stage4_supported`'s rule, by mode: Stage 4 runs in ``full`` and ``measure``."""
+    return mode in ("full", "measure")
 
 
 def stage4_supported(config: "ExecutionConfig") -> bool:
@@ -379,14 +462,76 @@ def stage4_supported(config: "ExecutionConfig") -> bool:
     """
     from ._cli_preflight import run_mode_of
 
-    return run_mode_of(config) in ("full", "measure")
+    return _stage4_available(run_mode_of(config))
+
+
+def _stage4_unavailable_reason(mode: "RunMode") -> str:
+    return f"Stage 4 in --mode {mode} is not available"
 
 
 def stage4_unavailable_reason(config: "ExecutionConfig") -> str:
     """Why :func:`stage4_supported` is false for *config*: the note's and refusal's words."""
     from ._cli_preflight import run_mode_of
 
-    return f"Stage 4 in --mode {run_mode_of(config)} is not available"
+    return _stage4_unavailable_reason(run_mode_of(config))
+
+
+def _resolve_with_notes(
+    facts: EmbedStageFacts,
+    requested: EmbedStageRequest,
+    *,
+    mode: "RunMode",
+    is_slurm: bool,
+    gpu_slurm_given: bool,
+) -> tuple[EmbedStage, list[str]]:
+    """Resolution with the Stage-4 gate and its notes: the body of :func:`resolve_embed_stage_for_config`."""
+    embedders = facts.embedders
+    pinned = _cpu_pinned_key(embedders)
+    unstageable = _unstageable_embedder(embedders)
+
+    def _resolve(cpu_pinned: bool, unstageable: bool) -> EmbedStage:
+        return resolve_embed_stage(
+            requested,
+            mode=mode,
+            is_slurm=is_slurm,
+            has_gpu_detector=facts.has_gpu_detector,
+            gpu_slurm_given=gpu_slurm_given,
+            has_embedders=bool(embedders),
+            cpu_pinned=cpu_pinned,
+            unstageable=unstageable,
+        )
+
+    resolved = _resolve(pinned is not None, unstageable is not None)
+    notes: list[str] = []
+    # A note only when the embedder decided the outcome: auto would otherwise
+    # have been gpu. A local auto run is inline anyway and says nothing.
+    if requested == "auto" and resolved == "inline" and _resolve(False, False) == "gpu":
+        if pinned is not None:
+            notes.append(
+                f"meas '{pinned}' is pinned to device='cpu', so --embed-stage "
+                "auto resolves to inline"
+            )
+        if unstageable is not None:
+            key, cls = unstageable
+            notes.append(
+                f"meas '{key}' ({cls}) has no GPU Stage-4 encoder, so "
+                "--embed-stage auto resolves to inline"
+            )
+    if requested == "gpu" and not embedders and mode != "process":
+        notes.append(
+            "--embed-stage gpu: the pipeline has no embedder, so nothing runs "
+            "in Stage 4"
+        )
+    if resolved == "gpu" and not _stage4_available(mode):
+        why = _stage4_unavailable_reason(mode)
+        if requested == "gpu":
+            raise click.UsageError(
+                f"--embed-stage gpu: {why}; pass --embed-stage inline to embed "
+                "inline in Stage 3"
+            )
+        notes.append(f"{why}, so --embed-stage auto resolves to inline")
+        resolved = "inline"
+    return resolved, notes
 
 
 def resolve_embed_stage_for_config(
@@ -415,59 +560,76 @@ def resolve_embed_stage_for_config(
     """
     from ._cli_preflight import run_mode_of
 
-    requested = config.embed_stage_request
     if pipeline is None:
         return "inline", []
-    mode = run_mode_of(config)
-    embedders = pipeline_embedders(pipeline)
-    pinned = _cpu_pinned_key(pipeline)
-    unstageable = _unstageable_embedder(pipeline)
-    is_slurm = config.is_slurm_mode()
-    has_gpu_detector = _has_gpu_detector(pipeline)
+    return _resolve_with_notes(
+        embed_stage_facts(pipeline),
+        config.embed_stage_request,
+        mode=run_mode_of(config),
+        is_slurm=config.is_slurm_mode(),
+        gpu_slurm_given=bool(config.gpu_slurm_args),
+    )
 
-    def _resolve(cpu_pinned: bool, unstageable: bool) -> EmbedStage:
-        return resolve_embed_stage(
+
+def decide_embed_stage(
+    facts: EmbedStageFacts,
+    requested: EmbedStageRequest,
+    *,
+    mode: "RunMode",
+    is_slurm: bool,
+    gpu_slurm_given: bool,
+    recorded: str | None,
+    continuing: bool,
+) -> EmbedStageDecision:
+    """Decide where a run embeds: the CLI's whole ``--embed-stage`` decision, in its order.
+
+    The one producer of the decision (#283 PR B, PB2 amended): both CLI call
+    sites and the GUI's launch plan ask it, so the run console never
+    re-sequences the CLI's steps or restates its GPU-profile rule.
+
+    1. R1 (:func:`refuse_embed_stage_for_process`).
+    2. Resolution (:func:`resolve_embed_stage`), with the Stage-4 gate and
+       the notes of :func:`resolve_embed_stage_for_config`.
+    3. R2 (:func:`refuse_unstageable_embedders`).
+    4. When *continuing*: U12 adoption and R3
+       (:func:`adopt_recorded_embed_stage`), with the CLI's GPU-profile
+       rule: not SLURM, or ``--gpu-slurm`` given, or a ``GpuDetector`` in
+       the pipeline, **in any mode**.
+
+    Args:
+        facts: The pipeline's facts (:func:`embed_stage_facts`).
+        requested: The ``--embed-stage`` value.
+        mode: The run mode (``_cli_preflight.RunMode``).
+        is_slurm: Whether the run is submitted to SLURM.
+        gpu_slurm_given: Whether ``--gpu-slurm`` was given.
+        recorded: The run's recorded ``embed_stage``; ``None`` (a state
+            written before #282) reads as ``"inline"``. Read only when
+            *continuing*.
+        continuing: Whether this invocation continues a run.
+
+    Returns:
+        The stage, the resolution's notes, and the adoption note.
+
+    Raises:
+        click.UsageError: The CLI's own one line, for R1, the gate, R2, R3
+            and U12.
+    """
+    refuse_embed_stage_for_process(requested, mode)
+    stage, notes = _resolve_with_notes(
+        facts, requested, mode=mode, is_slurm=is_slurm, gpu_slurm_given=gpu_slurm_given
+    )
+    _refuse_unstageable(facts.embedders, requested, stage)
+    adopted_note: str | None = None
+    if continuing:
+        stage, adopted_note = adopt_recorded_embed_stage(
+            recorded,
             requested,
-            mode=mode,
+            stage,
             is_slurm=is_slurm,
-            has_gpu_detector=has_gpu_detector,
-            gpu_slurm_given=bool(config.gpu_slurm_args),
-            has_embedders=bool(embedders),
-            cpu_pinned=cpu_pinned,
-            unstageable=unstageable,
+            stage4_available=_stage4_available(mode),
+            gpu_profile=not is_slurm or gpu_slurm_given or facts.has_gpu_detector,
         )
-
-    resolved = _resolve(pinned is not None, unstageable is not None)
-    notes: list[str] = []
-    # A note only when the embedder decided the outcome: auto would otherwise
-    # have been gpu. A local auto run is inline anyway and says nothing.
-    if requested == "auto" and resolved == "inline" and _resolve(False, False) == "gpu":
-        if pinned is not None:
-            notes.append(
-                f"meas '{pinned}' is pinned to device='cpu', so --embed-stage "
-                "auto resolves to inline"
-            )
-        if unstageable is not None:
-            key, cls = unstageable
-            notes.append(
-                f"meas '{key}' ({cls}) has no GPU Stage-4 encoder, so "
-                "--embed-stage auto resolves to inline"
-            )
-    if requested == "gpu" and not embedders and mode != "process":
-        notes.append(
-            "--embed-stage gpu: the pipeline has no embedder, so nothing runs "
-            "in Stage 4"
-        )
-    if resolved == "gpu" and not stage4_supported(config):
-        why = stage4_unavailable_reason(config)
-        if requested == "gpu":
-            raise click.UsageError(
-                f"--embed-stage gpu: {why}; pass --embed-stage inline to embed "
-                "inline in Stage 3"
-            )
-        notes.append(f"{why}, so --embed-stage auto resolves to inline")
-        resolved = "inline"
-    return resolved, notes
+    return EmbedStageDecision(stage=stage, notes=tuple(notes), adopted_note=adopted_note)
 
 
 def _has_gpu_detector(pipeline: "ImagePipeline") -> bool:
