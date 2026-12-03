@@ -1455,3 +1455,154 @@ def retain_partial_case(
         for fd in (case_fd, root_fd):
             if fd >= 0:
                 os.close(fd)
+
+
+# ---------------------------------------------------------------------------
+# Bounded GPU profile (Stage 4, DINO-only), opt-in via a second flag
+# ---------------------------------------------------------------------------
+
+LIVE_GPU_FLAG_ENV = "PHENOTYPIC_RUN_LIVE_SLURM_GPU"
+#: The cached ``facebook/dinov2-small`` commit #282's live smoke pinned.
+DINO_PINNED_REVISION = "ed25f3a31f01632728cabb09d1542f84ab7b0056"
+GPU_WALLTIME = "00:30:00"
+GPU_CPUS = 2
+GPU_MEM = "8G"
+GPU_COUNT = 1
+#: ``--gpu-slurm`` form of the walltime (whole minutes), as the smoke spells it.
+GPU_WALLTIME_MINUTES = 30
+#: The only GPU partitions a live test may name. ``preempt`` is never one.
+GPU_PARTITIONS = ("exfab", "short_gpu")
+_TEST_ONLY_START_RE = re.compile(r"to start at (\S+)")
+
+
+@dataclass(frozen=True)
+class GpuProfile:
+    """One GPU partition's sbatch pieces for the bounded Stage-4 request."""
+
+    partition: str
+    account: str | None
+    constraint: str | None
+    qos: str | None
+
+    @property
+    def gpu_slurm_tokens(self) -> tuple[str, ...]:
+        """The ``--gpu-slurm key=value`` tokens the GUI form would carry."""
+        tokens = [
+            f"slurm_partition={self.partition}",
+            f"slurm_gpus_per_node={GPU_COUNT}",
+            f"time={GPU_WALLTIME_MINUTES}",
+            f"slurm_cpus_per_task={GPU_CPUS}",
+            f"mem_gb={int(GPU_MEM.rstrip('G'))}",
+        ]
+        if self.account:
+            tokens.append(f"slurm_account={self.account}")
+        if self.constraint:
+            tokens.append(f"slurm_constraint={self.constraint}")
+        if self.qos:
+            tokens.append(f"slurm_qos={self.qos}")
+        return tuple(tokens)
+
+    @property
+    def test_only_argv(self) -> tuple[str, ...]:
+        """``sbatch --test-only`` argv for the real request shape."""
+        argv = [
+            "sbatch",
+            "--test-only",
+            f"--partition={self.partition}",
+            f"--gres=gpu:{GPU_COUNT}",
+            f"--cpus-per-task={GPU_CPUS}",
+            f"--mem={GPU_MEM}",
+            f"--time={GPU_WALLTIME}",
+        ]
+        if self.account:
+            argv.append(f"--account={self.account}")
+        if self.constraint:
+            argv.append(f"--constraint={self.constraint}")
+        if self.qos:
+            argv.append(f"--qos={self.qos}")
+        argv.append("--wrap=true")
+        return tuple(argv)
+
+
+GPU_PROFILES: Mapping[str, GpuProfile] = {
+    "exfab": GpuProfile("exfab", "exfab", None, None),
+    "short_gpu": GpuProfile("short_gpu", None, "gpu_latest", "short_gpu"),
+}
+
+
+def require_live_gpu_environment() -> tuple[Path, str, tuple[Path, ...]]:
+    """Require the GPU flag, then every ordinary live guard."""
+    if os.environ.get(LIVE_GPU_FLAG_ENV) != "1":
+        pytest.skip(f"set {LIVE_GPU_FLAG_ENV}=1 for the live GPU run")
+    return require_live_environment()
+
+
+def parse_predicted_start(output: str) -> str | None:
+    """Return the ``--test-only`` predicted start timestamp, or ``None``."""
+    match = _TEST_ONLY_START_RE.search(output)
+    return match.group(1) if match else None
+
+
+def predicted_gpu_starts(
+    runner=subprocess.run,
+) -> dict[str, str | None]:
+    """Run ``sbatch --test-only`` per GPU partition; map name -> start.
+
+    ``runner`` is injectable so the unit test submits nothing. ``--test-only``
+    validates and prices a request without queueing it.
+    """
+    starts: dict[str, str | None] = {}
+    for name in GPU_PARTITIONS:
+        completed = runner(
+            GPU_PROFILES[name].test_only_argv,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        starts[name] = parse_predicted_start(
+            f"{completed.stdout}\n{completed.stderr}"
+        )
+    return starts
+
+
+def choose_gpu_profile(starts: Mapping[str, str | None]) -> GpuProfile:
+    """Pick the partition with the earlier predicted start (ISO sorts)."""
+    usable = {name: s for name, s in starts.items() if s}
+    if not usable:
+        pytest.fail(f"sbatch --test-only gave no predicted start: {dict(starts)}")
+    return GPU_PROFILES[min(usable, key=lambda name: usable[name])]
+
+
+def dino_hf_cache_snapshot() -> Path:
+    """Return the cached pinned DINO snapshot dir or fail (no hub resolve)."""
+    hub = Path(
+        os.environ.get("HF_HUB_CACHE")
+        or Path(os.environ.get("HF_HOME", Path.home() / ".cache" / "huggingface"))
+        / "hub"
+    )
+    snapshot = (
+        hub
+        / "models--facebook--dinov2-small"
+        / "snapshots"
+        / DINO_PINNED_REVISION
+    )
+    if not (snapshot / "model.safetensors").is_file():
+        pytest.fail(f"dinov2-small {DINO_PINNED_REVISION} is not cached: {snapshot}")
+    return snapshot
+
+
+def dino_only_pipeline_json() -> str:
+    """The smoke's ``nodet`` pipeline: Otsu + size + pinned small DINO."""
+    from phenotypic.measure import MeasureDinoEmbedding
+
+    return ImagePipeline(
+        name="live-gpu-nodet",
+        ops=[OtsuDetector()],
+        meas={
+            "size": MeasureSize(),
+            "emb_obj": MeasureDinoEmbedding(
+                size="small", revision=DINO_PINNED_REVISION
+            ),
+        },
+    ).to_json()
