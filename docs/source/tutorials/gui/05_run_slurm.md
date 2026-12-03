@@ -91,7 +91,11 @@ without your curation, your labels are kept, and the viewer applies them again
 at its next curation save. Curate after that recompile finishes. To try the
 failed images again, run with `--retry-failures`. If a relaunch is killed after it verified
 an image, the console refuses the output; resume it from the CLI by running the
-same command again. An all-failed run after a `--restart` that kept an earlier
+same command again. The exception is a run whose jobs were killed outside
+PhenoTypic (`scancel`, or an out-of-memory kill of its finalizer) while its
+SLURM fence stayed active: once the console has recorded the run as ended and
+SLURM reports every one of its jobs ended, the console accepts the output again,
+and Run continues it, as re-running the command from the CLI would. An all-failed run after a `--restart` that kept an earlier
 run's results cannot be relaunched from the console: run `--retry-failures`
 from the CLI until an image verifies, or start over with `--overwrite`.
 

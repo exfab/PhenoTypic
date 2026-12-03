@@ -1334,6 +1334,12 @@ proof (if any) still covers the run, so the output reads confirmed again, unchan
 claimable (plan re-review R2-I2). The GUI's own relaunch is what strands the user on the
 CLI, so the refusal message and the tutorial (PA7) both say to re-run the same command from
 the CLI.
+*Amended 2026-12-03 (user decision, §12):* the strand applies when the relaunch leaves no
+active fence: a local relaunch, or a SLURM one closed by the GUI's Cancel. A SLURM relaunch
+whose finalizer was killed outside PhenoTypic leaves its fence `active`; once its owner record
+is terminal and the scheduler confirms every ledgered job ended, the output is claimable again
+(the `active` row), and the next relaunch continues the run. The review named the asymmetry
+(`review-merge-main-282.md` I1); the user kept it.
 
 **A local CLI run is invisible to the gate (D17).** The liveness authorities are the SLURM
 fence and a GUI owner with a live pid (`sdk_/_run_state.py:1078-1140`); a local CLI process

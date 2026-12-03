@@ -425,7 +425,9 @@ kept.
 A run that finished with failed images (`complete_with_failures`) is claimable
 for a relaunch, whoever launched it. If a GUI relaunch is killed after it
 verified an image, the output is refused until the same command is re-run from
-the CLI (N7). See the DVC how-to and the run tutorials.
+the CLI (N7), unless it was a SLURM relaunch whose fence is still `active` and the
+scheduler confirms dead: that output is claimable, and a relaunch continues it (user
+decision, 2026-12-03). See the DVC how-to and the run tutorials.
 
 ### Master versus mirror, and the attribute names that invert them
 
