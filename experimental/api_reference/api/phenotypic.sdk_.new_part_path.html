@@ -556,6 +556,9 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.register_detection_mode.html">phenotypic.abc_.register_detection_mode</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureFeatures.html">phenotypic.abc_.MeasureFeatures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html">phenotypic.abc_.MeasureEmbedding</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html">phenotypic.abc_.BackboneInputs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html">phenotypic.abc_.PreparedRegions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html">phenotypic.abc_.RegionEncoder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageOperation.html">phenotypic.abc_.ImageOperation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageEnhancer.html">phenotypic.abc_.ImageEnhancer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageDenoiser.html">phenotypic.abc_.ImageDenoiser</a></li>
@@ -868,6 +871,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.convert_tables_v1_to_v2.html">phenotypic.sdk_.convert_tables_v1_to_v2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_embedded_measurement_table.html">phenotypic.sdk_.replace_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_image_tables.html">phenotypic.sdk_.replace_image_tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_run_embeddings.html">phenotypic.sdk_.replace_run_embeddings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_embedded_measurement_table.html">phenotypic.sdk_.write_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_image_tables.html">phenotypic.sdk_.write_image_tables</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_metadata_table.html">phenotypic.sdk_.write_metadata_table</a></li>
@@ -1351,8 +1355,8 @@
 <p>The uuid – matching the <code class="docutils literal notranslate"><span class="pre">attempt_id</span> <span class="pre">=</span> <span class="pre">uuid4().hex</span></code> convention already
 used in <code class="docutils literal notranslate"><span class="pre">_cli_staged_strategy.py</span></code> (lines 148, 192, 225, 359) – is what
 keeps two concurrent writers from interleaving chunks into one directory.
-It is NOT what makes the promote itself benign; that is the retry loop in
-<a class="reference internal" href="phenotypic.sdk_.promote_store.html#phenotypic.sdk_.promote_store" title="phenotypic.sdk_.promote_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">promote_store()</span></code></a>. An un-suffixed <code class="docutils literal notranslate"><span class="pre">.part</span></code> would let two concurrent
+<a class="reference internal" href="phenotypic.sdk_.promote_store.html#phenotypic.sdk_.promote_store" title="phenotypic.sdk_.promote_store"><code class="xref py py-func docutils literal notranslate"><span class="pre">promote_store()</span></code></a> serializes the subsequent renames.
+An un-suffixed <code class="docutils literal notranslate"><span class="pre">.part</span></code> would let two concurrent
 SLURM tasks interleave chunks into one directory and produce a store that
 <em>validates</em>. A PID is not enough: PIDs are reused.</p>
 <dl class="field-list simple">

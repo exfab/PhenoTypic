@@ -853,20 +853,17 @@
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.TableRun.html#phenotypic.sdk_.TableRun">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">TableRun</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;One run folder of one store, as its root descriptor declares it.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One run folder of one store, as its root descriptor declares it.&quot;&quot;&quot;</span>
 
-<span class="sd">    Attributes:</span>
-<span class="sd">        store: The ``*.ome.zarr`` directory.</span>
-<span class="sd">        run_id: The folder name, ``&lt;order&gt;-&lt;sha12&gt;`` or ``&lt;order&gt;-unknown``.</span>
-<span class="sd">        order: The store-local call-order number (spec D2).</span>
-<span class="sd">        pipeline_sha256: The pipeline file&#39;s sha256, or ``None`` when unknown.</span>
-<span class="sd">        descriptor: The run&#39;s entry in ``attributes.phenotypic.tables.runs``.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
+    <span class="c1">#: The ``*.ome.zarr`` directory.</span>
     <span class="n">store</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="c1">#: The folder name, ``&lt;order&gt;-&lt;sha12&gt;`` or ``&lt;order&gt;-unknown``.</span>
     <span class="n">run_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1">#: The store-local call-order number (spec D2).</span>
     <span class="n">order</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="c1">#: The pipeline file&#39;s sha256, or ``None`` when unknown.</span>
     <span class="n">pipeline_sha256</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="c1">#: The run&#39;s entry in ``attributes.phenotypic.tables.runs``.</span>
     <span class="n">descriptor</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
 
     <span class="nd">@property</span>
@@ -1546,7 +1543,7 @@
 <div class="viewcode-block" id="store_of_table_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.store_of_table_path.html#phenotypic.sdk_.store_of_table_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">store_of_table_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The store a table path lies in: its nearest ancestor ending in ``.ome.zarr``.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The store a table path lies in: its nearest ancestor with a supported Zarr suffix.</span>
 
 <span class="sd">    Works at any depth, so it serves both the v1 flat path and a v2 run</span>
 <span class="sd">    folder&#39;s, which the old ``parents[len(MEASUREMENT_TABLE_RELATIVE_PATH.parts)</span>
@@ -1561,10 +1558,10 @@
 <span class="sd">        &gt;&gt;&gt; store_of_table_path(s / &quot;tables/2-a71e09c2b4f5/measurements/table.parquet&quot;) == s</span>
 <span class="sd">        True</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._io_constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_zarr_store_name</span>
 
     <span class="k">for</span> <span class="n">ancestor</span> <span class="ow">in</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">parents</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">ancestor</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">ngff_</span><span class="o">.</span><span class="n">STORE_SUFFIX</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">is_zarr_store_name</span><span class="p">(</span><span class="n">ancestor</span><span class="p">):</span>
             <span class="k">return</span> <span class="n">ancestor</span>
     <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> does not lie inside an OME-Zarr store&quot;</span><span class="p">)</span></div>
 
@@ -1693,10 +1690,11 @@
     <span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._io_constants</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_zarr_store_name</span>
 
     <span class="n">store</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">input_path</span><span class="p">)</span>
     <span class="n">root</span> <span class="o">=</span> <span class="n">store</span> <span class="o">/</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">STORE_ROOT_JSON</span>
-    <span class="k">if</span> <span class="ow">not</span> <span class="n">store</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">ngff_</span><span class="o">.</span><span class="n">STORE_SUFFIX</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">root</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_zarr_store_name</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">root</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
         <span class="k">return</span> <span class="p">{}</span>
     <span class="n">raw</span> <span class="o">=</span> <span class="n">root</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
     <span class="n">block</span> <span class="o">=</span> <span class="n">_parse_root_bytes</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>

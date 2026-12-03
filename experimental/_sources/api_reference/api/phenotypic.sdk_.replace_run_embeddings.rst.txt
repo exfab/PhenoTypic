@@ -1,0 +1,6 @@
+phenotypic.sdk\_.replace\_run\_embeddings
+=========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: replace_run_embeddings

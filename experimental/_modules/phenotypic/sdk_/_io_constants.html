@@ -1483,6 +1483,21 @@
 <span class="c1">#: which must keep *not* firing on it -- and belongs beside its siblings.</span>
 <span class="n">DIR_STAGE2_DONE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;stage2_done&quot;</span>
 
+<span class="c1">#: ``&lt;progress&gt;/stage4_payload/`` -- the Stage-4 signal&#39;s tree (#282 spec §4.2):</span>
+<span class="c1">#: ``&lt;ds&gt;/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/&lt;stem&gt;.parquet``, one atomic Parquet per</span>
+<span class="c1">#: embedder key, written before the store commit and consumed after the record.</span>
+<span class="c1">#: A current tree like :data:`DIR_STAGE2_DONE`, never a legacy one, so the</span>
+<span class="c1">#: schema gate&#39;s directory signals must not name it.</span>
+<span class="n">DIR_STAGE4_PAYLOAD</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;stage4_payload&quot;</span>
+
+<span class="c1">#: ``&lt;progress&gt;/measure_done/`` -- a SLURM ``--mode measure`` pass&#39;s</span>
+<span class="c1">#: per-epoch measure-done markers (#282 U18): ``&lt;epoch&gt;/&lt;ds&gt;/&lt;stem&gt;.json``,</span>
+<span class="c1">#: one small atomic file per image, written by the measure step after its</span>
+<span class="c1">#: table rewrite. An image with no marker under the pass&#39;s epoch was not</span>
+<span class="c1">#: re-measured by it. A current tree like :data:`DIR_STAGE4_PAYLOAD`, never a</span>
+<span class="c1">#: legacy one, so the schema gate&#39;s directory signals must not name it.</span>
+<span class="n">DIR_MEASURE_DONE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measure_done&quot;</span>
+
 <span class="c1">#: ``&lt;output&gt;/.phenotypic/verification_cache.json`` -- the on-disk second tier</span>
 <span class="c1">#: of the verification cache (spec §9.1, as reversed back on by U-11).</span>
 <span class="c1">#:</span>
@@ -4047,7 +4062,16 @@
     <span class="c1">#: ``rembi.yaml`` carries the study on SLURM too (0.21.0; it was silently</span>
     <span class="c1">#: dropped before). The text, not a parsed dict, because YAML types such as</span>
     <span class="c1">#: dates do not survive a JSON round trip.</span>
-    <span class="n">STUDY_YAML</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;study_yaml&quot;</span></div>
+    <span class="n">STUDY_YAML</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;study_yaml&quot;</span>
+    <span class="c1">#: Where the run embeds, ``&quot;gpu&quot;`` (Stage 4) or ``&quot;inline&quot;`` (#282 spec</span>
+    <span class="c1">#: §4.1): the resolved ``--embed-stage``. Absent reads as ``&quot;inline&quot;``.</span>
+    <span class="n">EMBED_STAGE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;embed_stage&quot;</span>
+    <span class="c1">#: ``{hf_id: commit}`` for each unpinned embedder revision, resolved once</span>
+    <span class="c1">#: at a Stage-4 run&#39;s first submission (#282 U5).</span>
+    <span class="n">EMBED_REVISIONS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;embed_revisions&quot;</span>
+    <span class="c1">#: The run mode a SLURM finalizer serves, ``&quot;full&quot;`` or ``&quot;measure&quot;``</span>
+    <span class="c1">#: (#282 U10).</span>
+    <span class="n">RUN_MODE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;run_mode&quot;</span></div>
 
 
 

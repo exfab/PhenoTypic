@@ -587,6 +587,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">errno</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
@@ -610,6 +611,7 @@
 <span class="c1"># (E4, E7, E9, F).</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._atomic_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">CommitGuard</span><span class="p">,</span> <span class="n">publication_commit</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._file_locking</span><span class="w"> </span><span class="kn">import</span> <span class="n">exclusive_path_lock</span>
 
 <span class="c1"># ---------------------------------------------------------------------------</span>
 <span class="c1"># Layout constants</span>
@@ -2299,8 +2301,8 @@
 <span class="sd">    The uuid -- matching the ``attempt_id = uuid4().hex`` convention already</span>
 <span class="sd">    used in ``_cli_staged_strategy.py`` (lines 148, 192, 225, 359) -- is what</span>
 <span class="sd">    keeps two concurrent writers from interleaving chunks into one directory.</span>
-<span class="sd">    It is NOT what makes the promote itself benign; that is the retry loop in</span>
-<span class="sd">    :func:`promote_store`. An un-suffixed ``.part`` would let two concurrent</span>
+<span class="sd">    :func:`promote_store` serializes the subsequent renames.</span>
+<span class="sd">    An un-suffixed ``.part`` would let two concurrent</span>
 <span class="sd">    SLURM tasks interleave chunks into one directory and produce a store that</span>
 <span class="sd">    *validates*. A PID is not enough: PIDs are reused.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
@@ -2399,6 +2401,23 @@
     <span class="k">return</span> <span class="kc">None</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">store_promotion_lock_path</span><span class="p">(</span><span class="n">final</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the stable sibling lock for the destination of a store rename.&quot;&quot;&quot;</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">long_path</span><span class="p">(</span><span class="n">final</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">target</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.promote.lock&quot;</span><span class="p">)</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">StoreRootChangedError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A store&#39;s root changed while a transaction was being built over it.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2">: its root zarr.json changed while this write was being &quot;</span>
+            <span class="s2">&quot;built over it; nothing was written&quot;</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">store</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+
+
 <div class="viewcode-block" id="promote_store">
 <a class="viewcode-back" href="../../../api_reference/core/store_layout.html#phenotypic.sdk_.promote_store">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">promote_store</span><span class="p">(</span>
@@ -2407,6 +2426,7 @@
     <span class="o">*</span><span class="p">,</span>
     <span class="n">fsync</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
     <span class="n">commit_guard</span><span class="p">:</span> <span class="n">CommitGuard</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">expected_root_sha256</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Atomically promote a fully written ``.part`` directory to *final*.</span>
 
@@ -2420,12 +2440,11 @@
 <span class="sd">    Windows ``MoveFileEx``&#39;s ``MOVEFILE_REPLACE_EXISTING`` cannot name a</span>
 <span class="sd">    directory at all.</span>
 
-<span class="sd">    The whole ``exists -&gt; move-aside -&gt; replace`` sequence sits inside one</span>
-<span class="sd">    retry loop and re-evaluates existence on every attempt. That is what makes</span>
-<span class="sd">    duplicate execution benign: a uuid ``.part`` prevents two writers</span>
-<span class="sd">    *interleaving chunks*, but it does nothing for the promote itself, where a</span>
-<span class="sd">    check-then-act done once lets writer B skip the move-aside because A had not</span>
-<span class="sd">    yet renamed, then hit ``ENOTEMPTY`` on a now-non-empty target.</span>
+<span class="sd">    Each rename attempt takes the destination&#39;s lock, followed by the caller&#39;s</span>
+<span class="sd">    publication guard. These cover the live root check, both renames, and any</span>
+<span class="sd">    rollback. The stable lock file is a sibling so it remains available across</span>
+<span class="sd">    store replacements. Flushing the part and waiting between attempts happen</span>
+<span class="sd">    outside both locks.</span>
 
 <span class="sd">    On failure after a successful move-aside, that attempt&#39;s trash is</span>
 <span class="sd">    reconciled before retrying or raising. The previous store is rolled back</span>
@@ -2445,6 +2464,12 @@
 <span class="sd">        final: Target store path.</span>
 <span class="sd">        fsync: Whether to flush *part* before renaming</span>
 <span class="sd">            (see :func:`durable_writes_enabled`).</span>
+<span class="sd">        commit_guard: Optional lifecycle guard for publication.</span>
+<span class="sd">        expected_root_sha256: Digest of the root this replacement was built</span>
+<span class="sd">            from. When supplied, check it before every attempt.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        StoreRootChangedError: The expected root has changed or disappeared.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        *final*.</span>
@@ -2453,13 +2478,21 @@
     <span class="k">if</span> <span class="n">fsync</span><span class="p">:</span>
         <span class="n">fsync_tree</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
 
+    <span class="n">lock_path</span> <span class="o">=</span> <span class="n">store_promotion_lock_path</span><span class="p">(</span><span class="n">final</span><span class="p">)</span>
     <span class="n">last</span><span class="p">:</span> <span class="ne">OSError</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="k">for</span> <span class="n">attempt</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">PROMOTE_RETRY_ATTEMPTS</span><span class="p">):</span>
         <span class="n">trash</span> <span class="o">=</span> <span class="n">final</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">final</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="si">}{</span><span class="n">TRASH_SUFFIX</span><span class="si">}</span><span class="s2">&quot;</span>
         <span class="n">moved_aside</span> <span class="o">=</span> <span class="kc">False</span>
         <span class="n">discard_trash</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="k">with</span> <span class="n">publication_commit</span><span class="p">(</span><span class="n">commit_guard</span><span class="p">):</span>
+            <span class="k">with</span> <span class="n">exclusive_path_lock</span><span class="p">(</span><span class="n">lock_path</span><span class="p">),</span> <span class="n">publication_commit</span><span class="p">(</span><span class="n">commit_guard</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">expected_root_sha256</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">try</span><span class="p">:</span>
+                        <span class="n">live</span> <span class="o">=</span> <span class="p">(</span><span class="n">final</span> <span class="o">/</span> <span class="n">STORE_ROOT_JSON</span><span class="p">)</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+                    <span class="k">except</span> <span class="ne">FileNotFoundError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="n">StoreRootChangedError</span><span class="p">(</span><span class="n">final</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+                    <span class="k">if</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">live</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span> <span class="o">!=</span> <span class="n">expected_root_sha256</span><span class="p">:</span>
+                        <span class="k">raise</span> <span class="n">StoreRootChangedError</span><span class="p">(</span><span class="n">final</span><span class="p">)</span>
                 <span class="k">try</span><span class="p">:</span>
                     <span class="c1"># Re-evaluate existence EVERY attempt while the commit</span>
                     <span class="c1"># fence is held. Preparation and fsync_tree stay outside.</span>

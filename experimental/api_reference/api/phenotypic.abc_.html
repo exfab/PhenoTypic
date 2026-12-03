@@ -556,6 +556,9 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.register_detection_mode.html">phenotypic.abc_.register_detection_mode</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureFeatures.html">phenotypic.abc_.MeasureFeatures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html">phenotypic.abc_.MeasureEmbedding</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html">phenotypic.abc_.BackboneInputs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html">phenotypic.abc_.PreparedRegions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html">phenotypic.abc_.RegionEncoder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageOperation.html">phenotypic.abc_.ImageOperation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageEnhancer.html">phenotypic.abc_.ImageEnhancer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageDenoiser.html">phenotypic.abc_.ImageDenoiser</a></li>
@@ -868,6 +871,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.convert_tables_v1_to_v2.html">phenotypic.sdk_.convert_tables_v1_to_v2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_embedded_measurement_table.html">phenotypic.sdk_.replace_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_image_tables.html">phenotypic.sdk_.replace_image_tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_run_embeddings.html">phenotypic.sdk_.replace_run_embeddings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_embedded_measurement_table.html">phenotypic.sdk_.write_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_image_tables.html">phenotypic.sdk_.write_image_tables</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_metadata_table.html">phenotypic.sdk_.write_metadata_table</a></li>
@@ -1364,91 +1368,100 @@ tailored to agar plate imaging, building on <cite>MeasurementInfo</cite>, <cite>
 <tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding" title="phenotypic.abc_.MeasureEmbedding"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeasureEmbedding</span></code></a></p></td>
 <td><p>Embed detected colonies, or the cells of a fixed grid, as feature vectors.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ImageOperation.html#phenotypic.abc_.ImageOperation" title="phenotypic.abc_.ImageOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageOperation</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_.BackboneInputs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BackboneInputs</span></code></a></p></td>
+<td><p>What an encoder runs on: one image's regions, prepared on the CPU (#282).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_.PreparedRegions"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PreparedRegions</span></code></a></p></td>
+<td><p>One image's regions, ready to encode: everything but the vectors (#282).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_.RegionEncoder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RegionEncoder</span></code></a></p></td>
+<td><p>Runs a backbone over <a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_.BackboneInputs"><code class="xref py py-class docutils literal notranslate"><span class="pre">BackboneInputs</span></code></a> (#282).</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ImageOperation.html#phenotypic.abc_.ImageOperation" title="phenotypic.abc_.ImageOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageOperation</span></code></a></p></td>
 <td><p>Core abstract base class for all single-image transformation operations in PhenoTypic.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ImageEnhancer.html#phenotypic.abc_.ImageEnhancer" title="phenotypic.abc_.ImageEnhancer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageEnhancer</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ImageEnhancer.html#phenotypic.abc_.ImageEnhancer" title="phenotypic.abc_.ImageEnhancer"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageEnhancer</span></code></a></p></td>
 <td><p>Abstract base class for preprocessing operations that improve colony detection through detection matrix.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ImageDenoiser.html#phenotypic.abc_.ImageDenoiser" title="phenotypic.abc_.ImageDenoiser"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageDenoiser</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ImageDenoiser.html#phenotypic.abc_.ImageDenoiser" title="phenotypic.abc_.ImageDenoiser"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageDenoiser</span></code></a></p></td>
 <td><p>Marker ABC for noise-driven enhancers that operate on <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.FocusEdge.html#phenotypic.abc_.FocusEdge" title="phenotypic.abc_.FocusEdge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FocusEdge</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.FocusEdge.html#phenotypic.abc_.FocusEdge" title="phenotypic.abc_.FocusEdge"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FocusEdge</span></code></a></p></td>
 <td><p>Marker ABC for enhancers whose <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code> output <em>is</em> the edges.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.FocusBlob.html#phenotypic.abc_.FocusBlob" title="phenotypic.abc_.FocusBlob"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FocusBlob</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.FocusBlob.html#phenotypic.abc_.FocusBlob" title="phenotypic.abc_.FocusBlob"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FocusBlob</span></code></a></p></td>
 <td><p>Marker ABC for enhancers whose <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code> output is a blob response.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.Smoothing.html#phenotypic.abc_.Smoothing" title="phenotypic.abc_.Smoothing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Smoothing</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.Smoothing.html#phenotypic.abc_.Smoothing" title="phenotypic.abc_.Smoothing"><code class="xref py py-obj docutils literal notranslate"><span class="pre">Smoothing</span></code></a></p></td>
 <td><p>Marker ABC for kernel/diffusion smoothing enhancers on <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.BackgroundSubtraction.html#phenotypic.abc_.BackgroundSubtraction" title="phenotypic.abc_.BackgroundSubtraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BackgroundSubtraction</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.BackgroundSubtraction.html#phenotypic.abc_.BackgroundSubtraction" title="phenotypic.abc_.BackgroundSubtraction"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BackgroundSubtraction</span></code></a></p></td>
 <td><p>Marker ABC for enhancers that remove slow-varying background.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.MorphologicalFiltering.html#phenotypic.abc_.MorphologicalFiltering" title="phenotypic.abc_.MorphologicalFiltering"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MorphologicalFiltering</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.MorphologicalFiltering.html#phenotypic.abc_.MorphologicalFiltering" title="phenotypic.abc_.MorphologicalFiltering"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MorphologicalFiltering</span></code></a></p></td>
 <td><p>Marker ABC for structuring-element enhancers on <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ContrastAdjustment.html#phenotypic.abc_.ContrastAdjustment" title="phenotypic.abc_.ContrastAdjustment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ContrastAdjustment</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ContrastAdjustment.html#phenotypic.abc_.ContrastAdjustment" title="phenotypic.abc_.ContrastAdjustment"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ContrastAdjustment</span></code></a></p></td>
 <td><p>Marker ABC for intensity/contrast remapping enhancers on <code class="docutils literal notranslate"><span class="pre">detect_mat</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ImageCorrector.html#phenotypic.abc_.ImageCorrector" title="phenotypic.abc_.ImageCorrector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageCorrector</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ImageCorrector.html#phenotypic.abc_.ImageCorrector" title="phenotypic.abc_.ImageCorrector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ImageCorrector</span></code></a></p></td>
 <td><p>Abstract base class for whole-image transformation operations affecting all components.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ObjectDetector.html#phenotypic.abc_.ObjectDetector" title="phenotypic.abc_.ObjectDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ObjectDetector</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ObjectDetector.html#phenotypic.abc_.ObjectDetector" title="phenotypic.abc_.ObjectDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ObjectDetector</span></code></a></p></td>
 <td><p>Abstract base class for colony detection operations on agar plate images.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ObjectRefiner.html#phenotypic.abc_.ObjectRefiner" title="phenotypic.abc_.ObjectRefiner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ObjectRefiner</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ObjectRefiner.html#phenotypic.abc_.ObjectRefiner" title="phenotypic.abc_.ObjectRefiner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ObjectRefiner</span></code></a></p></td>
 <td><p>Abstract base class for post-detection refinement operations that modify object masks and maps.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.ThresholdDetector.html#phenotypic.abc_.ThresholdDetector" title="phenotypic.abc_.ThresholdDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ThresholdDetector</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.ThresholdDetector.html#phenotypic.abc_.ThresholdDetector" title="phenotypic.abc_.ThresholdDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ThresholdDetector</span></code></a></p></td>
 <td><p>Marker ABC for threshold-based colony detection strategies.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GpuDetector.html#phenotypic.abc_.GpuDetector" title="phenotypic.abc_.GpuDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GpuDetector</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GpuDetector.html#phenotypic.abc_.GpuDetector" title="phenotypic.abc_.GpuDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GpuDetector</span></code></a></p></td>
 <td><p>Interface ABC for GPU-accelerated object detectors (batched/streaming).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridOperation.html#phenotypic.abc_.GridOperation" title="phenotypic.abc_.GridOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridOperation</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridOperation.html#phenotypic.abc_.GridOperation" title="phenotypic.abc_.GridOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridOperation</span></code></a></p></td>
 <td><p>Abstract base class for operations on grid-aligned plate images.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridFinder.html#phenotypic.abc_.GridFinder" title="phenotypic.abc_.GridFinder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridFinder</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridFinder.html#phenotypic.abc_.GridFinder" title="phenotypic.abc_.GridFinder"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridFinder</span></code></a></p></td>
 <td><p>Abstract base class for detecting grid structure and assigning objects to wells.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridCorrector.html#phenotypic.abc_.GridCorrector" title="phenotypic.abc_.GridCorrector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridCorrector</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridCorrector.html#phenotypic.abc_.GridCorrector" title="phenotypic.abc_.GridCorrector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridCorrector</span></code></a></p></td>
 <td><p>Apply whole-image transformations (rotation, alignment, perspective) to GridImage objects.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridObjectRefiner.html#phenotypic.abc_.GridObjectRefiner" title="phenotypic.abc_.GridObjectRefiner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridObjectRefiner</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridObjectRefiner.html#phenotypic.abc_.GridObjectRefiner" title="phenotypic.abc_.GridObjectRefiner"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridObjectRefiner</span></code></a></p></td>
 <td><p>Abstract base class for post-detection refinement operations on grid-aligned plate images.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridMeasureFeatures.html#phenotypic.abc_.GridMeasureFeatures" title="phenotypic.abc_.GridMeasureFeatures"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridMeasureFeatures</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridMeasureFeatures.html#phenotypic.abc_.GridMeasureFeatures" title="phenotypic.abc_.GridMeasureFeatures"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridMeasureFeatures</span></code></a></p></td>
 <td><p>Extract feature measurements from detected colonies in GridImage objects.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.BaseOperation.html#phenotypic.abc_.BaseOperation" title="phenotypic.abc_.BaseOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BaseOperation</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.BaseOperation.html#phenotypic.abc_.BaseOperation" title="phenotypic.abc_.BaseOperation"><code class="xref py py-obj docutils literal notranslate"><span class="pre">BaseOperation</span></code></a></p></td>
 <td><p>Root abstract base class for all operations in PhenoTypic.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.MeasurementInfo.html#phenotypic.abc_.MeasurementInfo" title="phenotypic.abc_.MeasurementInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeasurementInfo</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.MeasurementInfo.html#phenotypic.abc_.MeasurementInfo" title="phenotypic.abc_.MeasurementInfo"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MeasurementInfo</span></code></a></p></td>
 <td><p>Base class for creating standardized measurement information enumerations.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.GridObjectDetector.html#phenotypic.abc_.GridObjectDetector" title="phenotypic.abc_.GridObjectDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridObjectDetector</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.GridObjectDetector.html#phenotypic.abc_.GridObjectDetector" title="phenotypic.abc_.GridObjectDetector"><code class="xref py py-obj docutils literal notranslate"><span class="pre">GridObjectDetector</span></code></a></p></td>
 <td><p>Detect and label colonies in GridImage objects using grid structure.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.PrefabPipeline.html#phenotypic.abc_.PrefabPipeline" title="phenotypic.abc_.PrefabPipeline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PrefabPipeline</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.PrefabPipeline.html#phenotypic.abc_.PrefabPipeline" title="phenotypic.abc_.PrefabPipeline"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PrefabPipeline</span></code></a></p></td>
 <td><p>Marker class for pre-built, validated image processing pipelines from the PhenoTypic team.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.FootprintMixin.html#phenotypic.abc_.FootprintMixin" title="phenotypic.abc_.FootprintMixin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FootprintMixin</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.FootprintMixin.html#phenotypic.abc_.FootprintMixin" title="phenotypic.abc_.FootprintMixin"><code class="xref py py-obj docutils literal notranslate"><span class="pre">FootprintMixin</span></code></a></p></td>
 <td><p>Provides a mixin for creating morphological footprints for image processing.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.PostMeasurement.html#phenotypic.abc_.PostMeasurement" title="phenotypic.abc_.PostMeasurement"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PostMeasurement</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.PostMeasurement.html#phenotypic.abc_.PostMeasurement" title="phenotypic.abc_.PostMeasurement"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PostMeasurement</span></code></a></p></td>
 <td><p>Transform a measurement DataFrame after feature extraction.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.RefMetadata.html#phenotypic.abc_.RefMetadata" title="phenotypic.abc_.RefMetadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RefMetadata</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.RefMetadata.html#phenotypic.abc_.RefMetadata" title="phenotypic.abc_.RefMetadata"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RefMetadata</span></code></a></p></td>
 <td><p>Mark an operation that reads per-image values from a ReferenceContext.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.OperationRequirements.html#phenotypic.abc_.OperationRequirements" title="phenotypic.abc_.OperationRequirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OperationRequirements</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.OperationRequirements.html#phenotypic.abc_.OperationRequirements" title="phenotypic.abc_.OperationRequirements"><code class="xref py py-obj docutils literal notranslate"><span class="pre">OperationRequirements</span></code></a></p></td>
 <td><p>Everything an operation needs from the run that executes it.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.WeightRequirement.html#phenotypic.abc_.WeightRequirement" title="phenotypic.abc_.WeightRequirement"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WeightRequirement</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.WeightRequirement.html#phenotypic.abc_.WeightRequirement" title="phenotypic.abc_.WeightRequirement"><code class="xref py py-obj docutils literal notranslate"><span class="pre">WeightRequirement</span></code></a></p></td>
 <td><p>Model weights an operation loads at run time.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.abc_.DetectionMode.html#phenotypic.abc_.DetectionMode" title="phenotypic.abc_.DetectionMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DetectionMode</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.abc_.DetectionMode.html#phenotypic.abc_.DetectionMode" title="phenotypic.abc_.DetectionMode"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DetectionMode</span></code></a></p></td>
 <td><p>Base class for detection matrix source modes.</p></td>
 </tr>
 </tbody>
@@ -1528,6 +1541,54 @@ set self.__traceback__ to tb and return self.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">args</span></span></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">BackboneInputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">kind</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'crops'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'tiles'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'boxes'</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">arrays</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><span class="pre">TypeAliasForwardRef</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'numpy.ndarray'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pooling</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'crop_cls'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'crop_mean'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'patches'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'none'</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#BackboneInputs"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>What an encoder runs on: one image’s regions, prepared on the CPU (#282).</p>
+<p><code class="docutils literal notranslate"><span class="pre">kind</span></code> says what <code class="docutils literal notranslate"><span class="pre">arrays</span></code> hold:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;crops&quot;</span></code>: one <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">px,</span> <span class="pre">px,</span> <span class="pre">3)</span></code> uint8 array, each region’s crop
+already resized to the backbone’s input size;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;tiles&quot;</span></code>: one <code class="docutils literal notranslate"><span class="pre">(3,</span> <span class="pre">h,</span> <span class="pre">w)</span></code> float32 array per tile of the plate, the
+HF processor’s own <code class="docutils literal notranslate"><span class="pre">pixel_values</span></code> (each side a multiple of the patch),
+so every encoder normalises a tile exactly as the inline path does;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;boxes&quot;</span></code>: the <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">4)</span></code> int64 <code class="docutils literal notranslate"><span class="pre">(r0,</span> <span class="pre">c0,</span> <span class="pre">r1,</span> <span class="pre">c1)</span></code> boxes, followed,
+for <code class="docutils literal notranslate"><span class="pre">regions=&quot;objects&quot;</span></code>, by the <code class="docutils literal notranslate"><span class="pre">(N,)</span></code> int64 <code class="docutils literal notranslate"><span class="pre">Object_Label</span></code> of
+each box. For an embedder with no backbone; inline only.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">pooling</span></code> is what an encoder does with the backbone’s tokens:
+<code class="docutils literal notranslate"><span class="pre">&quot;crop_cls&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;crop_mean&quot;</span></code> pool each crop to one vector,
+<code class="docutils literal notranslate"><span class="pre">&quot;patches&quot;</span></code> returns each tile’s patch grid for
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.vectors_from" title="phenotypic.abc_.MeasureEmbedding.vectors_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.vectors_from()</span></code></a> to pool under the regions’ masks,
+and <code class="docutils literal notranslate"><span class="pre">&quot;none&quot;</span></code> is the <code class="docutils literal notranslate"><span class="pre">&quot;boxes&quot;</span></code> kind’s, which has no tokens.</p>
+<p>Equality is identity (<code class="docutils literal notranslate"><span class="pre">eq=False</span></code>): an array has no single truth value.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>kind</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><em>Literal</em></a><em>[</em><em>'crops'</em><em>, </em><em>'tiles'</em><em>, </em><em>'boxes'</em><em>]</em>)</p></li>
+<li><p><strong>arrays</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><em>tuple</em></a><em>[</em><em>TypeAliasForwardRef</em><em>(</em><em>'numpy.ndarray'</em><em>)</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>pooling</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><em>Literal</em></a><em>[</em><em>'crop_cls'</em><em>, </em><em>'crop_mean'</em><em>, </em><em>'patches'</em><em>, </em><em>'none'</em><em>]</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">arrays</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">ndarray</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></em></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">kind</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'crops'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'tiles'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'boxes'</span></span><span class="p"><span class="pre">]</span></span></em></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">pooling</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'crop_cls'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'crop_mean'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'patches'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'none'</span></span><span class="p"><span class="pre">]</span></span></em></dt>
 <dd></dd></dl>
 
 </dd></dl>
@@ -19135,7 +19196,7 @@ visualization controls will be added to the widget.</p></li>
 
 <dl class="py class">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">MeasureEmbedding</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">*,</span> <span class="pre">regions:</span> <span class="pre">~typing.Annotated[~typing.Literal['objects',</span> <span class="pre">'grid'],</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">'objects',</span> <span class="pre">grid:</span> <span class="pre">~typing.Annotated[~typing.Annotated[~typing.Any,</span> <span class="pre">~pydantic.functional_validators.BeforeValidator(func=~phenotypic.sdk_.typing_._deserialize_operation_value,</span> <span class="pre">json_schema_input_type=PydanticUndefined),</span> <span class="pre">~pydantic.functional_validators.AfterValidator(func=&lt;phenotypic.sdk_.typing_._RequireValue</span> <span class="pre">object</span> <span class="pre">at</span> <span class="pre">0x761fae249690&gt;),</span> <span class="pre">~pydantic.functional_serializers.PlainSerializer(func=~phenotypic.sdk_.typing_._serialize_operation_value,</span> <span class="pre">return_type=PydanticUndefined,</span> <span class="pre">when_used=always),</span> <span class="pre">_OperationFieldMarker()]</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">name:</span> <span class="pre">~typing.Annotated[str</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">layer:</span> <span class="pre">~typing.Annotated[~typing.Literal['rgb',</span> <span class="pre">'gray'],</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">'rgb'</span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">MeasureEmbedding</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">*,</span> <span class="pre">regions:</span> <span class="pre">~typing.Annotated[~typing.Literal['objects',</span> <span class="pre">'grid'],</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">'objects',</span> <span class="pre">grid:</span> <span class="pre">~typing.Annotated[~typing.Annotated[~typing.Any,</span> <span class="pre">~pydantic.functional_validators.BeforeValidator(func=~phenotypic.sdk_.typing_._deserialize_operation_value,</span> <span class="pre">json_schema_input_type=PydanticUndefined),</span> <span class="pre">~pydantic.functional_validators.AfterValidator(func=&lt;phenotypic.sdk_.typing_._RequireValue</span> <span class="pre">object</span> <span class="pre">at</span> <span class="pre">0x760155bd30a0&gt;),</span> <span class="pre">~pydantic.functional_serializers.PlainSerializer(func=~phenotypic.sdk_.typing_._serialize_operation_value,</span> <span class="pre">return_type=PydanticUndefined,</span> <span class="pre">when_used=always),</span> <span class="pre">_OperationFieldMarker()]</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">name:</span> <span class="pre">~typing.Annotated[str</span> <span class="pre">|</span> <span class="pre">None,</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">layer:</span> <span class="pre">~typing.Annotated[~typing.Literal['rgb',</span> <span class="pre">'gray'],</span> <span class="pre">TuneSpec(low=None,</span> <span class="pre">high=None,</span> <span class="pre">step=None,</span> <span class="pre">log=False,</span> <span class="pre">categories=None,</span> <span class="pre">tunable=False)]</span> <span class="pre">=</span> <span class="pre">'rgb'</span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Bases: <a class="reference internal" href="phenotypic.abc_.MeasureFeatures.html#phenotypic.abc_.MeasureFeatures" title="phenotypic.abc_._measure_features.MeasureFeatures"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeasureFeatures</span></code></a>, <a class="reference external" href="https://docs.python.org/3/library/abc.html#abc.ABC" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ABC</span></code></a></p>
 <p>Embed detected colonies, or the cells of a fixed grid, as feature vectors.</p>
 <p>An embedder crops image regions and turns each crop into one vector with
@@ -19168,7 +19229,9 @@ layer scaled to uint8 and stacked to three identical channels, so a
 model that takes RGB embeds either.</p>
 <p>To implement one, subclass this and define three methods:</p>
 <ul class="simple">
-<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_boxes()</span></code> turns <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">4)</span></code> boxes into <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code> vectors;</p></li>
+<li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_boxes()</span></code> turns <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">4)</span></code> boxes into <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code> vectors
+(or, for an embedder with a backbone, override the steps below
+instead);</p></li>
 <li><p><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.model_token" title="phenotypic.abc_.MeasureEmbedding.model_token"><code class="xref py py-meth docutils literal notranslate"><span class="pre">model_token()</span></code></a> names the model folder (<code class="docutils literal notranslate"><span class="pre">&quot;dinov2-vitb14&quot;</span></code>);</p></li>
 <li><p><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.entry_descriptor" title="phenotypic.abc_.MeasureEmbedding.entry_descriptor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">entry_descriptor()</span></code></a> describes the model and the vectors.</p></li>
 </ul>
@@ -19176,12 +19239,19 @@ model that takes RGB embeds either.</p>
 its own pixels (a background mask, a masked pool), and list the fields
 that name the model in <code class="docutils literal notranslate"><span class="pre">_leading_fields</span></code> to put them before
 <code class="docutils literal notranslate"><span class="pre">regions</span></code>, <code class="docutils literal notranslate"><span class="pre">grid</span></code>, <code class="docutils literal notranslate"><span class="pre">name</span></code> and <code class="docutils literal notranslate"><span class="pre">layer</span></code> in the field order.</p>
+<p><strong>Three steps.</strong> <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload" title="phenotypic.abc_.MeasureEmbedding.payload"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload()</span></code></a> and <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.measure" title="phenotypic.abc_.MeasureEmbedding.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a> run
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_regions()</span></code></a> (CPU: keys, binds and the backbone’s inputs),
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.encode" title="phenotypic.abc_.MeasureEmbedding.encode"><code class="xref py py-meth docutils literal notranslate"><span class="pre">encode()</span></code></a> (the backbone, through a <a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_.RegionEncoder"><code class="xref py py-class docutils literal notranslate"><span class="pre">RegionEncoder</span></code></a>) and
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from" title="phenotypic.abc_.MeasureEmbedding.payload_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_from()</span></code></a> (checks, <code class="docutils literal notranslate"><span class="pre">float16</span></code>, the descriptor). An embedder
+with a backbone overrides <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_regions()</span></code></a> to cut its crops,
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.inline_encoder" title="phenotypic.abc_.MeasureEmbedding.inline_encoder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">inline_encoder()</span></code></a> to run them, and <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.vectors_from" title="phenotypic.abc_.MeasureEmbedding.vectors_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vectors_from()</span></code></a> if it pools
+patch grids, so a GPU stage can swap only the encoder.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>regions</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><em>Literal</em></a><em>[</em><em>'objects'</em><em>, </em><em>'grid'</em><em>]</em><em>, </em><em>TuneSpec</em><em>(</em><em>low=None</em><em>, </em><em>high=None</em><em>, </em><em>step=None</em><em>, </em><em>log=False</em><em>, </em><em>categories=None</em><em>, </em><em>tunable=False</em><em>)</em><em>]</em>) – <code class="docutils literal notranslate"><span class="pre">&quot;objects&quot;</span></code> to embed detected colonies, <code class="docutils literal notranslate"><span class="pre">&quot;grid&quot;</span></code> to
 embed the cells of <code class="docutils literal notranslate"><span class="pre">grid</span></code>.</p></li>
-<li><p><strong>grid</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em>, </em><em>BeforeValidator</em><em>(</em><em>func=~phenotypic.sdk_.typing_._deserialize_operation_value</em><em>, </em><em>json_schema_input_type=PydanticUndefined</em><em>)</em><em>, </em><em>AfterValidator</em><em>(</em><em>func=&lt;phenotypic.sdk_.typing_._RequireValue object at 0x761fae249690&gt;</em><em>)</em><em>, </em><em>PlainSerializer</em><em>(</em><em>func=~phenotypic.sdk_.typing_._serialize_operation_value</em><em>, </em><em>return_type=PydanticUndefined</em><em>, </em><em>when_used=always</em><em>)</em><em>, </em><em>_OperationFieldMarker</em><em>(</em><em>)</em><em>] </em><em>| </em><em>None</em><em>, </em><a class="reference internal" href="phenotypic.tune.TuneSpec.html#phenotypic.tune.TuneSpec" title="phenotypic.tune.TuneSpec"><em>TuneSpec</em></a><em>(</em><em>low=None</em><em>, </em><em>high=None</em><em>, </em><em>step=None</em><em>, </em><em>log=False</em><em>, </em><em>categories=None</em><em>, </em><em>tunable=False</em><em>)</em><em>]</em>) – The grid whose cells are embedded, in pixels of the image the
+<li><p><strong>grid</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em>, </em><em>BeforeValidator</em><em>(</em><em>func=~phenotypic.sdk_.typing_._deserialize_operation_value</em><em>, </em><em>json_schema_input_type=PydanticUndefined</em><em>)</em><em>, </em><em>AfterValidator</em><em>(</em><em>func=&lt;phenotypic.sdk_.typing_._RequireValue object at 0x760155bd30a0&gt;</em><em>)</em><em>, </em><em>PlainSerializer</em><em>(</em><em>func=~phenotypic.sdk_.typing_._serialize_operation_value</em><em>, </em><em>return_type=PydanticUndefined</em><em>, </em><em>when_used=always</em><em>)</em><em>, </em><em>_OperationFieldMarker</em><em>(</em><em>)</em><em>] </em><em>| </em><em>None</em><em>, </em><a class="reference internal" href="phenotypic.tune.TuneSpec.html#phenotypic.tune.TuneSpec" title="phenotypic.tune.TuneSpec"><em>TuneSpec</em></a><em>(</em><em>low=None</em><em>, </em><em>high=None</em><em>, </em><em>step=None</em><em>, </em><em>log=False</em><em>, </em><em>categories=None</em><em>, </em><em>tunable=False</em><em>)</em><em>]</em>) – The grid whose cells are embedded, in pixels of the image the
 measurer sees. Required with <code class="docutils literal notranslate"><span class="pre">regions=&quot;grid&quot;</span></code> and refused
 otherwise. A cell outside the image fails that image.</p></li>
 <li><p><strong>name</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Annotated" title="(in Python v3.15)"><em>Annotated</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em><em>, </em><a class="reference internal" href="phenotypic.tune.TuneSpec.html#phenotypic.tune.TuneSpec" title="phenotypic.tune.TuneSpec"><em>TuneSpec</em></a><em>(</em><em>low=None</em><em>, </em><em>high=None</em><em>, </em><em>step=None</em><em>, </em><em>log=False</em><em>, </em><em>categories=None</em><em>, </em><em>tunable=False</em><em>)</em><em>]</em>) – Names this embedder’s table, so that one pipeline can hold
@@ -19918,6 +19988,26 @@ validated to form a valid model.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">encode</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prepared</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_._measure_embedding.PreparedRegions"><span class="pre">PreparedRegions</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">encoder</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_._measure_embedding.RegionEncoder"><span class="pre">RegionEncoder</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">numpy.ndarray</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.encode"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p><em>prepared</em>’s vectors from <em>encoder</em>: <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code>, region order (#282).</p>
+<p>An image with no regions returns a <code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> float32 array without
+calling <code class="docutils literal notranslate"><span class="pre">encoder.run</span></code> or <code class="xref py py-meth docutils literal notranslate"><span class="pre">_dim()</span></code> (whose descriptor would load a
+model); <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from" title="phenotypic.abc_.MeasureEmbedding.payload_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_from()</span></code></a> gives it the descriptor’s <code class="docutils literal notranslate"><span class="pre">dim</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>prepared</strong> (<a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_._measure_embedding.PreparedRegions"><em>PreparedRegions</em></a>)</p></li>
+<li><p><strong>encoder</strong> (<a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_._measure_embedding.RegionEncoder"><em>RegionEncoder</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)">numpy.ndarray</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
 <em class="property"><span class="k"><span class="pre">abstractmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">entry_descriptor</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.entry_descriptor"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>The model’s part of the table’s entry (spec D3).</p>
 <dl class="field-list simple">
@@ -19949,6 +20039,23 @@ operation instance.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#type" title="(in Python v3.15)">type</a>[<a class="reference internal" href="phenotypic.schema.MeasurementInfo.html#phenotypic.schema.MeasurementInfo" title="phenotypic.schema._base._measurement_info.MeasurementInfo"><em>MeasurementInfo</em></a>], …]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">inline_encoder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Image</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_.RegionEncoder"><span class="pre">RegionEncoder</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.inline_encoder"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>The encoder the inline path uses for <em>image</em> (#282).</p>
+<p>The ABC’s calls <code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_object_boxes()</span></code> (objects) or
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_boxes()</span></code> (a grid) on <em>image</em>. An embedder whose
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_regions()</span></code></a> cuts crops or tiles overrides this.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>image</strong> (<em>Image</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder" title="phenotypic.abc_.RegionEncoder">RegionEncoder</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -20161,25 +20268,57 @@ logged.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="sig-name descname"><span class="pre">payload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Image</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="phenotypic.sdk_.EmbeddingPayload.html#phenotypic.sdk_.EmbeddingPayload" title="phenotypic.sdk_.EmbeddingPayload"><span class="pre">EmbeddingPayload</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.payload"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<span class="sig-name descname"><span class="pre">payload</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_series</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.payload"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Embed <em>image</em> and describe the table, for a store writer (spec D3).</p>
-<p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ImagePipeline.embed()</span></code> calls this for each embedder. The
-descriptor’s <code class="docutils literal notranslate"><span class="pre">binds</span></code> are digests of the image the vectors were
-computed from, so a writer can tell whether the store it writes still
-holds that image (spec D7): for objects the objmap, for a grid the
-level-0 array of the series read and the grid edges. <code class="docutils literal notranslate"><span class="pre">input</span></code> names
-that series and the <code class="docutils literal notranslate"><span class="pre">layer</span></code> read; a <code class="docutils literal notranslate"><span class="pre">gray</span></code> grid still binds the
-primary series’ array, the stored pixels gray is computed from, so
-staleness tracks the store’s pixels.</p>
+<p><code class="xref py py-meth docutils literal notranslate"><span class="pre">ImagePipeline.embed()</span></code> calls this for each embedder. It is
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_regions()</span></code></a> (through <code class="xref py py-meth docutils literal notranslate"><span class="pre">_prepare_inline()</span></code>), then
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.encode" title="phenotypic.abc_.MeasureEmbedding.encode"><code class="xref py py-meth docutils literal notranslate"><span class="pre">encode()</span></code></a> with <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.inline_encoder" title="phenotypic.abc_.MeasureEmbedding.inline_encoder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">inline_encoder()</span></code></a>, then <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from" title="phenotypic.abc_.MeasureEmbedding.payload_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_from()</span></code></a>
+with <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.entry_descriptor" title="phenotypic.abc_.MeasureEmbedding.entry_descriptor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">entry_descriptor()</span></code></a> (through
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">_inline_entry_descriptor()</span></code>); see <code class="xref py py-meth docutils literal notranslate"><span class="pre">_prepared()</span></code> for the
+descriptor’s <code class="docutils literal notranslate"><span class="pre">binds</span></code> and <code class="docutils literal notranslate"><span class="pre">input</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>image</strong> (<em>Image</em>) – The image to embed.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>image</strong> – The image to embed.</p></li>
+<li><p><strong>export_series</strong> – The stored destination series for a process export.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p>The payload, keyed <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_key" title="phenotypic.abc_.MeasureEmbedding.payload_key"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_key()</span></code></a>.</p>
 </dd>
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference internal" href="phenotypic.sdk_.EmbeddingPayload.html#phenotypic.sdk_.EmbeddingPayload" title="phenotypic.sdk_.EmbeddingPayload">EmbeddingPayload</a></p>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="phenotypic.sdk_.exceptions_.OperationFailedError.html#phenotypic.sdk_.exceptions_.OperationFailedError" title="phenotypic.sdk_.exceptions_.OperationFailedError"><strong>OperationFailedError</strong></a> – As <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.measure" title="phenotypic.abc_.MeasureEmbedding.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#MemoryError" title="(in Python v3.15)"><strong>MemoryError</strong></a> – Re-raised unwrapped, as <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.measure" title="phenotypic.abc_.MeasureEmbedding.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a> does.</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">payload_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prepared</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_.PreparedRegions"><span class="pre">PreparedRegions</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">vectors</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">np.ndarray</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">descriptor</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="phenotypic.sdk_.EmbeddingPayload.html#phenotypic.sdk_.EmbeddingPayload" title="phenotypic.sdk_.EmbeddingPayload"><span class="pre">EmbeddingPayload</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.payload_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>The payload of <em>prepared</em>’s regions and their <em>vectors</em> (spec D3, #282).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>prepared</strong> (<a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_.PreparedRegions"><em>PreparedRegions</em></a>) – From <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">prepare_regions()</span></code></a>.</p></li>
+<li><p><strong>vectors</strong> (<em>np.ndarray</em>) – From <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.encode" title="phenotypic.abc_.MeasureEmbedding.encode"><code class="xref py py-meth docutils literal notranslate"><span class="pre">encode()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">descriptor[&quot;dim&quot;])</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">(0,</span> <span class="pre">0)</span></code> for an image with no regions.</p></li>
+<li><p><strong>descriptor</strong> (<em>Mapping</em><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>Any</em><em>]</em>) – The model’s part of the entry
+(<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.entry_descriptor" title="phenotypic.abc_.MeasureEmbedding.entry_descriptor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">entry_descriptor()</span></code></a>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The payload, keyed <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_key" title="phenotypic.abc_.MeasureEmbedding.payload_key"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_key()</span></code></a>, with <code class="docutils literal notranslate"><span class="pre">float16</span></code> vectors
+and the descriptor <code class="docutils literal notranslate"><span class="pre">{**descriptor,</span> <span class="pre">key,</span> <span class="pre">input,</span> <span class="pre">producer,</span> <span class="pre">binds}</span></code>.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <em>descriptor</em> lacks a required field, the vectors
+    are not <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">dim)</span></code>, or one is not finite in <code class="docutils literal notranslate"><span class="pre">float16</span></code>.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="phenotypic.sdk_.EmbeddingPayload.html#phenotypic.sdk_.EmbeddingPayload" title="phenotypic.sdk_.EmbeddingPayload">EmbeddingPayload</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -20215,6 +20354,34 @@ requirement depends on a field.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference internal" href="phenotypic.abc_.OperationRequirements.html#phenotypic.abc_.OperationRequirements" title="phenotypic.abc_.OperationRequirements">OperationRequirements</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">prepare_regions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Image</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_.PreparedRegions"><span class="pre">PreparedRegions</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.prepare_regions"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Everything about <em>image</em>’s regions an encoder does not compute (#282).</p>
+<p>The key columns, the inputs, and the descriptor’s <code class="docutils literal notranslate"><span class="pre">binds</span></code> and
+<code class="docutils literal notranslate"><span class="pre">input</span></code>, on the CPU and with no model loaded. The ABC’s inputs are
+<code class="docutils literal notranslate"><span class="pre">&quot;boxes&quot;</span></code>: the regions’ boxes (and, for objects, their labels), for
+<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.inline_encoder" title="phenotypic.abc_.MeasureEmbedding.inline_encoder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">inline_encoder()</span></code></a> to hand to <code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_boxes()</span></code> /
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">_embed_object_boxes()</span></code>. An embedder with a backbone overrides
+this to cut its crops or tiles here, so a GPU stage can run the same
+preparation as the inline path.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>image</strong> (<em>Image</em>) – The image to embed.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The prepared regions, in table order.</p>
+</dd>
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>GridCellOutsideImageError</strong> – Unwrapped, as <code class="xref py py-meth docutils literal notranslate"><span class="pre">_grid_cells()</span></code>
+    raises it; <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload" title="phenotypic.abc_.MeasureEmbedding.payload"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload()</span></code></a> and <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.measure" title="phenotypic.abc_.MeasureEmbedding.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a> wrap it.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_.PreparedRegions">PreparedRegions</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -20257,6 +20424,35 @@ string is returned instead. Accepts a <code class="docutils literal notranslate"
 </pre></div>
 </div>
 </div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">vectors_from</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prepared</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_._measure_embedding.PreparedRegions"><span class="pre">PreparedRegions</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">outputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">TypeAliasForwardRef</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'numpy.ndarray'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)"><span class="pre">numpy.ndarray</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#MeasureEmbedding.vectors_from"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>The <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code> vectors, region order, from an encoder’s <em>outputs</em> (#282).</p>
+<p>The ABC’s inputs are pooled by the encoder already, so its one output
+is the vectors, returned as they are (no cast: <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from" title="phenotypic.abc_.MeasureEmbedding.payload_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">payload_from()</span></code></a>
+casts once, to <code class="docutils literal notranslate"><span class="pre">float16</span></code>). An embedder whose encoder returns patch
+grids (<code class="docutils literal notranslate"><span class="pre">pooling=&quot;patches&quot;</span></code>) overrides this to pool them under the
+regions’ masks (<code class="docutils literal notranslate"><span class="pre">prepared.pool_plan</span></code>).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><strong>NotImplementedError</strong></a> – For <code class="docutils literal notranslate"><span class="pre">&quot;patches&quot;</span></code> outputs, which need an
+    override.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If there is not exactly one output.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>prepared</strong> (<a class="reference internal" href="phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions" title="phenotypic.abc_._measure_embedding.PreparedRegions"><em>PreparedRegions</em></a>)</p></li>
+<li><p><strong>outputs</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><em>TypeAliasForwardRef</em><em>(</em><em>'numpy.ndarray'</em><em>)</em><em>]</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://numpy.org/doc/stable/reference/generated/numpy.ndarray.html#numpy.ndarray" title="(in NumPy v2.5)">numpy.ndarray</a></p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute">
@@ -28491,7 +28687,7 @@ and <code class="docutils literal notranslate"><span class="pre">RSS</span> <spa
 
 <dl class="py method">
 <dt class="sig sig-object py">
-<span class="sig-name descname"><span class="pre">embed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Image</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'EmbeddingPayload'</span></span><span class="p"><span class="pre">]</span></span></span></span></dt>
+<span class="sig-name descname"><span class="pre">embed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">image</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Image</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">export_series</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">Dict</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'EmbeddingPayload'</span></span><span class="p"><span class="pre">]</span></span></span></span></dt>
 <dd><p>Run the pipeline’s embedders on <em>image</em> and return their tables.</p>
 <p>The counterpart of <a class="reference internal" href="phenotypic.abc_.PrefabPipeline.html#phenotypic.abc_.PrefabPipeline.measure" title="phenotypic.abc_.PrefabPipeline.measure"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measure()</span></code></a>, which skips every
 <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding" title="phenotypic.abc_.MeasureEmbedding"><code class="xref py py-class docutils literal notranslate"><span class="pre">MeasureEmbedding</span></code></a> in <code class="docutils literal notranslate"><span class="pre">meas</span></code>: this runs
@@ -28502,8 +28698,12 @@ store writer puts in the pipeline’s run folder as
 one run folder. Post-measurement ops never see embeddings.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>image</strong> (<em>Image</em>) – The image after <a class="reference internal" href="phenotypic.abc_.PrefabPipeline.html#phenotypic.abc_.PrefabPipeline.apply" title="phenotypic.abc_.PrefabPipeline.apply"><code class="xref py py-meth docutils literal notranslate"><span class="pre">apply()</span></code></a>. An objects embedder needs its
-objmap; a grid embedder does not.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>image</strong> (<em>Image</em>) – The image after <a class="reference internal" href="phenotypic.abc_.PrefabPipeline.html#phenotypic.abc_.PrefabPipeline.apply" title="phenotypic.abc_.PrefabPipeline.apply"><code class="xref py py-meth docutils literal notranslate"><span class="pre">apply()</span></code></a>. An objects embedder needs its
+objmap; a grid embedder does not.</p></li>
+<li><p><strong>export_series</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – The primary series being written by a single-series
+export. Defaults to the image’s own primary series.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">{&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;:</span> <span class="pre">EmbeddingPayload}</span></code>, one per embedder;
@@ -29329,6 +29529,92 @@ visualization controls will be added to the widget.</p></li>
 
 <dl class="py class">
 <dt class="sig sig-object py">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">PreparedRegions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v3.1)"><span class="pre">pandas.DataFrame</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">key_column</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_._measure_embedding.BackboneInputs"><span class="pre">BackboneInputs</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">binds</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">input</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pool_plan</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#PreparedRegions"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>One image’s regions, ready to encode: everything but the vectors (#282).</p>
+<p><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions" title="phenotypic.abc_.MeasureEmbedding.prepare_regions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.prepare_regions()</span></code></a> builds it on the CPU, with no
+model loaded, and <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from" title="phenotypic.abc_.MeasureEmbedding.payload_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.payload_from()</span></code></a> turns it and the
+encoder’s vectors into the table’s payload. It pickles, so a DataLoader
+worker process can build it for a GPU encoder in another process.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>keys</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(in pandas v3.1)"><em>pandas.DataFrame</em></a>)</p></li>
+<li><p><strong>key_column</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>inputs</strong> (<a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_._measure_embedding.BackboneInputs"><em>BackboneInputs</em></a>)</p></li>
+<li><p><strong>binds</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em>]</em>)</p></li>
+<li><p><strong>input</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><em>dict</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em>]</em>)</p></li>
+<li><p><strong>pool_plan</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">binds</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></em></dt>
+<dd><p>The digests binding the vectors to this image (spec D7).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">input</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span></em></dt>
+<dd><p>The series, level and layer the regions were read from.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">inputs</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_._measure_embedding.BackboneInputs"><span class="pre">BackboneInputs</span></a></em></dt>
+<dd><p>What the encoder runs on.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">key</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em></dt>
+<dd><p>The payload key, <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;</span></code>
+(<a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_key" title="phenotypic.abc_.MeasureEmbedding.payload_key"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.payload_key()</span></code></a>).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">key_column</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">Object_Label</span></code> or <code class="docutils literal notranslate"><span class="pre">Grid_RowMajorIdx</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The entry’s <code class="docutils literal notranslate"><span class="pre">key</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">keys</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></em></dt>
+<dd><p>The table’s key columns, one row per region, in table order
+(<code class="docutils literal notranslate"><span class="pre">Object_Label</span></code>, or the <code class="docutils literal notranslate"><span class="pre">Grid_*</span></code> columns), index <code class="docutils literal notranslate"><span class="pre">0..N-1</span></code>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py">
+<em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">n_regions</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></em></dt>
+<dd><p>the rows the table will have.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The number of regions, <code class="docutils literal notranslate"><span class="pre">N</span></code></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">pool_plan</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em></dt>
+<dd><p>What <a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.vectors_from" title="phenotypic.abc_.MeasureEmbedding.vectors_from"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.vectors_from()</span></code></a> needs after the backbone,
+for an embedder that pools patch grids (tile offsets, the plate’s
+feature-grid shape, the regions’ masks); <code class="docutils literal notranslate"><span class="pre">None</span></code> otherwise.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py">
 <em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">RefMetadata</span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_ref_metadata.html#RefMetadata"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Mark an operation that reads per-image values from a ReferenceContext.</p>
@@ -29354,6 +29640,35 @@ metadata is always a deliberate act at run time.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><em>Any</em></a>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py">
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.abc_.</span></span><span class="sig-name descname"><span class="pre">RegionEncoder</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">args</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#RegionEncoder"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Protocol" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Protocol</span></code></a></p>
+<p>Runs a backbone over <a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_.BackboneInputs"><code class="xref py py-class docutils literal notranslate"><span class="pre">BackboneInputs</span></code></a> (#282).</p>
+<p><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.inline_encoder" title="phenotypic.abc_.MeasureEmbedding.inline_encoder"><code class="xref py py-meth docutils literal notranslate"><span class="pre">MeasureEmbedding.inline_encoder()</span></code></a> gives the one the inline path
+uses; #282’s Stage 4 brings a batched GPU one. Either is called only for
+an image with at least one region.</p>
+<dl class="py method">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">run</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_._measure_embedding.BackboneInputs"><span class="pre">BackboneInputs</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">TypeAliasForwardRef</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'numpy.ndarray'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/phenotypic/abc_/_measure_embedding.html#RegionEncoder.run"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>The backbone’s outputs for <em>inputs</em>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>For <code class="docutils literal notranslate"><span class="pre">&quot;crops&quot;</span></code>, one <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code> float32 array, already pooled.
+For <code class="docutils literal notranslate"><span class="pre">&quot;tiles&quot;</span></code>, one <code class="docutils literal notranslate"><span class="pre">(h</span> <span class="pre">//</span> <span class="pre">p,</span> <span class="pre">w</span> <span class="pre">//</span> <span class="pre">p,</span> <span class="pre">D)</span></code> float32 patch grid
+per tile. For <code class="docutils literal notranslate"><span class="pre">&quot;boxes&quot;</span></code>, one <code class="docutils literal notranslate"><span class="pre">(N,</span> <span class="pre">D)</span></code> array.</p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>inputs</strong> (<a class="reference internal" href="phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs" title="phenotypic.abc_._measure_embedding.BackboneInputs"><em>BackboneInputs</em></a>)</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a>[TypeAliasForwardRef(‘numpy.ndarray’)]</p>
 </dd>
 </dl>
 </dd></dl>

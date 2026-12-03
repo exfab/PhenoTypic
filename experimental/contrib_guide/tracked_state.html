@@ -723,7 +723,7 @@ run-level proofs are re-verified on every call regardless of depth.</p>
 <h2>(a) Tracked state — written down, and irreducibly so<a class="headerlink" href="#a-tracked-state-written-down-and-irreducibly-so" title="Link to this heading">#</a></h2>
 <p><strong>Four things are written down.</strong> The last column is load-bearing: if a
 proposed fifth entry cannot fill it, the value is derived and belongs in
-section <strong>© Derived, and by what</strong>.</p>
+section <strong>(c) Derived, and by what</strong>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>#</p></th>
@@ -764,6 +764,38 @@ section <strong>© Derived, and by what</strong>.</p>
 <p><strong>Entry 2 is the one to read twice.</strong> <code class="docutils literal notranslate"><span class="pre">completion</span> <span class="pre">==</span> <span class="pre">&quot;failed&quot;</span></code> has exactly one
 source: an image verdict of <code class="docutils literal notranslate"><span class="pre">failed</span></code>, which comes only from this journal. Every
 other fact about a run can be re-derived by looking at the tree; this cannot.</p>
+<section id="under-entry-3-the-measure-done-marker-282-u18">
+<h3>Under entry 3: the measure-done marker (#282 U18)<a class="headerlink" href="#under-entry-3-the-measure-done-marker-282-u18" title="Link to this heading">#</a></h3>
+<p>A SLURM <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> pass writes down one more fact of entry 3’s kind,
+scoped to the pass:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>State</p></th>
+<th class="head"><p>Path helper</p></th>
+<th class="head"><p>Writer</p></th>
+<th class="head"><p>Why it cannot be derived</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Measure-done marker, one per image per pass</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">measure_done_marker_path(output_dir,</span> <span class="pre">epoch,</span> <span class="pre">dataset,</span> <span class="pre">stem)</span></code> → <code class="docutils literal notranslate"><span class="pre">.phenotypic/progress/measure_done/&lt;epoch&gt;/&lt;ds&gt;/&lt;stem&gt;.json</span></code> (<code class="docutils literal notranslate"><span class="pre">DIR_MEASURE_DONE</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">write_measure_done_marker</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_resume.py</span></code>), called by <code class="docutils literal notranslate"><span class="pre">run_measure_step</span></code> after the measure core returns, under the epoch’s commit guard</p></td>
+<td><p>A same-pipeline measure core can leave the store root and table byte-identical, so the store cannot tell a finished step from one the scheduler killed before its table rewrite. As with entry 3, a killed worker leaves no trace of having run.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>An image with no marker under the pass’s epoch is not measure-done:
+<code class="docutils literal notranslate"><span class="pre">_republish_stage4_status</span></code> reads it <code class="docutils literal notranslate"><span class="pre">not_ready</span></code>, so the controller resubmits
+it (U15), Stage 4 never takes it (and its worker refuses it,
+<code class="docutils literal notranslate"><span class="pre">PENDING_NOT_MEASURED</span></code>), and the measure finalizer counts it unfinished (U16).
+<strong><code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> never reads it</strong>: it is not a verdict input, only the
+measure pass’s own question of which images it finished. Every reader names
+its own epoch, so an earlier pass’s markers mean nothing; the next measure
+submission deletes them (<code class="docutils literal notranslate"><span class="pre">clear_measure_done_markers</span></code>) before it publishes its
+epoch, and <code class="docutils literal notranslate"><span class="pre">--restart</span></code> clears them with the rest of <code class="docutils literal notranslate"><span class="pre">progress/</span></code>. A local
+measure writes none: one process sees its own measure loop.</p>
+</section>
 <section id="what-survives-restart">
 <h3>What survives <code class="docutils literal notranslate"><span class="pre">--restart</span></code><a class="headerlink" href="#what-survives-restart" title="Link to this heading">#</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">clear_machine_state</span></code> deletes everything under <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code> except
@@ -787,7 +819,7 @@ restart for that reason. Written by <code class="docutils literal notranslate"><
 (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_reference.py</span></code>); read through <code class="docutils literal notranslate"><span class="pre">resolve_reference_table_path</span></code>, by the
 run preflight and by startup when it plans the reference manifest.</p>
 <p><code class="docutils literal notranslate"><span class="pre">reference_manifest.json</span></code> beside it is <strong>not</strong> preserved: it is derived (see
-<strong>©</strong>), and the next startup derives it again.</p>
+<strong>(c)</strong>), and the next startup derives it again.</p>
 </section>
 <section id="configuration-recorded-beside-the-inventory-is-not-tracked-state">
 <h3>Configuration recorded beside the inventory is not tracked state<a class="headerlink" href="#configuration-recorded-beside-the-inventory-is-not-tracked-state" title="Link to this heading">#</a></h3>
@@ -888,12 +920,17 @@ these to decide whether <em>this</em> submission published (#281 spec C3). Diges
 cannot answer that: a <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> resubmission keeps no run state, so an
 earlier run’s proofs still match it after its own finalizer dies. Neither field
 is a verdict input: <code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> never reads them. An aggregate proof or
-fence written before the fields existed reads as “not this submission”.</p>
+fence written before the fields existed reads as “not this submission”.
+A fence of the generation that carries a <code class="docutils literal notranslate"><span class="pre">terminal_status</span></code> is never “this
+submission published”, whichever proof names it: the <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code>
+finalizer writes <code class="docutils literal notranslate"><span class="pre">closed_by:</span> <span class="pre">&quot;finalizer&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">terminal_status</span></code> together when
+its pass left images neither republished nor journalled (#282 U16), after it
+has already stamped the aggregate proof.</p>
 </section>
 </section>
 <hr class="docutils" />
-<section id="derived-and-by-what">
-<h2>© Derived, and by what<a class="headerlink" href="#derived-and-by-what" title="Link to this heading">#</a></h2>
+<section id="c-derived-and-by-what">
+<h2>(c) Derived, and by what<a class="headerlink" href="#c-derived-and-by-what" title="Link to this heading">#</a></h2>
 <p>One row per fact, naming the function. This is the table that stops the next
 contributor writing a counter.</p>
 <div class="pst-scrollable-table-container"><table class="table">
@@ -936,9 +973,24 @@ contributor writing a counter.</p>
 <td><p>each verified image’s record (does it declare a <code class="docutils literal notranslate"><span class="pre">measurements</span></code> artifact?) and its store root (does it declare a projectable <code class="docutils literal notranslate"><span class="pre">measurement_columns</span></code>?)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> → <code class="docutils literal notranslate"><span class="pre">RunState.advisories</span></code> (naming clause)</p></td>
 </tr>
+<tr class="row-even"><td><p><em>does this image wait for Stage 4?</em> (Stage-4 pending, #282)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stages.stage3</span></code> in the per-image record file, a store bound to the image’s work id, a measurement table in its journal run, and no valid record</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stage4_status</span></code> → <code class="docutils literal notranslate"><span class="pre">stages_1_to_3_done</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_resume.py</span></code>); <code class="docutils literal notranslate"><span class="pre">&quot;done&quot;</span></code> is <code class="docutils literal notranslate"><span class="pre">valid_image_success</span></code>, the same record check as every other image</p></td>
+</tr>
+<tr class="row-odd"><td><p>the run’s terminal stage: which stage’s <code class="docutils literal notranslate"><span class="pre">completed</span></code> event is an image’s overall completion</p></td>
+<td><p>the recorded <code class="docutils literal notranslate"><span class="pre">embed_stage</span></code> config value (<code class="docutils literal notranslate"><span class="pre">&quot;gpu&quot;</span></code> → <code class="docutils literal notranslate"><span class="pre">&quot;stage4&quot;</span></code>, anything else or absent → <code class="docutils literal notranslate"><span class="pre">&quot;stage3&quot;</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">run_terminal_stage</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_stages.py</span></code>), passed as <code class="docutils literal notranslate"><span class="pre">aggregate_state_from_events(...,</span> <span class="pre">terminal_stage=)</span></code> by every caller</p></td>
+</tr>
 </tbody>
 </table>
 </div>
+<p><strong>Stage-4 pending is derived, not a new tracked state.</strong> A run that embeds on
+the GPU writes nothing that says “waiting for Stage 4”: Stage 3 records
+<code class="docutils literal notranslate"><span class="pre">stages.stage3</span></code> and writes no record, and the absence of a valid record is the
+rest of the answer. <code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> therefore reads such an image as not
+yet verified, which is what it is, and needs no Stage-4 branch. The recorded
+<code class="docutils literal notranslate"><span class="pre">embed_stage</span></code> is configuration (see <strong>Configuration recorded beside the
+inventory</strong>), outside the work-id digest.</p>
 <p><strong>The reference manifest is written down only so other processes read one
 derivation.</strong> Stage-3 and SLURM workers know the run root and a dataset name,
 not the input tree, so startup plans every image once and publishes the result;
@@ -1032,6 +1084,56 @@ to measurement outputs, never to configuration identity.</p>
 <p><strong>Deleted, and must not come back:</strong>
 <code class="docutils literal notranslate"><span class="pre">processing_state.datasets.{completed,failed,started}</span></code> as live state;
 <code class="docutils literal notranslate"><span class="pre">manifest.json</span></code> as evidence; the event log as a completion source.</p>
+<section id="stage-4-work-in-progress-282">
+<h3>Stage-4 work in progress (#282)<a class="headerlink" href="#stage-4-work-in-progress-282" title="Link to this heading">#</a></h3>
+<p>A run that embeds on the GPU adds resume work and controller bookkeeping under
+<code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code>. <strong>None of it is tracked state</strong>: <code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> reads none
+of it, and no verdict comes from it: a lost signal costs re-embedding that
+key, never a wrong verdict. It is listed here because it is written and branched on,
+like the Stage-2 signal it mirrors.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Artifact</p></th>
+<th class="head"><p>Path helper</p></th>
+<th class="head"><p>Writer</p></th>
+<th class="head"><p>Read by, and for what</p></th>
+<th class="head"><p>Deleted</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Stage-4 signal, one per image per embedder key</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stage4_signal_path(output_dir,</span> <span class="pre">dataset,</span> <span class="pre">key,</span> <span class="pre">stem)</span></code> → <code class="docutils literal notranslate"><span class="pre">.phenotypic/progress/stage4_payload/&lt;ds&gt;/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/&lt;stem&gt;.parquet</span></code> (<code class="docutils literal notranslate"><span class="pre">DIR_STAGE4_PAYLOAD</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">write_stage4_signal</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_stage4_signal.py</span></code>), atomic, from <code class="docutils literal notranslate"><span class="pre">run_stage4</span></code> as each key drains; its Parquet footer fences it with <code class="docutils literal notranslate"><span class="pre">work_id</span></code>, <code class="docutils literal notranslate"><span class="pre">run_id</span></code>, <code class="docutils literal notranslate"><span class="pre">root_sha256</span></code> and <code class="docutils literal notranslate"><span class="pre">key</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">classify_stage4_signals</span></code>: a key’s signal is reused only at the <strong>live</strong> store root, so a round killed after one backbone commits without re-embedding; <code class="docutils literal notranslate"><span class="pre">stage4_signal_mtimes</span></code>, one <code class="docutils literal notranslate"><span class="pre">stat</span></code> per key, for the controller’s progress digest</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">delete_stage4_signals</span></code> after the image’s record (the consume); every stale key at classification; a published image’s leftovers by <code class="docutils literal notranslate"><span class="pre">sweep_orphan_stage4_signals</span></code> (locally before Stage 4, and by the controller before each classification; <code class="docutils literal notranslate"><span class="pre">sweep_republished_stage4_signals</span></code> in a measure pass); a core re-run (<code class="docutils literal notranslate"><span class="pre">drop_stages_1_to_3_done</span></code>) and a Stage-1 re-run (<code class="docutils literal notranslate"><span class="pre">clear_downstream_artifacts_for_stage1</span></code>); a per-image Stage-4 failure; <code class="docutils literal notranslate"><span class="pre">--restart</span></code> with <code class="docutils literal notranslate"><span class="pre">progress/</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Stage-4 round worklist</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stage4_worklist_path(output_dir)</span></code> → <code class="docutils literal notranslate"><span class="pre">.phenotypic/slurm_scripts/stage4_worklist.json</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">write_stage4_worklist</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_orchestration.py</span></code>), atomic, by the controller once per round: the retryable set only, sorted, split over the shards</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">load_stage4_worklist</span></code>: each Stage-4 shard’s slice by array index; the controller keeps it when the round’s token is already ledgered</p></td>
+<td><p>Rewritten by the next round; cleared with <code class="docutils literal notranslate"><span class="pre">slurm_scripts/</span></code> by <code class="docutils literal notranslate"><span class="pre">--restart</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Stage-4 round counters</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orchestration_state_path(output_dir)</span></code> → <code class="docutils literal notranslate"><span class="pre">.phenotypic/staged_orchestration.json</span></code>: <code class="docutils literal notranslate"><span class="pre">stage4_round</span></code>, <code class="docutils literal notranslate"><span class="pre">stage4_last_progress_digest</span></code>, <code class="docutils literal notranslate"><span class="pre">stage4_zero_progress_rounds</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">initialize_orchestration</span></code> (zeros) and <code class="docutils literal notranslate"><span class="pre">_submit_stage4_round</span></code> (<code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_controller.py</span></code>)</p></td>
+<td><p>The controller’s zero-progress rule: two unchanged rounds submit the finalizer and record nothing for the leftovers (U7); <code class="docutils literal notranslate"><span class="pre">recorded_stall_lines</span></code>, for the finalizer’s log</p></td>
+<td><p>With the orchestration state, by the next submission</p></td>
+</tr>
+<tr class="row-odd"><td><p>Stage-1/3 retry counters</p></td>
+<td><p>the same file: <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;_retry_round</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;_retry_chunk</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;_last_retryable_digest</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;stage&gt;_zero_progress_rounds</span></code> for <code class="docutils literal notranslate"><span class="pre">stage1</span></code> and <code class="docutils literal notranslate"><span class="pre">stage3</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_resubmit_dead_tasks</span></code> and <code class="docutils literal notranslate"><span class="pre">_start_retry_round</span></code></p></td>
+<td><p>The same rule for tasks that died without a result (U15); read with defaults, so a state written before #282 drives as before</p></td>
+<td><p>As above</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The counters are entry 3’s kind of fact, about scheduler jobs, and Stage 4’s are
+separate from Stage 2’s (<code class="docutils literal notranslate"><span class="pre">round</span></code>, <code class="docutils literal notranslate"><span class="pre">last_retryable_digest</span></code>,
+<code class="docutils literal notranslate"><span class="pre">zero_progress_rounds</span></code>) so a GPU embedding round never inherits a detection
+stall. The measure-done marker (#282 U18) is the one Stage-4-era file that is
+documented under (a) instead: a killed measure step leaves no other trace.</p>
+</section>
 </section>
 <hr class="docutils" />
 <section id="d-retained-and-read-by-nothing">
@@ -1168,50 +1270,70 @@ here when you add a consumer.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">deep</span></code></p></td>
 <td><p>Whether to finalize measurements</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">phenotypicCLI.py:714</span></code> (<code class="docutils literal notranslate"><span class="pre">_output_was_migrated</span></code>)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">phenotypicCLI.py</span></code> (<code class="docutils literal notranslate"><span class="pre">_unpublished_images</span></code>)</p></td>
+<td><p>each image’s <code class="docutils literal notranslate"><span class="pre">verdict</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">deep</span></code></p></td>
+<td><p>Under <code class="docutils literal notranslate"><span class="pre">--embed-stage</span> <span class="pre">gpu</span></code>, which images a local run has not published: its staged-complete mark and exit code (<code class="docutils literal notranslate"><span class="pre">1</span></code>, or <code class="docutils literal notranslate"><span class="pre">3</span></code> when every one failed terminally). Stage 3 writes <code class="docutils literal notranslate"><span class="pre">stages.stage3</span></code> and no record there, so a Stage-3 marker is not completion (#282)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">phenotypicCLI.py:714</span></code> (<code class="docutils literal notranslate"><span class="pre">_output_was_migrated</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">migration_manifest.json</span></code></p></td>
 <td><p>—</p></td>
 <td><p>Whether to refuse continuation and name <code class="docutils literal notranslate"><span class="pre">--restart</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_checkpoint_handler.py:310</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_checkpoint_handler.py:310</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">diagnostics.verified</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">deep</span></code></p></td>
 <td><p>Raise vs. close a terminal-incomplete lifecycle</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_completion.py</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_completion.py</span></code></p></td>
 <td><p>the three proofs</p></td>
 <td><p>—</p></td>
 <td><p>Publishes them; the writer side</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/shell/_runs_registry.py:1082</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/shell/_runs_registry.py:1082</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
 <td><p>Status of a historical output with no GUI launch generation</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/shell/_runs_registry.py:1460</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/shell/_runs_registry.py:1460</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code>, <code class="docutils literal notranslate"><span class="pre">.diagnostics</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
 <td><p>The run’s row in the runs list</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/results_viewer/_output_root.py:364</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/results_viewer/_output_root.py:364</span></code></p></td>
 <td><p>full <code class="docutils literal notranslate"><span class="pre">RunState</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">deep</span></code></p></td>
 <td><p>Binds run state at discovery; gates opening via <code class="docutils literal notranslate"><span class="pre">core_readable</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/_snapshot_status.py:121</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/_snapshot_status.py:121</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
 <td><p>Live status for a bound snapshot</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/run_console/_slurm_observer.py:1334</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_gui/run_console/_slurm_observer.py:1334</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
 <td><p>Whether a SLURM run is reconciling or done</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_wait.py</span></code> (<code class="docutils literal notranslate"><span class="pre">_completion</span></code>, <code class="docutils literal notranslate"><span class="pre">_published</span></code>; <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code>; the fence’s <code class="docutils literal notranslate"><span class="pre">closed_by</span></code>, both proofs’ <code class="docutils literal notranslate"><span class="pre">execution_epoch</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_wait.py</span></code> (<code class="docutils literal notranslate"><span class="pre">_completion</span></code>, <code class="docutils literal notranslate"><span class="pre">_published</span></code>; <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code>; the fence’s <code class="docutils literal notranslate"><span class="pre">closed_by</span></code> and <code class="docutils literal notranslate"><span class="pre">terminal_status</span></code>, both proofs’ <code class="docutils literal notranslate"><span class="pre">execution_epoch</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
-<td><p>Whether a SLURM submission has ended, and which exit code it ends with</p></td>
+<td><p>Whether a SLURM submission has ended, and which exit code it ends with. A fence of the generation carrying a <code class="docutils literal notranslate"><span class="pre">terminal_status</span></code> is never published, whatever the proofs say: the measure finalizer closes so when its pass left images neither republished nor journalled, whose forward records still verify (#282 U16)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_controller.py</span></code> (<code class="docutils literal notranslate"><span class="pre">unfinished_measure_entries</span></code>, <code class="docutils literal notranslate"><span class="pre">_dead_measure_indices</span></code>, <code class="docutils literal notranslate"><span class="pre">_classify_stage4</span></code>)</p></td>
+<td><p>the measure-done marker; each record’s <code class="docutils literal notranslate"><span class="pre">artifacts</span></code> and <code class="docutils literal notranslate"><span class="pre">lifecycle_epoch</span></code>; the terminal journal under the epoch</p></td>
+<td><p>—</p></td>
+<td><p>Which images a SLURM measure pass resubmits (U15), hands to Stage 4, and leaves unfinished, which closes the pass failed (U16)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_staged_controller.py</span></code> (<code class="docutils literal notranslate"><span class="pre">_classify_stage4</span></code>, <code class="docutils literal notranslate"><span class="pre">_stage4_progress_digest</span></code>, <code class="docutils literal notranslate"><span class="pre">_dead_stage1_indices</span></code>, <code class="docutils literal notranslate"><span class="pre">_dead_stage3_indices</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stage4_status</span></code> (each record, <code class="docutils literal notranslate"><span class="pre">stages.stage3</span></code>, the store’s work id); the terminal journal under the epoch; the reference digest; the Stage-4 signals’ <code class="docutils literal notranslate"><span class="pre">st_mtime_ns</span></code></p></td>
+<td><p>—</p></td>
+<td><p>Which images a forward SLURM Stage-4 round embeds, which are terminal, and whether a round or a Stage-1/3 retry round made progress (U7, U15) (#282)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_stage4_worker.py</span></code> (<code class="docutils literal notranslate"><span class="pre">split_stage4_pending</span></code>, <code class="docutils literal notranslate"><span class="pre">_classify_image</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">stage4_status</span></code>; the Stage-4 signals against the live store root</p></td>
+<td><p>—</p></td>
+<td><p>Which images a local Stage 4 takes, and per image whether to commit only, publish only or embed (#282)</p></td>
 </tr>
 </tbody>
 </table>
@@ -1285,7 +1407,7 @@ the one place that does is the known defect noted above.</p>
 is on the addition. Before adding one:</p>
 <ol class="arabic simple">
 <li><p><strong>Try to derive it.</strong> Can it be recomputed from artifacts plus (a) 1–4? If
-yes, it belongs in section <strong>©</strong> as a function, not on disk.</p></li>
+yes, it belongs in section <strong>(c)</strong> as a function, not on disk.</p></li>
 <li><p><strong>Fill in the last column of (a).</strong> State why it cannot be derived. If you
 cannot, it is derived.</p></li>
 <li><p><strong>Apply (d)’s test.</strong> If nothing branches on it and no verdict comes from
@@ -1298,7 +1420,7 @@ hand-join.</p></li>
 </ol>
 <p>Then, <strong>in the same change</strong>:</p>
 <ul class="simple">
-<li><p>Add a row to the relevant table on this page — (a), (b), © or (d).</p></li>
+<li><p>Add a row to the relevant table on this page — (a), (b), (c) or (d).</p></li>
 <li><p>Add a row to the <strong>Known consumers</strong> table for every site that reads it.</p></li>
 <li><p>If it changes the status vocabulary, run
 <code class="docutils literal notranslate"><span class="pre">test_every_status_vocabulary_in_the_gui_agrees_with_the_registry</span></code>.</p></li>
@@ -1342,6 +1464,7 @@ being wrong.</p>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-tracked-state-written-down-and-irreducibly-so">(a) Tracked state — written down, and irreducibly so</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#under-entry-3-the-measure-done-marker-282-u18">Under entry 3: the measure-done marker (#282 U18)</a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#what-survives-restart">What survives <code class="docutils literal notranslate"><span class="pre">--restart</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#configuration-recorded-beside-the-inventory-is-not-tracked-state">Configuration recorded beside the inventory is not tracked state</a></li>
 </ul>
@@ -1351,7 +1474,10 @@ being wrong.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#which-submission-published">Which submission published</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#derived-and-by-what">© Derived, and by what</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#c-derived-and-by-what">(c) Derived, and by what</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#stage-4-work-in-progress-282">Stage-4 work in progress (#282)</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#d-retained-and-read-by-nothing">(d) Retained, and read by nothing</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-one-that-fits-none-of-the-above-migration-manifest-json">The one that fits none of the above: <code class="docutils literal notranslate"><span class="pre">migration_manifest.json</span></code></a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#provenance-has-two-writers">Provenance has two writers</a></li>

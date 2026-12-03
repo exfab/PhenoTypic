@@ -606,6 +606,7 @@
     <span class="n">metadata_member_for_label</span><span class="p">,</span>
     <span class="n">normalize_metadata_columns</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_delimited</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MeasurementInfo</span><span class="p">,</span>
     <span class="n">METADATA_MATCH</span><span class="p">,</span>
@@ -622,7 +623,7 @@
 
 <span class="c1"># ``metadata`` is a single, unified field that accepts **either** an</span>
 <span class="c1"># in-memory layout :class:`pandas.DataFrame` (an &quot;array&quot;) **or** a path</span>
-<span class="c1"># string to a ``.csv``/``.parquet`` layout file. The value is stored</span>
+<span class="c1"># string to a ``.csv``/``.tsv``/``.parquet`` layout file. The value is stored</span>
 <span class="c1"># verbatim — ``self.metadata`` echoes exactly what the caller passed —</span>
 <span class="c1"># while the *resolved* frame is precomputed onto the private ``_metadata``</span>
 <span class="c1"># slot.</span>
@@ -642,7 +643,7 @@
             <span class="p">{</span>
                 <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
                 <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">&quot;Path to a .csv/.parquet layout file (the form that &quot;</span>
+                    <span class="s2">&quot;Path to a .csv, .tsv, or .parquet layout file (the form that &quot;</span>
                     <span class="s2">&quot;round-trips through JSON).&quot;</span>
                 <span class="p">),</span>
             <span class="p">},</span>
@@ -673,7 +674,7 @@
     <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2"> was saved with an in-memory layout DataFrame, which has no &quot;</span>
         <span class="sa">f</span><span class="s2">&quot;source path to round-trip (its JSON form is </span><span class="si">{</span><span class="n">IN_MEMORY_PARAM</span><span class="si">!r}</span><span class="s2">), so &quot;</span>
-        <span class="s2">&quot;it cannot be rebuilt. Configure it from a .csv/.parquet metadata path &quot;</span>
+        <span class="s2">&quot;it cannot be rebuilt. Configure it from a .csv, .tsv, or .parquet metadata path &quot;</span>
         <span class="s2">&quot;so the layout survives a reload.&quot;</span>
     <span class="p">)</span>
 
@@ -850,7 +851,7 @@
 
 <span class="sd">    The single ``metadata`` argument accepts **either** an in-memory</span>
 <span class="sd">    :class:`pandas.DataFrame` (an &quot;array&quot;) **or** a path (``Path`` or</span>
-<span class="sd">    ``str``) to a ``.csv``/``.parquet`` file. The value is stored verbatim</span>
+<span class="sd">    ``str``) to a ``.csv``/``.tsv``/``.parquet`` file. The value is stored verbatim</span>
 <span class="sd">    — ``self.metadata`` echoes exactly what was passed — and the *resolved*</span>
 <span class="sd">    frame is read once at construction time onto the private ``_metadata``</span>
 <span class="sd">    slot. Every column named in ``groupby`` must be present in the resolved</span>
@@ -892,7 +893,7 @@
 <span class="sd">    Args:</span>
 <span class="sd">        metadata: Layout whose row count per ``groupby`` key is the</span>
 <span class="sd">            expected colony count. Either an in-memory DataFrame or a path</span>
-<span class="sd">            (``Path``/``str``) to a ``.csv``/``.parquet`` file. The path</span>
+<span class="sd">            (``Path``/``str``) to a ``.csv``/``.tsv``/``.parquet`` file. The path</span>
 <span class="sd">            form is what serializes and round-trips through JSON; an</span>
 <span class="sd">            in-memory frame is runtime-only. **Unset** (the default) means</span>
 <span class="sd">            &quot;derive the expected positions from the analyzed frame&quot;.</span>
@@ -1007,7 +1008,7 @@
     <span class="n">on</span><span class="p">:</span> <span class="n">ColumnRef</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">OBJECT</span><span class="o">.</span><span class="n">LABEL</span><span class="p">)</span>
     <span class="n">agg_func</span><span class="p">:</span> <span class="n">Callable</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">list</span> <span class="o">|</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="s2">&quot;first&quot;</span>
     <span class="c1"># Single unified field: an in-memory layout DataFrame *or* a path to a</span>
-    <span class="c1"># ``.csv``/``.parquet`` layout file. Stored verbatim; the resolved</span>
+    <span class="c1"># ``.csv``/``.tsv``/``.parquet`` layout file. Stored verbatim; the resolved</span>
     <span class="c1"># frame is precomputed onto the private ``_metadata`` slot. Only a path</span>
     <span class="c1"># round-trips through JSON (see ``_serialize_metadata``). NOTE:</span>
     <span class="c1"># reassigning ``metadata`` post-construction does not re-resolve</span>
@@ -1061,7 +1062,7 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            value: An in-memory DataFrame, a path (``Path`` or ``str``) to</span>
-<span class="sd">                a ``.csv``/``.parquet`` layout file, or ``None``.</span>
+<span class="sd">                a ``.csv``/``.tsv``/``.parquet`` layout file, or ``None``.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            ``None`` unchanged, the DataFrame unchanged, or the path coerced</span>
@@ -1160,7 +1161,7 @@
 
 <span class="sd">        Args:</span>
 <span class="sd">            metadata: Either an in-memory DataFrame or a path (``Path``</span>
-<span class="sd">                or ``str``) to a ``.csv``/``.parquet`` file.</span>
+<span class="sd">                or ``str``) to a ``.csv``/``.tsv``/``.parquet`` file.</span>
 
 <span class="sd">        Returns:</span>
 <span class="sd">            A copied resolved DataFrame with layout metadata normalized. Known</span>
@@ -1181,12 +1182,12 @@
             <span class="p">)</span>
 
         <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.csv&quot;</span><span class="p">:</span>
-            <span class="k">return</span> <span class="n">_normalize_layout_columns</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;.csv&quot;</span><span class="p">,</span> <span class="s2">&quot;.tsv&quot;</span><span class="p">}:</span>
+            <span class="k">return</span> <span class="n">_normalize_layout_columns</span><span class="p">(</span><span class="n">read_delimited</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.parquet&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_normalize_layout_columns</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">&quot;metadata path must be a .csv or .parquet file; got &quot;</span>
+            <span class="s2">&quot;metadata path must be a .csv, .tsv, or .parquet file; got &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;suffix </span><span class="si">{</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">&quot;</span>
         <span class="p">)</span>
 
@@ -1333,7 +1334,7 @@
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">METADATA_MATCH</span><span class="o">.</span><span class="n">METADATA_ONLY</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> column, so it is not &quot;</span>
                 <span class="s2">&quot;a metadata left join, every expected position would be one &quot;</span>
                 <span class="s2">&quot;that was found, and every group would pass. Pass &quot;</span>
-                <span class="s2">&quot;`metadata=` a layout frame or .csv/.parquet path, or run &quot;</span>
+                <span class="s2">&quot;`metadata=` a layout frame or .csv, .tsv, or .parquet path, or run &quot;</span>
                 <span class="s2">&quot;through the CLI with per-position `--metadata`.&quot;</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">positions</span>

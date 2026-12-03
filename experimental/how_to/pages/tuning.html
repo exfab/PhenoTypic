@@ -540,6 +540,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/correct_edge_effects.html">How To: Correct Edge Effects in Plate Assays</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/fit_logistic_growth.html">How To: Fit Logistic Growth Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/assess_image_quality.html">How To: Assess Image Quality Before Pipeline Design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="embeddings.html">Embed colonies on GPUs</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">CLI &amp; Infrastructure</span></p>
 <ul class="current nav bd-sidenav">
@@ -887,10 +888,10 @@ selected from the destination row at the top of the page:</p>
 <section id="setup-author-a-tuning-spec">
 <h3>Setup — author a tuning spec<a class="headerlink" href="#setup-author-a-tuning-spec" title="Link to this heading">#</a></h3>
 <p>The landing destination. Point it at a base pipeline (or an existing tuning
-spec) and a <strong>metadata layout CSV/Parquet</strong> for the default <code class="docutils literal notranslate"><span class="pre">QCScorer</span></code>; the
-search-space and scorer sections stay locked until a pipeline is present, and
+spec) and a <strong>metadata layout CSV, TSV, or Parquet file</strong> for the default
+<code class="docutils literal notranslate"><span class="pre">QCScorer</span></code>. The search-space and scorer sections stay locked until a pipeline is present, and
 <strong>Continue</strong> stays blocked until the required scorer metadata is supplied.
-Continue writes a typed, path-backed authored spec under
+Continue writes a path-backed <code class="docutils literal notranslate"><span class="pre">.pht-tune.json</span></code> spec under
 <code class="docutils literal notranslate"><span class="pre">&lt;root&gt;/.phenotypic-gui/presets/tune/</span></code> and advances to <strong>Run</strong>. (Review and
 edit the inferred search space itself on the <strong>Space</strong> sub-tab under Monitor —
 see below.)</p>

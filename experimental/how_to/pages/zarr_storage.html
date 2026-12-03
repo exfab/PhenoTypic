@@ -540,6 +540,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/correct_edge_effects.html">How To: Correct Edge Effects in Plate Assays</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/fit_logistic_growth.html">How To: Fit Logistic Growth Models</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../notebooks/assess_image_quality.html">How To: Assess Image Quality Before Pipeline Design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="embeddings.html">Embed colonies on GPUs</a></li>
 </ul>
 <p aria-level="2" class="caption" role="heading"><span class="caption-text">CLI &amp; Infrastructure</span></p>
 <ul class="current nav bd-sidenav">
@@ -886,8 +887,10 @@ swap, the run checks that the store’s root is still the one it read. If it
 changed (a reprocess, or another writer), the run rebuilds that image once
 from the new root. If it changes again, the image fails for this run only,
 and a plain re-run retries it.</p></li>
-<li><p><strong>Re-running the same command does no work</strong> for a store that already holds
-this pipeline’s folder with every entry <code class="docutils literal notranslate"><span class="pre">stale:</span> <span class="pre">false</span></code>.</p></li>
+<li><p><strong>An unchanged store reuses its embeddings.</strong> If the success record is
+missing, the worker verifies each expected table’s binding against the
+current level-0 pixels before accepting the existing run folder. An edit
+to the bound pixels triggers recomputation when you rerun the command.</p></li>
 <li><p><strong>Machine state lives under the input root</strong>, in <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code>, as it does
 under any <code class="docutils literal notranslate"><span class="pre">--output</span></code>. Image discovery skips it.</p></li>
 <li><p><strong>Another pipeline over the same stores needs <code class="docutils literal notranslate"><span class="pre">--restart</span></code>.</strong> Like any run

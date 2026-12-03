@@ -36,6 +36,7 @@
       convert_tables_v1_to_v2
       replace_embedded_measurement_table
       replace_image_tables
+      replace_run_embeddings
       write_embedded_measurement_table
       write_image_tables
       write_metadata_table

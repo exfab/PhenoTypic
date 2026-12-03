@@ -31,6 +31,9 @@
    
       MeasureFeatures
       MeasureEmbedding
+      BackboneInputs
+      PreparedRegions
+      RegionEncoder
       ImageOperation
       ImageEnhancer
       ImageDenoiser

@@ -575,7 +575,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span><span class="p">,</span> <span class="n">PurePosixPath</span>
@@ -589,6 +589,7 @@
     <span class="n">atomic_write_json</span><span class="p">,</span>
     <span class="n">atomic_write_with_writer</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ngff_</span><span class="w"> </span><span class="kn">import</span> <span class="n">StoreRootChangedError</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
@@ -1843,25 +1844,6 @@
 <span class="n">_CONSOLIDATED_METADATA_KEY</span> <span class="o">=</span> <span class="s2">&quot;consolidated_metadata&quot;</span>
 
 
-<span class="k">class</span><span class="w"> </span><span class="nc">StoreRootChangedError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;A store&#39;s root changed while a transaction was being built over it.</span>
-
-<span class="sd">    Raised by :func:`_rewrite_store_tables` given ``expected_root_sha256``:</span>
-<span class="sd">    the root a write was planned from is no longer the live one (an</span>
-<span class="sd">    AutoConvertRaw-GC reprocess, or a second writer). The part is removed and</span>
-<span class="sd">    the store is unchanged. Not the image&#39;s fault, so never a terminal</span>
-<span class="sd">    failure: an in-place process run rebuilds once from the new root, and</span>
-<span class="sd">    otherwise fails the image for this invocation only (#281 spec E7).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2">: its root zarr.json changed while this write was being &quot;</span>
-            <span class="s2">&quot;built over it; nothing was written&quot;</span>
-        <span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">store</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
-
-
 <span class="k">def</span><span class="w"> </span><span class="nf">_clone_file_without_pixel_rewrite</span><span class="p">(</span><span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Hard-link an existing store file, falling back to a byte copy.&quot;&quot;&quot;</span>
     <span class="k">try</span><span class="p">:</span>
@@ -1951,13 +1933,10 @@
 
 <span class="sd">    *expected_root_sha256* is the sha256 of the root bytes the caller built</span>
 <span class="sd">    its write from (an in-place process run, spec E7). The root read here</span>
-<span class="sd">    must have it, and the **live** root is read again immediately before</span>
-<span class="sd">    :func:`~phenotypic.sdk_.ngff_.promote_store`: either mismatch raises</span>
-<span class="sd">    :class:`StoreRootChangedError` and the part is removed, so a root built</span>
-<span class="sd">    from stale bytes is never swapped in. ``None`` checks nothing (measure</span>
-<span class="sd">    mode, migrate). A writer that changes the root between that last read</span>
-<span class="sd">    and the promote&#39;s rename is not caught; the output&#39;s single-run guard is</span>
-<span class="sd">    what keeps a second PhenoTypic run off the tree.</span>
+<span class="sd">    must have it. Each promotion attempt checks the live root again under the</span>
+<span class="sd">    store lock and caller&#39;s publication guard. A mismatch raises</span>
+<span class="sd">    :class:`StoreRootChangedError` and the part is removed. ``None`` skips</span>
+<span class="sd">    these checks (measure mode, migrate).</span>
 
 <span class="sd">    *consolidate* collapses the part&#39;s per-node metadata into its new root</span>
 <span class="sd">    (:func:`~phenotypic._core._image_parts._image_io_handler._consolidate_store_part`)</span>
@@ -2036,24 +2015,108 @@
             <span class="p">)</span>
 
             <span class="n">_consolidate_store_part</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">expected_root_sha256</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="c1"># Immediately before the swap: a reprocess or a second writer</span>
-            <span class="c1"># that replaced the root while the part was built would</span>
-            <span class="c1"># otherwise be overwritten by a root built from its predecessor.</span>
-            <span class="n">live</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">root_path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
-            <span class="k">if</span> <span class="n">live</span> <span class="o">!=</span> <span class="n">expected_root_sha256</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="n">StoreRootChangedError</span><span class="p">(</span><span class="n">store_path</span><span class="p">)</span>
         <span class="n">ngff_</span><span class="o">.</span><span class="n">promote_store</span><span class="p">(</span>
             <span class="n">part</span><span class="p">,</span>
             <span class="n">store_path</span><span class="p">,</span>
             <span class="n">fsync</span><span class="o">=</span><span class="n">ngff_</span><span class="o">.</span><span class="n">durable_writes_enabled</span><span class="p">(</span><span class="n">durable</span><span class="p">),</span>
             <span class="n">commit_guard</span><span class="o">=</span><span class="n">commit_guard</span><span class="p">,</span>
+            <span class="n">expected_root_sha256</span><span class="o">=</span><span class="n">expected_root_sha256</span><span class="p">,</span>
         <span class="p">)</span>
     <span class="k">except</span> <span class="ne">BaseException</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">part</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">ignore_errors</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
         <span class="k">raise</span>
     <span class="k">return</span> <span class="n">store_path</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_carried_embedding_entries</span><span class="p">(</span>
+    <span class="n">phenotypic</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="n">pairs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+    <span class="n">embeddings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Validate :func:`replace_image_tables`&#39; *carry_embeddings* against the live root.</span>
+
+<span class="sd">    Runs inside the plan, before any part exists, so a refusal costs nothing.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{key: (source run id, a copy of its entry)}``, in *pairs* order.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: A pair whose run the store does not declare, or whose</span>
+<span class="sd">            run declares no entry under its key; a key named twice; a key</span>
+<span class="sd">            *embeddings* also writes; or an entry whose files do not lie in</span>
+<span class="sd">            its run&#39;s folder.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDINGS_KEY</span><span class="p">,</span> <span class="n">RUNS_KEY</span><span class="p">,</span> <span class="n">table_run_relative_path</span>
+
+    <span class="n">tables</span> <span class="o">=</span> <span class="n">phenotypic</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">ngff_</span><span class="o">.</span><span class="n">PhenotypicAttr</span><span class="o">.</span><span class="n">TABLES</span><span class="p">)</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="n">tables</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">RUNS_KEY</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tables</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="n">runs</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="n">carried</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">source_run</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">:</span>
+        <span class="n">run</span> <span class="o">=</span> <span class="n">runs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">source_run</span><span class="p">)</span>
+        <span class="n">block</span> <span class="o">=</span> <span class="n">run</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EMBEDDINGS_KEY</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">block</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;cannot carry embedding </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> from run </span><span class="si">{</span><span class="n">source_run</span><span class="si">!r}</span><span class="s2">: the &quot;</span>
+                <span class="s2">&quot;store declares no such run or no such entry in it&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">carried</span> <span class="ow">or</span> <span class="p">(</span><span class="n">embeddings</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">embeddings</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;embedding </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> is written twice in one table write&quot;</span><span class="p">)</span>
+        <span class="n">prefix</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">table_run_relative_path</span><span class="p">(</span><span class="n">source_run</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="si">}</span><span class="s2">/&quot;</span>
+        <span class="n">files</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;files&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span>
+            <span class="nb">isinstance</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;path&quot;</span><span class="p">,</span> <span class="s2">&quot;&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">prefix</span><span class="p">)</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">files</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;cannot carry embedding </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> from run </span><span class="si">{</span><span class="n">source_run</span><span class="si">!r}</span><span class="s2">: its &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;files do not all lie under </span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="n">carried</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">source_run</span><span class="p">,</span> <span class="n">deepcopy</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">entry</span><span class="p">)))</span>
+    <span class="k">return</span> <span class="n">carried</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_link_carried_embedding</span><span class="p">(</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">part</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">source_run</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">run_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">entry</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Hard-link one carried embedding&#39;s folder into *part* under *run_id*; return its entry.</span>
+
+<span class="sd">    The live store&#39;s ``tables/&lt;source_run&gt;/embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/``</span>
+<span class="sd">    is linked file by file into the part&#39;s ``tables/&lt;run_id&gt;/...``, its</span>
+<span class="sd">    parent groups made where the part has none, and the entry&#39;s ``files``</span>
+<span class="sd">    paths re-rooted at *run_id*, every other field (``stale`` and each</span>
+<span class="sd">    ``sha256`` included) as it was.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="n">embedding_table_relative_path</span><span class="p">,</span> <span class="n">table_run_relative_path</span>
+
+    <span class="n">source_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span> <span class="o">/</span> <span class="n">embedding_table_relative_path</span><span class="p">(</span><span class="n">source_run</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span>
+    <span class="n">target_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">part</span><span class="p">)</span> <span class="o">/</span> <span class="n">embedding_table_relative_path</span><span class="p">(</span><span class="n">run_id</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">source_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;cannot carry embedding </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> from run </span><span class="si">{</span><span class="n">source_run</span><span class="si">!r}</span><span class="s2">: </span><span class="si">{</span><span class="n">source_dir</span><span class="si">}</span><span class="s2"> is missing&quot;</span>
+        <span class="p">)</span>
+    <span class="n">shutil</span><span class="o">.</span><span class="n">rmtree</span><span class="p">(</span><span class="n">target_dir</span><span class="p">,</span> <span class="n">ignore_errors</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="c1"># embeddings/, embeddings/&lt;model&gt;/, embeddings/&lt;model&gt;/&lt;layer&gt;/</span>
+    <span class="k">for</span> <span class="n">group</span> <span class="ow">in</span> <span class="p">(</span><span class="n">target_dir</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="n">target_dir</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">target_dir</span><span class="o">.</span><span class="n">parent</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">group</span> <span class="o">/</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">STORE_ROOT_JSON</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="n">_ensure_group</span><span class="p">(</span><span class="n">group</span><span class="p">)</span>
+    <span class="n">_link_tree</span><span class="p">(</span><span class="n">source_dir</span><span class="p">,</span> <span class="n">target_dir</span><span class="p">)</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">table_run_relative_path</span><span class="p">(</span><span class="n">source_run</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="si">}</span><span class="s2">/&quot;</span>
+    <span class="n">new</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">table_run_relative_path</span><span class="p">(</span><span class="n">run_id</span><span class="p">)</span><span class="o">.</span><span class="n">as_posix</span><span class="p">()</span><span class="si">}</span><span class="s2">/&quot;</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;files&quot;</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+    <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;files&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span><span class="o">**</span><span class="n">file</span><span class="p">,</span> <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="n">new</span> <span class="o">+</span> <span class="nb">str</span><span class="p">(</span><span class="n">file</span><span class="p">[</span><span class="s2">&quot;path&quot;</span><span class="p">])[</span><span class="nb">len</span><span class="p">(</span><span class="n">old</span><span class="p">):]}</span> <span class="k">for</span> <span class="n">file</span> <span class="ow">in</span> <span class="n">files</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">entry</span>
 
 
 <div class="viewcode-block" id="replace_image_tables">
@@ -2068,6 +2131,7 @@
     <span class="n">durable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">commit_guard</span><span class="p">:</span> <span class="n">CommitGuard</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">embeddings</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">EmbeddingPayload</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">carry_embeddings</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TableRun</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Refresh the measurement AND metadata tables of one pipeline&#39;s run folder.</span>
 
@@ -2126,6 +2190,15 @@
 <span class="sd">        embeddings: The pipeline&#39;s embedding tables for this image</span>
 <span class="sd">            (:meth:`ImagePipeline.embed`), written into the run folder beside</span>
 <span class="sd">            *tables*. ``None`` (or empty) writes none, and the run keeps none.</span>
+<span class="sd">        carry_embeddings: ``(source_run_id, key)`` pairs to carry into this</span>
+<span class="sd">            run&#39;s ``embeddings`` block instead of dropping them (#282 U8, the</span>
+<span class="sd">            measure core under ``--embed-stage gpu``). Each named entry keeps</span>
+<span class="sd">            its fields as they were, its ``files`` paths moved to this run&#39;s</span>
+<span class="sd">            folder and their sha256 unchanged, and its files are hard links</span>
+<span class="sd">            (:func:`_clone_file_without_pixel_rewrite`) of the source run&#39;s.</span>
+<span class="sd">            Its ``stale`` stays valid because this write writes no objmap and</span>
+<span class="sd">            no array. The source may be this run itself, or any other run</span>
+<span class="sd">            the store declares.</span>
 
 <span class="sd">    Returns:</span>
 <span class="sd">        The run folder written, as the promoted root declares it. Its</span>
@@ -2134,11 +2207,15 @@
 
 <span class="sd">    Raises:</span>
 <span class="sd">        ValueError: If the store declares no objmap target, or its tables</span>
-<span class="sd">            descriptor is corrupt or a version this build does not read.</span>
+<span class="sd">            descriptor is corrupt or a version this build does not read; or,</span>
+<span class="sd">            before any part exists, if a *carry_embeddings* pair names a run</span>
+<span class="sd">            or key the store does not declare, names one key twice, or names</span>
+<span class="sd">            a key *embeddings* also writes.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">EMBEDDINGS_KEY</span><span class="p">,</span>
         <span class="n">RUNS_KEY</span><span class="p">,</span>
         <span class="n">UPSTREAM_KEY</span><span class="p">,</span>
         <span class="n">TABLE_RUN_ID_RE</span><span class="p">,</span>
@@ -2152,6 +2229,9 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">_plan</span><span class="p">(</span><span class="n">phenotypic</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
         <span class="n">target</span> <span class="o">=</span> <span class="n">_resolve_objmap_target</span><span class="p">(</span><span class="n">phenotypic</span><span class="p">,</span> <span class="n">objmap_target</span><span class="p">)</span>
         <span class="n">schema</span> <span class="o">=</span> <span class="n">tables_schema_of_block</span><span class="p">(</span><span class="n">phenotypic</span><span class="p">)</span>
+        <span class="n">carried</span> <span class="o">=</span> <span class="n">_carried_embedding_entries</span><span class="p">(</span>
+            <span class="n">phenotypic</span> <span class="k">if</span> <span class="n">schema</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="p">{},</span> <span class="n">carry_embeddings</span><span class="p">,</span> <span class="n">embeddings</span>
+        <span class="p">)</span>
         <span class="c1"># A v1 flat store numbers as an empty one: its flat tables are not</span>
         <span class="c1"># run folders, and the rewrite replaces them whole.</span>
         <span class="n">run_id</span> <span class="o">=</span> <span class="n">choose_table_run_id</span><span class="p">(</span>
@@ -2191,6 +2271,13 @@
                 <span class="n">objmap_target</span><span class="o">=</span><span class="n">target</span><span class="p">,</span>
                 <span class="n">embeddings</span><span class="o">=</span><span class="n">embeddings</span><span class="p">,</span>
             <span class="p">)</span>
+            <span class="k">if</span> <span class="n">carried</span><span class="p">:</span>
+                <span class="n">block</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">own</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EMBEDDINGS_KEY</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span>
+                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="p">(</span><span class="n">source_run</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span> <span class="ow">in</span> <span class="n">carried</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="n">block</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_link_carried_embedding</span><span class="p">(</span>
+                        <span class="n">Path</span><span class="p">(</span><span class="n">store_path</span><span class="p">),</span> <span class="n">part</span><span class="p">,</span> <span class="n">source_run</span><span class="p">,</span> <span class="n">run_id</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">entry</span>
+                    <span class="p">)</span>
+                <span class="n">own</span><span class="p">[</span><span class="n">EMBEDDINGS_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">block</span>
             <span class="n">apply_image_tables_attributes</span><span class="p">(</span>
                 <span class="n">phenotypic</span><span class="p">,</span> <span class="p">{</span><span class="o">**</span><span class="n">kept</span><span class="p">,</span> <span class="n">run_id</span><span class="p">:</span> <span class="n">own</span><span class="p">},</span> <span class="n">upstream</span><span class="o">=</span><span class="n">upstream</span>
             <span class="p">)</span>
@@ -2245,6 +2332,141 @@
     <span class="n">run</span> <span class="o">=</span> <span class="n">selected</span><span class="p">[</span><span class="s2">&quot;run&quot;</span><span class="p">]</span>
     <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">run</span><span class="p">,</span> <span class="n">TableRun</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">run</span></div>
+
+
+
+<div class="viewcode-block" id="replace_run_embeddings">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.replace_run_embeddings.html#phenotypic.sdk_.replace_run_embeddings">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">replace_run_embeddings</span><span class="p">(</span>
+    <span class="n">store_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">run_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">payloads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">EmbeddingPayload</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">expected_root_sha256</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">objmap_sha256</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">array_sha256</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span>
+    <span class="n">durable</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">commit_guard</span><span class="p">:</span> <span class="n">CommitGuard</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TableRun</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Rewrite the ``embeddings`` block of one run of a promoted store, root last.</span>
+
+<span class="sd">    Stage 4&#39;s store transaction (#282 spec §4.2). Only</span>
+<span class="sd">    ``tables/&lt;run_id&gt;/embeddings/`` is rewritten, as new files. Every other</span>
+<span class="sd">    file -- pixels, labels, figures, the run&#39;s measurement and metadata</span>
+<span class="sd">    tables, every other run folder -- is carried by</span>
+<span class="sd">    :func:`_rewrite_store_tables`&#39; hard-link copy, and the root&#39;s ``upstream``</span>
+<span class="sd">    block, ``metadata_table`` blocks, figures descriptor, journal and every</span>
+<span class="sd">    other run entry are carried unchanged.</span>
+
+<span class="sd">    **The run&#39;s ``embeddings`` block is a total description of this write**,</span>
+<span class="sd">    as in :func:`replace_image_tables`: an entry the run held before and</span>
+<span class="sd">    *payloads* lacks is dropped with its files. Empty *payloads* leave the run</span>
+<span class="sd">    with no ``embeddings`` key.</span>
+
+<span class="sd">    **``stale`` is recomputed for this run only** (spec D7), against</span>
+<span class="sd">    *objmap_sha256* and *array_sha256*. The caller computes those by reading</span>
+<span class="sd">    the **live** store&#39;s level-0 arrays (:func:`objmap_digest`,</span>
+<span class="sd">    :func:`array_digest`), never from the payloads&#39; own ``binds``, so a</span>
+<span class="sd">    payload computed from another image is written ``stale: true`` (#282</span>
+<span class="sd">    plan review I11). Other runs&#39; entries keep their ``stale`` as recorded.</span>
+
+<span class="sd">    The root is written last, and re-consolidated when it was consolidated</span>
+<span class="sd">    (:func:`_rewrite_store_tables`).</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        store_path: A promoted ``*.ome.zarr`` store with a v2 ``tables``</span>
+<span class="sd">            descriptor.</span>
+<span class="sd">        run_id: The run folder whose embeddings this write replaces; it must</span>
+<span class="sd">            already be declared in the root.</span>
+<span class="sd">        payloads: ``{&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;: EmbeddingPayload}``, each</span>
+<span class="sd">            mapping key equal to its payload&#39;s key.</span>
+<span class="sd">        expected_root_sha256: sha256 of the root bytes the payloads were</span>
+<span class="sd">            computed against. Checked when the root is read and again</span>
+<span class="sd">            immediately before the promote.</span>
+<span class="sd">        objmap_sha256: :func:`objmap_digest` of the store&#39;s level-0 objmap,</span>
+<span class="sd">            or ``None`` when it has none (objects entries then read stale).</span>
+<span class="sd">        array_sha256: :func:`array_digest` of each level-0 series, keyed by</span>
+<span class="sd">            series name, as :func:`refresh_embedding_staleness` takes it.</span>
+<span class="sd">        durable: ``fsync`` before promoting. ``None`` auto-detects SLURM.</span>
+<span class="sd">        commit_guard: Publication guard, checked at the commit point.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The run, as the promoted root declares it.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Before any part exists, when the store&#39;s tables</span>
+<span class="sd">            descriptor is not schema 2 or declares no run *run_id* (or is a</span>
+<span class="sd">            version this build does not read); inside the transaction, when a</span>
+<span class="sd">            payload does not fit its key (the part is removed).</span>
+<span class="sd">        StoreRootChangedError: When the live root is not</span>
+<span class="sd">            *expected_root_sha256* at either check; the part is removed and</span>
+<span class="sd">            the store is unchanged.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_embedding_tables</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">EMBEDDINGS_KEY</span><span class="p">,</span>
+        <span class="n">RUNS_KEY</span><span class="p">,</span>
+        <span class="n">TableRun</span><span class="p">,</span>
+        <span class="n">_run_of_block</span><span class="p">,</span>
+        <span class="n">tables_schema_of_block</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">store_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store_path</span><span class="p">)</span>
+    <span class="n">selected</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">TableRun</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_plan</span><span class="p">(</span><span class="n">phenotypic</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Path</span><span class="p">],</span> <span class="kc">None</span><span class="p">]:</span>
+        <span class="n">schema</span> <span class="o">=</span> <span class="n">tables_schema_of_block</span><span class="p">(</span><span class="n">phenotypic</span><span class="p">)</span>
+        <span class="n">run</span> <span class="o">=</span> <span class="n">_run_of_block</span><span class="p">(</span><span class="n">store_path</span><span class="p">,</span> <span class="n">phenotypic</span><span class="p">,</span> <span class="n">run_id</span><span class="p">)</span> <span class="k">if</span> <span class="n">schema</span> <span class="o">==</span> <span class="mi">2</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">run</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">store_path</span><span class="si">}</span><span class="s2"> has no run </span><span class="si">{</span><span class="n">run_id</span><span class="si">!r}</span><span class="s2"> to replace the embeddings &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;of: its tables descriptor is schema </span><span class="si">{</span><span class="n">schema</span><span class="si">}</span><span class="s2">, and an embedding &quot;</span>
+                <span class="s2">&quot;write needs schema 2 with that run declared&quot;</span>
+            <span class="p">)</span>
+        <span class="n">tables</span> <span class="o">=</span> <span class="n">phenotypic</span><span class="p">[</span><span class="n">ngff_</span><span class="o">.</span><span class="n">PhenotypicAttr</span><span class="o">.</span><span class="n">TABLES</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">tables</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+        <span class="n">runs</span> <span class="o">=</span> <span class="n">tables</span><span class="p">[</span><span class="n">RUNS_KEY</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">runs</span><span class="p">,</span> <span class="nb">dict</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">_populate</span><span class="p">(</span><span class="n">part</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="n">key</span><span class="p">:</span> <span class="n">deepcopy</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">descriptor</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">EMBEDDINGS_KEY</span>
+            <span class="p">}</span>
+            <span class="k">if</span> <span class="n">payloads</span><span class="p">:</span>
+                <span class="c1"># A Mapping, never None, so ``stale`` is always recomputed</span>
+                <span class="c1"># against the caller&#39;s live digests, even when it is empty.</span>
+                <span class="n">entry</span><span class="p">[</span><span class="n">EMBEDDINGS_KEY</span><span class="p">]</span> <span class="o">=</span> <span class="n">write_embedding_tables</span><span class="p">(</span>
+                    <span class="n">part</span><span class="p">,</span>
+                    <span class="n">run_id</span><span class="p">,</span>
+                    <span class="n">payloads</span><span class="p">,</span>
+                    <span class="n">objmap_sha256</span><span class="o">=</span><span class="n">objmap_sha256</span><span class="p">,</span>
+                    <span class="n">array_sha256</span><span class="o">=</span><span class="nb">dict</span><span class="p">(</span><span class="n">array_sha256</span><span class="p">),</span>
+                <span class="p">)</span>
+            <span class="c1"># Replace this one entry in place: every other run entry and the</span>
+            <span class="c1"># upstream block stay the objects (and so the bytes) they were.</span>
+            <span class="n">runs</span><span class="p">[</span><span class="n">run_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+            <span class="n">selected</span><span class="p">[</span><span class="s2">&quot;run&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">TableRun</span><span class="p">(</span>
+                <span class="n">store</span><span class="o">=</span><span class="n">store_path</span><span class="p">,</span>
+                <span class="n">run_id</span><span class="o">=</span><span class="n">run</span><span class="o">.</span><span class="n">run_id</span><span class="p">,</span>
+                <span class="n">order</span><span class="o">=</span><span class="n">run</span><span class="o">.</span><span class="n">order</span><span class="p">,</span>
+                <span class="n">pipeline_sha256</span><span class="o">=</span><span class="n">run</span><span class="o">.</span><span class="n">pipeline_sha256</span><span class="p">,</span>
+                <span class="n">descriptor</span><span class="o">=</span><span class="n">deepcopy</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="n">_populate</span>
+
+    <span class="n">_rewrite_store_tables</span><span class="p">(</span>
+        <span class="n">store_path</span><span class="p">,</span>
+        <span class="n">plan</span><span class="o">=</span><span class="n">_plan</span><span class="p">,</span>
+        <span class="n">durable</span><span class="o">=</span><span class="n">durable</span><span class="p">,</span>
+        <span class="n">commit_guard</span><span class="o">=</span><span class="n">commit_guard</span><span class="p">,</span>
+        <span class="n">clear_table_run</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">run_id</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">EMBEDDINGS_KEY</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+        <span class="n">expected_root_sha256</span><span class="o">=</span><span class="n">expected_root_sha256</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">selected</span><span class="p">[</span><span class="s2">&quot;run&quot;</span><span class="p">]</span></div>
 
 
 

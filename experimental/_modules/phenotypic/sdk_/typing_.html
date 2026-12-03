@@ -575,6 +575,7 @@
     <span class="n">Any</span><span class="p">,</span>
     <span class="n">Callable</span><span class="p">,</span>
     <span class="n">Dict</span><span class="p">,</span>
+    <span class="n">Final</span><span class="p">,</span>
     <span class="n">List</span><span class="p">,</span>
     <span class="n">Literal</span><span class="p">,</span>
     <span class="n">Optional</span><span class="p">,</span>
@@ -730,6 +731,23 @@
 <span class="c1">#: DINO backbone size for DinoSam2Detector. Maps with DinoVersion to the HF</span>
 <span class="c1">#: model id (e.g. (2, &quot;base&quot;) -&gt; &quot;facebook/dinov2-base&quot;).</span>
 <span class="n">DinoSize</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;small&quot;</span><span class="p">,</span> <span class="s2">&quot;base&quot;</span><span class="p">,</span> <span class="s2">&quot;large&quot;</span><span class="p">]</span>
+
+<span class="c1">#: DINO backbone size for ``MeasureDinoEmbedding`` (#282): :data:`DinoSize`</span>
+<span class="c1">#: plus ``&quot;giant&quot;``, DINOv2&#39;s ViT-g/14 (1536-d), which DINOv3 does not have.</span>
+<span class="c1">#: A separate alias, so the detectors do not gain ``giant``. DINOv3 H+ and</span>
+<span class="c1">#: 7B are deferred (#282 U11).</span>
+<span class="n">EmbeddingDinoSize</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;small&quot;</span><span class="p">,</span> <span class="s2">&quot;base&quot;</span><span class="p">,</span> <span class="s2">&quot;large&quot;</span><span class="p">,</span> <span class="s2">&quot;giant&quot;</span><span class="p">]</span>
+
+<span class="c1">#: The dtype ``MeasureDinoEmbedding`` runs its backbone in (#282 H7). The</span>
+<span class="c1">#: stored vectors stay :data:`EmbeddingDType`; a reduced compute dtype moves</span>
+<span class="c1">#: them far more than a device does, so it is part of the table&#39;s descriptor.</span>
+<span class="n">ComputeDType</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;float32&quot;</span><span class="p">,</span> <span class="s2">&quot;bfloat16&quot;</span><span class="p">,</span> <span class="s2">&quot;float16&quot;</span><span class="p">]</span>
+
+<span class="c1">#: ``MeasureDinoEmbedding.compute_dtype``&#39;s default, and so what a #281 entry,</span>
+<span class="c1">#: written before the field existed, was computed in. Its one definition (#282</span>
+<span class="c1">#: review M7): the field default, the params digest&#39;s neutral default and the</span>
+<span class="c1">#: deliverables&#39; reading of an entry without the field all read it.</span>
+<span class="n">COMPUTE_DTYPE_DEFAULT</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">ComputeDType</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;float32&quot;</span>
 
 <span class="c1">#: Public top-level CLI execution mode. ``full`` performs the normal</span>
 <span class="c1">#: apply-and-measure run, ``measure`` reruns measurement from existing image</span>

@@ -17,13 +17,18 @@ phenotypic.measure.MeasureDinoEmbedding
       :nosignatures:
    
       ~MeasureDinoEmbedding.__init__
+      ~MeasureDinoEmbedding.backbone_key
       ~MeasureDinoEmbedding.construct
       ~MeasureDinoEmbedding.copy
+      ~MeasureDinoEmbedding.crop_geometry
       ~MeasureDinoEmbedding.dict
+      ~MeasureDinoEmbedding.encode
       ~MeasureDinoEmbedding.entry_descriptor
+      ~MeasureDinoEmbedding.entry_descriptor_for
       ~MeasureDinoEmbedding.from_json
       ~MeasureDinoEmbedding.from_orm
       ~MeasureDinoEmbedding.get_measurement_infoclasses
+      ~MeasureDinoEmbedding.inline_encoder
       ~MeasureDinoEmbedding.json
       ~MeasureDinoEmbedding.measure
       ~MeasureDinoEmbedding.model_construct
@@ -45,13 +50,16 @@ phenotypic.measure.MeasureDinoEmbedding
       ~MeasureDinoEmbedding.parse_obj
       ~MeasureDinoEmbedding.parse_raw
       ~MeasureDinoEmbedding.payload
+      ~MeasureDinoEmbedding.payload_from
       ~MeasureDinoEmbedding.payload_key
       ~MeasureDinoEmbedding.preflight_requirements
+      ~MeasureDinoEmbedding.prepare_regions
       ~MeasureDinoEmbedding.schema
       ~MeasureDinoEmbedding.schema_json
       ~MeasureDinoEmbedding.to_json
       ~MeasureDinoEmbedding.update_forward_refs
       ~MeasureDinoEmbedding.validate
+      ~MeasureDinoEmbedding.vectors_from
    
    
 
@@ -76,6 +84,7 @@ phenotypic.measure.MeasureDinoEmbedding
       ~MeasureDinoEmbedding.crop_pad_frac
       ~MeasureDinoEmbedding.mask_background
       ~MeasureDinoEmbedding.dtype
+      ~MeasureDinoEmbedding.compute_dtype
       ~MeasureDinoEmbedding.batch_size
       ~MeasureDinoEmbedding.device
       ~MeasureDinoEmbedding.regions

@@ -20,10 +20,12 @@ phenotypic.abc\_.MeasureEmbedding
       ~MeasureEmbedding.construct
       ~MeasureEmbedding.copy
       ~MeasureEmbedding.dict
+      ~MeasureEmbedding.encode
       ~MeasureEmbedding.entry_descriptor
       ~MeasureEmbedding.from_json
       ~MeasureEmbedding.from_orm
       ~MeasureEmbedding.get_measurement_infoclasses
+      ~MeasureEmbedding.inline_encoder
       ~MeasureEmbedding.json
       ~MeasureEmbedding.measure
       ~MeasureEmbedding.model_construct
@@ -45,13 +47,16 @@ phenotypic.abc\_.MeasureEmbedding
       ~MeasureEmbedding.parse_obj
       ~MeasureEmbedding.parse_raw
       ~MeasureEmbedding.payload
+      ~MeasureEmbedding.payload_from
       ~MeasureEmbedding.payload_key
       ~MeasureEmbedding.preflight_requirements
+      ~MeasureEmbedding.prepare_regions
       ~MeasureEmbedding.schema
       ~MeasureEmbedding.schema_json
       ~MeasureEmbedding.to_json
       ~MeasureEmbedding.update_forward_refs
       ~MeasureEmbedding.validate
+      ~MeasureEmbedding.vectors_from
    
    
 

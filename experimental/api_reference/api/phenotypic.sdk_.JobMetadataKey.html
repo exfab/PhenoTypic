@@ -556,6 +556,9 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.register_detection_mode.html">phenotypic.abc_.register_detection_mode</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureFeatures.html">phenotypic.abc_.MeasureFeatures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.MeasureEmbedding.html">phenotypic.abc_.MeasureEmbedding</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.BackboneInputs.html">phenotypic.abc_.BackboneInputs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.PreparedRegions.html">phenotypic.abc_.PreparedRegions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.RegionEncoder.html">phenotypic.abc_.RegionEncoder</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageOperation.html">phenotypic.abc_.ImageOperation</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageEnhancer.html">phenotypic.abc_.ImageEnhancer</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.abc_.ImageDenoiser.html">phenotypic.abc_.ImageDenoiser</a></li>
@@ -868,6 +871,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.convert_tables_v1_to_v2.html">phenotypic.sdk_.convert_tables_v1_to_v2</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_embedded_measurement_table.html">phenotypic.sdk_.replace_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_image_tables.html">phenotypic.sdk_.replace_image_tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.replace_run_embeddings.html">phenotypic.sdk_.replace_run_embeddings</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_embedded_measurement_table.html">phenotypic.sdk_.write_embedded_measurement_table</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_image_tables.html">phenotypic.sdk_.write_image_tables</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.write_metadata_table.html">phenotypic.sdk_.write_metadata_table</a></li>
@@ -1380,6 +1384,12 @@ should fail fast at every site.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.DETECT_MODE" title="phenotypic.sdk_.JobMetadataKey.DETECT_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">DETECT_MODE</span></code></a></p></td>
 <td><p></p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.EMBED_REVISIONS" title="phenotypic.sdk_.JobMetadataKey.EMBED_REVISIONS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EMBED_REVISIONS</span></code></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{hf_id:</span> <span class="pre">commit}</span></code> for each unpinned embedder revision, resolved once at a Stage-4 run's first submission (#282 U5).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.EMBED_STAGE" title="phenotypic.sdk_.JobMetadataKey.EMBED_STAGE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EMBED_STAGE</span></code></a></p></td>
+<td><p>Where the run embeds, <code class="docutils literal notranslate"><span class="pre">&quot;gpu&quot;</span></code> (Stage 4) or <code class="docutils literal notranslate"><span class="pre">&quot;inline&quot;</span></code> (#282 spec §4.1): the resolved <code class="docutils literal notranslate"><span class="pre">--embed-stage</span></code>.</p></td>
+</tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.EXECUTION_MODE" title="phenotypic.sdk_.JobMetadataKey.EXECUTION_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">EXECUTION_MODE</span></code></a></p></td>
 <td><p></p></td>
 </tr>
@@ -1428,13 +1438,16 @@ should fail fast at every site.</p>
 <tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.PROCESSING_GENERATION" title="phenotypic.sdk_.JobMetadataKey.PROCESSING_GENERATION"><code class="xref py py-obj docutils literal notranslate"><span class="pre">PROCESSING_GENERATION</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.SLURM_JOB_IDS" title="phenotypic.sdk_.JobMetadataKey.SLURM_JOB_IDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLURM_JOB_IDS</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.RUN_MODE" title="phenotypic.sdk_.JobMetadataKey.RUN_MODE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">RUN_MODE</span></code></a></p></td>
+<td><p>The run mode a SLURM finalizer serves, <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;measure&quot;</span></code> (#282 U10).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.SLURM_JOB_IDS" title="phenotypic.sdk_.JobMetadataKey.SLURM_JOB_IDS"><code class="xref py py-obj docutils literal notranslate"><span class="pre">SLURM_JOB_IDS</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.START_TIME" title="phenotypic.sdk_.JobMetadataKey.START_TIME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">START_TIME</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.START_TIME" title="phenotypic.sdk_.JobMetadataKey.START_TIME"><code class="xref py py-obj docutils literal notranslate"><span class="pre">START_TIME</span></code></a></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.STUDY_YAML" title="phenotypic.sdk_.JobMetadataKey.STUDY_YAML"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STUDY_YAML</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.JobMetadataKey.STUDY_YAML" title="phenotypic.sdk_.JobMetadataKey.STUDY_YAML"><code class="xref py py-obj docutils literal notranslate"><span class="pre">STUDY_YAML</span></code></a></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">--study</span></code> file's text, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
 </tbody>
@@ -1582,6 +1595,27 @@ dropped before). The text, not a parsed dict, because YAML types such as
 dates do not survive a JSON round trip.</p>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="phenotypic.sdk_.JobMetadataKey.EMBED_STAGE">
+<span class="sig-name descname"><span class="pre">EMBED_STAGE</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Final" title="(in Python v3.15)"><span class="pre">Final</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'embed_stage'</span></em><a class="headerlink" href="#phenotypic.sdk_.JobMetadataKey.EMBED_STAGE" title="Link to this definition">#</a></dt>
+<dd><p>Where the run embeds, <code class="docutils literal notranslate"><span class="pre">&quot;gpu&quot;</span></code> (Stage 4) or <code class="docutils literal notranslate"><span class="pre">&quot;inline&quot;</span></code> (#282 spec
+§4.1): the resolved <code class="docutils literal notranslate"><span class="pre">--embed-stage</span></code>. Absent reads as <code class="docutils literal notranslate"><span class="pre">&quot;inline&quot;</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="phenotypic.sdk_.JobMetadataKey.EMBED_REVISIONS">
+<span class="sig-name descname"><span class="pre">EMBED_REVISIONS</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Final" title="(in Python v3.15)"><span class="pre">Final</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'embed_revisions'</span></em><a class="headerlink" href="#phenotypic.sdk_.JobMetadataKey.EMBED_REVISIONS" title="Link to this definition">#</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">{hf_id:</span> <span class="pre">commit}</span></code> for each unpinned embedder revision, resolved once
+at a Stage-4 run’s first submission (#282 U5).</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="phenotypic.sdk_.JobMetadataKey.RUN_MODE">
+<span class="sig-name descname"><span class="pre">RUN_MODE</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Final" title="(in Python v3.15)"><span class="pre">Final</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'run_mode'</span></em><a class="headerlink" href="#phenotypic.sdk_.JobMetadataKey.RUN_MODE" title="Link to this definition">#</a></dt>
+<dd><p>The run mode a SLURM finalizer serves, <code class="docutils literal notranslate"><span class="pre">&quot;full&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;measure&quot;</span></code>
+(#282 U10).</p>
+</dd></dl>
+
 </dd></dl>
 
 </section>
@@ -1634,6 +1668,9 @@ dates do not survive a JSON round trip.</p>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.INITIATED_AT_UTC"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.INITIATED_AT_UTC</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.INITIATED_PID"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.INITIATED_PID</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.STUDY_YAML"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.STUDY_YAML</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.EMBED_STAGE"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.EMBED_STAGE</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.EMBED_REVISIONS"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.EMBED_REVISIONS</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#phenotypic.sdk_.JobMetadataKey.RUN_MODE"><code class="docutils literal notranslate"><span class="pre">JobMetadataKey.RUN_MODE</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -31,6 +31,8 @@ phenotypic.sdk\_.JobMetadataKey
       ~JobMetadataKey.CHUNK_SCRIPTS
       ~JobMetadataKey.DATASETS
       ~JobMetadataKey.DETECT_MODE
+      ~JobMetadataKey.EMBED_REVISIONS
+      ~JobMetadataKey.EMBED_STAGE
       ~JobMetadataKey.EXECUTION_MODE
       ~JobMetadataKey.FIGURES_RUN_DATE
       ~JobMetadataKey.GUI_RECORD_GENERATION
@@ -47,6 +49,7 @@ phenotypic.sdk\_.JobMetadataKey
       ~JobMetadataKey.ORCHESTRATION_EPOCH
       ~JobMetadataKey.PIPELINE_PATH
       ~JobMetadataKey.PROCESSING_GENERATION
+      ~JobMetadataKey.RUN_MODE
       ~JobMetadataKey.SLURM_JOB_IDS
       ~JobMetadataKey.START_TIME
       ~JobMetadataKey.STUDY_YAML

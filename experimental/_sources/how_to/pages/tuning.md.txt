@@ -293,10 +293,10 @@ selected from the destination row at the top of the page:
 ### Setup — author a tuning spec
 
 The landing destination. Point it at a base pipeline (or an existing tuning
-spec) and a **metadata layout CSV/Parquet** for the default `QCScorer`; the
-search-space and scorer sections stay locked until a pipeline is present, and
+spec) and a **metadata layout CSV, TSV, or Parquet file** for the default
+`QCScorer`. The search-space and scorer sections stay locked until a pipeline is present, and
 **Continue** stays blocked until the required scorer metadata is supplied.
-Continue writes a typed, path-backed authored spec under
+Continue writes a path-backed `.pht-tune.json` spec under
 `<root>/.phenotypic-gui/presets/tune/` and advances to **Run**. (Review and
 edit the inferred search space itself on the **Space** sub-tab under Monitor —
 see below.)

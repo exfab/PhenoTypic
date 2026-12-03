@@ -634,30 +634,27 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">EmbeddingPayload</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;One embedding table a pipeline produced for one image, not yet written.</span>
 
-<span class="sd">    Attributes:</span>
-<span class="sd">        key: ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``, the entry&#39;s key in the run&#39;s</span>
-<span class="sd">            ``embeddings`` block and its folders under ``embeddings/``</span>
-<span class="sd">            (:func:`~phenotypic.sdk_._table_runs.split_embedding_key`).</span>
-<span class="sd">        frame: The table: its key columns (``Object_Label`` for objects, the</span>
-<span class="sd">            ``Grid_*`` keys for a grid) and ``embedding``, one 1-D</span>
-<span class="sd">            ``float16`` vector per row.</span>
-<span class="sd">        descriptor: The entry fields the producer knows (spec D3): ``model``,</span>
-<span class="sd">            ``dim``, ``dtype``, ``pooling``, ``key`` (the index column),</span>
-<span class="sd">            ``input`` (``{series, level, layer}``, the layer the key&#39;s),</span>
-<span class="sd">            ``producer``</span>
-<span class="sd">            (``{class, params_sha256}``) and ``binds`` -- for objects</span>
-<span class="sd">            ``{objmap_path, objmap_sha256}``, for a grid</span>
-<span class="sd">            ``{array_sha256, grid_sha256}``, digests of the image the vectors</span>
-<span class="sd">            were computed from. The writer adds ``stale`` and ``files``.</span>
-
 <span class="sd">    Raises:</span>
 <span class="sd">        ValueError: If *key* is not ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``</span>
 <span class="sd">            (:func:`~phenotypic.sdk_._table_runs.split_embedding_key`), or</span>
 <span class="sd">            *descriptor* lacks a required field.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
+    <span class="c1">#: ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``, the entry&#39;s key in the run&#39;s</span>
+    <span class="c1">#: ``embeddings`` block and its folders under ``embeddings/``</span>
+    <span class="c1">#: (:func:`~phenotypic.sdk_._table_runs.split_embedding_key`).</span>
     <span class="n">key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1">#: The table: its key columns (``Object_Label`` for objects, the</span>
+    <span class="c1">#: ``Grid_*`` keys for a grid) and ``embedding``, one 1-D ``float16``</span>
+    <span class="c1">#: vector per row.</span>
     <span class="n">frame</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+    <span class="c1">#: The entry fields the producer knows (spec D3): ``model``, ``dim``,</span>
+    <span class="c1">#: ``dtype``, ``pooling``, ``key`` (the index column), ``input``</span>
+    <span class="c1">#: (``{series, level, layer}``, the layer the key&#39;s), ``producer``</span>
+    <span class="c1">#: (``{class, params_sha256}``) and ``binds`` -- for objects</span>
+    <span class="c1">#: ``{objmap_path, objmap_sha256}``, for a grid</span>
+    <span class="c1">#: ``{array_sha256, grid_sha256}``, digests of the image the vectors were</span>
+    <span class="c1">#: computed from. The writer adds ``stale`` and ``files``.</span>
     <span class="n">descriptor</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>

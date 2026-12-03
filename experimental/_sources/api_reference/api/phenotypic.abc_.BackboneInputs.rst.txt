@@ -1,0 +1,33 @@
+phenotypic.abc\_.BackboneInputs
+===============================
+
+.. currentmodule:: phenotypic.abc_
+
+.. autoclass:: BackboneInputs
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~BackboneInputs.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~BackboneInputs.kind
+      ~BackboneInputs.arrays
+      ~BackboneInputs.pooling
+   
+   
