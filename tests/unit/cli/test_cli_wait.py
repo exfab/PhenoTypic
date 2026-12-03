@@ -2355,3 +2355,114 @@ def test_the_u16_line_needs_this_submissions_own_fence(tmp_path):
         tmp_path, cancelled=False, generation="g-other"
     )
     assert "ended unfinished: someone else's" in own
+
+
+# #282 PB5 / PB3 T3 (altitude A4): ``FinishedRunOutcome`` carries the seams
+# the SLURM observer needs -- this generation's failure count, whether its
+# fence was cancelled, and its ``terminal_error`` -- from the one snapshot
+# and ONE fence read the code was decided on, so the observer imports nothing
+# private from this module and never re-reads the fence.
+
+
+def test_finished_run_outcome_carries_the_seams_from_one_read(
+    finished_tiny_run, monkeypatch
+):
+    from phenotypic._cli._cli_failure_tracker import (
+        MEASURE_FAILURE_STAGE,
+        append_terminal_failure,
+    )
+
+    out = finished_tiny_run
+    generation = _measure_pass_closed_unfinished(out)
+    assert append_terminal_failure(
+        out,
+        work_id="measure-work-x",
+        dataset="ds",
+        relative_image_path="ds/x.tif",
+        failed_stage=MEASURE_FAILURE_STAGE,
+        exception=ValueError("planted"),
+        attempt_id="attempt",
+        lifecycle_epoch=generation,
+    )
+    fence_reads = count_calls(
+        monkeypatch,
+        "phenotypic._cli._cli_slurm_lifecycle.load_slurm_lifecycle",
+    )
+
+    outcome = _cli_wait.finished_run_outcome(out, generation)
+
+    assert fence_reads == [1]
+    assert outcome == _cli_wait.FinishedRunOutcome(
+        RunExitCode.ENDED_UNPUBLISHED,
+        None,
+        generation_failures=1,
+        cancelled=False,
+        terminal_error=(
+            "1 image(s) of this measure pass were neither republished nor "
+            "journalled."
+        ),
+    )
+
+
+def test_finished_run_outcome_reports_a_cancel_without_a_terminal_error(tmp_path):
+    import subprocess
+
+    from tests._output_layout import build_run_with_failures
+
+    out = build_run_with_failures(tmp_path)
+    initialize_slurm_lifecycle(out, generation="g-cancelled", mode="full")
+    cancel_generation(
+        out,
+        "g-cancelled",
+        run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+    )
+
+    outcome = _cli_wait.finished_run_outcome(out, "g-cancelled")
+
+    assert (outcome.code, outcome.generation_failures) == (
+        RunExitCode.ENDED_UNPUBLISHED,
+        0,
+    )
+    assert (outcome.cancelled, outcome.terminal_error) == (True, None)
+
+
+def test_finished_run_outcome_never_lends_another_generations_terminal_error(
+    tmp_path,
+):
+    # Merge review m1, as `_unpublished_line` holds it: a terminal_error on a
+    # fence another invocation now owns is not this generation's reason.
+    initialize_slurm_lifecycle(tmp_path, generation="g-other", mode="measure")
+    assert mark_generation_failed(tmp_path, "g-other", "someone else's") is True
+
+    assert _cli_wait.finished_run_outcome(tmp_path, "g-mine").terminal_error is None
+    assert (
+        _cli_wait.finished_run_outcome(tmp_path, "g-other").terminal_error
+        == "someone else's"
+    )
+    assert _cli_wait.finished_run_outcome(tmp_path, None).terminal_error is None
+
+
+def test_a_terminal_status_without_an_error_lends_no_text(tmp_path):
+    initialize_slurm_lifecycle(tmp_path, generation="g", mode="measure")
+    assert mark_generation_failed(tmp_path, "g", "") is True
+
+    assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error is None
+
+
+def test_a_terminal_error_needs_a_terminal_status(tmp_path):
+    # The reason is the fence's only while the fence says the generation
+    # failed: a `terminal_error` left on a fence with no `terminal_status`
+    # (hand-repaired, or a writer that set one key) is not this run's reason.
+    from phenotypic._cli._cli_slurm_lifecycle import lifecycle_state_path
+    from phenotypic.sdk_ import atomic_write_json
+
+    initialize_slurm_lifecycle(tmp_path, generation="g", mode="measure")
+    assert mark_generation_failed(tmp_path, "g", "the pass ended unfinished") is True
+    assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error == (
+        "the pass ended unfinished"
+    )
+    fence = load_slurm_lifecycle(tmp_path)
+    del fence["terminal_status"]
+    atomic_write_json(lifecycle_state_path(tmp_path), fence)
+
+    assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error is None

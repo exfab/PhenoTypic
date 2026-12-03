@@ -1164,10 +1164,23 @@ def test_observer_prunes_superseded_terminal_generation_state(
     assert observer.tracked_generation_counts == (0, 0)
 
 
-def test_exact_staged_completion_precedes_inactive_fence(
+def test_an_inactive_fence_over_staged_evidence_follows_the_waiter(
     tmp_path: Path,
 ) -> None:
-    """A completed staged publication is not relabelled as cancellation."""
+    """Staged evidence no longer outranks the waiter once every job ended.
+
+    Was ``test_exact_staged_completion_precedes_inactive_fence``, which read
+    ``complete`` ("staged orchestration and publication completed") from a
+    hand-written orchestration state, Stage-3 marker and staged-completion
+    marker over a tree with no run state at all. #282 PB5's blocker 2 makes
+    ``finished_run_outcome`` decide every run once the fence is inactive and
+    every job has ended, and for this tree the waiter exits ``5``: nothing
+    in the run state was published, and the fence was closed without
+    ``closed_by``. The observer now agrees with it.
+    """
+    from phenotypic._cli._cli_wait import finished_run_outcome
+    from phenotypic.sdk_ import RunExitCode
+
     registry, record = _registered_slurm_run(tmp_path)
     assert record.generation is not None
     atomic_write_json(
@@ -1207,10 +1220,13 @@ def test_exact_staged_completion_precedes_inactive_fence(
 
     updated = registry.get(record.run_id)
     assert updated is not None
-    assert updated.status == "complete"
     assert (
-        updated.status_detail
-        == "staged orchestration and publication completed"
+        finished_run_outcome(record.output_dir, record.generation.hex).code
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+    assert (updated.status, updated.status_detail) == (
+        "failed",
+        "cancelled before it published",
     )
 
 
@@ -1242,7 +1258,16 @@ def test_stage3_inventory_uses_canonical_direct_store_stem(
 def test_inactive_fence_with_staged_publication_reconciles_finalizer(
     tmp_path: Path,
 ) -> None:
-    """Staged publication waits for the scheduler without false cancellation."""
+    """Staged publication waits for the scheduler without false cancellation.
+
+    Once the finalizer ends, #282 PB5's blocker 2 hands the decision to the
+    waiter. This hand-written staged evidence sits over a tree with no run
+    state, which the waiter reads ``5``, so the last observation is now
+    ``failed`` (it was ``complete``, from the staged evidence alone).
+    """
+    from phenotypic._cli._cli_wait import finished_run_outcome
+    from phenotypic.sdk_ import RunExitCode
+
     registry, record = _registered_slurm_run(tmp_path)
     assert record.generation is not None
     _write_jobs(
@@ -1292,7 +1317,11 @@ def test_inactive_fence_with_staged_publication_reconciles_finalizer(
 
     scheduler.states["802"] = "COMPLETED"
     observer.observe_once()
-    assert registry.get(record.run_id).status == "complete"  # type: ignore[union-attr]
+    assert (
+        finished_run_outcome(record.output_dir, record.generation.hex).code
+        is RunExitCode.ENDED_UNPUBLISHED
+    )
+    assert registry.get(record.run_id).status == "failed"  # type: ignore[union-attr]
 
 
 def test_inactive_fence_does_not_hide_failed_staged_finalizer(
@@ -1604,6 +1633,9 @@ def test_a_cancelled_fence_with_failures_stays_failed(
     The all-failed row is the accepted disagreement: after a GUI restart the
     bare verdict reads the same tree ``complete_with_failures``
     (``test_rehydration_confirms_a_cancelled_all_failed_slurm_run``).
+
+    The detail says so (#282 PB5, altitude A4: ``FinishedRunOutcome
+    .cancelled``); it read PR A's "terminal-incomplete" text before.
     """
     import subprocess
 
@@ -1638,7 +1670,7 @@ def test_a_cancelled_fence_with_failures_stays_failed(
     updated = registry.get(record.run_id)
     assert updated is not None
     assert (updated.status, updated.failed_images) == ("failed", None)
-    assert "terminal-incomplete" in (updated.status_detail or "")
+    assert updated.status_detail == "cancelled before it published"
 
 
 def test_a_staged_terminal_incomplete_reaches_the_hook(
@@ -1803,3 +1835,337 @@ def test_a_measure_resubmission_with_failures_has_no_count(
         None,
     )
     assert updated.status_detail == "SLURM run finished; some images failed"
+
+
+# ---------------------------------------------------------------------------
+# #282 PB5 / PB3 T3: one outcome for every finished SLURM run.
+#
+# The observer's detail comes from ``FinishedRunOutcome`` (altitude A4):
+# the fence's ``terminal_error`` for any run (D13, A4), "cancelled before it
+# published" for a cancel, and for a ``--mode measure`` record the pass's own
+# wording (I3). Trees are built by the real writers; only the scheduler is
+# faked.
+# ---------------------------------------------------------------------------
+
+
+def _registered_measure_pass(
+    tmp_path: Path,
+    *,
+    forward_failed: Sequence[str] = (),
+    pass_failures: int = 0,
+    close: str = "finalizer",
+    terminal_error: str | None = None,
+    cli_mode: str = "measure",
+) -> tuple[RunRegistry, RunRecord]:
+    """A SLURM pass G over a forward run, its jobs ended and its fence closed.
+
+    *forward_failed* names the forward run's failed stems (none: a complete
+    forward run). *pass_failures* journals that many ``MEASURE_FAILURE_STAGE``
+    rows under G, outside the forward inventory. *close* is who closed G's
+    fence: ``"finalizer"`` (``closed_by: finalizer``), ``"failed"``
+    (``mark_generation_failed`` with *terminal_error*, by the finalizer when
+    *close* is ``"finalizer-failed"``) or ``"cancel"`` (``cancel_generation``,
+    ``closed_by`` unset).
+    """
+    import subprocess
+
+    from phenotypic._cli._cli_failure_tracker import (
+        MEASURE_FAILURE_STAGE,
+        append_terminal_failure,
+    )
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        cancel_generation,
+        deactivate_generation,
+        mark_generation_failed,
+    )
+    from tests._output_layout import build_complete_run, build_run_with_failures
+
+    output_dir = (
+        build_run_with_failures(tmp_path, failed_stems=tuple(forward_failed))
+        if forward_failed
+        else build_complete_run(tmp_path)
+    )
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+        cli_mode=cli_mode,  # type: ignore[arg-type]
+    )
+    registry.register(record)
+    assert record.generation is not None
+    generation = record.generation.hex
+    initialize_slurm_lifecycle(output_dir, generation=generation, mode="measure")
+    _write_jobs(
+        record,
+        {"chunk-0": ("951", "chunk"), "finalizer": ("952", "finalizer")},
+    )
+    for index in range(pass_failures):
+        assert append_terminal_failure(
+            output_dir,
+            work_id=f"measure-work-{index}",
+            dataset="plate",
+            relative_image_path=f"m{index}.tif",
+            failed_stage=MEASURE_FAILURE_STAGE,
+            exception=ValueError("no colonies to measure"),
+            attempt_id="attempt",
+            lifecycle_epoch=generation,
+        )
+    if close == "finalizer":
+        assert deactivate_generation(
+            output_dir, generation, closed_by=FENCE_CLOSED_BY_FINALIZER
+        )
+    elif close == "finalizer-failed":
+        assert mark_generation_failed(
+            output_dir,
+            generation,
+            terminal_error or "",
+            closed_by=FENCE_CLOSED_BY_FINALIZER,
+        )
+    elif close == "failed":
+        assert mark_generation_failed(output_dir, generation, terminal_error or "")
+    else:
+        cancel_generation(
+            output_dir,
+            generation,
+            run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+        )
+    return registry, record
+
+
+def _observe_ended(registry: RunRegistry, record: RunRecord) -> RunRecord:
+    """Observe once with every job ended; return the record."""
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"951": "COMPLETED", "952": "COMPLETED"}),
+    ).observe_once()
+    got = registry.get(record.run_id)
+    assert got is not None
+    return got
+
+
+def _waiter_code(record: RunRecord) -> object:
+    """``phenotypic-wait``'s code for the same tree and generation."""
+    from phenotypic._cli._cli_wait import finished_run_outcome
+
+    assert record.generation is not None
+    return finished_run_outcome(record.output_dir, record.generation.hex).code
+
+
+def test_a_clean_measure_pass_reads_measure_pass_complete(tmp_path: Path) -> None:
+    from phenotypic.sdk_ import RunExitCode
+
+    registry, record = _registered_measure_pass(tmp_path)
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.COMPLETE
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert got.status_detail == "measure pass complete"
+
+
+def test_a_clean_pass_over_a_forward_run_with_failures_uses_the_forward_wording(
+    tmp_path: Path,
+) -> None:
+    """I3: no pass failure, so N is the forward run's, in its own wording."""
+    from phenotypic.sdk_ import RunExitCode
+
+    registry, record = _registered_measure_pass(
+        tmp_path, forward_failed=("b", "c")
+    )
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.COMPLETE_WITH_FAILURES
+    assert (got.status, got.failed_images) == ("complete_with_failures", 2)
+    detail = got.status_detail or ""
+    assert "0 images failed" not in detail
+    assert detail == (
+        "measure pass complete; the run still has 2 failed images, which a "
+        "measure pass does not retry"
+    )
+
+
+@pytest.mark.parametrize("forward_failed", [(), ("b",)])
+def test_a_pass_with_its_own_failures_uses_the_pass_wording(
+    tmp_path: Path, forward_failed: tuple[str, ...]
+) -> None:
+    """I3: a positive pass count is N, whatever the forward run carries."""
+    from phenotypic.sdk_ import RunExitCode
+
+    registry, record = _registered_measure_pass(
+        tmp_path, forward_failed=forward_failed, pass_failures=2
+    )
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.COMPLETE_WITH_FAILURES
+    assert (got.status, got.failed_images) == ("complete_with_failures", 2)
+    assert got.status_detail == (
+        "2 images failed to re-measure; their previous measurements and "
+        "embeddings are kept"
+    )
+
+
+@pytest.mark.parametrize(
+    ("generation_failures", "forward_failed", "expected"),
+    [
+        (
+            3,
+            5,
+            (
+                3,
+                "3 images failed to re-measure; their previous measurements "
+                "and embeddings are kept",
+            ),
+        ),
+        (
+            0,
+            5,
+            (
+                5,
+                "measure pass complete; the run still has 5 failed images, "
+                "which a measure pass does not retry",
+            ),
+        ),
+        (
+            0,
+            None,
+            (
+                None,
+                "some images failed to re-measure; their previous "
+                "measurements and embeddings are kept",
+            ),
+        ),
+    ],
+)
+def test_measure_failure_detail_has_both_wordings(
+    generation_failures: int,
+    forward_failed: int | None,
+    expected: tuple[int | None, str],
+) -> None:
+    from phenotypic._gui.run_console._slurm_observer import (
+        measure_failure_detail,
+    )
+
+    assert measure_failure_detail(generation_failures, forward_failed) == expected
+
+
+def test_a_u16_leftover_is_terminal_failed_and_releases_the_output(
+    tmp_path: Path,
+) -> None:
+    """C3, D13: a U16 fence is ``failed``, terminal, with its own reason.
+
+    The status, the eviction and the ``allocate`` hold before the change
+    (a regression pin); the detail did not: it read PR A's
+    "terminal-incomplete" text, not the finalizer's ``terminal_error``.
+    """
+    from phenotypic._cli._cli_staged_controller import unfinished_measure_line
+    from phenotypic.sdk_ import RunExitCode
+
+    reason = unfinished_measure_line(1)
+    registry, record = _registered_measure_pass(
+        tmp_path, close="finalizer-failed", terminal_error=reason
+    )
+    observer = _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"951": "COMPLETED", "952": "COMPLETED"}),
+    )
+    observer.observe_once()
+    got = registry.get(record.run_id)
+    assert got is not None
+
+    assert _waiter_code(record) is RunExitCode.ENDED_UNPUBLISHED
+    assert got.status == "failed"
+    assert got.status_detail == reason
+    assert "re-run the same command" in (got.status_detail or "")
+    assert observer.tracked_generation_counts == (0, 0)
+    assert registry.allocate(
+        mode="slurm",
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="x",
+        status="submitting",
+    )
+
+
+def test_a_forward_chunk_submission_failure_shows_its_terminal_error(
+    tmp_path: Path,
+) -> None:
+    """A4: a forward fence closed failed by ``mark_generation_failed`` with no
+    ``closed_by`` reads as a cancel to the waiter; its reason still wins."""
+    from phenotypic.sdk_ import RunExitCode
+
+    reason = "chunk 2 submission failed; sbatch: error: QOSMaxSubmitJobPerUserLimit"
+    registry, record = _registered_measure_pass(
+        tmp_path, close="failed", terminal_error=reason, cli_mode="full"
+    )
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.ENDED_UNPUBLISHED
+    assert (got.status, got.status_detail) == ("failed", reason)
+
+
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_a_cancelled_fence_says_cancelled(tmp_path: Path, cli_mode: str) -> None:
+    from phenotypic.sdk_ import RunExitCode
+
+    registry, record = _registered_measure_pass(
+        tmp_path, close="cancel", cli_mode=cli_mode
+    )
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.ENDED_UNPUBLISHED
+    assert (got.status, got.status_detail) == (
+        "failed",
+        "cancelled before it published",
+    )
+
+
+def test_a_process_run_the_waiter_reads_3_still_shows_its_terminal_error(
+    tmp_path: Path,
+) -> None:
+    """A4, any run: the waiter's rule 4 gives a process run ``3`` without a
+    publication, so a fence its finalizer closed failed still reads
+    ``complete_with_failures``; the fence's reason is the detail."""
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        mark_generation_failed,
+    )
+    from phenotypic.sdk_ import RunExitCode
+    from tests._output_layout import build_run_with_failures
+
+    output_dir = build_run_with_failures(tmp_path, process_only_layer="rgb")
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    initialize_slurm_lifecycle(
+        output_dir, generation=record.generation.hex, mode="ordinary"
+    )
+    _write_jobs(
+        record,
+        {"chunk-0": ("951", "chunk"), "finalizer": ("952", "finalizer")},
+    )
+    reason = "the process finalizer could not publish its outputs"
+    assert mark_generation_failed(
+        output_dir,
+        record.generation.hex,
+        reason,
+        closed_by=FENCE_CLOSED_BY_FINALIZER,
+    )
+
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.COMPLETE_WITH_FAILURES
+    assert (got.status, got.status_detail) == ("complete_with_failures", reason)

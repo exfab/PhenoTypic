@@ -652,6 +652,18 @@ class SlurmLifecycleObserver:
                 return _with_identity(
                     terminal_evidence, job_ids, primary, logs
                 )
+        # #282 PB5, blocker 2: once the fence is inactive and every ledgered
+        # job has ended, the waiter's own decision answers for EVERY run,
+        # staged or not -- below only the cancel arm and explicit `failed`
+        # evidence. Staged and marker evidence drive `reconciling` only while
+        # jobs drain: a `--mode measure` pass keeps the forward run's
+        # staged-completion marker and writes none of its own, so that
+        # evidence never matches its epoch, and returning it here made a
+        # finished pass terminal `failed` once the grace ran out.
+        if inactive and all_confirmed_inactive:
+            return _finished_without_marker_observation(
+                record, binding.scheduler_generation, job_ids, primary, logs
+            )
         if staged is not None and staged.status in {"complete", "reconciling"}:
             if staged.status == "reconciling" and not all_confirmed_inactive:
                 self._clear_grace(record)
@@ -665,10 +677,6 @@ class SlurmLifecycleObserver:
                 marker = self._apply_publication_grace(record, marker)
             return _with_identity(marker, job_ids, primary, logs)
         if inactive:
-            if all_confirmed_inactive:
-                return _finished_without_marker_observation(
-                    record, binding.scheduler_generation, job_ids, primary, logs
-                )
             return _Observation(
                 "cancelling",
                 job_ids,
@@ -1347,6 +1355,48 @@ def _run_marker_observation(
     )
 
 
+def measure_failure_detail(
+    generation_failures: int, forward_failed: int | None
+) -> tuple[int | None, str]:
+    """Return N and the detail of a SLURM measure pass that exited ``3``.
+
+    Spec PB5's two wordings (review I3), by which count applies. A positive
+    count of this pass's own journalled failures is N, and those images keep
+    their previous measurements and embeddings (U8). Otherwise N is the
+    forward run's failed count: the pass itself was clean, and a measure pass
+    never retries the forward run's failures, so the detail must not read
+    "0 images failed". With neither, N is unknown and the detail says "some".
+
+    Args:
+        generation_failures: :attr:`FinishedRunOutcome.generation_failures`.
+        forward_failed: :attr:`FinishedRunOutcome.failed_images`, the forward
+            run's N when the verdict confirms it.
+
+    Returns:
+        ``(N, detail)``; N is ``None`` when neither count applies.
+
+    Example:
+        >>> measure_failure_detail(2, 5)[1]
+        '2 images failed to re-measure; their previous measurements and embeddings are kept'
+        >>> measure_failure_detail(0, 5)
+        (5, 'measure pass complete; the run still has 5 failed images, which a measure pass does not retry')
+    """
+    if generation_failures > 0:
+        return generation_failures, (
+            f"{generation_failures} images failed to re-measure; their "
+            "previous measurements and embeddings are kept"
+        )
+    if forward_failed is not None:
+        return forward_failed, (
+            f"measure pass complete; the run still has {forward_failed} "
+            "failed images, which a measure pass does not retry"
+        )
+    return None, (
+        "some images failed to re-measure; their previous measurements and "
+        "embeddings are kept"
+    )
+
+
 def _finished_without_marker_observation(
     record: RunRecord,
     generation: UUID,
@@ -1354,14 +1404,14 @@ def _finished_without_marker_observation(
     primary: str | None,
     logs: tuple[Path, ...],
 ) -> _Observation:
-    """Classify an inactive fence whose jobs are all inactive, with no marker.
+    """Classify an inactive fence whose jobs have all ended.
 
-    A run with any terminal failure never gets a run proof, so a SLURM run
-    that finished with failures arrives here -- a staged one because its
-    finalizer closes the orchestration ``"terminal_incomplete"``, a phase
-    outside :data:`_STAGED_FAILURE_PHASES` (#283 PA4, Minor 16). The answer is
-    ``phenotypic-wait``'s own, :func:`finished_run_outcome` bound to this
-    generation, so the GUI and the waiter cannot disagree about the run:
+    Every finished SLURM run arrives here once its fence is inactive and
+    every ledgered job has ended, staged or not, unless it was being
+    cancelled or carries explicit ``failed`` evidence (#282 PB5, blocker 2).
+    The answer is ``phenotypic-wait``'s own, :func:`finished_run_outcome`
+    bound to this generation, so the GUI and the waiter cannot disagree about
+    the run. **Status** (unchanged from #283 PA4):
 
     * ``COMPLETE_WITH_FAILURES`` gives ``complete_with_failures`` with N.
       N is ``None`` when the waiter's code carries no run-level count: a
@@ -1370,27 +1420,46 @@ def _finished_without_marker_observation(
       keeps ``failed_images=None`` and the detail says "some images failed"
       (#283 review-pa1 I-3);
     * ``COMPLETE`` gives ``complete``;
-    * anything else, ``ENDED_UNPUBLISHED`` included, keeps today's ``failed``.
+    * anything else, ``ENDED_UNPUBLISHED`` included, is ``failed``, terminal
+      (D13: a U16 leftover is never the non-terminal ``incomplete``).
 
     A cancelled run with failures therefore reads ``failed`` here, even when
     every image failed, while a GUI restart's bare verdict reads it
     ``complete_with_failures``: accepted and pinned (plan re-review R2-M4).
+
+    **Detail**, from the same outcome (altitude A4):
+
+    * the fence's ``terminal_error`` whenever this generation's fence carries
+      one, for any run and mode: a U16 measure pass that ended unfinished,
+      whose reason already ends "re-run the same command", a forward fence
+      closed failed by a chunk-submission failure, or a process run the
+      waiter still reads ``3`` (its rule 4 needs no publication). Never with
+      ``COMPLETE``, which such a fence rules out;
+    * else, for an unpublished run whose fence was cancelled, "cancelled
+      before it published";
+    * else, for a ``--mode measure`` record, "measure pass complete" or
+      :func:`measure_failure_detail`'s wording, whose N it also records;
+    * else #283 PA4's text.
     """
     outcome = finished_run_outcome(record.output_dir, generation.hex)
+    measure = record.cli_mode == "measure"
     if outcome.code is RunExitCode.COMPLETE_WITH_FAILURES:
-        failed = (
-            "some"
-            if outcome.failed_images is None
-            else str(outcome.failed_images)
-        )
+        failed_images = outcome.failed_images
+        if measure:
+            failed_images, detail = measure_failure_detail(
+                outcome.generation_failures, outcome.failed_images
+            )
+        else:
+            failed = "some" if failed_images is None else str(failed_images)
+            detail = f"SLURM run finished; {failed} images failed"
         return _Observation(
             "complete_with_failures",
             job_ids,
             primary,
             logs,
-            f"SLURM run finished; {failed} images failed",
+            outcome.terminal_error or detail,
             terminal=True,
-            failed_images=outcome.failed_images,
+            failed_images=failed_images,
         )
     if outcome.code is RunExitCode.COMPLETE:
         return _Observation(
@@ -1398,16 +1467,26 @@ def _finished_without_marker_observation(
             job_ids,
             primary,
             logs,
-            "SLURM run finished",
+            # No `terminal_error` here: a fence carrying one never published
+            # (`_published`), and COMPLETE needs this generation's publication.
+            "measure pass complete" if measure else "SLURM run finished",
             terminal=True,
+        )
+    if outcome.terminal_error:
+        detail = outcome.terminal_error
+    elif outcome.cancelled:
+        detail = "cancelled before it published"
+    else:
+        detail = (
+            "lifecycle ended terminal-incomplete without a current "
+            "run-completion marker"
         )
     return _Observation(
         "failed",
         job_ids,
         primary,
         logs,
-        "lifecycle ended terminal-incomplete without a current "
-        "run-completion marker",
+        detail,
         terminal=True,
     )
 

@@ -20,7 +20,12 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from phenotypic._gui.shell._classifier import classify
-from phenotypic._gui.shell._runs_registry import RunMode, RunRegistry, RunStatus
+from phenotypic._gui.shell._runs_registry import (
+    CliMode,
+    RunMode,
+    RunRegistry,
+    RunStatus,
+)
 from phenotypic._gui.shell._sandbox import SandboxRoot
 
 logger = logging.getLogger(__name__)
@@ -64,6 +69,8 @@ class RecentRunRow:
         failed_images: The record's N for ``"complete_with_failures"``, else
             ``None``; rendered through
             :func:`~phenotypic._gui.shell._runs_registry.status_label`.
+        cli_mode: The record's CLI mode (#282 PB5). ``"measure"`` is shown
+            beside :attr:`mode` in the Mode cell, never in the status label.
     """
 
     rel_path: str
@@ -72,6 +79,7 @@ class RecentRunRow:
     last_modified_seconds: float
     mode: RunMode
     failed_images: int | None = None
+    cli_mode: CliMode = "full"
 
 
 def scan_recent_runs(
@@ -153,6 +161,7 @@ def scan_recent_runs(
                 last_modified_seconds=stat_info.st_mtime,
                 mode=record.mode,
                 failed_images=record.failed_images,
+                cli_mode=record.cli_mode,
             )
         )
     rows.sort(key=lambda r: r.last_modified_seconds, reverse=True)

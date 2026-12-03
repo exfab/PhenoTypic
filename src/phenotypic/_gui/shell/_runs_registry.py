@@ -79,6 +79,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "FINISHED_WITHOUT_SUBMISSION_DETAIL",
+    "CliMode",
     "RunMode",
     "RunStatus",
     "RunRecord",
@@ -91,6 +92,10 @@ __all__ = [
 # supersets (via Literal) so the records survive ``json.dumps`` for any
 # future persistence step while gaining static narrowability.
 RunMode = Literal["local", "slurm", "validate", "unknown"]
+#: The CLI mode a launch ran (#282 PB5): ``python -m phenotypic --mode
+#: full`` or ``--mode measure``. Independent of :data:`RunMode`, which is the
+#: execution mode: a measure pass runs locally or on SLURM like a full run.
+CliMode = Literal["full", "measure"]
 #: ``incomplete`` is the O-4 addition, and it is deliberately the same word
 #: :data:`~phenotypic.sdk_.Completion` uses. A synonym here would be a second
 #: vocabulary for one state, and a translation layer between two vocabularies
@@ -129,6 +134,7 @@ RunStatus = Literal[
 _RUN_MODES: frozenset[str] = frozenset(
     {"local", "slurm", "validate", "unknown"}
 )
+_CLI_MODES: frozenset[str] = frozenset({"full", "measure"})
 _RUN_STATUSES: frozenset[str] = frozenset(
     {
         "queued",
@@ -159,6 +165,13 @@ FINISHED_WITHOUT_SUBMISSION_DETAIL = (
 #: ``cancelled``.
 _FINISHED_WITHOUT_SUBMISSION_FROM: frozenset[str] = frozenset(
     {"submitting", "reconciling", "unknown", "cancelling"}
+)
+#: Status details of a ``--mode measure`` exit that brought no CLI line
+#: (#282 PB5). A local pass's exit ``3`` normally shows the CLI's own last
+#: line, its summary, since no per-pass failure count exists on disk.
+MEASURE_PASS_COMPLETE_DETAIL = "measure pass complete"
+MEASURE_PASS_FAILURES_DETAIL = (
+    "measure pass complete with failures; see the log"
 )
 _UNSET = object()
 _BACKUP_NAME_SUFFIXES = ("-backup", "_backup", ".backup")
@@ -197,6 +210,41 @@ def status_label(status: RunStatus, failed_images: int | None) -> str:
             return "complete · some images failed"
         return f"complete · {failed_images} failed"
     return status
+
+
+def _measure_exit_outcome(
+    returncode: int, line: str | None
+) -> tuple[RunStatus, str]:
+    """Map a ``--mode measure`` exit to its status and detail, by code alone.
+
+    The one mapping both terminal observers share (spec PB5, review Minor
+    5). A measure pass's success is a question only its exit code answers:
+    U16 made exit ``0`` mean every image was re-measured, and the forward
+    run's marker and verdict describe the forward run, not this pass. So
+    ``0`` is ``complete``, ``3`` ``complete_with_failures`` (with no N: a
+    pass keeps no per-pass count on disk), and anything else ``failed``.
+
+    Args:
+        returncode: The process's exit code.
+        line: The CLI's last output line, or ``None`` when none reached the
+            caller.
+
+    Returns:
+        ``(status, detail)``; the detail is *line* for a non-zero exit when
+        given, else a fixed wording.
+    """
+    if returncode == RunExitCode.COMPLETE:
+        return "complete", MEASURE_PASS_COMPLETE_DETAIL
+    if returncode == RunExitCode.COMPLETE_WITH_FAILURES:
+        return "complete_with_failures", line or MEASURE_PASS_FAILURES_DETAIL
+    return "failed", line or f"measure pass exited with status {returncode}"
+
+
+def _exit_line(detail: str | None) -> str | None:
+    """Return *detail* stripped, or ``None`` when it carries no text."""
+    if detail is None:
+        return None
+    return detail.strip() or None
 
 
 def run_status_is_nonterminal(status: object) -> bool:
@@ -347,6 +395,11 @@ class RunRecord:
         slurm_job_id: Backward-compatible alias storage for
             ``primary_scheduler_id``.
         log_path: Backward-compatible alias storage for the first log path.
+        cli_mode: The CLI mode the launch ran, :data:`CliMode` (#282 PB5).
+            ``"measure"`` makes the exit code the authority for the
+            outcome. Persisted, and read tolerantly: a record written before
+            the field existed, or carrying an unknown value, reads
+            ``"full"``.
     """
 
     run_id: str
@@ -372,6 +425,7 @@ class RunRecord:
     # the plural/generalized scheduler and log contracts.
     slurm_job_id: str | None = None
     log_path: Path | None = None
+    cli_mode: CliMode = "full"
 
     def __post_init__(self) -> None:
         """Normalize compatibility aliases without inventing identity."""
@@ -447,12 +501,16 @@ class RunRegistry:
         status: RunStatus = "submitting",
         run_id: str | None = None,
         lifecycle_epoch: str | None = None,
+        cli_mode: CliMode = "full",
     ) -> RunRecord:
         """Allocate, persist, and register a new launch generation.
 
         The owner record is atomically durable before this method returns.
         Existing nonterminal generations for the same resolved output are
         rejected.
+
+        *cli_mode* is the CLI mode the launch runs (``"full"`` or
+        ``"measure"``, #282 PB5), recorded on :attr:`RunRecord.cli_mode`.
         """
         generation = uuid4()
         record = RunRecord(
@@ -464,6 +522,7 @@ class RunRegistry:
             status=status,
             command_digest=command_digest,
             lifecycle_epoch=lifecycle_epoch or str(generation),
+            cli_mode=cli_mode,
         )
         with self._lock:
             target = output_dir.resolve(strict=False)
@@ -726,6 +785,8 @@ class RunRegistry:
         run_id: str,
         generation: UUID,
         returncode: int,
+        *,
+        detail: str | None = None,
     ) -> bool:
         """Record generation-matched local terminal evidence.
 
@@ -745,17 +806,44 @@ class RunRegistry:
         it says what the process believed, not what the tree still proves.
         Unconfirmed, it is ``failed`` exactly as before. ``failed_images`` is
         the verdict's N there and ``None`` on every other outcome.
+
+        **A ``--mode measure`` record** (:attr:`RunRecord.cli_mode`, #282
+        PB5) is mapped by its exit code alone, after the cancel arm and
+        before every evidence arm: :func:`_measure_exit_outcome`, the mapping
+        :meth:`observe_finished_without_submission` shares. Neither
+        :meth:`_local_completion_evidence_conflict` nor
+        :meth:`_confirmed_failed_images` is asked.
+
+        Args:
+            run_id: Stable registry identity.
+            generation: Exact launch generation the process ran for.
+            returncode: The process's exit code.
+            detail: The CLI's last output line (altitude A5). It is the status
+                detail of **every** non-zero exit that does not confirm a
+                finished run, full mode too, so a local ``--embed-stage gpu``
+                on a host with no CUDA shows the CLI's own line. Without it
+                (or blank) a failed exit keeps "local process exited with
+                status N". A zero exit never shows it.
+
+        Returns:
+            ``False`` for a missing record or a stale generation, or when the
+            persisted record moved on; ``True`` once the outcome is recorded.
         """
+        line = _exit_line(detail)
         with self._lock:
             record = self._records.get(run_id)
             if record is None or record.generation != generation:
                 return False
             status: RunStatus
-            detail: str | None
+            outcome_detail: str | None
             failed_images: int | None = None
             if record.status in {"cancelling", "cancelled"}:
                 status = "cancelled"
-                detail = None
+                outcome_detail = None
+            elif record.cli_mode == "measure":
+                status, outcome_detail = _measure_exit_outcome(
+                    returncode, line
+                )
             elif (
                 returncode == RunExitCode.COMPLETE_WITH_FAILURES
                 and record.mode == "local"
@@ -767,19 +855,23 @@ class RunRegistry:
                 is not None
             ):
                 status = "complete_with_failures"
-                detail = None
+                outcome_detail = None
             elif returncode != 0:
                 status = "failed"
-                detail = f"local process exited with status {returncode}"
+                outcome_detail = (
+                    line or f"local process exited with status {returncode}"
+                )
             elif record.mode == "validate":
                 status = "complete"
-                detail = None
+                outcome_detail = None
             elif record.mode == "local":
-                detail = self._local_completion_evidence_conflict(record)
-                status = "failed" if detail is not None else "complete"
+                outcome_detail = self._local_completion_evidence_conflict(
+                    record
+                )
+                status = "failed" if outcome_detail is not None else "complete"
             else:
                 status = "failed"
-                detail = (
+                outcome_detail = (
                     "local exit observer received unsupported run mode "
                     f"{record.mode!r}"
                 )
@@ -789,7 +881,7 @@ class RunRegistry:
                 status=status,
                 returncode=returncode,
                 failed_images=failed_images,
-                detail=detail,
+                detail=outcome_detail,
             )
 
     def observe_finished_without_submission(
@@ -814,6 +906,10 @@ class RunRegistry:
           :func:`~phenotypic.sdk_.run_finished_with_failures` confirms it
           over one shallow state, carrying its N;
         * anything else is ``failed``.
+
+        A ``--mode measure`` record skips both evidence rules: after the
+        cancel arm, :func:`_measure_exit_outcome` maps the exit by code
+        alone, as :meth:`observe_local_exit` does (#282 PB5).
 
         Every outcome's detail starts with
         :data:`FINISHED_WITHOUT_SUBMISSION_DETAIL`.
@@ -841,6 +937,11 @@ class RunRegistry:
             failed_images: int | None = None
             if record.status == "cancelling":
                 status = "cancelled"
+            elif record.cli_mode == "measure":
+                status, measure_detail = _measure_exit_outcome(
+                    returncode, None
+                )
+                detail = f"{detail}; {measure_detail}"
             elif returncode == RunExitCode.COMPLETE:
                 conflict = self._local_completion_evidence_conflict(record)
                 status = "failed" if conflict is not None else "complete"
@@ -1456,6 +1557,12 @@ class RunRegistry:
             stored_rel_path = str(payload["rel_path"])
             mode_value = str(payload["mode"])
             status_value = str(payload["status"])
+            # Read tolerantly (#282 PB5): a record written before PR B has
+            # no key, and an unknown value is not a reason to drop the run.
+            raw_cli_mode = payload.get("cli_mode")
+            cli_mode_value = cast(
+                CliMode, raw_cli_mode if raw_cli_mode in _CLI_MODES else "full"
+            )
             if run_id != stored_rel_path or stored_rel_path != rel_path:
                 logger.warning(
                     "Ignoring GUI owner with mismatched output identity: %s",
@@ -1521,6 +1628,7 @@ class RunRegistry:
                     or 0,
                 ),
                 started_at=started_at,
+                cli_mode=cli_mode_value,
             )
         except (
             KeyError,
@@ -1828,6 +1936,7 @@ class RunRegistry:
                 "command_digest": record.command_digest,
                 "lifecycle_epoch": record.lifecycle_epoch,
                 "record_revision": record.record_revision,
+                "cli_mode": record.cli_mode,
                 "started_at": record.started_at,
                 "created_at": datetime.fromtimestamp(
                     record.started_at, timezone.utc

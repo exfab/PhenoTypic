@@ -168,7 +168,9 @@ def render_recents_table(rows: List[RecentRunRow]) -> List:
         status_cls = f"run-console-recents-status run-console-recents-status-{row.status}"
         cells = [
             html.Td(row.rel_path, className="run-console-recents-cell-path"),
-            html.Td(row.mode, className="run-console-recents-cell-mode"),
+            html.Td(
+                _mode_label(row), className="run-console-recents-cell-mode"
+            ),
             html.Td(
                 status_label(row.status, row.failed_images),
                 className=status_cls,
@@ -187,6 +189,17 @@ def render_recents_table(rows: List[RecentRunRow]) -> List:
             )
         )
     return out
+
+
+def _mode_label(row: RecentRunRow) -> str:
+    """Return the Mode cell's text: the execution mode, then ``measure``.
+
+    A ``--mode measure`` run reads ``"slurm · measure"`` (#282 PB5): the CLI
+    mode sits beside the execution mode, not in the status label.
+    """
+    if row.cli_mode == "measure":
+        return f"{row.mode} · measure"
+    return row.mode
 
 
 def _recents_panel(
