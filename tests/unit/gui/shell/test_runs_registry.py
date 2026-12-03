@@ -424,6 +424,75 @@ def test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_terminati
     assert slurm_lifecycle_path(output).read_bytes() == before
 
 
+def _dead_restored_fence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, ledgered: bool
+) -> Path:
+    """An incomplete run under an ``ordinary`` fence the scheduler reports ended.
+
+    With *ledgered*, its generation has a ``submitted`` row (#282's restored
+    fence); without, it has none, the state of a submitter between its fence
+    and its first ``intent`` row (#281 P2 review I4).
+    """
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+
+    output = build_incomplete_run(tmp_path)
+    initialize_slurm_lifecycle(output, generation="gen-1", mode="ordinary")
+    if ledgered:
+        append_lifecycle_entry(
+            output, generation="gen-1", token="array", role="array",
+            status="submitted", job_id="12345",
+        )
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _job: False)
+    return output
+
+
+def test_an_unledgered_active_fence_refuses_the_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fence with no ledger row may belong to a submitter still writing it.
+
+    The scheduler has nothing to report for it, so only
+    ``unledgered_active_fence`` tells this state from a dead fence (merge
+    review I2, mutant M7); the launched CLI would otherwise retire the fence
+    under that submitter.
+    """
+    from phenotypic._cli._cli_staged_orchestration import (
+        live_slurm_job_ids,
+        unledgered_active_fence,
+    )
+
+    output = _dead_restored_fence(tmp_path, monkeypatch, ledgered=False)
+    assert unledgered_active_fence(output) == "gen-1"
+    assert not live_slurm_job_ids(output)
+    before = slurm_lifecycle_path(output).read_bytes()
+
+    for mode in ("local", "slurm", "validate"):
+        conflict = RunRegistry._foreign_run_conflict(output, mode=mode)
+        assert conflict is not None and "in flight" in conflict, mode
+    assert slurm_lifecycle_path(output).read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["unknown", None])
+def test_a_dead_fence_opens_the_output_only_to_a_forward_launch_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str | None
+) -> None:
+    """The dead-fence claim path is for a ``local``, ``slurm`` or ``validate`` launch.
+
+    The same tree a forward launch may claim refuses any other mode, and a
+    caller that names none (merge review I2, mutant M8).
+    """
+    output = _dead_restored_fence(tmp_path, monkeypatch, ledgered=True)
+    assert RunRegistry._foreign_run_conflict(output, mode="slurm") is None
+
+    conflict = RunRegistry._foreign_run_conflict(output, mode=mode)  # type: ignore[arg-type]
+
+    assert conflict is not None and "in flight" in conflict
+
+
 def test_a_staged_orchestration_record_alone_refuses_the_claim(
     tmp_path: Path,
 ) -> None:

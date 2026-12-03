@@ -45,9 +45,6 @@ SetupPathSource = Literal["typed", "picker", "shared", "unset"]
 SETUP_DRAFT_VERSION = 2
 _SETUP_DRAFT_CACHE_SIZE = 256
 _SAFE_STEM = re.compile(r"[^A-Za-z0-9_.-]+")
-#: Layout tables the Setup picker offers: the sdk_ input tables plus Parquet.
-#: One definition, :data:`phenotypic._gui._config.TUNE_METADATA_SUFFIXES`.
-SETUP_METADATA_SUFFIXES = TUNE_METADATA_SUFFIXES
 _PIPELINE_SUFFIXES = PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES
 
 
@@ -377,7 +374,7 @@ def setup_path_payload(
         resolved = sandbox.resolve(path)
     except ValueError:
         return None
-    suffixes = _PIPELINE_SUFFIXES if kind == "pipeline" else SETUP_METADATA_SUFFIXES
+    suffixes = _PIPELINE_SUFFIXES if kind == "pipeline" else TUNE_METADATA_SUFFIXES
     if not resolved.is_file() or not matches_any_suffix(resolved, suffixes):
         return None
     return {
@@ -456,7 +453,7 @@ def _candidate_path(
             source,
             (f"{kind.capitalize()} path escapes the GUI sandbox.",),
         )
-    suffixes = _PIPELINE_SUFFIXES if kind == "pipeline" else SETUP_METADATA_SUFFIXES
+    suffixes = _PIPELINE_SUFFIXES if kind == "pipeline" else TUNE_METADATA_SUFFIXES
     issues = []
     if not path.is_file():
         issues.append(f"{kind.capitalize()} path is not an existing file: {path}")
@@ -588,7 +585,7 @@ def build_authored_setup_spec(
             )
         elif not metadata_path.is_file():
             issues.append(f"Metadata file does not exist: {metadata_path}")
-        elif not matches_any_suffix(metadata_path, SETUP_METADATA_SUFFIXES):
+        elif not matches_any_suffix(metadata_path, TUNE_METADATA_SUFFIXES):
             issues.append("Metadata must be a CSV, TSV, or Parquet file.")
     elif metadata_path is not None and not metadata_path.is_file():
         issues.append(f"Selected metadata file does not exist: {metadata_path}")

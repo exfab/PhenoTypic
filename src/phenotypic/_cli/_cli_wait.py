@@ -564,6 +564,7 @@ def _unpublished_line(
     output_dir: Path,
     *,
     cancelled: bool,
+    generation: str | None = None,
     published_proof: Mapping[str, object] | None = None,
     excluded_stores: tuple[str, ...] = (),
     measure_refused: bool | None = False,
@@ -600,7 +601,10 @@ def _unpublished_line(
     aggregate proof with the generation and only then closes the fence
     failed, so this submission did publish, yet the gap wording would hide
     the reason the finalizer recorded. A cancel keeps its own line, as it did
-    before #283.
+    before #283. Only *generation*'s own fence counts, the match
+    :func:`_published` makes: a fence another invocation published after
+    this one closed (its run started while the trailing controller drained)
+    never lends this submission its ``terminal_error`` (merge review m1).
     """
     from phenotypic.sdk_ import slurm_logs_dir
 
@@ -609,6 +613,8 @@ def _unpublished_line(
     lifecycle = load_slurm_lifecycle(output_dir) or {}
     if (
         not cancelled
+        and generation is not None
+        and lifecycle.get("generation") == generation
         and lifecycle.get("terminal_status")
         and lifecycle.get("terminal_error")
     ):
@@ -672,6 +678,40 @@ def _unpublished_line(
     )
 
 
+def _ended_unpublished_explanation(
+    output_dir: Path,
+    snapshot: RunSnapshot,
+    *,
+    cancelled: bool,
+    generation: str | None,
+) -> str:
+    """The line that says why an ``ENDED_UNPUBLISHED`` run ended.
+
+    Called at the poll that decides the outcome, with that poll's
+    *snapshot*, so every input it reads -- *snapshot*'s ``excluded_stores``
+    (#283 R2-I4), the proof this submission published, the stale-master
+    check, the measure refusal and the fence -- is read in the same pass as
+    the outcome, never after the U15 drain (merge review m2).
+    """
+    if snapshot.unresolved > 0:
+        return (
+            f"phenotypic-wait: {snapshot.unresolved} accepted image(s) have "
+            "neither a success nor a terminal failure record, so the run "
+            "did not finish. Re-run the same command to process them."
+        )
+    published_proof = _proof_published_by(output_dir, generation)
+    names_stores = published_proof is not None and bool(snapshot.excluded_stores)
+    return _unpublished_line(
+        output_dir,
+        cancelled=cancelled,
+        generation=generation,
+        published_proof=published_proof,
+        excluded_stores=snapshot.excluded_stores,
+        measure_refused=names_stores and _measure_refused(output_dir),
+        stale_failed=_stale_all_failed(output_dir, snapshot),
+    )
+
+
 def _report_outcome(
     outcome: RunExitCode,
     snapshot: RunSnapshot,
@@ -679,14 +719,12 @@ def _report_outcome(
     *,
     accept_failures: bool,
     echo: Callable[[str], object],
-    output_dir: Path,
-    cancelled: bool = False,
-    generation: str | None = None,
+    unpublished_line: str | None = None,
 ) -> RunExitCode:
     """Print why the wait ended, apply ``--accept-failures``, return the code.
 
-    The exit-5 line reads *snapshot*'s ``excluded_stores``, from the poll's
-    own pass, never a fresh resolve (#283 R2-I4).
+    For ``ENDED_UNPUBLISHED`` it prints *unpublished_line*, which
+    :func:`_ended_unpublished_explanation` built at the deciding poll.
     """
     if outcome is RunExitCode.COMPLETE_WITH_FAILURES:
         count = (
@@ -698,27 +736,8 @@ def _report_outcome(
         if accept_failures:
             echo(_accepted_failures_line(count))
             outcome = RunExitCode.COMPLETE
-    elif outcome is RunExitCode.ENDED_UNPUBLISHED and snapshot.unresolved > 0:
-        echo(
-            f"phenotypic-wait: {snapshot.unresolved} accepted image(s) have "
-            "neither a success nor a terminal failure record, so the run "
-            "did not finish. Re-run the same command to process them."
-        )
-    elif outcome is RunExitCode.ENDED_UNPUBLISHED:
-        published_proof = _proof_published_by(output_dir, generation)
-        names_stores = published_proof is not None and bool(
-            snapshot.excluded_stores
-        )
-        echo(
-            _unpublished_line(
-                output_dir,
-                cancelled=cancelled,
-                published_proof=published_proof,
-                excluded_stores=snapshot.excluded_stores,
-                measure_refused=names_stores and _measure_refused(output_dir),
-                stale_failed=_stale_all_failed(output_dir, snapshot),
-            )
-        )
+    elif outcome is RunExitCode.ENDED_UNPUBLISHED and unpublished_line:
+        echo(unpublished_line)
     echo(f"phenotypic-wait: {outcome.name} (exit {int(outcome)})")
     return outcome
 
@@ -852,9 +871,9 @@ def wait_for_run(
     generation: str | None = None
     bound = False
     errors = 0
-    # (outcome, snapshot, generation failures, cancelled), frozen at the
+    # (outcome, snapshot, generation failures, exit-5 line), frozen at the
     # first poll that decides the run; later polls only drain its jobs.
-    ended: tuple[RunExitCode, RunSnapshot, int, bool] | None = None
+    ended: tuple[RunExitCode, RunSnapshot, int, str | None] | None = None
     while True:
         lingering = None
         decided_now = False
@@ -870,7 +889,17 @@ def wait_for_run(
                         output_dir, generation, snapshot, live
                     )
                     if outcome is not None:
-                        ended = (outcome, snapshot, failures, cancelled)
+                        line = (
+                            _ended_unpublished_explanation(
+                                output_dir,
+                                snapshot,
+                                cancelled=cancelled,
+                                generation=generation,
+                            )
+                            if outcome is RunExitCode.ENDED_UNPUBLISHED
+                            else None
+                        )
+                        ended = (outcome, snapshot, failures, line)
                         decided_now = True
             if ended is not None:
                 lingering = _ledgered_jobs(output_dir, generation)
@@ -902,16 +931,14 @@ def wait_for_run(
             if ended is None:
                 pass
             elif not lingering:
-                outcome, snapshot, failures, cancelled = ended
+                outcome, snapshot, failures, line = ended
                 return _report_outcome(
                     outcome,
                     snapshot,
                     failures,
                     accept_failures=accept_failures,
                     echo=echo,
-                    output_dir=output_dir,
-                    cancelled=cancelled,
-                    generation=generation,
+                    unpublished_line=line,
                 )
             else:
                 # The run is over, but a job of this submission (the trailing

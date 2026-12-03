@@ -67,6 +67,33 @@ def test_export_winning_writes_typed_pipeline(tmp_path):
     assert ops[0].sigma == 2.5
 
 
+def test_a_failed_retirement_still_reports_the_export(tmp_path, monkeypatch):
+    """An unlink failing after the publish is logged, not raised.
+
+    The canonical winner is on disk and readers resolve it first, so the
+    export reports its path, as ``RecipeState.save`` does (review-pa4-pa5 M-6).
+    """
+    from phenotypic._gui.tune import _export
+
+    legacy = best_pipeline_path(tmp_path).with_name("best_pipeline.json.pht-pipe")
+    legacy.parent.mkdir()
+    legacy.write_text(_base().to_json())
+
+    class _Unremovable:
+        def unlink(self, missing_ok: bool = False) -> None:
+            raise PermissionError("read-only folder")
+
+    monkeypatch.setattr(
+        _export, "old_typed_config_sibling", lambda path: _Unremovable()
+    )
+
+    out = export_winning_pipeline(_base(), {"0.sigma": 2.5}, tmp_path)
+
+    assert out == best_pipeline_path(tmp_path)
+    assert out.is_file()
+    assert legacy.is_file()
+
+
 def test_export_pareto_writes_per_objective(tmp_path):
     out = export_pareto_pipeline(
         _base(), {"0.sigma": 3.0}, tmp_path, objective="s0"

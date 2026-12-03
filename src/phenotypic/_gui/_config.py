@@ -388,6 +388,10 @@ SANDBOX_PRESETS_SUBDIR: str = "presets"
 
 #: Subdirectory of ``.phenotypic-gui/presets`` holding saved tuning specs.
 SANDBOX_TUNE_PRESETS_SUBDIR: str = "tune"
+
+#: Layout tables the Tune Setup metadata picker offers: the sdk_ input tables
+#: plus Parquet. The one definition; Setup authoring, layout and callbacks all
+#: read it.
 TUNE_METADATA_SUFFIXES = INPUT_TABLE_SUFFIXES | {".parquet"}
 
 #: Subdirectory of :data:`SANDBOX_GUI_DIRNAME` holding builder DZI tile

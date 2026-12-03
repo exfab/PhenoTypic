@@ -1688,7 +1688,12 @@ class RunRegistry:
 
         **Fires when** the output holds a run that has not finished:
 
-        * one a liveness authority still claims (``active``);
+        * one a liveness authority still claims (``active``), unless a
+          ``local``, ``slurm`` or ``validate`` launch finds the fence dead by
+          the CLI's own evidence (``fence_is_retirable``, #282). Then the
+          tree beneath is not consulted, so an ``incomplete`` or unconfirmed
+          ``failed`` run is claimable and the relaunch continues it (user
+          decision, 2026-12-03);
         * a ``failed`` run that
           :func:`~phenotypic.sdk_.run_finished_with_failures` does **not**
           confirm: an unresolved image, no aggregate proof although an image
@@ -1737,7 +1742,10 @@ class RunRegistry:
 
         Args:
             output_dir: The output root the GUI is about to claim.
-            mode: Upcoming operation, to distinguish a forward run from tuning.
+            mode: The launch's mode. Only ``local``, ``slurm`` and ``validate``
+                may claim over a dead fence; ``unknown`` and ``None`` may not.
+                A Tune deploy allocates as ``local`` or ``slurm``, so this does
+                not tell tuning apart from a forward run.
 
         Returns:
             A refusal message, or ``None`` when the output is claimable.
@@ -1752,19 +1760,16 @@ class RunRegistry:
         if state.completion == "active":
             if mode in {"local", "slurm", "validate"}:
                 from phenotypic._cli._cli_staged_orchestration import (
-                    _retirable_active_fence,
-                    live_slurm_job_ids,
-                    unledgered_active_fence,
+                    fence_is_retirable,
                 )
 
                 # DVC can restore an active flag after its scheduler jobs end.
                 # Check the same evidence as the forward CLI. The GUI leaves
                 # the fence alone, and the CLI rechecks before retiring it.
-                if (
-                    _retirable_active_fence(output_dir) is not None
-                    and unledgered_active_fence(output_dir) is None
-                    and not live_slurm_job_ids(output_dir)
-                ):
+                # The tree beneath is not consulted: an unfinished run under a
+                # dead fence is claimable, and the relaunch continues it (user
+                # decision, 2026-12-03).
+                if fence_is_retirable(output_dir):
                     return None
             return (
                 "output has a non-GUI run in flight; a liveness record still "

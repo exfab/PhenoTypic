@@ -1164,6 +1164,29 @@ def unledgered_active_fence(output_dir: Path) -> str | None:
     return generation
 
 
+def fence_is_retirable(output_dir: Path) -> bool:
+    """Whether the ``active`` fence is one :func:`retire_dead_lifecycle_fence` would close.
+
+    All three hold: the fence is a forward or recompile one with no
+    ``owner_kind`` (:func:`_retirable_active_fence`), its generation has a
+    ledger row (:func:`unledgered_active_fence` is ``None``), and
+    :func:`live_slurm_job_ids` is empty (every ledgered job ended, none
+    unverified, no unresolved token). Read-only. The GUI's claim gate asks
+    it, so the GUI and the CLI judge a dead fence by one predicate.
+
+    Args:
+        output_dir: Run output root.
+
+    Returns:
+        ``True`` when a forward run may retire the fence.
+    """
+    return (
+        _retirable_active_fence(output_dir) is not None
+        and unledgered_active_fence(output_dir) is None
+        and not live_slurm_job_ids(output_dir)
+    )
+
+
 def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:
     """Close an ``active`` fence whose jobs the scheduler reports all ended.
 
@@ -1197,10 +1220,10 @@ def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:
         no fence, an inactive one, a mode this function does not own, a fence
         with no ledger row, or a fence that may still own a job.
     """
-    lifecycle = _retirable_active_fence(output_dir)
-    if lifecycle is None or unledgered_active_fence(output_dir) is not None:
+    if not fence_is_retirable(output_dir):
         return None
-    if live_slurm_job_ids(output_dir):
+    lifecycle = _retirable_active_fence(output_dir)
+    if lifecycle is None:
         return None
     generation = str(lifecycle["generation"])
     mode = str(lifecycle.get("mode", ""))

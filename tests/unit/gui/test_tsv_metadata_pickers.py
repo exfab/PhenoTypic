@@ -55,10 +55,10 @@ def test_the_tune_setup_picker_modal_lists_a_tsv(tmp_path):
 
 
 def test_the_tune_setup_suffixes_come_from_the_sdk_set():
-    from phenotypic._gui.tune._setup_authoring import SETUP_METADATA_SUFFIXES
+    from phenotypic._gui._config import TUNE_METADATA_SUFFIXES
     from phenotypic.sdk_ import INPUT_TABLE_SUFFIXES
 
-    assert SETUP_METADATA_SUFFIXES == INPUT_TABLE_SUFFIXES | {".parquet"}
+    assert TUNE_METADATA_SUFFIXES == INPUT_TABLE_SUFFIXES | {".parquet"}
 
 
 def test_the_tune_setup_payload_accepts_a_tsv(tmp_path):

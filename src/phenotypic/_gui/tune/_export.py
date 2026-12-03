@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,8 @@ from phenotypic.sdk_ import (
 )
 from phenotypic.tune._evaluation import build_pipeline
 from phenotypic.tune._spec import TuningSpec
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -100,11 +103,27 @@ def publish_prepared_export(prepared: PreparedPipelineExport) -> Path:
 
 
 def publish_typed_config(path: Path, payload: str) -> None:
-    """Publish a canonical tune config before removing its old typed sibling."""
+    """Publish a canonical tune config before removing its old typed sibling.
+
+    A failed write raises, and leaves the old sibling in place. A failed
+    unlink *after* the publish is logged, not raised: the canonical file is on
+    disk and readers resolve it before the old name, so reporting the export
+    as failed would be false. ``RecipeState`` and ``QcRecipe`` follow the same
+    rule for ``pipeline.pht-pipe.json`` (review-pa4-pa5 M-6).
+    """
     atomic_write_text(path, payload)
     old_path = old_typed_config_sibling(path)
-    if old_path is not None:
+    if old_path is None:
+        return
+    try:
         old_path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning(
+            "Published %s but could not remove the old %s",
+            path,
+            old_path,
+            exc_info=True,
+        )
 
 
 def export_best_from_run(output_dir: Path) -> Path:

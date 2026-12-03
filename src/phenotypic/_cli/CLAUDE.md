@@ -950,9 +950,12 @@ site, never a bare literal.
   own (PR A final review I-1), in the claim gate's terms: re-run with
   `--retry-failures` until an image verifies, or start over with
   `--overwrite`. It never says the finalizer failed or to re-run the same
-  command, which leaves the tree as it is. `_report_outcome` decides it from
-  the snapshot (every accepted image failed) and
-  `measurement_deliverable_exists`, the claim gate's own check.
+  command, which leaves the tree as it is. `_ended_unpublished_explanation`
+  decides it from the snapshot (every accepted image failed) and
+  `measurement_deliverable_exists`, the claim gate's own check. Every exit-5
+  line is built at the poll that decides the outcome, from that poll's
+  snapshot, and frozen through the U15 drain with the outcome; the U16 line
+  reads only the bound generation's own fence.
   A SLURM `--mode measure` resubmission's failures sit outside the forward
   inventory, so `_generation_failures` counts distinct work ids in the
   terminal journal whose `lifecycle_epoch` is the bound generation; published

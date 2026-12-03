@@ -2240,6 +2240,41 @@ def test_the_u16_line_is_not_shadowed_by_the_published_proof_variant(
     assert not [line for line in lines if "no longer cover" in line]
 
 
+def test_a_cancel_keeps_its_line_over_a_later_terminal_error(
+    finished_tiny_run, ledgered_jobs_ended
+):  # merge review I2, mutant M5
+    """A cancel outranks the U16 line, even when the fence carries an error.
+
+    ``_cli_slurm_lifecycle`` failure teardown calls ``cancel_generation``,
+    then ``mark_generation_failed(..., terminal_error)``: a fence closed with
+    no ``closed_by`` that carries a ``terminal_status`` and
+    ``terminal_error``. The submission was cancelled, so the line says so,
+    never "ended unfinished" with the teardown's error.
+    """
+    import subprocess
+
+    out = finished_tiny_run
+    generation = "g-cancel-then-fail"
+    _resubmit(out, generation)
+    cancel_generation(
+        out,
+        generation,
+        run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+    )
+    assert mark_generation_failed(out, generation, "boom") is True
+    lifecycle = load_slurm_lifecycle(out)
+    assert lifecycle["terminal_error"] == "boom"
+    assert "closed_by" not in lifecycle
+    assert _cli_wait._cancelled(out, generation) is True
+
+    code, lines = _wait_quietly(out)
+
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert any("cancelled before it published" in line for line in lines), lines
+    assert not [line for line in lines if "ended unfinished" in line]
+    assert not [line for line in lines if "boom" in line]
+
+
 @pytest.mark.parametrize(
     ("finished_with_failures", "expected"),
     [
@@ -2277,3 +2312,46 @@ def test_the_ledger_drain_keeps_the_composed_rule_3_outcome(
     assert asked == ["g", "g"]
     waiting = [line for line in lines if "waiting for this submission's ledgered jobs" in line]
     assert len(waiting) == 1 and expected.name in waiting[0]
+
+
+def test_the_exit_5_line_is_read_at_the_deciding_poll(monkeypatch, tmp_path):
+    # Merge review m2: the outcome is frozen at the deciding poll, and so is
+    # the line that explains it. A proof that appears during the U15 drain
+    # does not turn "published nothing" into the published-outputs variant.
+    _patch_seams(
+        monkeypatch,
+        completion=RunSnapshot("complete"),
+        jobs=[NONE],
+        published=lambda d, g: False,
+    )
+    proofs = iter([None, {"execution_epoch": "g"}])
+    monkeypatch.setattr(
+        _cli_wait, "_proof_published_by", lambda d, g: next(proofs)
+    )
+    drains = iter([LIVE, NONE])
+    monkeypatch.setattr(_cli_wait, "_ledgered_jobs", lambda d, g: next(drains))
+
+    code, lines = _wait_quietly(tmp_path)
+
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert any("published nothing" in line for line in lines), lines
+    assert not [line for line in lines if "no longer cover" in line]
+    assert next(proofs) == {"execution_epoch": "g"}  # asked once, at the decision
+
+
+def test_the_u16_line_needs_this_submissions_own_fence(tmp_path):
+    # Merge review m1: a terminal_error on another generation's fence (a run
+    # started while this one's trailing controller drained) is not this
+    # submission's reason, as `_published` already requires.
+    initialize_slurm_lifecycle(tmp_path, generation="g-other", mode="measure")
+    assert mark_generation_failed(tmp_path, "g-other", "someone else's") is True
+
+    line = _cli_wait._unpublished_line(
+        tmp_path, cancelled=False, generation="g-mine"
+    )
+    assert "ended unfinished" not in line and "someone else's" not in line
+
+    own = _cli_wait._unpublished_line(
+        tmp_path, cancelled=False, generation="g-other"
+    )
+    assert "ended unfinished: someone else's" in own
