@@ -1349,7 +1349,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>When it is enabled.</strong> Only when the pipeline has an in-scope embedder (<code>pipeline_embedders</code>, <code>_cli/_cli_embed_stage.py:88</code>). Otherwise it is disabled, with the help text "This pipeline has no embedder; nothing runs in Stage 4" (the O5 note's meaning).</li>
 <li><strong>The state field.</strong> <code>RunConsoleState.embed_stage: Literal["auto","gpu","inline"] = "auto"</code>. <code>from_json</code> reads it tolerantly, so older presets load as <code>auto</code> (pattern at <code>_state.py:146-147, 179-195</code>). It is passed into the positional <code>_action_control_states</code>/<code>values[...]</code> mapping (<code>run_console/_callbacks.py:411, 515-516, 552-553</code>).</li>
 <li><strong>The argv.</strong> <code>to_argv</code> emits <code>--embed-stage &lt;v&gt;</code> only when <code>v != "auto"</code>, so existing argv, presets and the command digest are unchanged for every current user. <em>Amended (§12): for the digest and presets to stay unchanged, <code>run_state_to_json</code> also omits <code>embed_stage</code> and <code>cli_mode</code> at their defaults; a test pins the pre-PR-B JSON.</em></li>
-<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong> <em>Amended (§12): the registry records the CLI's last output line as the detail of every non-zero local exit, full and measure mode alike, which is what makes this bullet true.</em></li>
+<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong> <em>Amended (§12): the registry records the CLI's last output line as the detail of every non-zero local exit, full and measure mode alike, which is what makes this bullet true.</em> <em>Amended again (§12, "PR B PB1–PB3 deep review", I2): of every <strong>error</strong> exit, meaning non-zero and not <code>3</code>. On exit <code>3</code> the CLI's last line is its completion tail, "Results saved to: <output>", which states no failure; exit <code>3</code> keeps a fixed wording (measure: "measure pass complete with failures; see the log"; full: PR A's text for whichever arm applies).</em></li>
 </ul>
 <h3 id="pb2-gpu-section-visibility-and-the-auto-hint-match-the-clis-resolution">PB2. GPU section visibility and the Auto hint match the CLI's resolution</h3>
 <p><strong>Today.</strong></p>
@@ -1590,11 +1590,16 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <td><strong>disabled and never sent</strong> (<code>:3113-3119</code>)</td>
 </tr>
 <tr class="odd">
+<td>Dry-run</td>
+<td>offered</td>
+<td><strong>disabled and never sent</strong> (<code>:2811-2814</code>)</td>
+</tr>
+<tr class="even">
 <td>Advanced <code>nrows</code>/<code>ncols</code>/<code>image_type</code>/<code>workers</code></td>
 <td>sent</td>
 <td>sent; the CLI accepts them (no measure refusal)</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td><code>--slurm</code>, <code>--gpu-slurm</code>, <code>--gpu-shards</code>, <code>--embed-stage</code></td>
 <td>sent (GPU flags only while the section is shown, PB2)</td>
 <td>the same; Stage 4 is measure's re-embed path (U4)</td>
@@ -1602,6 +1607,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tbody>
 </table></div>
 <p><strong>[call]</strong> Never send a refused flag; don't rely on the CLI to refuse it. The argv-builder test asserts that no measure-mode argv contains <code>--input</code>, <code>--dry-run</code>, <code>--retry-failures</code>, <code>--sample</code>, <code>--restart</code> or <code>--overwrite</code>.</p>
+<p><em>Amended (§12, "PR B PB1–PB3 deep review", I1): never silently ignore one either. A disabled control keeps the value it had in Full, so a Dry-run box ticked there stays ticked; dropping <code>--dry-run</code> would turn a request for no writes into a full re-measure. The launch seam therefore refuses a measure launch whose state still has Dry-run, Retry terminal failures or Sample set, with a message naming the control and the remedy (switch to Full, clear it, switch back). The value stays in state, so switching back to Full restores it. The hidden input folder is different: it is never sent and changes nothing, so it never refuses a measure launch, not even when it lies outside the sandbox (review M3).</em></p>
 <p><strong>Static refusals in measure mode</strong>, shown in <code>rc-staged-gpu-refusal</code> with Run disabled (PB3):</p>
 <ul>
 <li><strong>A pipeline whose measurers read reference metadata.</strong> Shown with the CLI's message from <code>_refuse_measuring_reference_pipeline</code> (<code>phenotypicCLI.py:761-773</code>). The existing <code>rc-reference-metadata-required</code> alert describes a <em>full</em> run's requirement, so it stays closed in measure mode.</li>
@@ -1653,7 +1659,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>Local exit.</strong> <code>observe_local_exit</code> reads the exit code as the authority for a measure run:
 <ul>
 <li><code>0</code> gives <code>complete</code> (U16);</li>
-<li><code>3</code> gives <code>complete_with_failures</code>;</li>
+<li><code>3</code> gives <code>complete_with_failures</code>, with the fixed detail "measure pass complete with failures; see the log" (<em>amended, §12, deep review I2</em>);</li>
 <li><code>1</code> gives <code>failed</code>, with the CLI's last stderr line, which names the unfinished images (U16).</li>
 </ul></li>
 <li><strong>Why not the forward evidence check</strong> (review Minor 5). <code>_local_completion_evidence_conflict</code> (<code>_runs_registry.py:691-770</code>) is not applied. It judges whether the <em>forward</em> run's accepted images succeeded and its completion marker is complete. A measure pass's success is a different question, which only its exit code answers, U16 having made exit <code>0</code> mean every image was re-measured. A GUI-launched measure with no failures does publish the GUI completion marker (<code>phenotypicCLI.py:4622-4628</code>), but the marker does not distinguish a pass from the forward run, so it adds nothing.</li>
@@ -1663,6 +1669,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>SLURM.</strong> If <code>_generation_failures(output_dir, generation)</code> (<code>0993c8e06 _cli_wait.py:304-322</code>) is positive, N is that count, with the first wording. Otherwise N is the forward <code>diagnostics.failed</code>, with the second.</li>
 <li><strong>[call]</strong> If the plan finds no per-pass count on disk for a local pass, the first branch is unavailable, and the second is used only when the forward run has failures. Otherwise the detail says "complete with failures; see the log".</li>
 <li><em>Amended (§12): settled. There is no per-pass count on disk: a local measure pass journals under the forward run's <code>processing_generation</code> (or <code>"local-unfenced"</code>), and measure keeps no processing state of its own. So a local exit <code>3</code> is <code>complete_with_failures</code> with N <code>None</code>, and its detail is the CLI's own last output line (its summary), which is better than either fixed wording. The mapping by exit code is one shared rule, applied by <code>observe_local_exit</code> and by <code>observe_finished_without_submission</code> alike.</em></li>
+<li><em>Amended again (§12, "PR B PB1–PB3 deep review", I2): the "summary" assumption was false. The CLI's local completion tail ends with <code>Results saved to: &lt;output&gt;</code> (<code>phenotypicCLI.py</code>, <code>click.echo(f"\nResults saved to: {output_dir}")</code>), and a real exit-3 pass showed that line just under "Failed: 0". So a local exit <code>3</code> records the fixed "measure pass complete with failures; see the log", and the CLI's last line is the detail of an error exit only (non-zero, not <code>3</code>). A test runs the real CLI and pins it.</em></li>
 </ul></li>
 </ul>
 <p><strong>A SLURM measure: what the observer shows.</strong> The GUI never runs <code>phenotypic-wait</code>, so it never sees exit <code>5</code>. At the inactive-fence branch (<code>_slurm_observer.py:661-671</code>) it derives the same outcome through <code>finished_run_outcome</code> (PA4). On #282's base that wrapper includes the <code>terminal_status</code> override (<code>_cli_wait.py:228-257</code>; §1 step 4):</p>
@@ -2471,7 +2478,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 <tr class="even">
 <td><strong>Altitude A5</strong> The CLI's last line only for measure</td>
-<td>PB1: every non-zero local exit records the CLI's last output line</td>
+<td>PB1: every non-zero local exit records the CLI's last output line. <em>Narrowed by the PB1–PB3 deep review (I2): every error exit, not exit <code>3</code></em></td>
 </tr>
 <tr class="odd">
 <td><strong>Altitude A8</strong> The two-snapshot refusal and measure</td>
@@ -2483,7 +2490,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 <tr class="odd">
 <td><strong>Altitude D4</strong> Local measure N</td>
-<td>PB5's [call] settled: no per-pass count exists; N <code>None</code> and the CLI's own line</td>
+<td>PB5's [call] settled: no per-pass count exists; N <code>None</code> and the CLI's own line. <em>Amended by the PB1–PB3 deep review (I2): N <code>None</code> and the fixed wording</em></td>
 </tr>
 <tr class="even">
 <td><strong>Reuse</strong> The command digest at defaults</td>
@@ -2496,6 +2503,57 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="even">
 <td><strong>Simplify, efficiency</strong> Screenshots, tutorial text</td>
 <td>PB4: only the two run frames are recaptured; all tutorial text in one task</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PR B PB1–PB3 deep review</strong> (2026-12-03; <code>reports/2026-11-24-gui-dvc-followups/review-prb-pb1-pb3.md</code>; fixes in <code>review-prb-pb1-pb3-fixes.md</code>), the lead's decisions:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Amendment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>I1</strong> A Dry-run box ticked in Full became a real, writing measure pass</td>
+<td>PB5: the launch seam refuses a measure launch whose state still has Dry-run, Retry terminal failures or Sample set, naming the control and how to clear it. The values stay in state. Nothing measure cannot send is silently ignored</td>
+</tr>
+<tr class="even">
+<td><strong>I2</strong> A local measure exit <code>3</code> recorded "Results saved to: <path>" as its detail</td>
+<td>PB1, PB5: the CLI's last line is the detail of an error exit only (non-zero, not <code>3</code>). Exit <code>3</code> keeps a fixed wording: measure's "measure pass complete with failures; see the log", and in full mode PR A's text for whichever arm applies. A test runs the real CLI</td>
+</tr>
+<tr class="odd">
+<td><strong>I3</strong> <code>tracked_state.md</code>'s observer rows described the decision before blocker 2</td>
+<td>Rewritten: once the fence is inactive and every job has ended, <code>finished_run_outcome</code> decides every run; explicit <code>failed</code> evidence and <code>cancelling</code> keep precedence</td>
+</tr>
+<tr class="even">
+<td><strong>M1</strong> Switching Full/Measure resets Include to Omit</td>
+<td>Kept (the preflight's source changes with the mode); the measure help says so, and a test pins it</td>
+</tr>
+<tr class="odd">
+<td><strong>M2</strong> Measure's preflight asked to acknowledge "Select a valid image source"</td>
+<td>PB5: in measure mode the preflight ignores the input folder, raises no source warning (so Include needs no acknowledgement), and says the table is joined against the output's stores at run time. Its fingerprint differs from a full-mode one</td>
+</tr>
+<tr class="even">
+<td><strong>M3</strong> Hidden fields could refuse a measure launch</td>
+<td>PB5: a hidden input folder never refuses; a malformed Sample in measure gives I1's Sample message; a hidden GPU section's malformed text never refuses</td>
+</tr>
+<tr class="odd">
+<td><strong>M4</strong> The launch plan does not re-run when the disk changes</td>
+<td>Documented on the callback; the seam is always correct</td>
+</tr>
+<tr class="even">
+<td><strong>M5</strong> <code>find_gpu_detectors</code> sat outside the broad <code>try</code></td>
+<td>Moved inside it; an unexpected walk error (<code>KeyError</code> included) means no facts, as a pipeline that does not load</td>
+</tr>
+<tr class="odd">
+<td><strong>M6</strong> A finished staged run now reads "SLURM run finished"</td>
+<td>Accepted (blocker 2 routes it through the waiter's decision); no doc or screenshot quotes the old "staged orchestration and publication completed"</td>
+</tr>
+<tr class="even">
+<td><strong>M7</strong> Small gaps</td>
+<td>A test pins the recorded-stage cache's invalidation; comments on R1's order in <code>_resolve_embed_stage</code> and on the publication grace now covering only an active fence</td>
 </tr>
 </tbody>
 </table></div>
