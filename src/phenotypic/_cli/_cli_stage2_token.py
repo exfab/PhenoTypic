@@ -41,9 +41,12 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Sequence
+from typing import TYPE_CHECKING, Sequence
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from phenotypic._core._image_pipeline import ImagePipeline
 
 from phenotypic.sdk_ import (
     CommitGuard,
@@ -95,22 +98,18 @@ def detector_slot(gpu_path: Sequence[str]) -> str:
     return f"{readable}__{digest}"
 
 
-def staged_detector_slot(pipeline_path: Path | str) -> str:
-    """The slot for a serialized pipeline's single ``GpuDetector``.
+def staged_detector_slot(pipeline_path: Path | str | ImagePipeline) -> str:
+    """The slot for a pipeline's single ``GpuDetector``.
 
-    The adapter for the handful of sites that hold a **pipeline path** but no
-    :class:`~phenotypic._cli._cli_pipeline_split.StagePlan` -- the SLURM
-    strategy's submission preflight, the checkpoint handler's reconciliation,
-    and the CLI's continuation preflight. Everywhere a ``StagePlan`` is already
-    in scope, call ``detector_slot(plan.gpu_path)`` directly rather than
-    re-loading the pipeline.
+    Accepts an already loaded pipeline or its path. Where a
+    :class:`~phenotypic._cli._cli_pipeline_split.StagePlan` is in scope, call
+    ``detector_slot(plan.gpu_path)`` directly.
 
     The splitter is imported lazily: ``_cli_pipeline_split`` imports
     ``_cli_validation``, and this module is imported by the resume layer that
     both of those sit above.
 
-    **The file is read here rather than handed to ``from_json`` as a path**,
-    and both reasons are failure modes seen in this tree:
+    When passed a path, read the file before calling ``from_json``:
 
     * ``from_json`` only reads a path when ``len(str(json_data)) < 256 and
       path.exists() and path.is_file()``
@@ -124,7 +123,7 @@ def staged_detector_slot(pipeline_path: Path | str) -> str:
       output trees reach that length.
 
     Args:
-        pipeline_path: Path to the serialized pipeline JSON.
+        pipeline_path: Path to the serialized JSON or the loaded pipeline.
 
     Returns:
         The slot id for its ``GpuDetector``.
@@ -137,6 +136,9 @@ def staged_detector_slot(pipeline_path: Path | str) -> str:
     from phenotypic import ImagePipeline
 
     from ._cli_pipeline_split import split_pipeline_at_gpu
+
+    if isinstance(pipeline_path, ImagePipeline):
+        return detector_slot(split_pipeline_at_gpu(pipeline_path).gpu_path)
 
     path = Path(pipeline_path)
     if not path.is_file():
