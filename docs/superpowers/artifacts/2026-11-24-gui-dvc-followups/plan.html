@@ -1358,7 +1358,12 @@ PB0.T1 (cut; orchestrator)
 <tr class="even">
 <td>PR A takes #282 by one merge commit, not by #282 rebasing onto PR A</td>
 <td>#282 merged to <code>main</code> first (#287); the lead's call</td>
-<td>§1 step 4's obligation is met in PR A's merge: U15 drain + PA4 composition, and the U16 line before the D14 variant. PB0's step 2 gate tests now live in <code>tests/unit/cli/test_cli_wait.py</code> on PR A. Exit <code>0</code>/<code>3</code> (PA1) and the snapshot order (M-1) keep PR A's side. <code>tune/_layout.py</code> and <code>tune/_callbacks.py</code> import <code>_config.TUNE_METADATA_SUFFIXES</code>, which <code>SETUP_METADATA_SUFFIXES</code> aliases</td>
+<td>§1 step 4's obligation is met in PR A's merge: U15 drain + PA4 composition, and the U16 line before the D14 variant. PB0's step 2 gate tests now live in <code>tests/unit/cli/test_cli_wait.py</code> on PR A. Exit <code>0</code>/<code>3</code> (PA1) and the snapshot order (M-1) keep PR A's side. <code>tune/_layout.py</code> and <code>tune/_callbacks.py</code> import <code>_config.TUNE_METADATA_SUFFIXES</code>; the <code>SETUP_METADATA_SUFFIXES</code> alias was later removed (merge review fixes)</td>
+</tr>
+<tr class="odd">
+<td>The <code>active</code> claim path admits an unfinished run beneath a dead fence</td>
+<td>Merge review I1, <strong>user decision (2026-12-03): keep it</strong></td>
+<td>An <code>active</code> verdict under a dead, retirable, ledgered fence is claimable whatever the tree beneath reads, <code>incomplete</code> and unconfirmed <code>failed</code> included; the relaunch continues the run, as the CLI's "re-run the same command" does. A live or unverifiable run is never admitted. Spec §2.2, PA11 (<code>active</code>, <code>incomplete</code> rows), D10 and §12. Mutation-pinned (M5, M7, M8): <code>reports/2026-11-24-gui-dvc-followups/review-merge-main-282-fixes.md</code></td>
 </tr>
 </tbody>
 </table></div>

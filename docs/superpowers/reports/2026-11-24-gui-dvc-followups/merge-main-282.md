@@ -50,7 +50,7 @@ A's files, gives 45 paths. The 18 that merged cleanly were read:
 |---|---|
 | `_gui/results_viewer/_output_root.py` | **Fixed:** `_consumed_state_snapshot_paths` listed `mirror_tsv` twice (#282 appended it; PR A had already added it) |
 | `_gui/shell/_runs_registry.py` | #282's `_foreign_run_conflict(mode=)` active-fence claim path merged into PR A's rewritten gate. Kept as a **PA11 amendment** (below) |
-| `_gui/analysis/_recipe_state.py`, `_gui/_config.py` | #282's old-typed-sibling cleanup and `TUNE_METADATA_SUFFIXES`; compatible |
+| `_gui/analysis/_recipe_state.py`, `_gui/_config.py` | #282's old-typed-sibling cleanup and `TUNE_METADATA_SUFFIXES`; compatible. **Wrong for `_recipe_state.py`** (review C1): #282's inline unlink landed inside PR A's publish `try`, beside `_retire_old_typed_sibling`; removed in `51303c695` |
 | `_cli/_cli_completion.py`, `_cli_interactive.py`, `_cli_output_manager.py`, `_cli_preflight.py`, `sdk_/__init__.py`, `sdk_/_io_constants.py`, `sdk_/ngff_.py` | #282's Stage-4 / measure additions are disjoint from PR A's. The proof's `required_paths` stays PR A's (no CSV). No #282 line writes or reads `measurements.csv` |
 | `CLAUDE.md`, `docs/source/api_reference/cli_reference.rst` | Stage-4 text; compatible |
 | `tests/e2e/gui/builder/test_preview_redraw_paths.py`, `tests/e2e/gui/test_qc_tab.py`, `tests/unit/gui/shell/test_runs_registry.py`, `tests/unit/gui/tune/test_setup_authoring.py`, `tests/unit/gui/tune/test_validation.py` | #282's added cases kept. They pass under PR A's code (see verification) |
@@ -124,5 +124,18 @@ It is the evidence the forward CLI's `retire_dead_lifecycle_fence` accepts: a fe
   | `tests/unit/gui/run_console/test_slurm.py::test_streamed_submitter_timeout_stops_pipe_inheriting_descendant` | Load flake: passes alone on the merge (32675686) |
   | `tests/integration/gui/test_run_console_callbacks.py::test_immediate_local_exit_terminalizes_allocated_generation` | Known pre-existing timing issue (`known-issues.md`: a 10 s deadline on a real subprocess) |
 
+- **Inherited reds** (added by the merge-review fixes, `review-merge-main-282-fixes.md`). Each
+  fails identically at `dab321874` alone, so `main` carries it, and each is in
+  `gate-results/guiplan/known-issues.md`:
+
+  | Test | Cause | Evidence |
+  |---|---|---|
+  | `tests/integration/cli/test_lifecycle_publication_races.py`: `test_stage1_root_replace_holds_generation_lock_until_commit`, `test_stage2_token_replace_holds_generation_lock_until_commit`, `test_stage3_token_delete_holds_generation_lock_until_commit`, `test_stage2_shard_reraises_inactive_without_failure_outcome` | `_cli_staged_slurm_worker` has no `ImagePipeline` attribute to patch (`:122`) | job 32677980: 4 failed, 3 passed on each tree. The verification above missed them: this file imports no resolved module |
+  | `tests/unit/cli/test_cli_figures_run_date.py::test_a_staged_step_builds_its_manager_from_the_recorded_call[1]`, `[3]` | the same missing attribute | 32675689 (`dab321874`), 32675686 |
+  | `tests/unit/cli/test_measure_pass_completion.py::test_stage4_measure_failure_supersedes_an_older_migrated_record[local]` | `('pending', …) == ('failed', 'ValueError')` | 32676126 (`dab321874`), 32676125 |
+
+  The **"none is from the merge"** line above was wrong for one test,
+  `test_recipe_state_retires_old_typed.py::test_a_failed_retirement_still_reports_the_publish`,
+  which the auto-merged `_recipe_state.py` turned red (review C1, fixed in `51303c695`).
 - **mypy** over the 17 resolved modules: `Success: no issues found in 17 source files` on both the merge tree (32675687) and `dab321874` (32675690), each with `--no-incremental`. A first incremental run on the merge tree (32675148) reported 18 errors, all in modules neither side changed (`_grid_inference_mixin.py`, `util/image_metrics.py`, …). They came from the worktree's stale `.mypy_cache`; the clean re-run clears them. No new errors.
 - **Artifacts:** `design.html` and `plan.html` were re-rendered with the README's commands. Each is `cmp`-identical to a fresh render.

@@ -197,7 +197,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li>the user named the site (D8's tune pickers).</li>
 </ul></li>
 <li><strong>Reapplying curation in the CLI's finalize (D11).</strong> A CLI re-run of a run with failures reseeds the mirror without curation labels; see PA10.</li>
-<li><strong>Claiming an unfinished or live run from the GUI.</strong> It stays refused (PA11).</li>
+<li><strong>Claiming a live run from the GUI, or an unfinished one whose fence may still be live.</strong> Both stay refused (PA11). An unfinished run under a fence the scheduler confirms dead is claimable, as the CLI's "re-run the same command" is (PA11's <code>active</code> row; §12, user decision 2026-12-03).</li>
 <li><strong><code>--mode recompile</code>, <code>process</code> and <code>migrate</code> in the run console.</strong> PR B adds <code>measure</code> only (D6).</li>
 <li><strong>Changing <code>resolve_run_state</code>'s <code>Completion</code> literals, or the CLI's exit codes.</strong></li>
 <li><strong>A tutorial screenshot of the new status (D4).</strong> It is documented in text instead.</li>
@@ -1293,7 +1293,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><code>completion == "active"</code></td>
 <td><code>:1462-1466</code></td>
-<td>A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer. <strong>Amended by the merge with <code>main</code> (#282, <code>e8cb451bd</code>; §12):</strong> for a Run, Validate or SLURM launch (<code>mode</code> local, slurm or validate), an <code>active</code> verdict whose fence is one the forward CLI may retire is claimable. That means <code>_retirable_active_fence</code> (active, mode <code>ordinary</code>, <code>recompile</code> or <code>staged-*</code>, no <code>owner_kind</code>), a ledger row for its generation (<code>unledgered_active_fence</code> is <code>None</code>), and <code>live_slurm_job_ids</code> empty (every ledgered job reported ended by the scheduler, no unverified job, no unresolved token). It is the evidence <code>retire_dead_lifecycle_fence</code> accepts (a fence restored by <code>dvc checkout</code>, or a finalizer killed outside PhenoTypic), and the GUI writes nothing; its launched CLI retires the fence. The owner check runs first, so a non-terminal GUI owner (every GUI SLURM launch, a live pid) still refuses. Residual, shared with the CLI: a submitter that wrote an <code>intent</code> row but whose <code>sbatch</code> has not reached <code>squeue</code> is not seen. Pinned by <code>test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination</code></td>
+<td>A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer. <strong>Amended by the merge with <code>main</code> (#282, <code>e8cb451bd</code>; §12):</strong> for a Run, Validate or SLURM launch (<code>mode</code> local, slurm or validate), an <code>active</code> verdict whose fence is one the forward CLI may retire is claimable. That means <code>_retirable_active_fence</code> (active, mode <code>ordinary</code>, <code>recompile</code> or <code>staged-*</code>, no <code>owner_kind</code>), a ledger row for its generation (<code>unledgered_active_fence</code> is <code>None</code>), and <code>live_slurm_job_ids</code> empty (every ledgered job reported ended by the scheduler, no unverified job, no unresolved token). It is the evidence <code>retire_dead_lifecycle_fence</code> accepts (a fence restored by <code>dvc checkout</code>, or a finalizer killed outside PhenoTypic), and the GUI writes nothing; its launched CLI retires the fence. The owner check runs first, so a non-terminal GUI owner (every GUI SLURM launch, a live pid) still refuses. Residual, shared with the CLI: a submitter that wrote an <code>intent</code> row but whose <code>sbatch</code> has not reached <code>squeue</code> is not seen. Pinned by <code>test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination</code>. <strong>Whatever the tree beneath reads</strong> (user decision, 2026-12-03; §12): <code>resolve_run_state</code> reports <code>active</code> in place of the tree's own state, so an <code>incomplete</code> run, or a <code>failed</code> one the verdict does not confirm, under such a dead fence is claimable, and the relaunch continues the run, as the CLI's "re-run the same command" does. The rows below apply only when no fence is active. A live or unverifiable run is never admitted</td>
 </tr>
 <tr class="even">
 <td><code>completion == "failed"</code> that the verdict does <strong>not</strong> confirm</td>
@@ -1303,7 +1303,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><code>completion == "incomplete"</code></td>
 <td><code>:1475-1479</code></td>
-<td>Accepted work that never verified, or was never published over</td>
+<td>Accepted work that never verified, or was never published over. With no active fence: the same tree under a dead, retirable, ledgered fence reads <code>active</code> and is claimable (the <code>active</code> row; user decision, 2026-12-03)</td>
 </tr>
 </tbody>
 </table></div>
@@ -1927,7 +1927,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>D6. Measure mode joins the run console in PR B</strong> (PB5).</li>
 <li><strong>D7. One live GPU-stage SLURM launch from the GUI in PR B,</strong> on <code>exfab</code> or <code>short_gpu</code>, never <code>preempt</code> (§6).</li>
 <li><strong>D8. TSV-capable metadata pickers join PR A</strong> (PA9).</li>
-<li><strong>D10 (review Q1). A run with failed images is claimable from the GUI even when it is not GUI-owned,</strong> for Run, <code>--retry-failures</code>, Validate and Measure. The claim gate still refuses a live or unfinished run, and every other state it refuses for safety (PA11).</li>
+<li><strong>D10 (review Q1). A run with failed images is claimable from the GUI even when it is not GUI-owned,</strong> for Run, <code>--retry-failures</code>, Validate and Measure. The claim gate still refuses a live or unfinished run, and every other state it refuses for safety (PA11). <em>Amended 2026-12-03 (user decision, §12): an unfinished run under a fence the scheduler confirms dead is claimable.</em></li>
 <li><strong>D11 (review Q2). A CLI re-run or <code>dvc repro</code> of a run with failures re-finalizes and reseeds the mirror without curation; this is accepted and documented.</strong> The labels file survives, and the GUI re-applies the labels at its next write. There is no CLI change. Curate after the last re-run (PA7, PA8, PA10).</li>
 <li><strong>D12 (review Q3). The user's ucr_029/ucr_033 plotting scripts are left alone.</strong> The user will update them. They are a known external consumer that breaks at the next finalize (R6a).</li>
 <li><strong>D13 (review Q4). A SLURM measure run that ends with unfinished images reads <code>failed</code>, terminal,</strong> with the detail "re-run the same command" (PB5). <em>Amended (§12, "PR B plan review"): the detail is the fence's <code>terminal_error</code>, carried on <code>FinishedRunOutcome.terminal_error</code> and shown for any run whose fence has one, so the observer needs no measure arm.</em></li>
@@ -2416,7 +2416,11 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 <tr class="odd">
 <td><strong>M-3</strong> <code>tune/_layout.py</code> imported <code>SETUP_METADATA_SUFFIXES</code></td>
-<td>It now imports <code>_config.TUNE_METADATA_SUFFIXES</code> (#282's constant, the one definition), still at module scope. <code>SETUP_METADATA_SUFFIXES</code> aliases it</td>
+<td>It now imports <code>_config.TUNE_METADATA_SUFFIXES</code> (#282's constant, the one definition), still at module scope. <code>SETUP_METADATA_SUFFIXES</code> is removed (merge review fixes): <code>_setup_authoring.py</code> reads <code>TUNE_METADATA_SUFFIXES</code> too</td>
+</tr>
+<tr class="even">
+<td><strong>Merge review I1</strong> (<code>review-merge-main-282.md</code>): the <code>active</code> claim path admits an unfinished run beneath a dead fence, which §2.2 and PA11 did not say</td>
+<td><strong>User decision, 2026-12-03: keep it.</strong> An <code>active</code> verdict under a dead, retirable, ledgered fence is claimable whatever the tree beneath reads, <code>incomplete</code> and unconfirmed <code>failed</code> included; the relaunch continues the run, as the CLI's "re-run the same command" does. A live or unverifiable run is never admitted. §2.2's non-goal, PA11's <code>active</code> and <code>incomplete</code> rows and D10 are amended. The GUI asks the CLI's own predicate, <code>fence_is_retirable</code>, which <code>retire_dead_lifecycle_fence</code> also uses (merge review m3). Mutation-pinned: the mode gate (<code>test_a_dead_fence_opens_the_output_only_to_a_forward_launch_mode</code>), the ledger check (<code>test_an_unledgered_active_fence_refuses_the_claim</code>) and the waiter's cancel precedence (<code>test_a_cancel_keeps_its_line_over_a_later_terminal_error</code>). The mode gate admits <code>local</code>, <code>slurm</code> and <code>validate</code>, and a Tune deploy allocates as <code>local</code> or <code>slurm</code>, so it does not tell tuning apart from a forward run (raised with the lead, not changed)</td>
 </tr>
 </tbody>
 </table></div>
