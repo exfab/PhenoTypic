@@ -827,20 +827,9 @@ class StagedSlurmStrategy(ExecutionStrategy):
         chunk_limit = min(array_limit, submit_capacity)
 
         epoch = new_orchestration_epoch()
-        # SUBMISSION PREFLIGHT, and the slot's one producer on this path.
-        # Parsing and splitting the pipeline here carries every structural
-        # refusal `split_pipeline_at_gpu` has -- two GpuDetectors, one in a
-        # slot the staged engine cannot drive, none at all -- so an unstageable
-        # pipeline is refused with nothing on disk to clean up
-        # (reviewer finding F3). `new_orchestration_epoch` above only mints a
-        # uuid; `initialize_orchestration` below is the first writer, so this
-        # still precedes all scheduler state.
-        #
-        # Placed HERE, immediately before script generation, rather than at the
-        # top of `execute`: this is the exact point the parse happened when it
-        # lived inside `generate_staged_scripts`, so the refusal keeps its
-        # ordering against the submit-capacity guard above it. Moving it
-        # earlier would pre-empt that guard's error message.
+        # Derive the slot with the splitter's structural checks, after the
+        # submit-capacity guard and before generating scripts or recording
+        # the epoch. Stage 4 plans from the same pipeline as revision pinning.
         phases, stage3_role, staged_slot = _staged_plan(cfg, pipeline)
         pipeline_sha256 = recorded_pipeline_sha256(cfg) if pipeline is not None else None
         if pipeline is not None:

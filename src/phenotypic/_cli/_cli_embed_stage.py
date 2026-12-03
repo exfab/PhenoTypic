@@ -730,12 +730,10 @@ def pin_embed_revisions(config: "ExecutionConfig", output_dir: Path) -> None:
     """Set ``config.embed_revisions`` for this invocation: reused, resolved, or ``None`` (U5).
 
     A run that embeds inline gets ``None``. A ``gpu`` continuation reuses
-    what its first invocation recorded; a first invocation (or ``--restart``,
-    which cleared the record) resolves, and so does a continuation for each
-    model recorded ``None`` (resolved offline, so never pinned; review M10).
-    Called in the mutating half, below the ``--dry-run`` exit, before the
-    processing state is written, so the state and the job metadata record
-    the same map.
+    the commits its first invocation recorded. Resolve missing pins, including
+    models recorded as ``None`` during an offline invocation (review M10).
+    The verified pipeline supplies the model IDs. Called below the
+    ``--dry-run`` exit, before writing processing state and job metadata.
 
     **``--mode measure`` reuses the run's recorded commits too** (#282 U17,
     U5 extended; P6 review I3). A measure re-embeds a run whose entries name
