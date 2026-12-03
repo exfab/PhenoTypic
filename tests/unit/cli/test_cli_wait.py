@@ -2447,3 +2447,22 @@ def test_a_terminal_status_without_an_error_lends_no_text(tmp_path):
     assert mark_generation_failed(tmp_path, "g", "") is True
 
     assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error is None
+
+
+def test_a_terminal_error_needs_a_terminal_status(tmp_path):
+    # The reason is the fence's only while the fence says the generation
+    # failed: a `terminal_error` left on a fence with no `terminal_status`
+    # (hand-repaired, or a writer that set one key) is not this run's reason.
+    from phenotypic._cli._cli_slurm_lifecycle import lifecycle_state_path
+    from phenotypic.sdk_ import atomic_write_json
+
+    initialize_slurm_lifecycle(tmp_path, generation="g", mode="measure")
+    assert mark_generation_failed(tmp_path, "g", "the pass ended unfinished") is True
+    assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error == (
+        "the pass ended unfinished"
+    )
+    fence = load_slurm_lifecycle(tmp_path)
+    del fence["terminal_status"]
+    atomic_write_json(lifecycle_state_path(tmp_path), fence)
+
+    assert _cli_wait.finished_run_outcome(tmp_path, "g").terminal_error is None
