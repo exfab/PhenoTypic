@@ -164,9 +164,10 @@ def _record_local_terminal_failure(
     try:
         lifecycle_epoch = config.processing_generation
         lifecycle_epoch = lifecycle_epoch or "local-unfenced"
+        measure_only = getattr(config, "measure_only", False)
         ownership = (
             _local_state_lock(output_dir)
-            if getattr(config, "measure_only", False)
+            if measure_only
             else _local_epoch_ownership(config, output_dir)
         )
         with ownership:
@@ -180,6 +181,7 @@ def _record_local_terminal_failure(
                 attempt_id=attempt_id,
                 lifecycle_epoch=lifecycle_epoch,
                 traceback=traceback_text,
+                measure_pass="local" if measure_only else None,
             )
     except RuntimeError:
         logger.warning("Stale local worker cannot commit terminal failure")
@@ -1549,9 +1551,15 @@ def uses_staged_gpu_strategy(config: ExecutionConfig) -> bool:
     if config.measure_only:
         return False
 
-    from ._cli_validation import pipeline_requires_gpu
+    from ._cli_validation import find_gpu_detectors, pipeline_requires_gpu
 
-    if not pipeline_requires_gpu(config.pipeline_json):
+    pipeline = getattr(config, "staged_pipeline", None)
+    has_detector = (
+        bool(find_gpu_detectors(pipeline))
+        if pipeline is not None
+        else pipeline_requires_gpu(config.pipeline_json)
+    )
+    if not has_detector:
         return False
     if config.is_slurm_mode():
         return config.process_only_layer is None

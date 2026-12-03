@@ -727,6 +727,11 @@ def _fail_image(
             lifecycle_epoch=ctx.lifecycle_epoch,
             traceback=traceback_text or "".join(traceback_module.format_exception(exc)),
             commit_guard=ctx.commit_guard,
+            measure_pass=(
+                ("slurm" if ctx.republish_epoch is not None else "local")
+                if ctx.republish
+                else None
+            ),
         )
     if not journalled:
         return _leave_pending(ctx, entry, str(exc), reason="failure was not journalled", keep_signals=True)

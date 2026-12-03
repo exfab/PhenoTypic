@@ -18,6 +18,7 @@ scheduler is replaced, by "nothing live".
 
 from __future__ import annotations
 
+import json
 import logging
 
 import pytest
@@ -136,6 +137,64 @@ def test_a_journalled_image_and_a_republished_one_exit_3(tmp_path, finished_tiny
     tree.republish(1)
     code, lines = _finalize_and_wait(tree, monkeypatch)
     assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
+
+
+@pytest.mark.parametrize("slurm", [False, True], ids=["local", "scheduled"])
+def test_stage4_measure_failure_supersedes_an_older_migrated_record(
+    tmp_path, finished_tiny_run, monkeypatch, slurm
+):
+    from phenotypic._cli._cli_completion import valid_image_success
+    from phenotypic._cli._cli_failure_tracker import MEASURE_FAILURE_STAGE, read_terminal_failures
+    from phenotypic._cli._cli_output_manager import OutputManager
+    from phenotypic._cli._cli_stage4_worker import _Stage4Context, _fail_image
+    from phenotypic._cli._cli_staged_resume import measure_table_run
+    from phenotypic.sdk_ import image_record_path
+    from phenotypic.sdk_._image_record import PROVENANCE_MIGRATED
+
+    tree = build_measure_epoch_tree(
+        tmp_path, finished_tiny_run, prior_pass=True, pipeline=_forward_pipeline(finished_tiny_run)
+    )
+    entry = tree.entries[1]
+    record_path = image_record_path(tree.out, entry.dataset, entry.stem)
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    record["provenance"] = PROVENANCE_MIGRATED
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    assert record["work_id"] != entry.work_id
+    assert valid_image_success(tree.out, dataset=entry.dataset, image_stem=entry.stem, work_id=entry.work_id)
+
+    epoch = tree.epoch if slurm else record["lifecycle_epoch"]
+    ctx = _Stage4Context(
+        output_dir=tree.out,
+        output_manager=OutputManager.from_config(tree.out, ".tiff"),
+        lifecycle_epoch=epoch,
+        active_check=None,
+        commit_guard=None,
+        republish=True,
+        pipeline_sha256=tree.sha,
+        republish_epoch=tree.epoch if slurm else None,
+    )
+    run = measure_table_run(tree.store(1), tree.sha)
+    assert run is not None
+    assert _fail_image(ctx, entry, ValueError("non-finite embeddings"), run_id=run.run_id) == (
+        "failed", "ValueError"
+    )
+    failures = read_terminal_failures(tree.out)
+    assert [(row.work_id, row.failed_stage, row.lifecycle_epoch) for row in failures] == [
+        (entry.work_id, MEASURE_FAILURE_STAGE, epoch)
+    ]
+    republished = json.loads(record_path.read_text(encoding="utf-8"))
+    assert republished["lifecycle_epoch"] == epoch
+    assert republished["work_id"] == record["work_id"]
+    assert republished["provenance"] == PROVENANCE_MIGRATED
+
+    if slurm:
+        # A late worker must leave this pass's already verified publication alone.
+        _fail_image(ctx, entry, ValueError("late worker"), run_id=run.run_id)
+        assert read_terminal_failures(tree.out) == failures
+        tree.republish(0)
+        assert _classify_stage4(tree.config, tree.entries) == ([], [])
+        code, lines = _finalize_and_wait(tree, monkeypatch)
+        assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
 
 
 def test_a_journalled_measure_step_failure_is_not_unfinished(tmp_path, finished_tiny_run, monkeypatch):

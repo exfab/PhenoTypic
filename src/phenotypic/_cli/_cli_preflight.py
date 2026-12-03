@@ -2045,6 +2045,8 @@ def run_preflight(
 
 def load_pipeline_for_validation(
     pipeline_path: Path,
+    *,
+    pipeline: "ImagePipeline | None" = None,
 ) -> "tuple[ImagePipeline | None, PreflightFinding | None]":
     """Load a pipeline and run the checks that need nothing but the file.
 
@@ -2055,6 +2057,7 @@ def load_pipeline_for_validation(
 
     Args:
         pipeline_path: The ``--pipeline`` file.
+        pipeline: The previously verified pipeline, if available.
 
     Returns:
         ``(pipeline, None)`` when the file loads and passes, else
@@ -2068,15 +2071,16 @@ def load_pipeline_for_validation(
 
     from ._cli_validation import check_loaded_pipeline, read_pipeline_file
 
-    pipeline, error, exc = read_pipeline_file(pipeline_path)
     if pipeline is None:
-        if isinstance(exc, UnknownOperationClassError):
-            return None, PreflightFinding(
-                code="PF-CUSTOM-OP",
-                severity="error",
-                message=error or str(exc),
-            )
-        return None, _load_error(error)
+        pipeline, error, exc = read_pipeline_file(pipeline_path)
+        if pipeline is None:
+            if isinstance(exc, UnknownOperationClassError):
+                return None, PreflightFinding(
+                    code="PF-CUSTOM-OP",
+                    severity="error",
+                    message=error or str(exc),
+                )
+            return None, _load_error(error)
     error = check_loaded_pipeline(pipeline)
     if error is not None:
         return None, _load_error(error)

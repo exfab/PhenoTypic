@@ -1408,6 +1408,11 @@ def main(
                     traceback=tb,
                     slurm_job_id=os.environ.get(EnvVar.SLURM_JOB_ID, ""),
                     commit_guard=commit_guard,
+                    measure_pass=(
+                        ("slurm" if commit_guard is not None else "local")
+                        if e.stage == MEASURE_FAILURE_STAGE
+                        else None
+                    ),
                 )
                 if not committed:
                     logger.warning(

@@ -18,7 +18,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any, Callable, Dict, Iterator, List, NamedTuple, TYPE_CHECKING
+from typing import Any, Callable, Dict, Iterator, List, Literal, NamedTuple, TYPE_CHECKING
 
 from ._cli_file_locking import atomic_append, atomic_read, FileLockTimeout
 from phenotypic.sdk_ import (
@@ -26,6 +26,7 @@ from phenotypic.sdk_ import (
     FAILURES_JSONL,
     is_zarr_store_name,
     publication_commit,
+    read_image_record,
     source_image_stem,
     terminal_failures_jsonl_path,
 )
@@ -654,8 +655,16 @@ def append_terminal_failure(
     traceback: str = "",
     slurm_job_id: str = "",
     commit_guard: CommitGuard | None = None,
+    measure_pass: Literal["local", "slurm"] | None = None,
 ) -> bool:
     """Durably append one terminal failure without an unlocked fallback.
+
+    Args:
+        measure_pass: The active measure pass that produced this failure.
+            SLURM can recognize a successful republish by its epoch. Local
+            measure keeps the earlier record's epoch, so an earlier success
+            cannot supersede a failure caught by this invocation. A missing
+            value retains the work-ID guard for forward work and legacy import.
 
     Returns:
         ``True`` only after the complete JSON line has been flushed and
@@ -663,13 +672,19 @@ def append_terminal_failure(
     """
     if not is_terminal_scientific_exception(exception):
         return False
-    from ._cli_completion import valid_image_success
+    from ._cli_completion import valid_image_success, valid_measure_image_record
 
-    if valid_image_success(
+    image_stem = source_image_stem(Path(relative_image_path))
+    if measure_pass == "slurm" and valid_measure_image_record(
         output_dir,
+        read_image_record(output_dir, dataset, image_stem),
         dataset=dataset,
-        image_stem=source_image_stem(Path(relative_image_path)),
-        work_id=work_id,
+        image_stem=image_stem,
+        lifecycle_epoch=lifecycle_epoch,
+    ):
+        return False
+    if measure_pass is None and valid_image_success(
+        output_dir, dataset=dataset, image_stem=image_stem, work_id=work_id
     ):
         return False
     record = TerminalFailureRecord(

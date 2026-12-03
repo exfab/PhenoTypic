@@ -354,7 +354,9 @@ def has_slurm_gpu_profile(config: "ExecutionConfig") -> bool:
     """
     if config.gpu_slurm_args:
         return True
-    pipeline = load_pipeline_or_none(config.pipeline_json)
+    pipeline = getattr(config, "staged_pipeline", None) or load_pipeline_or_none(
+        config.pipeline_json
+    )
     return pipeline is not None and _has_gpu_detector(pipeline)
 
 
@@ -480,14 +482,25 @@ def _has_gpu_detector(pipeline: "ImagePipeline") -> bool:
         return False
 
 
-def load_pipeline_or_none(pipeline_json: Path | None) -> "ImagePipeline | None":
+def load_pipeline_or_none(
+    pipeline_json: Path | None, *, submitted_sha256: str | None = None
+) -> "ImagePipeline | None":
     """The run's pipeline, or ``None`` when it fails to load (the validation reports it)."""
     if pipeline_json is None:
         return None
     from phenotypic._core._image_pipeline import ImagePipeline
 
+    from ._cli_staged_orchestration import (
+        StagedPipelineChangedError,
+        load_staged_pipeline,
+    )
+
     try:
+        if submitted_sha256 is not None:
+            return load_staged_pipeline(pipeline_json, submitted_sha256)
         return ImagePipeline.from_json(pipeline_json)
+    except StagedPipelineChangedError:
+        raise
     except Exception:  # noqa: BLE001 - reported by the pipeline validation
         return None
 
@@ -742,22 +755,11 @@ def pin_embed_revisions(config: "ExecutionConfig", output_dir: Path) -> None:
         return
     measure = bool(getattr(config, "measure_only", False))
     recorded = recorded_embed_revisions(output_dir) if config.resume or measure else None
-    # A continuation's pipeline is the run's, so a complete record is its
-    # whole answer. A measure's pipeline may name a model the run never
-    # recorded, so it always goes through the resolver, which keeps every
-    # recorded commit and asks the hub only for the rest.
-    if (
-        not measure
-        and recorded is not None
-        and all(commit is not None for commit in recorded.values())
-    ):
-        config.embed_revisions = recorded
-        return
-    pipeline = load_pipeline_or_none(config.pipeline_json)
+    from ._cli_staged_orchestration import staged_submission_pipeline
+
+    pipeline = staged_submission_pipeline(config)
     # A recorded None was never a pin, only U5's offline fallback: a
     # continuation resolves that model again, and keeps every commit it did
     # record (review M10). Resolved here, at submission, so the shards of
     # this invocation still share one commit.
-    config.embed_revisions = (
-        {} if pipeline is None else resolve_embed_revisions(pipeline, known=recorded)
-    )
+    config.embed_revisions = resolve_embed_revisions(pipeline, known=recorded)

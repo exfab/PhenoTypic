@@ -378,9 +378,8 @@ def _republish_stage4_status(
       or its store has no run folder of the measure pipeline declaring a
       measurement table (the measure core has not written one);
     - ``"done"``: **this pass's** Stage 4 republished it: the record
-      verifies against the store as it is (``valid_image_success`` under
-      the record's own ``work_id``), certifies that folder's table, and
-      carries *epoch* as its ``lifecycle_epoch``;
+      verifies under this pass's epoch (``valid_measure_image_record``)
+      and certifies that folder's table;
     - ``"pending"``: otherwise.
 
     **The epoch is what makes "done" mean re-embedded.** A record that
@@ -396,7 +395,7 @@ def _republish_stage4_status(
     """
     from phenotypic.sdk_ import image_record_path
 
-    from ._cli_completion import valid_image_success
+    from ._cli_completion import valid_measure_image_record
     from ._cli_recompile_recovery import certified_table_run
 
     record = read_image_record(output_dir, dataset, stem)
@@ -415,20 +414,12 @@ def _republish_stage4_status(
         return "pending"
     if run is None or not run.has_measurements:
         return "not_ready"
-    work_id = record.get("work_id")
-    certified = certified_table_run(
-        output_dir, image_record_path(output_dir, dataset, stem)
-    )
-    if (
-        epoch is not None
-        and record.get("lifecycle_epoch") == epoch
-        and isinstance(work_id, str)
-        and valid_image_success(
-            output_dir, dataset=dataset, image_stem=stem, work_id=work_id
-        )
-        and certified is not None
-        and certified.run_id == run.run_id
+    if epoch is None or not valid_measure_image_record(
+        output_dir, record, dataset=dataset, image_stem=stem, lifecycle_epoch=epoch
     ):
+        return "pending"
+    certified = certified_table_run(output_dir, image_record_path(output_dir, dataset, stem))
+    if certified is not None and certified.run_id == run.run_id:
         return "done"
     return "pending"
 

@@ -214,6 +214,106 @@ def test_a_no_detector_submission_writes_the_two_phase_plan(tmp_path, monkeypatc
     assert any(path.endswith("stage4.sh") for path in metadata["chunk_scripts"])
 
 
+@pytest.mark.parametrize("gpu_detector", [False, True])
+def test_submission_uses_verified_pipeline_for_plan_and_revisions(
+    tmp_path, tiny_inputs, monkeypatch, submissions, gpu_detector
+):
+    from phenotypic import ImagePipeline
+    from phenotypic._cli import _cli_staged_slurm
+    from phenotypic._cli._cli_stage2_token import staged_detector_slot
+    from phenotypic.measure import MeasureDinoEmbedding
+    from tests._tiny_run import run_cli, with_stage4_dino_objects
+
+    path = with_stage4_dino_objects(tmp_path, fake_gpu=gpu_detector)
+    submitted = path.read_bytes()
+    other_pipeline = ImagePipeline.from_json(
+        with_stage4_dino_objects(tmp_path, fake_gpu=not gpu_detector)
+    )
+    replacement = ImagePipeline(
+        ops=other_pipeline.get_ops(),
+        meas=[MeasureDinoEmbedding(size="small")],
+    ).to_json()
+    assert replacement is not None
+
+    def temporarily_edit(original):
+        def invoke(*args, **kwargs):
+            path.write_text(replacement, encoding="utf-8")
+            try:
+                return original(*args, **kwargs)
+            finally:
+                path.write_bytes(submitted)
+        return invoke
+
+    monkeypatch.setattr(
+        embed_stage_module,
+        "pin_embed_revisions",
+        temporarily_edit(embed_stage_module.pin_embed_revisions),
+    )
+    monkeypatch.setattr(
+        _cli_staged_slurm, "_staged_plan", temporarily_edit(_cli_staged_slurm._staged_plan)
+    )
+    models = []
+    monkeypatch.setattr(
+        embed_stage_module, "_hub_commit", lambda hf_id: models.append(hf_id) or COMMIT
+    )
+    out = tmp_path / "out"
+    result = run_cli(
+        tiny_inputs,
+        out,
+        pipeline=path,
+        slurm=True,
+        extra=["--gpu-slurm", "partition=exfab", "--skip-validation"],
+    )
+    assert result.exit_code == RunExitCode.SUBMITTED, result.output
+    assert submissions == ["staged"]
+    controller = _load_controller_config(
+        Path(load_orchestration_state(out)["controller_config"])
+    )
+    if gpu_detector:
+        assert controller["phases"] == STAGED_V2
+        assert controller["detector_slot"] == staged_detector_slot(path)
+    else:
+        assert controller["phases"] == ["stage3", "stage4"]
+        assert "detector_slot" not in controller
+    assert controller["pipeline_sha256"] == pipeline_sha(path)
+    assert models == ["facebook/dinov2-base"]
+    assert read_job_metadata(out)["embed_revisions"] == {"facebook/dinov2-base": COMMIT}
+
+
+def test_pipeline_edit_during_manifest_hashing_refuses_to_submit(
+    tmp_path, monkeypatch, submissions
+):
+    from phenotypic._cli import _cli_staged_slurm
+
+    path = dino_pipeline_path(tmp_path)
+    hash_entries = _cli_staged_slurm._staged_manifest_entries
+
+    def edit_after_hashing(*args):
+        entries = hash_entries(*args)
+        path.write_bytes(path.read_bytes() + b"\n")
+        return entries
+
+    monkeypatch.setattr(_cli_staged_slurm, "_staged_manifest_entries", edit_after_hashing)
+    monkeypatch.setattr(embed_stage_module, "_hub_commit", lambda hf_id: COMMIT)
+    result = submit_staged_no_detector(tmp_path)
+
+    assert result.exit_code == 2, result.output
+    assert "restore the submitted bytes before resuming" in result.output
+    assert submissions == []
+    assert load_orchestration_state(tmp_path / "out") is None
+
+
+def test_verified_pipeline_rejects_a_json_string_pointing_to_another_file(tmp_path):
+    from phenotypic._cli._cli_staged_orchestration import load_staged_pipeline
+
+    target = dino_pipeline_path(tmp_path)
+    pointer = tmp_path / "pointer.json"
+    pointer.write_text(json.dumps(str(target)), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="must contain a JSON object"):
+        load_staged_pipeline(pointer, pipeline_sha(pointer))
+
+
 def test_revisions_are_resolved_once_and_recorded(tmp_path, monkeypatch, submissions):
     calls = []
     monkeypatch.setattr(embed_stage_module, "_hub_commit", lambda hf_id: calls.append(hf_id) or COMMIT)
@@ -252,6 +352,28 @@ def test_a_continuation_resolves_a_revision_first_recorded_offline(tmp_path, mon
     assert "Continuing" in again.output
     assert read_job_metadata(tmp_path / "out")["embed_revisions"] == {"facebook/dinov2-base": COMMIT}
     assert recorded_embed_revisions(tmp_path / "out") == {"facebook/dinov2-base": COMMIT}
+
+
+def test_a_continuation_resolves_missing_pins_in_an_older_empty_record(
+    tmp_path, monkeypatch, submissions
+):
+    from phenotypic._cli._cli_state_management import (
+        load_processing_state,
+        save_processing_state,
+    )
+
+    monkeypatch.setattr(embed_stage_module, "_hub_commit", lambda hf_id: COMMIT)
+    result = submit_staged_no_detector(tmp_path)
+    assert result.exit_code == RunExitCode.SUBMITTED, result.output
+    out = tmp_path / "out"
+    _end_submitted_run(out)
+    state = load_processing_state(out)
+    state.config[embed_stage_module.EMBED_REVISIONS_CONFIG_KEY] = {}
+    save_processing_state(state, out)
+
+    again = submit_staged_no_detector(tmp_path)
+    assert again.exit_code == RunExitCode.SUBMITTED, again.output
+    assert recorded_embed_revisions(out) == {"facebook/dinov2-base": COMMIT}
 
 
 def test_auto_never_adopts_gpu_onto_the_cpu_profile(tmp_path, monkeypatch, submissions):

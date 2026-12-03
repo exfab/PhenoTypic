@@ -918,10 +918,21 @@ def _resolve_embed_stage(config: "ExecutionConfig") -> None:
         refuse_unstageable_embedders,
         resolve_embed_stage_for_config,
     )
+    from phenotypic._cli._cli_execution_strategies import recorded_pipeline_sha256
     from phenotypic._cli._cli_preflight import run_mode_of
 
-    refuse_embed_stage_for_process(config.embed_stage_request, run_mode_of(config))
-    pipeline = load_pipeline_or_none(config.pipeline_json)
+    mode = run_mode_of(config)
+    refuse_embed_stage_for_process(config.embed_stage_request, mode)
+    can_defer = mode in ("full", "measure") and (
+        config.embed_stage_request == "gpu"
+        or config.embed_stage_request == "auto" and (config.is_slurm_mode() or config.resume)
+    )
+    pipeline = load_pipeline_or_none(
+        config.pipeline_json,
+        submitted_sha256=recorded_pipeline_sha256(config) if can_defer else None,
+    )
+    if can_defer:
+        config.staged_pipeline = pipeline
     config.embed_stage, notes = resolve_embed_stage_for_config(config, pipeline)
     if pipeline is not None:
         refuse_unstageable_embedders(
@@ -2760,6 +2771,10 @@ def phenotypic_cli(
         PRELOAD_MODULES_ENV,
         preload_custom_operation_modules_once,
     )
+    from phenotypic._cli._cli_staged_orchestration import (
+        StagedPipelineChangedError,
+        read_staged_pipeline_bytes,
+    )
 
     try:
         preload_custom_operation_modules_once()
@@ -3440,6 +3455,8 @@ def phenotypic_cli(
         # review I4, I16).
         from phenotypic._cli._cli_embed_stage import prepare_stage4_environment
 
+        if config.embed_stage != "gpu":
+            config.staged_pipeline = None
         prepare_stage4_environment(config)
 
         # Refuse a restart that would exchange the approved image subset while
@@ -3601,7 +3618,7 @@ def phenotypic_cli(
                 "[bold cyan]Loading pipeline config...", spinner="dots"
             ):
                 loaded_pipeline, load_finding = load_pipeline_for_validation(
-                    config.pipeline_json
+                    config.pipeline_json, pipeline=config.staged_pipeline
                 )
 
             if loaded_pipeline is None:
@@ -3673,6 +3690,11 @@ def phenotypic_cli(
             sys.exit(0)
 
         # ---- Mutating half: nothing above this line writes under --output.
+        verified_pipeline_content = None
+        if config.embed_stage == "gpu":
+            verified_pipeline_content, _ = read_staged_pipeline_bytes(
+                config.pipeline_json, submitted_pipeline_digest(config)
+            )
         #
         # First, close a lifecycle fence `_refuse_live_slurm_run` already
         # judged dead (every ledgered job terminal). Left active, it makes a
@@ -4005,7 +4027,9 @@ def phenotypic_cli(
                 )
                 # This block runs only under `staged_gpu_resume`, so the
                 # pipeline is known to hold a stageable GpuDetector.
-                staged_slot = staged_detector_slot(config.pipeline_json)
+                staged_slot = staged_detector_slot(
+                    config.staged_pipeline or config.pipeline_json
+                )
                 resume_plan = build_staged_resume_plan(
                     datasets=datasets,
                     output_dir=output_dir,
@@ -4360,7 +4384,7 @@ def phenotypic_cli(
         elif not measure_only:
             try:
                 seeded = _seed_pipeline_config(
-                    config.pipeline_json, output_dir
+                    config.pipeline_json, output_dir, content=verified_pipeline_content
                 )
                 if seeded:
                     click.echo(f"  Pipeline: {seeded}")
@@ -4406,7 +4430,7 @@ def phenotypic_cli(
                     f"Mirrored layer files will be written under: {output_dir}",
                 )
                 sys.exit(RunExitCode.SUBMITTED)
-            _write_readme(config, None, output_dir, finalization_datasets)
+            _write_readme(config, config.staged_pipeline, output_dir, finalization_datasets)
             _echo_submitted_summary(
                 "PROCESSING SUBMITTED",
                 results.total_images,
@@ -4467,7 +4491,9 @@ def phenotypic_cli(
         finalizer_pipeline: Optional[ImagePipeline] = None
         finalization_succeeded = True
         try:
-            finalizer_pipeline = ImagePipeline.from_json(config.pipeline_json)
+            finalizer_pipeline = config.staged_pipeline or ImagePipeline.from_json(
+                config.pipeline_json
+            )
         except Exception as e:
             logger.warning(f"Failed to load pipeline for finalizer: {e}")
 
@@ -4511,7 +4537,7 @@ def phenotypic_cli(
                 reconcile_stage3_publications(
                     output_dir,
                     config.full_dataset_inventory,
-                    staged_detector_slot(config.pipeline_json),
+                    staged_detector_slot(config.staged_pipeline or config.pipeline_json),
                     namespace="local-finalization",
                 )
             click.echo("\nAggregating measurements...")
@@ -4668,7 +4694,7 @@ def phenotypic_cli(
     except click.ClickException as exc:
         exc.show()
         sys.exit(exc.exit_code)
-    except UnstageableGpuDetectorError as exc:
+    except (UnstageableGpuDetectorError, StagedPipelineChangedError) as exc:
         # Backstop for a refusal raised after the preflight (e.g. the staged
         # splitter): still a usage problem, never a traceback.
         raise click.UsageError(str(exc)) from exc
@@ -5422,7 +5448,7 @@ def _publish_process_pipeline_copy(pipeline_path: Path, output_dir: Path) -> Pat
 
 
 def _seed_pipeline_config(
-    pipeline_path: Path, output_dir: Path
+    pipeline_path: Path, output_dir: Path, *, content: bytes | None = None
 ) -> Optional[Path]:
     """Seed ``deliverables/pipeline.pht-pipe.json`` with the ``--pipeline`` bytes.
 
@@ -5441,6 +5467,7 @@ def _seed_pipeline_config(
     Args:
         pipeline_path: Path to the source pipeline JSON file.
         output_dir: Run output root.
+        content: Previously verified pipeline bytes, if available.
 
     Returns:
         Path to the seeded config, or ``None`` when one already existed.
@@ -5449,7 +5476,9 @@ def _seed_pipeline_config(
     with pipeline_publication_lock(target):
         if resolve_pipeline_config_path(output_dir).exists():
             return None
-        atomic_write_bytes(target, Path(pipeline_path).read_bytes())
+        atomic_write_bytes(
+            target, content if content is not None else Path(pipeline_path).read_bytes()
+        )
     return target
 
 

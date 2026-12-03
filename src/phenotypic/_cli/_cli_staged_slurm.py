@@ -7,7 +7,7 @@ import os
 import shlex
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Mapping, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Dict, List, Literal, Mapping, Sequence, TypeVar
 from uuid import uuid4
 
 from phenotypic.sdk_ import (
@@ -33,6 +33,7 @@ from ._cli_execution_strategies import (
     ExecutionStrategy,
     echo_slurm_monitor_commands,
     finalizer_aggregation_options,
+    recorded_pipeline_sha256,
 )
 from ._cli_failure_tracker import WorkIdentity, work_identity_for_image
 from ._cli_stage2_token import staged_detector_slot
@@ -43,9 +44,11 @@ from ._cli_staged_orchestration import (
     load_orchestration_state,
     new_orchestration_epoch,
     orchestration_lock_path,
+    read_staged_pipeline_bytes,
     save_orchestration_state,
     snapshot_inventory_parquets,
     stage4_worklist_path,
+    staged_submission_pipeline,
     submit_with_intent,
     write_staged_manifest,
 )
@@ -57,6 +60,9 @@ from ._cli_types import (
 )
 from ._cli_update_state import PROCESSING_GENERATION_ENV_VAR
 from ._cli_utils import SLURM_THREAD_PIN_BASH, get_python_command
+
+if TYPE_CHECKING:
+    from phenotypic._core._image_pipeline import ImagePipeline
 
 logger = logging.getLogger(__name__)
 
@@ -701,20 +707,6 @@ def manifest_entry_for_identity(
     )
 
 
-def _measure_pipeline_sha256(cfg: ExecutionConfig) -> str | None:
-    """The measure pipeline's sha256, the run folder its measure core writes (P6 T2).
-
-    The CLI's one digest of the file (``pipeline_identity``, review M6),
-    else the file's own for a hand-built config. The controller config
-    records it; the measure step and every Stage-4 shard read it from there
-    (``recorded_measure_pipeline_sha256``).
-    """
-    from ._cli_execution_strategies import recorded_pipeline_sha256
-    from ._cli_stage4_worker import _measure_pipeline_sha256 as sha256_of
-
-    return recorded_pipeline_sha256(cfg) or sha256_of(cfg.pipeline_json)
-
-
 def _staged_manifest_entries(
     cfg: ExecutionConfig, tasks: Sequence[tuple[Dataset, Path]]
 ) -> dict[tuple[str, Path], StagedManifestEntry]:
@@ -738,8 +730,10 @@ def _staged_manifest_entries(
     }
 
 
-def _staged_plan(cfg: ExecutionConfig) -> tuple[list[str], Stage3Role, bool]:
-    """``(phases, stage3 role, has a GpuDetector)`` of a staged SLURM run (#282 spec §4.1).
+def _staged_plan(
+    cfg: ExecutionConfig, pipeline: ImagePipeline | None
+) -> tuple[list[str], Stage3Role, str | None]:
+    """Return the phases, Stage-3 role, and optional slot of a staged SLURM run.
 
     A ``GpuDetector`` run has Stages 1-3, plus Stage 4 when it embeds on the
     GPU; a run without one reaches this strategy only to embed on the GPU
@@ -749,7 +743,7 @@ def _staged_plan(cfg: ExecutionConfig) -> tuple[list[str], Stage3Role, bool]:
     applies no op: its Stage 3 is the measure core, and its Stage 4 runs in
     republish mode.
     """
-    from ._cli_validation import pipeline_requires_gpu
+    from ._cli_validation import find_gpu_detectors, pipeline_requires_gpu
 
     gpu_embed = getattr(cfg, "embed_stage", "inline") == "gpu"
     # getattr, as for every other config field here: callers hand duck-typed configs.
@@ -759,17 +753,21 @@ def _staged_plan(cfg: ExecutionConfig) -> tuple[list[str], Stage3Role, bool]:
                 "the staged SLURM strategy runs --mode measure only when it "
                 "embeds in a GPU Stage 4"
             )
-        return list(NO_DETECTOR_PHASES), "measure", False
-    has_detector = pipeline_requires_gpu(cfg.pipeline_json)
+        return list(NO_DETECTOR_PHASES), "measure", None
+    has_detector = (
+        bool(find_gpu_detectors(pipeline))
+        if pipeline is not None
+        else pipeline_requires_gpu(cfg.pipeline_json)
+    )
     if has_detector:
         phases = STAGED_PHASES_WITH_STAGE4 if gpu_embed else STAGED_PHASES_INLINE
-        return list(phases), "staged", True
+        return list(phases), "staged", staged_detector_slot(pipeline or cfg.pipeline_json)
     if not gpu_embed:
         raise ValueError(
             "the staged SLURM strategy runs a pipeline without a GpuDetector "
             "only when it embeds in a GPU Stage 4"
         )
-    return list(NO_DETECTOR_PHASES), "single_pass", False
+    return list(NO_DETECTOR_PHASES), "single_pass", None
 
 
 class StagedSlurmStrategy(ExecutionStrategy):
@@ -785,6 +783,11 @@ class StagedSlurmStrategy(ExecutionStrategy):
     ) -> ExecutionResults:
         start = datetime.now()
         cfg = self.config
+        pipeline = (
+            staged_submission_pipeline(cfg)
+            if getattr(cfg, "embed_stage", "inline") == "gpu"
+            else None
+        )
         # A continuation's split already built each image's entry under its
         # one identity for the invocation (#282 review I4): reuse it.
         known = getattr(cfg, "staged_manifest_entries", None) or {}
@@ -838,10 +841,13 @@ class StagedSlurmStrategy(ExecutionStrategy):
         # lived inside `generate_staged_scripts`, so the refusal keeps its
         # ordering against the submit-capacity guard above it. Moving it
         # earlier would pre-empt that guard's error message.
-        phases, stage3_role, has_detector = _staged_plan(cfg)
-        staged_slot = (
-            staged_detector_slot(cfg.pipeline_json) if has_detector else None
-        )
+        phases, stage3_role, staged_slot = _staged_plan(cfg, pipeline)
+        pipeline_sha256 = recorded_pipeline_sha256(cfg) if pipeline is not None else None
+        if pipeline is not None:
+            # Expensive manifest hashing takes place before this check. Keep
+            # its inputs and this plan tied to the verified object, and refuse
+            # a lingering edit before writing any scripts or lifecycle state.
+            read_staged_pipeline_bytes(cfg.pipeline_json, pipeline_sha256)
         scripts = generate_staged_scripts(
             pipeline_path=cfg.pipeline_json,
             detector_slot=staged_slot,
@@ -869,11 +875,7 @@ class StagedSlurmStrategy(ExecutionStrategy):
             ),
             # A Stage-4 shard verifies the digest used by the submitter and,
             # in measure mode, uses it to find the table folder Stage 3 wrote.
-            pipeline_sha256=(
-                _measure_pipeline_sha256(cfg)
-                if "stage4" in phases
-                else None
-            ),
+            pipeline_sha256=pipeline_sha256,
         )
         if stage3_role == "measure":
             # U18: an earlier pass's measure-done markers are never read
@@ -911,7 +913,7 @@ class StagedSlurmStrategy(ExecutionStrategy):
                 output_dir, cfg.full_dataset_inventory
             )
         initial_phase = getattr(cfg, "staged_resume_phase", None) or (
-            "stage1" if has_detector else "stage3"
+            "stage1" if staged_slot is not None else "stage3"
         )
         state.update(
             {

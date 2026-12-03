@@ -350,12 +350,13 @@ def test_an_all_stage4_slurm_no_detector_continuation_starts_at_stage4(staged_tr
 
 
 def test_a_forward_resume_preserves_the_digest_if_edited_after_validation(
-    staged_tree_single_pass, monkeypatch
+    staged_tree_single_pass, monkeypatch, submissions
 ):
     import json
 
     from phenotypic._cli import _cli_embed_stage
     from phenotypic.sdk_ import resolve_processing_state_path
+    from tests._tiny_run import run_cli
 
     tree = staged_tree_single_pass
     original = tree.pipeline.read_bytes()
@@ -369,7 +370,15 @@ def test_a_forward_resume_preserves_the_digest_if_edited_after_validation(
 
     with monkeypatch.context() as patch:
         patch.setattr(_cli_embed_stage, "pin_embed_revisions", edit_after_validation)
-        _slurm_continuation(tree, patch)
+        result = run_cli(
+            *tree.cli_args,
+            **tree.cli_kwargs,
+            slurm=True,
+            extra=["--embed-stage", "gpu", "--gpu-slurm", "partition=exfab", "--skip-validation"],
+        )
+    assert result.exit_code == 2, result.output
+    assert "restore the submitted bytes before resuming" in result.output
+    assert submissions == []
     assert json.loads(state_path.read_text())["config"]["pipeline_sha256"] == original_digest
 
     tree.pipeline.write_bytes(original)

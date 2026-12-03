@@ -20,6 +20,7 @@ from phenotypic.sdk_.typing_ import (
 )
 
 if TYPE_CHECKING:
+    from phenotypic._core._image_pipeline import ImagePipeline
     from phenotypic.sdk_._image_figures import RunInitiation
 
     from ._cli_embed_stage import EmbedStage, EmbedStageRequest
@@ -283,6 +284,9 @@ class ExecutionConfig:
     # recorded in processing state and job metadata, never in the work id.
     embed_stage_request: EmbedStageRequest = "auto"
     embed_stage: EmbedStage = "inline"
+    # The verified pipeline used for Stage-4 submission decisions. Kept only
+    # in the submitting process. Workers check the existing recorded digest.
+    staged_pipeline: Optional["ImagePipeline"] = None
     # U5 (#282 P5 T2): ``{hf_id: commit}`` for every unpinned
     # ``MeasureDinoEmbedding`` of a Stage-4 run, resolved once at the run's
     # first submission (``_cli_embed_stage.resolve_embed_revisions``) and

@@ -16,7 +16,7 @@ import subprocess
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, Sequence
 from uuid import uuid4
 
 from phenotypic.sdk_ import (
@@ -48,6 +48,11 @@ from ._cli_slurm_lifecycle import (
     scheduler_comment,
     submit_with_lifecycle,
 )
+
+if TYPE_CHECKING:
+    from phenotypic._core._image_pipeline import ImagePipeline
+
+    from ._cli_types import ExecutionConfig
 
 # 4 added ``StagedManifestEntry.reference_digest``. The bump is what makes a
 # version-3 reader stop at its own version check instead of failing on an
@@ -288,18 +293,13 @@ def recorded_staged_pipeline_sha256(
 
 
 class StagedPipelineChangedError(RuntimeError):
-    """The parsed staged pipeline differs from the submitted bytes."""
+    """The submitted pipeline bytes are unavailable or have changed."""
 
 
-def load_staged_pipeline(path: Path, expected_sha256: str | None):
-    """Verify and parse one read of the submitted pipeline bytes."""
-    from phenotypic import ImagePipeline
-    from phenotypic._core._pipeline_parts._serializable_pipeline import (
-        _loads_rejecting_duplicate_keys,
-    )
-
-    if expected_sha256 is None:
-        return ImagePipeline.from_json(path)
+def read_staged_pipeline_bytes(
+    path: Path, expected_sha256: str | None
+) -> tuple[bytes, str]:
+    """Read the pipeline bytes and check them against the submitted digest."""
     try:
         content = path.read_bytes()
     except OSError as exc:
@@ -307,16 +307,49 @@ def load_staged_pipeline(path: Path, expected_sha256: str | None):
             f"cannot read the submitted pipeline {path}: {exc}"
         ) from exc
     actual_sha256 = hashlib.sha256(content).hexdigest()
-    if actual_sha256 != expected_sha256:
+    if expected_sha256 is not None and actual_sha256 != expected_sha256:
         raise StagedPipelineChangedError(
             f"the pipeline {path} changed since this pass began "
             f"(sha256 {actual_sha256}, recorded {expected_sha256}); "
             "restore the submitted bytes before resuming"
         )
-    pipeline = ImagePipeline.from_json(_loads_rejecting_duplicate_keys(content.decode("utf-8")))
+    return content, actual_sha256
+
+
+def load_staged_pipeline(
+    path: Path, expected_sha256: str | None
+) -> ImagePipeline:
+    """Verify and parse one read of the submitted pipeline bytes."""
+    from phenotypic import ImagePipeline
+    from phenotypic._core._pipeline_parts._serializable_pipeline import (
+        _loads_rejecting_duplicate_keys,
+    )
+
+    content, actual_sha256 = read_staged_pipeline_bytes(path, expected_sha256)
+    config = _loads_rejecting_duplicate_keys(content.decode("utf-8"))
+    if not isinstance(config, dict):
+        raise ValueError(f"pipeline {path} must contain a JSON object")
+    pipeline = ImagePipeline.from_json(config)
     pipeline._provenance_pipeline = {
         "source_path": str(path.resolve()), "sha256": actual_sha256
     }
+    return pipeline
+
+
+def staged_submission_pipeline(config: ExecutionConfig) -> ImagePipeline:
+    """Return the verified, in-memory pipeline shared by submission steps."""
+    pipeline = getattr(config, "staged_pipeline", None)
+    if pipeline is None:
+        from ._cli_execution_strategies import recorded_pipeline_sha256
+
+        pipeline = load_staged_pipeline(
+            config.pipeline_json, recorded_pipeline_sha256(config)
+        )
+        config.staged_pipeline = pipeline
+        # CLI invocations already have the digest. Bind hand-built configs
+        # to the same bytes before they derive work IDs or publish scripts.
+        if not recorded_pipeline_sha256(config):
+            config.pipeline_identity = pipeline._provenance_pipeline
     return pipeline
 
 

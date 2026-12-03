@@ -45,6 +45,7 @@ from ._cli_staged_orchestration import (
     load_staged_manifest,
 )
 from ._cli_failure_tracker import (
+    MEASURE_FAILURE_STAGE,
     PerImageScientificError,
     append_terminal_failure,
     read_terminal_failures,
@@ -109,6 +110,7 @@ def _record_terminal_scientific_failure(
         traceback=traceback.format_exc(),
         slurm_job_id=os.environ.get("SLURM_JOB_ID", ""),
         commit_guard=commit_guard,
+        measure_pass="slurm" if exception.stage == MEASURE_FAILURE_STAGE else None,
     )
 
 
