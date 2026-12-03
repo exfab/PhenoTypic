@@ -2161,3 +2161,33 @@ def test_the_dead_second_worklist_definition_is_gone():
         "the dead worklist definition is back; the live one is "
         "_cli_state_management.get_remaining_images_for_datasets"
     )
+
+
+def test_recorded_embed_stage_reads_the_config_block(tmp_path, monkeypatch, complete_run):
+    """#283 PB2 T1: a plain read of ``processing_state.json``'s ``config`` block.
+
+    ``None`` with no state (not a continuation); ``stage=None`` for a state
+    written before #282 (the CLI reads it as ``inline``); the recorded value
+    otherwise. Never ``load_processing_state``, which migrates legacy files
+    and replays the event log.
+    """
+    from phenotypic._cli import _cli_state_management
+    from phenotypic.sdk_ import EMBED_STAGE_CONFIG_KEY, RecordedEmbedStage, recorded_embed_stage
+
+    def _refuse(*_args, **_kwargs):
+        raise AssertionError("recorded_embed_stage must not replay the processing state")
+
+    monkeypatch.setattr(_cli_state_management, "load_processing_state", _refuse)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert recorded_embed_stage(empty) is None
+
+    path, state = _read_state(complete_run)
+    state["config"].pop(EMBED_STAGE_CONFIG_KEY, None)
+    path.write_text(json.dumps(state), encoding="utf-8")
+    assert recorded_embed_stage(complete_run) == RecordedEmbedStage(stage=None)
+
+    state["config"][EMBED_STAGE_CONFIG_KEY] = "gpu"
+    path.write_text(json.dumps(state), encoding="utf-8")
+    assert recorded_embed_stage(complete_run) == RecordedEmbedStage(stage="gpu")
+    assert EMBED_STAGE_CONFIG_KEY == "embed_stage"

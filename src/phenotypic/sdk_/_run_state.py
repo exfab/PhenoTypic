@@ -39,6 +39,7 @@ import stat
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
 
 from . import _schema_shape
 from ._digests import canonical_digest
@@ -112,6 +113,8 @@ __all__ = [
     "ImageState",
     "RunDiagnostics",
     "RunIdentity",
+    "EMBED_STAGE_CONFIG_KEY",
+    "RecordedEmbedStage",
     "RunState",
     "accepted_finalization_digests",
     "aggregate_proof_is_current",
@@ -122,6 +125,7 @@ __all__ = [
     "finalization_input_digest",
     "finalization_input_object",
     "marker_rejection",
+    "recorded_embed_stage",
     "resolve_run_state",
     "run_finished_with_failures",
     "run_identity",
@@ -161,6 +165,46 @@ def _read_state_config(output_dir: Path) -> dict[str, object] | None:
         return None
     config = raw.get("config") if isinstance(raw, dict) else None
     return config if isinstance(config, dict) else None
+
+
+#: The ``processing_state.json`` config key holding a run's resolved
+#: ``--embed-stage`` (#282). Defined here, the one layer the CLI and the GUI
+#: may both import; ``_cli_embed_stage`` re-exports it (#283 PB2).
+EMBED_STAGE_CONFIG_KEY = "embed_stage"
+
+
+class RecordedEmbedStage(NamedTuple):
+    """The ``--embed-stage`` a run recorded in its processing state.
+
+    Attributes:
+        stage: The recorded value, or ``None`` for a state written before
+            #282, which the CLI reads as ``"inline"``.
+    """
+
+    stage: str | None
+
+
+def recorded_embed_stage(output_dir: Path) -> RecordedEmbedStage | None:
+    """The stage *output_dir*'s run recorded, or ``None`` when it holds no readable state.
+
+    A plain read of the state's ``config`` block (:func:`_read_state_config`),
+    never ``load_processing_state``, which migrates legacy files and replays
+    the event log: the run console's launch plan asks this on a form change
+    (#283 PB2, spec PB3). ``None`` means the launch is not a continuation.
+
+    Args:
+        output_dir: Any directory. Never raises.
+
+    Returns:
+        ``None`` with no readable ``processing_state.json``; otherwise the
+        recorded value, ``RecordedEmbedStage(None)`` when the key is absent or
+        not a string.
+    """
+    config = _read_state_config(output_dir)
+    if config is None:
+        return None
+    value = config.get(EMBED_STAGE_CONFIG_KEY)
+    return RecordedEmbedStage(stage=value if isinstance(value, str) else None)
 
 
 def _read_json_object(path: Path) -> dict[str, object] | None:

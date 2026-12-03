@@ -71,6 +71,10 @@ from typing import TYPE_CHECKING, Literal, NamedTuple, cast
 
 import click
 
+# The processing_state.json config key holding the resolved stage. Defined in
+# sdk_, where the GUI reads it (#283 PB2); re-exported here for the CLI.
+from phenotypic.sdk_ import EMBED_STAGE_CONFIG_KEY as EMBED_STAGE_CONFIG_KEY
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -85,8 +89,6 @@ EmbedStage = Literal["gpu", "inline"]
 #: What ``--embed-stage`` asks for; ``auto`` is resolved by :func:`resolve_embed_stage`.
 EmbedStageRequest = Literal["auto", "gpu", "inline"]
 
-#: The ``processing_state.json`` config key holding the resolved stage.
-EMBED_STAGE_CONFIG_KEY = "embed_stage"
 #: What a recorded state without :data:`EMBED_STAGE_CONFIG_KEY` reads as (pre-#282).
 DEFAULT_EMBED_STAGE: EmbedStage = "inline"
 

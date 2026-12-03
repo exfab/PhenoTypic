@@ -528,3 +528,16 @@ def test_reference_table_path_follows_the_mode(tmp_path):
 def test_input_read_kwargs_carry_the_inputs_bit_depth():
     assert ref.input_read_kwargs(make_config()) == {}
     assert ref.input_read_kwargs(make_config(bit_depth=12)) == {"bit_depth": 12}
+
+
+def test_the_measure_refusal_message_is_the_clis():
+    """#283 PB2 T1: the message moved out of ``phenotypicCLI.py`` unchanged, for the GUI's launch plan."""
+    import click
+
+    with pytest.raises(click.UsageError) as raised:
+        ref.refuse_measuring_reference_pipeline(["meas:zones/center_detector/sb", "meas:x/sb"])
+    assert raised.value.message == (
+        "--mode measure cannot re-measure a pipeline that reads reference metadata "
+        "(meas:zones/center_detector/sb, meas:x/sb); re-measuring reference pipelines is "
+        "not supported. Run --mode full instead."
+    )

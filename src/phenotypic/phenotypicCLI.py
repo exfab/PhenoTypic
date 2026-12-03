@@ -761,25 +761,6 @@ def _reference_operation_paths_for(
     return reference_operation_paths(pipeline, cast(RunMode, cli_mode))
 
 
-def _refuse_measuring_reference_pipeline(paths: Sequence[str]) -> None:
-    """Refuse ``--mode measure`` for a pipeline whose measurers read reference metadata.
-
-    Measure mode plans no references and never touches the run's manifest
-    (it may run beside live forward workers), and its work-ids carry no
-    reference digest, so there is no plan such an operation could read. A
-    refusal up front, un-skippable, is cheaper and truer than every image
-    failing one at a time (user decision, 2026-10-06).
-
-    Raises:
-        click.UsageError: Always, naming every such operation.
-    """
-    raise click.UsageError(
-        "--mode measure cannot re-measure a pipeline that reads reference "
-        f"metadata ({', '.join(paths)}); re-measuring reference pipelines is "
-        "not supported. Run --mode full instead."
-    )
-
-
 def _refuse_grid_preset_unlike_cli_grid(
     *,
     pipeline_json: Optional[Path],
@@ -3177,7 +3158,11 @@ def phenotypic_cli(
         # the pipeline reads reference metadata from it.
         reference_paths = _reference_operation_paths_for(pipeline_json, cli_mode)
         if measure_only and reference_paths:
-            _refuse_measuring_reference_pipeline(reference_paths)
+            from phenotypic._cli._cli_reference import (
+                refuse_measuring_reference_pipeline,
+            )
+
+            refuse_measuring_reference_pipeline(reference_paths)
         reads_reference_metadata = bool(reference_paths)
         if (
             process_only_layer is not None
