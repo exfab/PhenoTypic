@@ -19,8 +19,45 @@ with the typed common fields:
 | `Time (HH:MM:SS)` | `--slurm time=…` | SLURM walltime cap. |
 | `Memory` | `--slurm mem=…` | Per-node memory (e.g. `16G`, `64G`). |
 | `CPUs / task` | `--slurm cpus_per_task=…` | Maps to `--cpus-per-task` in `sbatch`. |
-| `GPUs` | `--slurm gpus=…` | Set to 0 unless your pipeline needs a GPU detector. |
+| `GPUs` | `--slurm gpus=…` | Set to 0 unless your pipeline needs a GPU: a GPU detector (Stage 2) or a GPU embedding stage (Stage 4). See "GPU stages" below. |
 | `Extra SLURM (one key=value per line)` | repeated `--slurm key=value` | Free-form pass-through for anything not in the common fields (`account`, `qos`, `mail-user`, etc.). The example screenshot uses `account=lab` and `qos=normal`. |
+
+## GPU stages
+
+![The GPU stages section for a pipeline that only embeds, with Embed stage Auto.](../../_static/gui_images/run_slurm/02_gpu_stages.png)
+
+The `GPU stages` section covers the two stages that can use a GPU: Stage 2
+(detection by a `GpuDetector`) and Stage 4 (embedding, for example
+`MeasureDinoEmbedding`). It appears only in SLURM mode, and only when the CLI
+could use a GPU for this pipeline:
+
+- the pipeline holds a `GpuDetector` and `CLI mode` is Full;
+- or the pipeline's embedder would run in Stage 4 if a GPU profile were given,
+  so a pipeline that only embeds shows it (the screenshot);
+- or a continuation of a run recorded as `gpu`, under Auto with no profile,
+  would be refused: the section appears with the refusal so you can enter the
+  profile, and entering one clears it.
+
+A pipeline whose embedder is pinned to the CPU, a pipeline with no embedder, and
+a local run never show it. In Measure mode a `GpuDetector` alone never shows it,
+because only `--gpu-slurm` counts as a GPU profile there.
+
+- `GPU-stage delta profile` takes `key=value` lines that change the `--slurm`
+  profile for the GPU jobs (`partition`, `account`, `time`, …) and sends them
+  as `--gpu-slurm`. Giving a profile is what makes `Embed stage` Auto resolve to
+  `gpu` on SLURM; the hint then reads `Auto → gpu`.
+- `GPU shards` sets `--gpu-shards`: how many whole GPUs share the work, with one
+  resident model per GPU shard, for Stage 2 and Stage 4 alike.
+
+While the section is hidden its text stays in the form but is neither sent nor
+counted as a profile, so the CLI never sees a GPU profile you cannot see. It is
+sent again when the section reappears.
+
+The `Embed stage` radio (Auto, GPU, Inline) and its hint are described in
+[Run Locally](04_run_local.md) under "Embed stage". On SLURM, GPU with a CPU-pinned or
+stageless embedder, and an explicit stage that conflicts with the one a run
+recorded, are refused in the red alert above Run with the CLI's text, as is a
+`GpuDetector` nested where the staged engine cannot run it.
 
 ## Submit
 
@@ -41,10 +78,40 @@ exists on the workstation that captured these screenshots. To verify your
 form values translate to the right CLI invocation, click
 `Validate (dry-run)`: the dry-run validates the selected paths and prints the
 argv the hub would pass to `phenotypic`. In SLURM mode Validate passes the same
-`--slurm`, `--gpu-slurm`, and `--gpu-shards` options Run would, so the
+`--slurm`, `--gpu-slurm`, and `--gpu-shards` options Run would (the GPU ones
+only while the "GPU stages" section is shown), so the
 {ref}`run preflight <Run Preflight Checks>` tests
-that exact profile with `sbatch --test-only`. Nothing is submitted. Once you're satisfied, click `Run`.
+that exact profile with `sbatch --test-only`, including the Stage-4 GPU profile
+when there is one. Nothing is submitted. Validate is disabled in
+measure mode (see "Measure mode on SLURM" below), which has no dry run. Once you're
+satisfied, click `Run`.
 ```
+
+## Measure mode on SLURM
+
+`CLI mode` Measure submits `--mode measure` to SLURM: it re-measures an existing
+output without reprocessing images, and it is where Stage 4 re-embeds. The form
+rules, the refusals and the six things the console cannot do for a measure pass
+are listed under "Measure mode" in [Run Locally](04_run_local.md); every one holds
+on SLURM, and Validate is disabled, so there is no `sbatch --test-only` check
+before the submission.
+
+What Recent Runs shows for a SLURM measure run (`slurm-<job-id> · measure`) is
+derived from the output's own files once the scheduler jobs have ended:
+
+- a clean pass reads `complete` ("measure pass complete");
+- a pass with its own failures reads `complete · N failed` ("N images failed to
+  re-measure; their previous measurements and embeddings are kept"), and a clean
+  pass over a run that still has failed images says the run still has them,
+  which a measure pass does not retry;
+- a pass that ends with unfinished images reads `failed` with the finalizer's
+  message, which ends "re-run the same command". It is terminal, so the output
+  is claimable for that re-run;
+- a cancelled run says it was cancelled.
+
+A staged measure pass (Stage 4 on a GPU) reads the same way: the console decides
+from the outputs once every job has ended, and never waits for a staged-completion
+marker that a measure pass does not write.
 
 ## What SLURM submission writes
 

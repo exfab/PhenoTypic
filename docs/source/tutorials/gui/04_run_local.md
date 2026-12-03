@@ -12,8 +12,9 @@ Click the `Run` tab (or navigate to `/run/`):
 ![Run console form.](../../_static/gui_images/run_local/01_run_console_form.png)
 
 The form has three pickers (Pipeline JSON, Input directory, Output
-directory), a Local/SLURM mode radio, two short-flag checkboxes (Dry-run and
-Retry terminal failures), an `Advanced` collapse for the long-tail flags (`--sample`,
+directory), a Local/SLURM mode radio, a Full/Measure `CLI mode` radio (see
+"Measure mode" below), two short-flag checkboxes (Dry-run and
+Retry terminal failures), an `Embed stage` radio (see "Embed stage" below), an `Advanced` collapse for the long-tail flags (`--sample`,
 `--nrows`, `--ncols`, `--image-type`, `Workers` → `--njobs`), and a
 `SLURM config` collapse covered on the [next page](05_run_slurm.md).
 The `Log level` field in `Advanced` is reserved — the GUI accepts a
@@ -77,6 +78,98 @@ Every status, log, dashboard, and Cancel update is matched to the displayed
 run ID and generation. Cancel disables when that generation becomes terminal;
 its final status and log tail remain visible.
 
+## Embed stage
+
+Pipelines that embed objects (for example `MeasureDinoEmbedding`) can run the
+embedding as its own GPU stage, Stage 4. The `Embed stage` radio beside the
+checkboxes sets `--embed-stage`:
+
+- **Auto** (the default) sends no flag. The CLI chooses: `gpu` on SLURM when a
+  GPU profile is given, otherwise `inline`. A local run is `inline` unless you
+  choose GPU.
+- **GPU** sends `--embed-stage gpu`. It applies to a local run too. On a host
+  with no CUDA the run fails, and its status shows the CLI's one-line message
+  as the run's detail.
+- **Inline** sends `--embed-stage inline`: the embedder runs inside the
+  measurement step.
+
+Under Auto, a hint below the radio says what the CLI will run, for example
+`Auto → inline`, followed by the CLI's own note. Typical notes: a measurer
+pinned to `device="cpu"` makes Auto resolve to inline; on a continuation of a
+run started before Stage 4 existed, the run keeps embedding inline. The radio
+is disabled, with the help "This pipeline has no embedder; nothing runs in
+Stage 4", when the pipeline has no embedder. Some choices are refused before
+anything starts, in the red alert above Run, with the CLI's text: GPU with a
+CPU-pinned or stageless embedder; and, when the output already holds a run, an
+explicit stage that conflicts with the one that run recorded. On SLURM the
+extra GPU controls are on the [next page](05_run_slurm.md).
+
+## Measure mode
+
+`CLI mode` set to **Measure** re-measures an output that a previous run
+wrote, with the pipeline you select, instead of processing images again. It
+sends `python -m phenotypic --mode measure --pipeline … --output …`.
+
+![Run console with CLI mode set to Measure over a finished run.](../../_static/gui_images/run_local/04_measure_mode.png)
+
+What the form does in Measure mode:
+
+- The Input directory picker is hidden and never sent: measure reads the
+  images' stores in the output.
+- The output folder must exist and hold a previous run. Otherwise Run is
+  disabled with "Measure re-measures an existing output; choose a folder a
+  previous run wrote".
+- Dry-run, Retry terminal failures and Sample are disabled, because the CLI
+  refuses them with `--mode measure`. They keep the value they had in Full. If
+  one is still set, Run refuses the launch and tells you to switch to Full,
+  clear it and switch back, rather than silently dropping it: dropping Dry-run
+  would turn a request for no writes into a re-measure.
+- `Validate (dry-run)` is disabled ("Measure has no dry run"), because the CLI
+  has no measure dry run.
+- A metadata table you include is joined to the re-measured rows but not
+  snapshotted: `deliverables/metadata.csv` (or `.tsv`) keeps the table the
+  forward run started with. Switching between Full and Measure resets the
+  metadata choice to Omit.
+- Workers, rows and columns, image type, `Embed stage` and the SLURM options are
+  sent as in Full mode.
+
+Measure mode refuses, before anything starts, with the CLI's own text:
+
+- a pipeline whose measurers read reference metadata (for example
+  `SubtractBlank`);
+- an output holding both `metadata.csv` and `metadata.tsv`, even when you pick
+  a table;
+- `Embed stage` GPU with a CPU-pinned or stageless embedder.
+
+What the console cannot do for a measure pass:
+
+1. **No Validate**, so no `sbatch --test-only` check of a SLURM measure's
+   profile.
+2. **No measure beside a live run.** The CLI allows it; the console holds one
+   run per output and refuses an output another run claims.
+3. **No measure over an unfinished run.** A run with unresolved images, or one
+   whose publication no longer covers it, is refused. A run that finished with
+   failed images can be measured.
+4. **No reference-metadata pipelines** (the CLI refuses them).
+5. **No per-image list of leftovers.** A SLURM pass's unfinished images are
+   named in the finalizer's log; the console shows a one-line status and points
+   at the log.
+6. **No exit code `5`.** The console derives the waiter's verdict, so an
+   unfinished pass appears when the console next polls, not at a process exit.
+
+A finished local measure pass reads by its exit code alone: `0` is `complete`
+("measure pass complete"), `3` is `complete · some images failed` ("measure pass
+complete with failures; see the log"), and an error exit is `failed`. Recent
+Runs and the status banner show `measure` beside the mode (`local · measure`).
+
+## What a failed run says
+
+When a local run exits with an error (any non-zero code except `3`), its status
+detail is the CLI's last output line, so a refused option or a host without a
+GPU reads as the CLI's own message rather than a bare exit code. Exit `3`
+never shows that line: it is the completion tail ("Results saved to: …"),
+which states no failure.
+
 ## Recent Runs
 
 The Recent Runs panel below the form lists every run associated with this
@@ -86,7 +179,7 @@ panel populated with the synthetic dataset's run:
 
 ![Recent Runs panel after one local completion.](../../_static/gui_images/run_local/03_recent_runs_panel.png)
 
-Each row carries the output directory, mode (`local` or `slurm-<job-id>`),
+Each row carries the output directory, mode (`local` or `slurm-<job-id>`, with `· measure` added for a measure run),
 status (rendered uppercase by CSS, stored lowercase as one of `queued`,
 `reconciling`, `running`, `cancelling`, `complete`, `complete · N failed`,
 `incomplete`, `failed`, `cancelled`, `unknown`), and a `Dashboard`

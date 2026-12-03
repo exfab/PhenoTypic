@@ -662,6 +662,15 @@ def shutdown_gui(proc: subprocess.Popen[str]) -> None:
 # Screenshot capture
 # ---------------------------------------------------------------------------
 
+#: Workflow ids ``--only`` selected, or ``None`` for every workflow.
+ONLY_WORKFLOWS: frozenset[str] | None = None
+
+
+def _selected(workflow: str) -> bool:
+    """Return whether *workflow* is part of this capture run."""
+    return ONLY_WORKFLOWS is None or workflow in ONLY_WORKFLOWS
+
+
 def capture_workflow_screenshots(base_url: str, headed: bool = False) -> None:
     """Drive the GUI through every workflow and save screenshots.
 
@@ -680,20 +689,34 @@ def capture_workflow_screenshots(base_url: str, headed: bool = False) -> None:
     with sync_playwright() as pw, _gl_chromium(pw, headed) as browser:
         try:
             context = browser.new_context(viewport=VIEWPORT)
-            _capture_setup(context, base_url)
-            _capture_browse(context, base_url)
-            _capture_file_explorer(context, base_url)
-            _capture_build_pipeline(context, base_url)
-            _capture_run_local(context, base_url)
-            _capture_run_slurm(context, base_url)
-            _capture_view_results(context, base_url)
-            _capture_scatter(context, base_url)
-            _capture_pick_points(context, base_url)
-            _capture_analysis(context, base_url)
-            _capture_aux_ports(context, base_url)
-            _capture_aux_wire_in_dag(context, base_url)
-            _capture_wire_pipeline_as_aux(context, base_url)
-            _capture_fix_validation_issues(context, base_url)
+            if _selected("setup"):
+                _capture_setup(context, base_url)
+            if _selected("browse"):
+                _capture_browse(context, base_url)
+            if _selected("file_explorer"):
+                _capture_file_explorer(context, base_url)
+            if _selected("build_pipeline"):
+                _capture_build_pipeline(context, base_url)
+            if _selected("run_local"):
+                _capture_run_local(context, base_url)
+            if _selected("run_slurm"):
+                _capture_run_slurm(context, base_url)
+            if _selected("view_results"):
+                _capture_view_results(context, base_url)
+            if _selected("scatter"):
+                _capture_scatter(context, base_url)
+            if _selected("pick_points"):
+                _capture_pick_points(context, base_url)
+            if _selected("analysis"):
+                _capture_analysis(context, base_url)
+            if _selected("aux_ports"):
+                _capture_aux_ports(context, base_url)
+            if _selected("aux_wire_in_dag"):
+                _capture_aux_wire_in_dag(context, base_url)
+            if _selected("wire_pipeline_as_aux"):
+                _capture_wire_pipeline_as_aux(context, base_url)
+            if _selected("fix_validation_issues"):
+                _capture_fix_validation_issues(context, base_url)
         finally:
             context.close()
 
@@ -1108,6 +1131,53 @@ def _capture_build_pipeline(context, base_url: str) -> None:
 
 # --- run console (local) ------------------------------------------------
 
+def _set_run_console_paths(page, *, pipeline: Path, output: Path) -> None:
+    """Bind the Run console's pipeline and output pickers through their stores.
+
+    The input folder is left unbound: the frames that use this helper either
+    hide it (measure mode) or do not need it (a pipeline-only form).
+
+    Args:
+        page: The Playwright page showing ``/run/``.
+        pipeline: The pipeline JSON to select.
+        output: The output folder to select.
+    """
+    page.evaluate(
+        """items => {
+            for (const [id, data] of Object.entries(items)) {
+                window.dash_clientside.set_props(id, {data});
+            }
+        }""",
+        {
+            "rc-store-pipeline-path": str(pipeline.resolve()),
+            "rc-store-output-dir": str(output.resolve()),
+        },
+    )
+    page.wait_for_function(
+        """([pipelineName, outputName]) => {
+            const pipeline = document.querySelector('#rc-label-pipeline');
+            const output = document.querySelector('#rc-label-output');
+            return pipeline?.textContent?.includes(pipelineName)
+                && output?.textContent?.includes(outputName);
+        }""",
+        arg=[pipeline.name, output.name],
+        timeout=8_000,
+    )
+
+
+def _frame_run_local_measure(page) -> None:
+    """Frame the form with CLI mode set to Measure over a finished run."""
+    _set_run_console_paths(page, pipeline=PIPELINE_JSON, output=OUTPUT_DIR)
+    page.locator('#rc-radio-cli-mode label:has-text("Measure")').click()
+    page.wait_for_function(
+        "() => document.querySelector('#rc-btn-validate')?.disabled === true",
+        timeout=60_000,
+    )
+    page.wait_for_timeout(500)
+    page.set_viewport_size({"width": VIEWPORT["width"], "height": 1400})
+    _save(page, "run_local", "04_measure_mode.png", full_page=True)
+
+
 def _capture_run_local(context, base_url: str) -> None:
     print("[shot] workflow=run_local")
     page = _new_page(context, base_url, "/run/")
@@ -1130,6 +1200,7 @@ def _capture_run_local(context, base_url: str) -> None:
     page.wait_for_timeout(500)
     _save(page, "run_local", "03_recent_runs_panel.png")
 
+    _frame_run_local_measure(page)
     page.close()
 
 
@@ -1223,7 +1294,54 @@ def _capture_run_slurm(context, base_url: str) -> None:
         }"""
     )
     _save(page, "run_slurm", "01_slurm_mode.png", full_page=True)
+    _frame_run_slurm_gpu_stages(page, slurm_output)
     page.close()
+
+
+def _frame_run_slurm_gpu_stages(page, output: Path) -> None:
+    """Frame the GPU-stages section for a DINO-only pipeline under Auto.
+
+    The pipeline holds no ``GpuDetector``, so the section appears only
+    because the embedder would run in Stage 4 given a GPU profile. The frame
+    shows the hint resolving Auto to ``gpu`` once a profile is entered.
+    """
+    from phenotypic import ImagePipeline
+    from phenotypic.detect import OtsuDetector
+    from phenotypic.measure import MeasureDinoEmbedding
+
+    dino_json = DATASET_DIR / "dino_embedding.pht-pipe.json"
+    pipeline = ImagePipeline(
+        ops={"detect": OtsuDetector()},
+        meas={"dino": MeasureDinoEmbedding(size="small")},
+    )
+    dino_json.write_text(pipeline.to_json(), encoding="utf-8")
+    try:
+        _set_run_console_paths(page, pipeline=dino_json, output=output)
+        section = page.locator("#rc-staged-gpu-section")
+        section.wait_for(state="visible", timeout=60_000)
+        profile = page.locator("#rc-input-gpu-slurm")
+        profile.fill("partition=gpu\nmem=32G")
+        profile.press("Enter")
+        page.wait_for_function(
+            """() => document.querySelector('#rc-embed-stage-hint')
+                ?.textContent?.includes('Auto')""",
+            timeout=30_000,
+        )
+        page.wait_for_timeout(700)
+        page.evaluate(
+            """() => {
+                window.scrollTo(0, 0);
+                for (const element of document.querySelectorAll('*')) {
+                    if (element.scrollTop) element.scrollTop = 0;
+                }
+            }"""
+        )
+        # Tall enough that the section sits fully inside the frame.
+        page.set_viewport_size({"width": VIEWPORT["width"], "height": 2000})
+        page.wait_for_timeout(500)
+        _save(page, "run_slurm", "02_gpu_stages.png", full_page=True)
+    finally:
+        dino_json.unlink(missing_ok=True)
 
 
 # --- view results -------------------------------------------------------
@@ -2184,6 +2302,17 @@ def main(argv: list[str] | None = None) -> int:
             help="Skip the CLI run (useful when iterating on screenshots only).",
     )
     parser.add_argument(
+            "--only",
+            action="append",
+            default=None,
+            metavar="WORKFLOW",
+            help=(
+                "Capture only this hub workflow (a WORKFLOWS.md id such as "
+                "run_local; repeatable). The standalone viewer and analysis "
+                "captures are skipped. Default: every workflow."
+            ),
+    )
+    parser.add_argument(
             "--dataset-dir",
             type=Path,
             default=None,
@@ -2197,6 +2326,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.dataset_dir is not None:
         _use_dataset_dir(args.dataset_dir)
+    global ONLY_WORKFLOWS
+    if args.only:
+        ONLY_WORKFLOWS = frozenset(args.only)
 
     build_tutorial_dataset(force=args.force)
     if not args.skip_cli:
@@ -2214,8 +2346,9 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         shutdown_gui(proc)
 
-    capture_standalone_viewer_screenshots(headed=args.headed)
-    capture_standalone_analysis_screenshots(headed=args.headed)
+    if ONLY_WORKFLOWS is None:
+        capture_standalone_viewer_screenshots(headed=args.headed)
+        capture_standalone_analysis_screenshots(headed=args.headed)
     print("[done] all screenshots written to docs/source/_static/gui_images/")
     return 0
 
