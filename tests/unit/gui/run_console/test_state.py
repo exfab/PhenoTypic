@@ -7,8 +7,11 @@ flags, so it gets the most coverage here.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
+from phenotypic._gui.run_console._callbacks import _command_digest
 from phenotypic._gui.run_console._state import (
     RunConsoleState,
     run_state_from_json,
@@ -364,6 +367,109 @@ def test_to_argv_raises_on_missing_required_fields() -> None:
     msg = str(exc.value)
     assert "pipeline_path" in msg
     assert "output_dir" in msg
+
+
+# ---------------------------------------------------------------------------
+# --embed-stage (PB1 T2)
+# ---------------------------------------------------------------------------
+
+#: A launch state as the console builds one before PR B: every field it had.
+_PRE_PR_B_FIELDS: dict[str, object] = {
+    "pipeline_path": "/p/pipeline.pht-pipe.json",
+    "input_dir": "/p/in",
+    "output_dir": "/p/out",
+    "metadata_csv": "/p/layout.tsv",
+    "mode": "slurm",
+    "retry_failures": True,
+    "advanced_args": {"nrows": 8, "ncols": 12},
+    "slurm_args": {
+        "partition": "intel",
+        "time": "01:00:00",
+        "extra": {"qos": "normal"},
+    },
+    "gpu_slurm_args": ("slurm_partition=gpu",),
+    "gpu_shards": 2,
+}
+
+#: ``run_state_to_json`` of that state at ``54bf3e642``, before PR B, literally.
+PRE_PR_B_JSON: dict[str, object] = {
+    "pipeline_path": "/p/pipeline.pht-pipe.json",
+    "input_dir": "/p/in",
+    "output_dir": "/p/out",
+    "metadata_csv": "/p/layout.tsv",
+    "mode": "slurm",
+    "dry_run": False,
+    "retry_failures": True,
+    "advanced_args": {"nrows": 8, "ncols": 12},
+    "slurm_args": {
+        "partition": "intel",
+        "time": "01:00:00",
+        "extra": {"qos": "normal"},
+    },
+    "gpu_slurm_args": ["slurm_partition=gpu"],
+    "gpu_shards": 2,
+}
+
+#: ``_command_digest`` of that state at ``54bf3e642``: a current launch's digest.
+PRE_PR_B_DIGEST = (
+    "sha256:fd195588523100c0a697ebc51330f7e72022a83e5a513335142e09be320a09c2"
+)
+
+
+def _argv_state(**overrides: object) -> RunConsoleState:
+    fields: dict[str, object] = {
+        "pipeline_path": "/p.json",
+        "input_dir": "/in",
+        "output_dir": "/out",
+    }
+    fields.update(overrides)
+    return RunConsoleState(**fields)  # type: ignore[arg-type]
+
+
+def test_auto_emits_no_flag() -> None:
+    assert RunConsoleState().embed_stage == "auto"
+    assert "--embed-stage" not in to_argv(_argv_state(embed_stage="auto"))
+
+
+@pytest.mark.parametrize("stage", ["gpu", "inline"])
+def test_gpu_and_inline_emit_the_flag(stage: str) -> None:
+    argv = to_argv(_argv_state(embed_stage=stage, advanced_args={"workers": 2}))
+    assert argv[-2:] == ["--embed-stage", stage]
+    assert argv.count("--embed-stage") == 1
+
+
+def test_an_old_preset_loads_with_both_defaults() -> None:
+    state = run_state_from_json(PRE_PR_B_JSON)
+    assert state.embed_stage == "auto"
+
+
+def test_an_unknown_embed_stage_in_a_preset_loads_as_auto() -> None:
+    assert run_state_from_json({"embed_stage": "cuda"}).embed_stage == "auto"
+    assert run_state_from_json({"embed_stage": None}).embed_stage == "auto"
+
+
+def test_defaults_leave_the_json_and_the_digest_unchanged() -> None:
+    state = RunConsoleState(**_PRE_PR_B_FIELDS)  # type: ignore[arg-type]
+    assert run_state_to_json(state) == PRE_PR_B_JSON
+    assert _command_digest(state) == PRE_PR_B_DIGEST
+
+    gpu = replace(state, embed_stage="gpu")
+    assert run_state_to_json(gpu)["embed_stage"] == "gpu"
+    assert _command_digest(gpu) != PRE_PR_B_DIGEST
+    assert run_state_from_json(run_state_to_json(gpu)) == gpu
+
+
+@pytest.mark.parametrize("stage", ["auto", "gpu", "inline"])
+def test_state_from_controls_reads_the_embed_stage(tmp_path, stage: str) -> None:
+    controls = _raw_controls(SandboxRoot.from_path(tmp_path))
+    assert state_from_controls(**controls).embed_stage == "auto"
+    assert state_from_controls(**controls, embed_stage=stage).embed_stage == stage
+
+
+def test_state_from_controls_refuses_an_unknown_embed_stage(tmp_path) -> None:
+    controls = _raw_controls(SandboxRoot.from_path(tmp_path))
+    with pytest.raises(ValueError, match="embed_stage"):
+        state_from_controls(**controls, embed_stage="cuda")
 
 
 # ---------------------------------------------------------------------------

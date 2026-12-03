@@ -515,7 +515,7 @@ def _build_slurm_section() -> html.Div:
                 [
                     html.Hr(),
                     html.Div(
-                        "Staged GPU detection",
+                        "GPU stages",
                         className="run-console-picker-label",
                     ),
                     dbc.Row(
@@ -557,7 +557,9 @@ def _build_slurm_section() -> html.Div:
                                         debounce=True,
                                     ),
                                     html.Small(
-                                        "One resident model per whole-GPU shard.",
+                                        "One resident model per whole-GPU "
+                                        "shard, in Stage 2 (detection) and "
+                                        "Stage 4 (embedding).",
                                         className="text-muted",
                                     ),
                                 ],
@@ -698,7 +700,9 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
            open modal pickers; the selected path is shown in monospace
            next to each button.
         2. Mode toggle (Local / SLURM radio).
-        3. Inline checkboxes (``Dry-run``, ``Retry terminal failures``).
+        3. Inline checkboxes (``Dry-run``, ``Retry terminal failures``)
+           and the ``--embed-stage`` radio (Auto / GPU / Inline) with its
+           hint.
         4. Advanced collapse (default closed).
         5. SLURM-config collapse (default closed).
         6. Action buttons row (``Validate``, ``Run``, ``Cancel``,
@@ -761,6 +765,22 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
                 value=[],
                 inline=True,
             ),
+            dbc.Label(
+                "Embed stage",
+                html_for=ids.RC_RADIO_EMBED_STAGE,
+                className="run-console-form-label",
+            ),
+            dbc.RadioItems(
+                id=ids.RC_RADIO_EMBED_STAGE,
+                options=[
+                    {"label": "Auto", "value": "auto"},
+                    {"label": "GPU", "value": "gpu"},
+                    {"label": "Inline", "value": "inline"},
+                ],
+                value="auto",
+                inline=True,
+            ),
+            html.Small(id=ids.RC_EMBED_STAGE_HINT, className="text-muted"),
         ],
         className="run-console-flags-row",
     )

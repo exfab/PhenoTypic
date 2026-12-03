@@ -35,7 +35,7 @@ Examples:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, cast
 
 from phenotypic._gui.shell._metadata_context import resolve_metadata_csv
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -58,6 +58,15 @@ __all__ = [
 _ADVANCED_KEYS: frozenset[str] = frozenset(
     {"sample", "nrows", "ncols", "image_type", "workers", "log_level"}
 )
+
+#: What the console's ``--embed-stage`` control asks for (spec PB1).
+EmbedStageChoice = Literal["auto", "gpu", "inline"]
+_EMBED_STAGES: frozenset[str] = frozenset({"auto", "gpu", "inline"})
+
+# Fields ``run_state_to_json`` leaves out at these values, so the command
+# digest and a saved preset of every launch that does not use them are the
+# bytes they were before the fields existed (spec PB1, amended in §12).
+_JSON_DEFAULTS: dict[str, object] = {"embed_stage": "auto"}
 
 # Recognised keys for ``RunConsoleState.slurm_args``. ``extra`` is the
 # free-form ``--slurm k=v`` pass-through bucket.
@@ -97,7 +106,12 @@ class RunConsoleState:
             ``dict[str, str]`` of free-form key/value pairs that are
             forwarded as additional ``--slurm k=v`` repeats.
         gpu_slurm_args: Ordered GPU-stage SLURM delta ``key=value`` tokens.
-        gpu_shards: Number of whole-GPU Stage-2 shard tasks.
+        gpu_shards: Number of whole-GPU shard tasks, each holding one
+            resident model, for the run's GPU stages: Stage 2 (a
+            ``GpuDetector``) and Stage 4 (embedding).
+        embed_stage: Where the run embeds, as ``--embed-stage`` asks:
+            ``"auto"`` (the CLI resolves it, and no flag is sent),
+            ``"gpu"`` (Stage 4) or ``"inline"``.
     """
 
     pipeline_path: str | None = None
@@ -111,6 +125,7 @@ class RunConsoleState:
     slurm_args: dict[str, Any] = field(default_factory=dict)
     gpu_slurm_args: tuple[str, ...] = ()
     gpu_shards: int = 1
+    embed_stage: EmbedStageChoice = "auto"
 
 
 # ---------------------------------------------------------------------------
@@ -129,11 +144,16 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
     Args:
         state: The state to serialize.
 
+    A field at its default in ``_JSON_DEFAULTS`` (``embed_stage="auto"``)
+    is left out, so a state that does not use it serialises, and digests,
+    exactly as it did before the field existed.
+
     Returns:
-        Dict with the same field names as :class:`RunConsoleState`.
+        Dict with the field names of :class:`RunConsoleState`, less those
+        at their omitted defaults.
     """
 
-    return {
+    payload: dict[str, Any] = {
         "pipeline_path": state.pipeline_path,
         "input_dir": state.input_dir,
         "output_dir": state.output_dir,
@@ -146,6 +166,9 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
         "gpu_slurm_args": list(state.gpu_slurm_args),
         "gpu_shards": state.gpu_shards,
     }
+    if state.embed_stage != _JSON_DEFAULTS["embed_stage"]:
+        payload["embed_stage"] = state.embed_stage
+    return payload
 
 
 def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
@@ -180,6 +203,10 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         payload.get("gpu_slurm_args", ())
     )
     gpu_shards = _positive_int_or_default(payload.get("gpu_shards"), default=1)
+    embed_stage = cast(
+        "EmbedStageChoice",
+        _choice_or_default(payload.get("embed_stage"), _EMBED_STAGES, "auto"),
+    )
 
     return RunConsoleState(
         pipeline_path=_coerce_optional_str(payload.get("pipeline_path")),
@@ -193,7 +220,17 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         slurm_args=slurm_args,
         gpu_slurm_args=gpu_slurm_args,
         gpu_shards=gpu_shards,
+        embed_stage=embed_stage,
     )
+
+
+def _choice_or_default(value: object, choices: frozenset[str], default: str) -> str:
+    """Return ``value`` when it is one of ``choices``, else ``default``.
+
+    Tolerant preset loading: an unknown or malformed value (a typo, a
+    non-string from a hand-edited preset) reads as the field's default.
+    """
+    return value if isinstance(value, str) and value in choices else default
 
 
 def _coerce_optional_str(value: Any) -> str | None:
@@ -384,6 +421,7 @@ def state_from_controls(  # noqa: PLR0913
     sandbox: SandboxRoot,
     gpu_slurm: object = None,
     gpu_shards: object = 1,
+    embed_stage: object = "auto",
 ) -> RunConsoleState:
     """Build authoritative run state directly from raw Dash controls.
 
@@ -408,7 +446,10 @@ def state_from_controls(  # noqa: PLR0913
         metadata_payload: Shared metadata-context payload.
         sandbox: Frozen GUI sandbox used to resolve every path.
         gpu_slurm: Optional GPU-stage delta ``key=value`` lines.
-        gpu_shards: Positive number of whole-GPU Stage-2 shards.
+        gpu_shards: Positive number of whole-GPU shards for the GPU stages
+            (Stage 2 and Stage 4).
+        embed_stage: The ``--embed-stage`` radio: ``"auto"``, ``"gpu"`` or
+            ``"inline"``. ``None`` reads as ``"auto"``.
 
     Returns:
         A validated :class:`RunConsoleState` reflecting the controls supplied
@@ -421,6 +462,10 @@ def state_from_controls(  # noqa: PLR0913
     if mode not in {"local", "slurm"}:
         raise ValueError("mode must be 'local' or 'slurm'")
     execution_mode: ExecutionMode = "slurm" if mode == "slurm" else "local"
+    if embed_stage is None:
+        embed_stage = "auto"
+    if not isinstance(embed_stage, str) or embed_stage not in _EMBED_STAGES:
+        raise ValueError("embed_stage must be 'auto', 'gpu' or 'inline'")
 
     flag_values = (
         {
@@ -504,6 +549,7 @@ def state_from_controls(  # noqa: PLR0913
             )
             or 1
         ),
+        embed_stage=cast("EmbedStageChoice", embed_stage),
     )
 
 
@@ -593,6 +639,11 @@ def to_argv(state: RunConsoleState) -> list[str]:
     workers = advanced.get("workers")
     if workers is not None:
         argv.extend(["--njobs", str(workers)])
+
+    # ``auto`` is the CLI's default: sending nothing keeps every argv that
+    # does not choose a stage the bytes it was before the control existed.
+    if state.embed_stage != "auto":
+        argv.extend(["--embed-stage", state.embed_stage])
 
     # ``log_level`` is intentionally not forwarded: the CLI does not expose
     # a ``--log-level`` flag. We keep the field in state so future CLI work
