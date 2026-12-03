@@ -2936,3 +2936,278 @@ def test_finished_without_submission_never_rewrites_another_status(
         record.run_id, record.generation, 0
     ) is False
     assert reg.get(record.run_id) == before
+
+
+# ---------------------------------------------------------------------------
+# #282 PB5 / PB3 T2: the registry records a measure run
+#
+# A ``--mode measure`` pass answers "did it succeed?" with its exit code
+# alone (spec PB5, review Minor 5): the forward run's evidence -- its marker,
+# its verdict -- describes the forward run, not this pass. One shared mapping
+# serves both terminal observers; neither forward-evidence reader may run.
+# ---------------------------------------------------------------------------
+
+#: The two forward-evidence readers a measure exit must never ask.
+_FORWARD_EVIDENCE_READERS = (
+    "_local_completion_evidence_conflict",
+    "_confirmed_failed_images",
+)
+
+
+def _spy_on_forward_evidence(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+    """Count calls to both forward-evidence readers, delegating to the real ones."""
+    calls = dict.fromkeys(_FORWARD_EVIDENCE_READERS, 0)
+    for name in _FORWARD_EVIDENCE_READERS:
+        real = getattr(RunRegistry, name)
+
+        def spy(*args: object, _name: str = name, _real=real) -> object:
+            calls[_name] += 1
+            return _real(*args)
+
+        monkeypatch.setattr(RunRegistry, name, staticmethod(spy))
+    return calls
+
+
+def _observe_measure(
+    tmp_path: Path,
+    *,
+    how: str,
+    rc: int,
+    detail: str | None = None,
+    status: str | None = None,
+) -> RunRecord:
+    """Allocate a measure record into an empty output, then observe *rc*.
+
+    *how* is ``"local_exit"`` (a local measure, :meth:`observe_local_exit`)
+    or ``"finished_without_submission"`` (a SLURM measure whose submitter
+    finished in-process). The output holds no run at all, so any forward
+    evidence check would fail it: only the exit code can make it complete.
+    """
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local" if how == "local_exit" else "slurm",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running" if how == "local_exit" else "submitting",
+        cli_mode="measure",
+    )
+    assert record.generation is not None
+    if status is not None:
+        assert reg.compare_and_set(
+            record.run_id, record.generation, status=status  # type: ignore[arg-type]
+        )
+    if how == "local_exit":
+        assert reg.observe_local_exit(
+            record.run_id, record.generation, rc, detail=detail
+        )
+    else:
+        assert reg.observe_finished_without_submission(
+            record.run_id, record.generation, rc
+        )
+    got = reg.get(record.run_id)
+    assert got is not None
+    return got
+
+
+def test_a_measure_record_round_trips_cli_mode(tmp_path: Path) -> None:
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="slurm",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        cli_mode="measure",
+    )
+    assert record.cli_mode == "measure"
+    assert _persisted_owner(tmp_path / "run")["cli_mode"] == "measure"
+    restored = RunRegistry._read_owner_record(tmp_path / "run", "run")
+    assert restored is not None
+    assert restored.cli_mode == "measure"
+    # The default is a forward run, persisted as such.
+    full = RunRegistry().allocate(
+        mode="local",
+        output_dir=tmp_path / "other",
+        rel_path="other",
+        command_digest="digest",
+    )
+    assert full.cli_mode == "full"
+    assert RunRegistry._read_owner_record(tmp_path / "other", "other").cli_mode == "full"  # type: ignore[union-attr]
+
+
+@pytest.mark.parametrize("stored", ["<absent>", "bogus", None])
+def test_an_old_owner_record_loads_as_full(tmp_path: Path, stored: object) -> None:
+    """A record written before PR B has no ``cli_mode``; it reads as full."""
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    output = tmp_path / "run"
+    RunRegistry().allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+        status="failed",
+        cli_mode="measure",
+    )
+    path = gui_launch_owner_path(output)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if stored == "<absent>":
+        del payload["cli_mode"]
+    else:
+        payload["cli_mode"] = stored
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    restored = RunRegistry._read_owner_record(output, "run")
+    assert restored is not None
+    assert (restored.status, restored.cli_mode) == ("failed", "full")
+
+
+@pytest.mark.parametrize("observe", ["local_exit", "finished_without_submission"])
+@pytest.mark.parametrize(
+    ("rc", "status"),
+    [(0, "complete"), (3, "complete_with_failures"), (1, "failed")],
+)
+def test_measure_exits_map_by_code_alone(
+    observe: str,
+    rc: int,
+    status: str,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    """Spec PB5 / Minor 5: the exit code decides, the forward evidence is never read."""
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+
+    calls = _spy_on_forward_evidence(monkeypatch)
+    got = _observe_measure(
+        tmp_path, how=observe, rc=rc, detail="the CLI's last line"
+    )
+
+    assert got.status == status
+    assert got.failed_images is None  # no per-pass count exists locally
+    assert got.returncode == rc
+    assert got.terminal_at is not None
+    assert calls == dict.fromkeys(_FORWARD_EVIDENCE_READERS, 0)
+    detail = got.status_detail or ""
+    if observe == "local_exit":
+        expected = (
+            "measure pass complete" if rc == 0 else "the CLI's last line"
+        )
+        assert detail == expected
+    else:
+        # No CLI line reaches this observer; its own prefix is kept.
+        assert detail.startswith(FINISHED_WITHOUT_SUBMISSION_DETAIL)
+        tail = {
+            0: "measure pass complete",
+            3: "measure pass complete with failures; see the log",
+            1: "measure pass exited with status 1",
+        }[rc]
+        assert detail.endswith(tail)
+
+
+def test_a_local_measure_exit_without_a_line_says_so(tmp_path: Path) -> None:
+    """Exit 3 with no CLI line falls back to the spec's wording, never ``None``."""
+    got = _observe_measure(tmp_path, how="local_exit", rc=3)
+    assert got.status == "complete_with_failures"
+    assert got.status_detail == "measure pass complete with failures; see the log"
+
+
+@pytest.mark.parametrize("observe", ["local_exit", "finished_without_submission"])
+@pytest.mark.parametrize("rc", [0, 3, 1])
+def test_a_cancelled_measure_stays_cancelled(
+    observe: str, rc: int, tmp_path: Path
+) -> None:
+    """The ``cancelling`` arm outranks the measure mapping in both observers."""
+    got = _observe_measure(tmp_path, how=observe, rc=rc, status="cancelling")
+    assert (got.status, got.failed_images) == ("cancelled", None)
+
+
+def test_a_full_run_nonzero_exit_shows_the_clis_last_line(tmp_path: Path) -> None:
+    """Altitude A5: a local ``--embed-stage gpu`` with no CUDA says why."""
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+    )
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, 1, detail="Error: no CUDA device"
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status == "failed"
+    assert (got.status_detail or "").endswith("no CUDA device")
+
+
+@pytest.mark.parametrize("detail", [None, "", "   "])
+def test_a_full_run_nonzero_exit_without_a_line_keeps_todays_text(
+    tmp_path: Path, detail: str | None
+) -> None:
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+    )
+    assert record.generation is not None
+    assert reg.observe_local_exit(record.run_id, record.generation, 1, detail=detail)
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status_detail == "local process exited with status 1"
+
+
+def test_a_full_run_zero_exit_ignores_a_line(tmp_path: Path) -> None:
+    """The line is a failure's detail; a full run's exit 0 still asks its evidence."""
+    reg, record, _ = _launch_then_build(tmp_path)
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, 0, detail="some trailing output"
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status_detail != "some trailing output"
+
+
+def test_recent_runs_shows_measure_beside_the_execution_mode(tmp_path: Path) -> None:
+    """Spec PB5: ``measure`` sits in the Mode cell, not in the status label."""
+    from phenotypic._gui.run_console._layout import render_recents_table
+    from phenotypic._gui.run_console._recent_runs import (
+        RecentRunRow,
+        scan_recent_runs,
+    )
+
+    def mode_and_status_cells(row: RecentRunRow) -> tuple[str, str]:
+        (tr,) = render_recents_table([row])
+        return tr.children[1].children, tr.children[2].children
+
+    base = {
+        "rel_path": "r",
+        "status": "complete",
+        "has_dashboard": False,
+        "last_modified_seconds": 0.0,
+        "mode": "slurm",
+    }
+    assert mode_and_status_cells(RecentRunRow(**base, cli_mode="measure")) == (
+        "slurm · measure",
+        "complete",
+    )
+    assert mode_and_status_cells(RecentRunRow(**base)) == ("slurm", "complete")
+
+    # And the scanner carries the record's CLI mode onto its row.
+    reg = RunRegistry()
+    reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="complete",
+        cli_mode="measure",
+    )
+    (row,) = scan_recent_runs(SandboxRoot.from_path(tmp_path), registry=reg)
+    assert (row.mode, row.cli_mode) == ("local", "measure")
