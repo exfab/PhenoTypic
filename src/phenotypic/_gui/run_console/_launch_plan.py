@@ -32,11 +32,12 @@ from __future__ import annotations
 import functools
 import os
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple, cast
+from typing import TYPE_CHECKING, Callable, NamedTuple, cast
 
 if TYPE_CHECKING:
     from phenotypic._cli._cli_embed_stage import (
         EmbedStage,
+        EmbedStageDecision,
         EmbedStageFacts,
         EmbedStageRequest,
     )
@@ -82,7 +83,9 @@ class LaunchPlan(NamedTuple):
             <stage>"`` and the CLI's notes; otherwise the notes alone, or
             ``""``.
         gpu_section_visible: Whether the GPU section shows. While hidden, its
-            tokens are never sent and never count as a GPU profile (I10).
+            tokens are never sent and never count as a GPU profile (I10). It
+            also shows while the U12 refusal blocks Run, because that refusal
+            asks for the ``--gpu-slurm`` the section holds.
         embed_control_enabled: Whether the pipeline has an in-scope embedder.
         blockers: What blocks Run, in the CLI's order, each a complete line.
             The alert shows the first, as the CLI would stop there.
@@ -214,6 +217,20 @@ def _gpu_section_visible(
     return probe.stage == "gpu"
 
 
+def _a_profile_cures_it(decide: Callable[[bool], EmbedStageDecision]) -> bool:
+    """Whether the refused decision passes, embedding on the GPU, given a GPU profile.
+
+    That is the U12 refusal (lead's call on L1's I10 gap): no other refusal
+    (R1, the gate, R2, R3) depends on the profile.
+    """
+    import click
+
+    try:
+        return decide(True).stage == "gpu"
+    except click.UsageError:
+        return False
+
+
 def _measure_output_blocker(output_dir: Path | None) -> str | None:
     """The measure-mode output check (spec PB5): a folder a previous run wrote."""
     from phenotypic._gui.shell._runs_registry import _output_holds_a_run
@@ -262,7 +279,9 @@ def launch_plan(
     - ``validate_allowed``: full mode (the CLI refuses ``--dry-run`` with
       ``--mode measure``).
     - ``gpu_section_visible``: on SLURM, a ``GpuDetector`` in full mode
-      (Stage 2), or Stage 4 would run if a GPU profile were given.
+      (Stage 2), or Stage 4 would run if a GPU profile were given, or the
+      decision is refused and a GPU profile would cure it (U12: a
+      continuation recorded ``gpu`` under Auto with no profile).
     - A GPU profile is given only while the section shows and its text
       holds a token, so a hidden token never counts (I10).
     - ``stage``/``hint``: :func:`decide_embed_stage`, continuing only in full
@@ -323,18 +342,32 @@ def launch_plan(
     recorded = (
         _recorded_stage(output_dir) if mode == "full" and output_dir is not None else None
     )
-    stage: EmbedStage | None = None
-    hint = ""
-    try:
-        decision = decide_embed_stage(
+
+    def _decide(gpu_slurm_given: bool) -> EmbedStageDecision:
+        return decide_embed_stage(
             facts.embed,
             requested,
             mode=mode,
             is_slurm=is_slurm,
-            gpu_slurm_given=visible and _gpu_slurm_given(gpu_slurm_text),
+            gpu_slurm_given=gpu_slurm_given,
             recorded=None if recorded is None else recorded.stage,
             continuing=recorded is not None,
         )
+
+    stage: EmbedStage | None = None
+    hint = ""
+    try:
+        try:
+            decision = _decide(visible and _gpu_slurm_given(gpu_slurm_text))
+        except click.UsageError:
+            # The U12 refusal (a SLURM continuation recorded ``gpu`` under
+            # Auto, with no GPU profile) asks for ``--gpu-slurm``: show the
+            # section so the user can enter it, then decide with what it
+            # holds. Only a refusal a GPU profile would cure shows it.
+            if not is_slurm or not _a_profile_cures_it(_decide):
+                raise
+            visible = True
+            decision = _decide(_gpu_slurm_given(gpu_slurm_text))
     except click.UsageError as exc:
         blockers.append(PIPELINE_REFUSAL_PREFIX + exc.message)
     else:

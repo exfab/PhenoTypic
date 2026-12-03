@@ -404,8 +404,8 @@ def _measure_refused(output_dir: Path) -> bool | None:
     """Return whether ``--mode measure`` would refuse the run's pipeline.
 
     It refuses, un-skippably, a pipeline whose measurers read reference
-    metadata (``_refuse_measuring_reference_pipeline``), so the exit-5 line
-    must not send the user there.
+    metadata (``_cli_reference.refuse_measuring_reference_pipeline``), so the
+    exit-5 line must not send the user there.
 
     **``None`` when the run's pipeline config cannot be read or loaded**, and
     the line then names both remedies (PR A final review Minor 8). Failing

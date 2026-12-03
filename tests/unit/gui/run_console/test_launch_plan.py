@@ -165,21 +165,43 @@ def test_a_gpu_detector_alone_shows_it_in_full_and_not_in_measure(detector_file:
     assert not measure.embed_control_enabled           # no embedder: nothing runs in Stage 4
 
 
-def test_hidden_tokens_never_count_as_a_profile(dino_cpu_file: Path, continuation_recorded) -> None:
-    """I10: tokens left in a hidden section are never a GPU profile.
-
-    The second half is where it matters: a continuation recorded ``gpu``
-    under ``auto`` adopts ``gpu`` only with a profile (U12). The section is
-    hidden (the CPU pin resolves inline even with a profile), so its tokens
-    are not sent, and the CLI would refuse.
-    """
+def test_hidden_tokens_never_count_as_a_profile(dino_cpu_file: Path) -> None:
+    """I10: tokens left in a hidden section are never a GPU profile."""
     plan = launch_plan(**form(dino_cpu_file, exec_mode="slurm", gpu_slurm_text="partition=exfab"))
     assert not plan.gpu_section_visible and plan.stage == "inline"
 
-    plan = launch_plan(**form(dino_cpu_file, exec_mode="slurm", gpu_slurm_text="partition=exfab",
+
+def test_a_u12_refusal_shows_the_section_so_its_profile_can_be_entered(
+    dino_cpu_file: Path, continuation_recorded
+) -> None:
+    """L1's I10 gap, the lead's call: U12 asks for ``--gpu-slurm``, so the section shows.
+
+    A CPU-pinned DINO and no ``GpuDetector``: Auto resolves inline even with a
+    profile, so the Stage-4 rule hides the section; a SLURM continuation
+    recorded ``gpu`` then adopts ``gpu`` only with a profile (U12).
+    """
+    out = continuation_recorded("gpu")
+    refused = launch_plan(**form(dino_cpu_file, exec_mode="slurm", output_dir=out))
+    assert refused.gpu_section_visible
+    assert refused.blockers and "re-run with the run's --gpu-slurm options" in refused.blockers[0]
+
+    entered = launch_plan(**form(dino_cpu_file, exec_mode="slurm", gpu_slurm_text="partition=exfab",
+                                 output_dir=out))
+    assert entered.gpu_section_visible
+    assert entered.blockers == () and entered.stage == "gpu"
+
+    # A local continuation adopts gpu with no profile: nothing to show.
+    assert not launch_plan(**form(dino_cpu_file, exec_mode="local", output_dir=out)).gpu_section_visible
+
+
+def test_a_refusal_a_profile_cannot_cure_keeps_the_section_hidden(
+    dino_cpu_file: Path, continuation_recorded
+) -> None:
+    """Control for the U12 rule: R3 (an explicit flag against the record) is not cured by a profile."""
+    plan = launch_plan(**form(dino_cpu_file, exec_mode="slurm", embed_stage="inline",
                               output_dir=continuation_recorded("gpu")))
+    assert plan.blockers and "this run was started with --embed-stage gpu" in plan.blockers[0]
     assert not plan.gpu_section_visible
-    assert plan.blockers and "re-run with the run's --gpu-slurm options" in plan.blockers[0]
 
 
 # ---------------------------------------------------------------------------

@@ -327,11 +327,12 @@ table as an argument; they read a run-level plan.
     in every CLI mode (the `--metadata` Click callback refuses any other
     suffix with exit 2), although a notebook `ReferenceContext` also reads
     `.parquet`.
-  - `_refuse_measuring_reference_pipeline`: `--mode measure` over a pipeline
-    whose measurers read reference metadata. Measure mode plans nothing, never
-    touches the manifest and carries no reference digest in its work-ids, so
-    re-measuring such a pipeline is not supported (user decision, 2026-10-06);
-    the message points at `--mode full`.
+  - `refuse_measuring_reference_pipeline` (`_cli_reference.py`, raised by the
+    CLI and shown by the run console's launch plan): `--mode measure` over a
+    pipeline whose measurers read reference metadata. Measure mode plans
+    nothing, never touches the manifest and carries no reference digest in its
+    work-ids, so re-measuring such a pipeline is not supported (user decision,
+    2026-10-06); the message points at `--mode full`.
 - **Startup publishes the plan before any work-id.** `publish_reference_inputs`
   runs in `_prepare_incremental_startup` and writes
   `.phenotypic/reference_manifest.json` (table path and sha, reader kwargs,
@@ -687,21 +688,21 @@ provenance (`measure/CLAUDE.md`).
   `--mode process --layer rgb|gray` **is** refused although those layers come
   from pre-detector ops — `pipeline_requires_gpu` raises before the layer is
   consulted. The second predates this change and is unresolved.
-- **GUI: the message, in either mode, and no Run.**
-  `_gui/run_console/_callbacks.py:_staged_gpu_capability(path)` returns
-  `(uses_gpu, refusal | None)` and catches `UnstageableGpuDetectorError`
-  *before* its generic
-  `(OSError, ValueError, TypeError, AttributeError, ImportError)` clause — the
-  refusal **is** a `ValueError`, so clause order is the whole fix. The generic
-  clause also takes `AttributeError` and `ImportError` so that an unknown
-  operation class (`UnknownOperationClassError`, an `AttributeError`) reaches
-  the CLI's own message instead of surfacing here. The
-  `rc-staged-gpu-refusal` alert sits outside the staged-GPU section, so it
-  shows in Local mode too; `update_run_disabled`, the sole owner of Run's
-  `disabled`, takes the alert's `is_open`; and `click_action` refuses Validate
-  and Run before `registry.allocate`, covering a click that races the
-  pipeline-change repaint. An unreadable pipeline returns `(False, None)` — no
-  alert; the CLI's validation reports it.
+- **GUI: the message, in full mode, and no Run** (#283 PR B: the launch plan).
+  `_gui/run_console/_launch_plan.py:_load_pipeline_facts` loads the pipeline
+  once per file version (`load_pipeline_or_none`, which returns `None` for an
+  unreadable file or an unknown operation class, so the CLI's own message
+  reports those), then asks `find_gpu_detectors` and catches only
+  `UnstageableGpuDetectorError`, keeping its text as
+  `PipelineFacts.gpu_detector_refusal`. `launch_plan` makes it the first
+  full-mode blocker; it is never a measure blocker, because
+  `uses_staged_gpu_strategy` returns `False` for measure. The
+  `rc-staged-gpu-refusal` alert shows the first blocker and sits outside the
+  GPU section, so it shows in Local mode too; `update_run_disabled`, the sole
+  owner of Run's `disabled`, takes the alert's `is_open`; and `click_action`
+  asks the same `launch_plan` and refuses Validate and Run before
+  `registry.allocate`, covering a click that races the repaint. An unreadable
+  pipeline gives no blocker.
 - **The previous text here was wrong about the mechanism.** It said the GUI
   swallowing the refusal routed a refused run to CPU; in fact the old
   `_pipeline_uses_staged_gpu` had one consumer, which only toggled the GPU form

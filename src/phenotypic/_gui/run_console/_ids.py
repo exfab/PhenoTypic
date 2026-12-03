@@ -170,6 +170,10 @@ RC_LABEL_PIPELINE = "rc-label-pipeline"
 RC_LABEL_INPUT = "rc-label-input"
 RC_LABEL_OUTPUT = "rc-label-output"
 
+#: The input-directory picker's section, hidden in measure mode (the CLI
+#: refuses ``--input`` with ``--mode measure``); its value stays in the form.
+RC_INPUT_PICKER_SECTION = "rc-input-picker-section"
+
 #: Pipeline-JSON picker modal.
 RC_MODAL_PIPELINE = "rc-modal-pipeline"
 RC_MODAL_PIPELINE_BODY = "rc-modal-pipeline-body"
@@ -195,6 +199,10 @@ RC_BTN_OUTPUT_CONFIRM = "rc-btn-output-confirm"
 
 #: Visible ambient metadata descriptor and source-compatibility summary.
 RC_METADATA_PREFLIGHT = "rc-metadata-preflight"
+
+#: Measure-mode note under the metadata preflight: measure joins the table
+#: but does not snapshot it. Hidden in full mode.
+RC_METADATA_MEASURE_HELP = "rc-metadata-measure-help"
 
 #: Explicit per-request metadata authority. Ambient metadata defaults to omitted.
 RC_METADATA_CHOICE = "rc-metadata-choice"
@@ -335,6 +343,7 @@ __all__ = [
     "RC_BTN_PICK_OUTPUT",
     "RC_LABEL_PIPELINE",
     "RC_LABEL_INPUT",
+    "RC_INPUT_PICKER_SECTION",
     "RC_LABEL_OUTPUT",
     "RC_MODAL_PIPELINE",
     "RC_MODAL_PIPELINE_BODY",

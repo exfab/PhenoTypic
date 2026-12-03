@@ -42,6 +42,15 @@ from phenotypic._gui.run_console._directory_picker import (
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic.sdk_ import is_pipeline_config_path
 
+#: The metadata help in measure mode (spec PB5): measure joins the table
+#: but never snapshots it, so ``deliverables/metadata.*`` keeps the forward
+#: run's copy.
+MEASURE_METADATA_HELP = (
+    "Measure joins an included metadata table to the re-measured rows but "
+    "does not snapshot it: deliverables/metadata.csv (or .tsv) keeps the "
+    "table the forward run was started with."
+)
+
 __all__ = [
     "build_form",
     "build_pipeline_picker_modal",
@@ -234,32 +243,67 @@ def _picker_row(
     button_id: str,
     label_id: str,
     placeholder: str,
+    section_id: str | None = None,
 ) -> html.Div:
-    """Build one picker row: title + button + selected-path label."""
+    """Build one picker row: title + button + selected-path label.
+
+    *section_id* names the whole row, for a callback that hides it.
+    """
+    children = [
+        html.Div(label, className="run-console-picker-label"),
+        html.Div(
+            [
+                dbc.Button(
+                    "Browse...",
+                    id=button_id,
+                    color="primary",
+                    outline=True,
+                    size="sm",
+                    n_clicks=0,
+                ),
+                html.Span(
+                    placeholder,
+                    id=label_id,
+                    className="run-console-picker-value",
+                ),
+            ],
+            className="run-console-picker-row",
+        ),
+    ]
+    if section_id is None:
+        return html.Div(children, className="run-console-picker-section")
     return html.Div(
-        [
-            html.Div(label, className="run-console-picker-label"),
-            html.Div(
-                [
-                    dbc.Button(
-                        "Browse...",
-                        id=button_id,
-                        color="primary",
-                        outline=True,
-                        size="sm",
-                        n_clicks=0,
-                    ),
-                    html.Span(
-                        placeholder,
-                        id=label_id,
-                        className="run-console-picker-value",
-                    ),
-                ],
-                className="run-console-picker-row",
-            ),
-        ],
-        className="run-console-picker-section",
+        children, id=section_id, className="run-console-picker-section"
     )
+
+
+def flag_options(*, measure: bool = False) -> list[dict[str, object]]:
+    """The Dry-run / Retry checklist's options, disabled in measure mode.
+
+    The CLI refuses ``--dry-run`` and ``--retry-failures`` with ``--mode
+    measure``, and ``to_argv`` never sends them there. A checked box keeps
+    its value, so switching back to Full restores it.
+    """
+    return [
+        {"label": "Dry-run", "value": "dry_run", "disabled": measure},
+        {
+            "label": "Retry terminal failures",
+            "value": "retry_failures",
+            "disabled": measure,
+        },
+    ]
+
+
+def embed_stage_options(*, disabled: bool = False) -> list[dict[str, object]]:
+    """The ``--embed-stage`` radio's options.
+
+    ``dbc.RadioItems`` has no top-level ``disabled``, so the control is
+    disabled through each option (a pipeline with no embedder).
+    """
+    return [
+        {"label": label, "value": value, "disabled": disabled}
+        for label, value in (("Auto", "auto"), ("GPU", "gpu"), ("Inline", "inline"))
+    ]
 
 
 def _build_advanced_section() -> html.Div:
@@ -655,6 +699,12 @@ def _build_metadata_preflight_section() -> html.Div:
                 id=ids.RC_METADATA_PREFLIGHT,
                 className="run-console-metadata-preflight",
             ),
+            html.Div(
+                MEASURE_METADATA_HELP,
+                id=ids.RC_METADATA_MEASURE_HELP,
+                className="small text-muted mt-2",
+                style={"display": "none"},
+            ),
             dbc.RadioItems(
                 id=ids.RC_METADATA_CHOICE,
                 options=[
@@ -729,6 +779,7 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
                 button_id=ids.RC_BTN_PICK_INPUT,
                 label_id=ids.RC_LABEL_INPUT,
                 placeholder="(no directory selected)",
+                section_id=ids.RC_INPUT_PICKER_SECTION,
             ),
             _picker_row(
                 label="Output directory",
@@ -774,10 +825,7 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
         [
             dbc.Checklist(
                 id=ids.RC_CHECKS_FLAGS,
-                options=[
-                    {"label": "Dry-run", "value": "dry_run"},
-                    {"label": "Retry terminal failures", "value": "retry_failures"},
-                ],
+                options=flag_options(),
                 value=[],
                 inline=True,
             ),
@@ -788,11 +836,7 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
             ),
             dbc.RadioItems(
                 id=ids.RC_RADIO_EMBED_STAGE,
-                options=[
-                    {"label": "Auto", "value": "auto"},
-                    {"label": "GPU", "value": "gpu"},
-                    {"label": "Inline", "value": "inline"},
-                ],
+                options=embed_stage_options(),
                 value="auto",
                 inline=True,
             ),
