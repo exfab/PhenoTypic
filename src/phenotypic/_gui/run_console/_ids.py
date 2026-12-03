@@ -104,6 +104,9 @@ RC_STORE_RECENTS_REFRESH = "rc-store-recents-refresh"
 #: Local / SLURM radio.
 RC_RADIO_MODE = "rc-radio-mode"
 
+#: Full / Measure radio: the CLI ``--mode``, independent of Local / SLURM.
+RC_RADIO_CLI_MODE = "rc-radio-cli-mode"
+
 #: Inline checklist with dry-run and terminal-failure retry options.
 RC_CHECKS_FLAGS = "rc-checks-flags"
 
@@ -133,15 +136,23 @@ RC_INPUT_SLURM_GPUS = "rc-input-slurm-gpus"
 #: Free-form ``k=v`` SLURM textarea (one entry per line).
 RC_INPUT_SLURM_EXTRA = "rc-input-slurm-extra"
 
-#: Staged-GPU controls. The section is mounted but hidden until callbacks
-#: determine that the selected pipeline contains a ``GpuDetector``.
+#: GPU-stage controls. The section is mounted but hidden until callbacks
+#: determine that the CLI would run a GPU stage for this launch: Stage 2 for
+#: a ``GpuDetector``, Stage 4 for an embedding run the CLI resolves to ``gpu``.
 RC_STAGED_GPU_SECTION = "rc-staged-gpu-section"
 RC_INPUT_GPU_SLURM = "rc-input-gpu-slurm"
 RC_INPUT_GPU_SHARDS = "rc-input-gpu-shards"
 
-#: Alert explaining why the staged engine refuses the selected pipeline. It
-#: sits outside ``RC_STAGED_GPU_SECTION`` because the refusal applies in Local
-#: mode too, and its ``is_open`` gates the Run button.
+#: ``--embed-stage`` radio (Auto / GPU / Inline) and the hint beside it that
+#: says what Auto resolves to. Always visible, beside the retry option,
+#: because ``gpu`` applies to a local run too.
+RC_RADIO_EMBED_STAGE = "rc-radio-embed-stage"
+RC_EMBED_STAGE_HINT = "rc-embed-stage-hint"
+
+#: Alert carrying every launch-plan refusal of the selected pipeline and
+#: options (an unstageable ``GpuDetector``, an ``--embed-stage`` the CLI would
+#: refuse, ...). It sits outside ``RC_STAGED_GPU_SECTION`` because a refusal
+#: applies in Local mode too, and its ``is_open`` gates the Run button.
 RC_STAGED_GPU_REFUSAL = "rc-staged-gpu-refusal"
 RC_REFERENCE_METADATA_REQUIRED = "rc-reference-metadata-required"
 
@@ -294,6 +305,7 @@ __all__ = [
     "RC_STORE_BROWSE_DIR_OUTPUT",
     "RC_STORE_RECENTS_REFRESH",
     "RC_RADIO_MODE",
+    "RC_RADIO_CLI_MODE",
     "RC_CHECKS_FLAGS",
     "RC_COLLAPSE_ADVANCED",
     "RC_BTN_TOGGLE_ADVANCED",
@@ -314,6 +326,8 @@ __all__ = [
     "RC_STAGED_GPU_SECTION",
     "RC_INPUT_GPU_SLURM",
     "RC_INPUT_GPU_SHARDS",
+    "RC_RADIO_EMBED_STAGE",
+    "RC_EMBED_STAGE_HINT",
     "RC_STAGED_GPU_REFUSAL",
     "RC_REFERENCE_METADATA_REQUIRED",
     "RC_BTN_PICK_PIPELINE",

@@ -89,6 +89,85 @@ def test_metadata_preflight_is_visible_and_defaults_to_omit(tmp_path) -> None:
     assert by_id[_ids.RC_METADATA_ACKNOWLEDGEMENT].value == []
 
 
+def _by_id(form: Any) -> dict[str, Any]:
+    return {
+        component.id: component
+        for component in _walk_components(form)
+        if getattr(component, "id", None) is not None
+    }
+
+
+def _texts(component: Any) -> list[str]:
+    return [
+        node for node in _walk_components(component) if isinstance(node, str)
+    ]
+
+
+def _parent_of(form: Any, component_id: str) -> Any:
+    for node in _walk_components(form):
+        children = getattr(node, "children", None)
+        if isinstance(children, (list, tuple)) and any(
+            getattr(child, "id", None) == component_id for child in children
+        ):
+            return node
+    raise AssertionError(f"{component_id} is not mounted")
+
+
+def test_the_section_header_and_the_shards_help_name_both_stages(
+    tmp_path,
+) -> None:
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    section = _by_id(form)[_ids.RC_STAGED_GPU_SECTION]
+    texts = _texts(section)
+
+    assert "GPU stages" in texts
+    assert not any("Staged GPU detection" in text for text in _texts(form))
+    (shards_help,) = [text for text in texts if "resident model" in text]
+    assert "Stage 2" in shards_help and "Stage 4" in shards_help
+
+
+def test_the_embed_stage_radio_sits_beside_retry_failures(tmp_path) -> None:
+    """Always visible: ``gpu`` applies to a local run too (spec PB1, U2)."""
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    by_id = _by_id(form)
+
+    radio = by_id[_ids.RC_RADIO_EMBED_STAGE]
+    assert radio.value == "auto"
+    assert [option["value"] for option in radio.options] == [
+        "auto",
+        "gpu",
+        "inline",
+    ]
+    assert _ids.RC_EMBED_STAGE_HINT in by_id
+    flags_row = _parent_of(form, _ids.RC_CHECKS_FLAGS)
+    row_ids = {getattr(node, "id", None) for node in _walk_components(flags_row)}
+    assert {_ids.RC_RADIO_EMBED_STAGE, _ids.RC_EMBED_STAGE_HINT} <= row_ids
+    for hidden in (_ids.RC_COLLAPSE_SLURM, _ids.RC_STAGED_GPU_SECTION):
+        inside = {
+            getattr(node, "id", None)
+            for node in _walk_components(by_id[hidden])
+        }
+        assert _ids.RC_RADIO_EMBED_STAGE not in inside
+
+
+def test_the_cli_mode_radio_sits_beside_the_execution_mode(tmp_path) -> None:
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    radio = _by_id(form)[_ids.RC_RADIO_CLI_MODE]
+
+    assert radio.value == "full"
+    assert [option["value"] for option in radio.options] == ["full", "measure"]
+    mode_row = _parent_of(form, _ids.RC_RADIO_MODE)
+    assert _ids.RC_RADIO_CLI_MODE in {
+        getattr(child, "id", None) for child in mode_row.children
+    }
+
+
+def test_the_gpu_textarea_is_debounced(tmp_path) -> None:
+    """The launch plan reads it; a keystroke must not re-plan (efficiency 2)."""
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    assert _by_id(form)[_ids.RC_INPUT_GPU_SLURM].debounce is True
+
+
 def _walk_components(component: Any):
     yield component
     children = getattr(component, "children", None)
