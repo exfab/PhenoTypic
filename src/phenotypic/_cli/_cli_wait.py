@@ -75,7 +75,7 @@ import subprocess
 import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import click
 
@@ -219,6 +219,25 @@ def _ledgered_jobs(output_dir: Path, generation: str | None) -> "LiveSlurmJobs":
     )
 
 
+class _FenceUnread:
+    """The default of a seam's ``lifecycle=``: the seam reads the fence itself."""
+
+
+#: Passed (by default) as a seam's ``lifecycle=``: read the fence afresh.
+_UNREAD = _FenceUnread()
+
+
+def _read_fence(
+    output_dir: Path, lifecycle: Mapping[str, Any] | None | _FenceUnread
+) -> Mapping[str, Any] | None:
+    """Return *lifecycle*, or the fence on disk when it is :data:`_UNREAD`."""
+    if not isinstance(lifecycle, _FenceUnread):
+        return lifecycle
+    from ._cli_slurm_lifecycle import load_slurm_lifecycle
+
+    return load_slurm_lifecycle(output_dir)
+
+
 def _fence_generation(output_dir: Path) -> str | None:
     """Return the lifecycle fence's generation, or ``None`` with no fence."""
     from ._cli_slurm_lifecycle import load_slurm_lifecycle
@@ -227,7 +246,12 @@ def _fence_generation(output_dir: Path) -> str | None:
     return None if lifecycle is None else str(lifecycle["generation"])
 
 
-def _published(output_dir: Path, generation: str | None) -> bool:
+def _published(
+    output_dir: Path,
+    generation: str | None,
+    *,
+    lifecycle: Mapping[str, Any] | None | _FenceUnread = _UNREAD,
+) -> bool:
     """Return whether the submission fenced by *generation* published.
 
     **This is the one place the "published by this submission" rule lives**
@@ -257,18 +281,18 @@ def _published(output_dir: Path, generation: str | None) -> bool:
     republished nor journalled, after it has already stamped the aggregate
     proof with the generation, because those images' forward records still
     verify and the run state alone would read complete.
+
+    *lifecycle* is the fence a caller already read
+    (:func:`finished_run_outcome`'s one read); by default this reads it.
     """
     if generation is None:
         return True
     from phenotypic.sdk_ import run_completion_marker_path
 
     from ._cli_completion import valid_aggregate_snapshot
-    from ._cli_slurm_lifecycle import (
-        FENCE_CLOSED_BY_FINALIZER,
-        load_slurm_lifecycle,
-    )
+    from ._cli_slurm_lifecycle import FENCE_CLOSED_BY_FINALIZER
 
-    lifecycle = load_slurm_lifecycle(output_dir)
+    lifecycle = _read_fence(output_dir, lifecycle)
     if (
         lifecycle is not None
         and lifecycle.get("generation") == generation
@@ -303,22 +327,24 @@ def _published(output_dir: Path, generation: str | None) -> bool:
     )
 
 
-def _cancelled(output_dir: Path, generation: str | None) -> bool:
+def _cancelled(
+    output_dir: Path,
+    generation: str | None,
+    *,
+    lifecycle: Mapping[str, Any] | None | _FenceUnread = _UNREAD,
+) -> bool:
     """Return whether *generation*'s fence was closed other than by its finalizer.
 
     That is a cancel (``cancel_generation``, ``deactivate_orchestration``), a
     failure teardown, or a retirement by a later run: each closes the fence
     and leaves ``closed_by`` unset. ``False`` with no generation and while the
-    fence is still active.
+    fence is still active. *lifecycle* is as for :func:`_published`.
     """
     if generation is None:
         return False
-    from ._cli_slurm_lifecycle import (
-        FENCE_CLOSED_BY_FINALIZER,
-        load_slurm_lifecycle,
-    )
+    from ._cli_slurm_lifecycle import FENCE_CLOSED_BY_FINALIZER
 
-    lifecycle = load_slurm_lifecycle(output_dir)
+    lifecycle = _read_fence(output_dir, lifecycle)
     return (
         lifecycle is not None
         and lifecycle.get("generation") == generation
@@ -747,19 +773,29 @@ def _ended_outcome(
     generation: str | None,
     snapshot: RunSnapshot,
     live: "LiveSlurmJobs",
+    *,
+    lifecycle: Mapping[str, Any] | None | _FenceUnread = _UNREAD,
 ) -> tuple[RunExitCode | None, int, bool]:
     """Decide one poll from *snapshot* and the other seams.
+
+    *lifecycle*, when given, is the fence the caller read once, handed to
+    ``_published`` and ``_cancelled`` so both judge that one read
+    (:func:`finished_run_outcome`). The waiter's loop leaves it unread, so
+    those seams keep their two-argument form, the one tests replace.
 
     Returns:
         ``(outcome, generation failures, cancelled)``: the outcome, and the
         two seam values the report needs again.
     """
+    fence: dict[str, Any] = (
+        {} if isinstance(lifecycle, _FenceUnread) else {"lifecycle": lifecycle}
+    )
     failures = _generation_failures(output_dir, generation)
-    cancelled = _cancelled(output_dir, generation)
+    cancelled = _cancelled(output_dir, generation, **fence)
     outcome = decide_wait_outcome(
         snapshot.completion,
         live,
-        published=_published(output_dir, generation),
+        published=_published(output_dir, generation, **fence),
         process_run=_is_process_run(output_dir),
         unresolved=snapshot.unresolved,
         generation_failures=failures,
@@ -772,16 +808,50 @@ def _ended_outcome(
 class FinishedRunOutcome(NamedTuple):
     """What :func:`finished_run_outcome` decided, from one snapshot.
 
+    Every field comes from the same snapshot and the same fence read as the
+    code, so the SLURM observer reads a run's outcome, its counts and its
+    reason as one instant, and imports nothing private from this module
+    (#282 PB5, altitude A4). The defaults keep a two-field construction
+    valid.
+
     Attributes:
         code: The exit code the run ended with (``None`` only for a live
             job, which :func:`finished_run_outcome` never passes).
         failed_images: :attr:`RunSnapshot.finished_with_failures` from the
             same snapshot the code was decided on: the run's N when the
             verdict confirms it finished with failures, else ``None``.
+        generation_failures: Images journalled as terminal failures under
+            the generation (``_generation_failures``): a ``--mode measure``
+            pass's own count, outside the forward inventory.
+        cancelled: Whether the generation's fence was closed other than by
+            its finalizer (``_cancelled``).
+        terminal_error: The fence's ``terminal_error`` when **this
+            generation's** fence carries a ``terminal_status`` (#282 U16, a
+            measure pass that ended unfinished; or a forward fence a failed
+            chunk submission closed), else ``None``. A fence another
+            generation now owns never lends its reason (merge review m1).
     """
 
     code: RunExitCode | None
     failed_images: int | None
+    generation_failures: int = 0
+    cancelled: bool = False
+    terminal_error: str | None = None
+
+
+def _terminal_error(
+    lifecycle: Mapping[str, Any] | None, generation: str | None
+) -> str | None:
+    """Return *generation*'s own fence's ``terminal_error``, or ``None``."""
+    if (
+        generation is None
+        or lifecycle is None
+        or lifecycle.get("generation") != generation
+        or not lifecycle.get("terminal_status")
+    ):
+        return None
+    error = lifecycle.get("terminal_error")
+    return str(error) if error else None
 
 
 def finished_run_outcome(
@@ -798,6 +868,9 @@ def finished_run_outcome(
     The failed-image count rides on the result from the same snapshot (#283
     PA1 T5), so the observer can record N without a second
     ``resolve_run_state`` of its own, and the code and N describe one instant.
+    So do this generation's failure count, whether its fence was cancelled,
+    and its ``terminal_error`` (#282 PB5): the fence is read **once** here
+    and handed to every seam that judges it.
 
     Args:
         output_dir: The run's ``--output`` root.
@@ -810,8 +883,17 @@ def finished_run_outcome(
     from ._cli_staged_orchestration import LiveSlurmJobs
 
     snapshot = _run_snapshot(output_dir)
-    code = _ended_outcome(output_dir, generation, snapshot, LiveSlurmJobs())[0]
-    return FinishedRunOutcome(code, snapshot.finished_with_failures)
+    lifecycle = _read_fence(output_dir, _UNREAD)
+    code, failures, cancelled = _ended_outcome(
+        output_dir, generation, snapshot, LiveSlurmJobs(), lifecycle=lifecycle
+    )
+    return FinishedRunOutcome(
+        code,
+        snapshot.finished_with_failures,
+        generation_failures=failures,
+        cancelled=cancelled,
+        terminal_error=_terminal_error(lifecycle, generation),
+    )
 
 
 def wait_for_run(
