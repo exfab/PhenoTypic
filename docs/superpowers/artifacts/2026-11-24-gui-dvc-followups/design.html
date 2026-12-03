@@ -1349,7 +1349,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><strong>When it is enabled.</strong> Only when the pipeline has an in-scope embedder (<code>pipeline_embedders</code>, <code>_cli/_cli_embed_stage.py:88</code>). Otherwise it is disabled, with the help text "This pipeline has no embedder; nothing runs in Stage 4" (the O5 note's meaning).</li>
 <li><strong>The state field.</strong> <code>RunConsoleState.embed_stage: Literal["auto","gpu","inline"] = "auto"</code>. <code>from_json</code> reads it tolerantly, so older presets load as <code>auto</code> (pattern at <code>_state.py:146-147, 179-195</code>). It is passed into the positional <code>_action_control_states</code>/<code>values[...]</code> mapping (<code>run_console/_callbacks.py:411, 515-516, 552-553</code>).</li>
 <li><strong>The argv.</strong> <code>to_argv</code> emits <code>--embed-stage &lt;v&gt;</code> only when <code>v != "auto"</code>, so existing argv, presets and the command digest are unchanged for every current user. <em>Amended (§12): for the digest and presets to stay unchanged, <code>run_state_to_json</code> also omits <code>embed_stage</code> and <code>cli_mode</code> at their defaults; a test pins the pre-PR-B JSON.</em></li>
-<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong> <em>Amended (§12): the registry records the CLI's last output line as the detail of every non-zero local exit, full and measure mode alike, which is what makes this bullet true.</em> <em>Amended again (§12, "PR B PB1–PB3 deep review", I2): of every <strong>error</strong> exit, meaning non-zero and not <code>3</code>. On exit <code>3</code> the CLI's last line is its completion tail, "Results saved to: <output>", which states no failure; exit <code>3</code> keeps a fixed wording (measure: "measure pass complete with failures; see the log"; full: PR A's text for whichever arm applies).</em></li>
+<li><strong>A local run with GPU chosen on a host with no CUDA</strong> fails with the CLI's one-line <code>ClickException</code> (exit 1, <code>prepare_stage4_environment</code>, <code>_cli_embed_stage.py:526-562</code>). It surfaces as a failed run with that line, not in the refusal alert: it is a fact about the host, not the pipeline. <strong>[call]</strong> <em>Amended (§12): the registry records the CLI's last output line as the detail of every non-zero local exit, full and measure mode alike, which is what makes this bullet true.</em> <em>Amended again (§12, "PR B PB1–PB3 deep review", I2): of every <strong>error</strong> exit, meaning non-zero and not <code>3</code>. On exit <code>3</code> the CLI's last line is its completion tail, "Results saved to: <output>", which states no failure; exit <code>3</code> keeps a fixed wording (measure: "measure pass complete with failures; see the log"; full: PR A's text for whichever arm applies).</em> <em>Amended a third time (§12, "PR B final review", Important 1): of every error exit with a <strong>positive</strong> code. A negative code is a signal (<code>LocalRunner</code> runs the CLI with no shell), and the process never printed a reason: its last line is whatever it was doing, such as a progress line. So a negative exit records the signal instead, in full and measure mode alike: "local process was killed by signal N (<NAME>)", with "; often out of memory" after <code>SIGKILL</code> ("local process was killed by signal 9 (SIGKILL; often out of memory)"), and "unknown signal" for a number the <code>signal</code> module does not name.</em></li>
 </ul>
 <h3 id="pb2-gpu-section-visibility-and-the-auto-hint-match-the-clis-resolution">PB2. GPU section visibility and the Auto hint match the CLI's resolution</h3>
 <p><strong>Today.</strong></p>
@@ -2478,7 +2478,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 </tr>
 <tr class="even">
 <td><strong>Altitude A5</strong> The CLI's last line only for measure</td>
-<td>PB1: every non-zero local exit records the CLI's last output line. <em>Narrowed by the PB1–PB3 deep review (I2): every error exit, not exit <code>3</code></em></td>
+<td>PB1: every non-zero local exit records the CLI's last output line. <em>Narrowed by the PB1–PB3 deep review (I2): every error exit, not exit <code>3</code>. Narrowed again by the final review (Important 1): a positive error exit; a signal names itself</em></td>
 </tr>
 <tr class="odd">
 <td><strong>Altitude A8</strong> The two-snapshot refusal and measure</td>
@@ -2554,6 +2554,33 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="even">
 <td><strong>M7</strong> Small gaps</td>
 <td>A test pins the recorded-stage cache's invalidation; comments on R1's order in <code>_resolve_embed_stage</code> and on the publication grace now covering only an active fence</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>PR B final review</strong> (2026-12-03; <code>reports/2026-11-24-gui-dvc-followups/pr-b-final-review.md</code>; fixes in <code>pr-b-final-review-fixes.md</code>), the lead's decisions:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Amendment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Important 1</strong> A signal-killed local run recorded its last progress line as the failure reason</td>
+<td>PB1, PB5: the CLI's last line is the detail of a <strong>positive</strong> error exit only. A negative exit names the signal, "local process was killed by signal N (<NAME>)", with "; often out of memory" after <code>SIGKILL</code>, and "unknown signal" for an unnamed number; full and measure alike. A test runs a real <code>LocalRunner</code> child that prints a progress line and then kills itself with <code>SIGKILL</code></td>
+</tr>
+<tr class="even">
+<td><strong>M5</strong> A measure launch's command digest included the hidden input folder</td>
+<td>PB5: the seam drops a measure state's input folder (<code>input_dir=None</code>) before the digest, as it drops the hidden GPU tokens (I10): the digest describes what was sent. A full state is untouched, so every full-mode digest keeps its bytes (the pre-PR-B literal test still pins it)</td>
+</tr>
+<tr class="odd">
+<td><strong>M7</strong> The I1 refusal appears only after the click</td>
+<td>Kept at click time, as decided for I1: the seam refuses before anything is allocated, so it is safe. It is the one measure refusal the form does not show before the click; making it a launch-plan blocker is not part of PR B</td>
+</tr>
+<tr class="even">
+<td><strong>M1–M4, M6</strong> Ledger, tutorial, module-guide and capture-script drift</td>
+<td>Fixed in place; no spec change</td>
 </tr>
 </tbody>
 </table></div>

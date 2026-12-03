@@ -1380,6 +1380,26 @@ PB0.T1 (cut; orchestrator)
 <td>PR B PB1–PB3 deep review I3, M1–M7</td>
 <td><code>tracked_state.md</code>'s observer rows and <code>_gui/CLAUDE.md</code>'s readers table; measure's metadata preflight (M2), hidden fields (M3), the launch-plan staleness note (M4), the facts' broad <code>try</code> (M5), the cache test and two comments (M7). Record: <code>reports/2026-11-24-gui-dvc-followups/review-prb-pb1-pb3-fixes.md</code></td>
 </tr>
+<tr class="odd">
+<td>A signal-killed local run names the signal, never its last line</td>
+<td>PR B final review Important 1, the lead's call (2026-12-03)</td>
+<td><code>_error_exit_line</code> returns <code>None</code> for <code>returncode &lt;= 0</code>; a negative exit records <code>_signal_exit_detail</code> (<code>shell/_runs_registry.py</code>): "local process was killed by signal N (<NAME>)", "; often out of memory" after <code>SIGKILL</code>, "unknown signal" for an unnamed number, in <code>observe_local_exit</code> and <code>_measure_exit_outcome</code> alike. Pinned by a real <code>LocalRunner</code> child that SIGKILLs itself; the guard and wording mutants are killed. Spec PB1, §12</td>
+</tr>
+<tr class="even">
+<td>A measure launch's digest leaves out the hidden input folder</td>
+<td>PR B final review M5, the lead's call (the condition held)</td>
+<td><code>_launch_state</code> replaces a measure state's <code>input_dir</code> with <code>None</code> before the digest, as the hidden GPU tokens; a full state passes untouched, so <code>PRE_PR_B_DIGEST</code> still pins every full-mode digest. Spec §12</td>
+</tr>
+<tr class="odd">
+<td>The I1 refusal stays at click time</td>
+<td>PR B final review M7, the lead's call</td>
+<td>No change: the seam refuses before <code>registry.allocate</code>, so it is safe. Recorded in spec §12</td>
+</tr>
+<tr class="even">
+<td>Final-review Minors fixed in place</td>
+<td>PR B final review M1–M4, M6</td>
+<td><code>FEATURES.md</code>, both run tutorials, the module guides and the capture script's wait. Record: <code>reports/2026-11-24-gui-dvc-followups/pr-b-final-review-fixes.md</code></td>
+</tr>
 </tbody>
 </table></div>
 </section><section class="doc"><h2 class="doctitle" id="d1-top">PA1 · The verdict, the waiter, exit codes and the new status</h2><div class="meta"><p><strong>Spec:</strong> §3.1, §3.2, PA1, PA4, PA11; D10, D13–D16; re-review N1–N4, N7; plan review C1, C2, I1–I5, I10</p>

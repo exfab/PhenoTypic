@@ -1428,7 +1428,14 @@ for `--embed-stage` is a GUI follow-up. It needs the FEATURES.md and WORKFLOWS.m
   every **error** exit, meaning non-zero and not `3`. On exit `3` the CLI's last line is its
   completion tail, "Results saved to: <output>", which states no failure; exit `3` keeps a
   fixed wording (measure: "measure pass complete with failures; see the log"; full: PR A's
-  text for whichever arm applies).*
+  text for whichever arm applies).* *Amended a third time (§12, "PR B final review",
+  Important 1): of every error exit with a **positive** code. A negative code is a signal
+  (`LocalRunner` runs the CLI with no shell), and the process never printed a reason: its last
+  line is whatever it was doing, such as a progress line. So a negative exit records the
+  signal instead, in full and measure mode alike: "local process was killed by signal N
+  (<NAME>)", with "; often out of memory" after `SIGKILL` ("local process was killed by
+  signal 9 (SIGKILL; often out of memory)"), and "unknown signal" for a number the `signal`
+  module does not name.*
 
 ### PB2. GPU section visibility and the Auto hint match the CLI's resolution
 
@@ -2387,7 +2394,7 @@ the plan's "Revision 5" maps every finding to its task:
 | **Reuse** A new token normaliser | PB2: the form's `_parse_key_value_lines` |
 | **Efficiency** `load_processing_state` on a form callback | PB3: `sdk_.recorded_embed_stage`, a plain read of the state's `config` block, cached on stat |
 | **Altitude A4** The observer reading private CLI seams and re-reading the fence | PB5, D13: `FinishedRunOutcome` gains `generation_failures`, `cancelled`, `terminal_error`; `terminal_error` is the detail for every run |
-| **Altitude A5** The CLI's last line only for measure | PB1: every non-zero local exit records the CLI's last output line. *Narrowed by the PB1–PB3 deep review (I2): every error exit, not exit `3`* |
+| **Altitude A5** The CLI's last line only for measure | PB1: every non-zero local exit records the CLI's last output line. *Narrowed by the PB1–PB3 deep review (I2): every error exit, not exit `3`. Narrowed again by the final review (Important 1): a positive error exit; a signal names itself* |
 | **Altitude A8** The two-snapshot refusal and measure | PB5: stays in `reference_metadata_requirement` for every mode; in measure it refuses even with a picked table, and its text drops "or pick a metadata table". The console's text (PA4–PA5 amendment). Full mode, and the PA9 order row above, unchanged |
 | **Altitude A9, reuse** The reference helper move | PB5: only the message moves into `_cli_reference.py`; the GUI calls `reference_operation_paths` on its loaded pipeline |
 | **Altitude D4** Local measure N | PB5's [call] settled: no per-pass count exists; N `None` and the CLI's own line. *Amended by the PB1–PB3 deep review (I2): N `None` and the fixed wording* |
@@ -2410,3 +2417,13 @@ fixes in `review-prb-pb1-pb3-fixes.md`), the lead's decisions:
 | **M5** `find_gpu_detectors` sat outside the broad `try` | Moved inside it; an unexpected walk error (`KeyError` included) means no facts, as a pipeline that does not load |
 | **M6** A finished staged run now reads "SLURM run finished" | Accepted (blocker 2 routes it through the waiter's decision); no doc or screenshot quotes the old "staged orchestration and publication completed" |
 | **M7** Small gaps | A test pins the recorded-stage cache's invalidation; comments on R1's order in `_resolve_embed_stage` and on the publication grace now covering only an active fence |
+
+**PR B final review** (2026-12-03; `reports/2026-11-24-gui-dvc-followups/pr-b-final-review.md`;
+fixes in `pr-b-final-review-fixes.md`), the lead's decisions:
+
+| Finding | Amendment |
+|---|---|
+| **Important 1** A signal-killed local run recorded its last progress line as the failure reason | PB1, PB5: the CLI's last line is the detail of a **positive** error exit only. A negative exit names the signal, "local process was killed by signal N (<NAME>)", with "; often out of memory" after `SIGKILL`, and "unknown signal" for an unnamed number; full and measure alike. A test runs a real `LocalRunner` child that prints a progress line and then kills itself with `SIGKILL` |
+| **M5** A measure launch's command digest included the hidden input folder | PB5: the seam drops a measure state's input folder (`input_dir=None`) before the digest, as it drops the hidden GPU tokens (I10): the digest describes what was sent. A full state is untouched, so every full-mode digest keeps its bytes (the pre-PR-B literal test still pins it) |
+| **M7** The I1 refusal appears only after the click | Kept at click time, as decided for I1: the seam refuses before anything is allocated, so it is safe. It is the one measure refusal the form does not show before the click; making it a launch-plan blocker is not part of PR B |
+| **M1–M4, M6** Ledger, tutorial, module-guide and capture-script drift | Fixed in place; no spec change |
