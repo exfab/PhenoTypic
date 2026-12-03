@@ -3,7 +3,7 @@
 Spec E4: ``process_single_apply_only_core`` embeds after ``apply()`` and
 writes the run folder into the store's ``.part`` before consolidation, so
 the store stays write-once and consolidated, and stays byte-reproducible on
-one UTC day on one device. ``PROCESS_LAYER_SEMANTICS_REVISION`` goes 4 -> 5.
+one UTC day on one device.
 
 Torch: the ``dinov2-vitb14`` tests run the stub backbone and skip without
 torch. The toy-embedder tests pin the same store shape in every environment.
@@ -71,37 +71,29 @@ def _assert_grid_run_folder(store: Path, model: str) -> None:
     assert not (store / "rgb" / "labels").exists()
 
 
-def test_revision_bump_invalidates_old_process_continuation():
-    assert PROCESS_LAYER_SEMANTICS_REVISION == 5
-
-
-def test_a_revision_4_work_id_no_longer_matches(monkeypatch):
-    """Behavioural, not only the constant: the same image's work id moves 4 -> 5."""
+def test_a_revision_5_record_is_replaced_and_the_repaired_record_is_reused(
+    tmp_path, tiny_inputs, registered_toy_embedder, monkeypatch
+):
     from phenotypic._cli import _cli_failure_tracker as tracker
+    from phenotypic.sdk_ import image_record_path
 
-    values = dict(
-        image_type="Image", nrows=None, ncols=None, bit_depth=None, detect_mode="gray",
-        process_only_layer="rgb", ext=".tiff", process_format="zarr",
-        include_dataset_column=True, overlay_alpha=0.2, save_overlays=True,
-    )
-
-    def work_id() -> str:
-        return tracker.compute_work_id(
-            dataset="ds",
-            relative_image_path="ds/plate_1.tif",
-            input_sha256="0" * 64,
-            pipeline_fingerprint="1" * 64,
-            processing_config_digest=tracker.processing_configuration_digest_from_values(
-                **values
-            ),
-            mode="process",
-        )
-
-    current = work_id()
-    monkeypatch.setattr(tracker, "PROCESS_LAYER_SEMANTICS_REVISION", 4)
-    assert work_id() != current
-    monkeypatch.setattr(tracker, "PROCESS_LAYER_SEMANTICS_REVISION", 5)
-    assert work_id() == current
+    assert PROCESS_LAYER_SEMANTICS_REVISION == 6
+    out = tmp_path / "out"
+    pipeline = toy_grid_process_pipeline(tmp_path, layer="gray")
+    extra = ["--layer", "gray", "--process-format", "zarr"]
+    record = image_record_path(out, "ds", "plate_1")
+    with monkeypatch.context() as old:
+        old.setattr(tracker, "PROCESS_LAYER_SEMANTICS_REVISION", 5)
+        result = run_cli(tiny_inputs, out, mode="process", pipeline=pipeline, extra=extra)
+        assert result.exit_code == 0, result.output
+        old_work_id = json.loads(record.read_bytes())["work_id"]
+    result = run_cli(tiny_inputs, out, mode="process", pipeline=pipeline, extra=extra)
+    assert result.exit_code == 0, result.output
+    repaired = record.read_bytes()
+    assert json.loads(repaired)["work_id"] != old_work_id
+    result = run_cli(tiny_inputs, out, mode="process", pipeline=pipeline, extra=extra)
+    assert result.exit_code == 0, result.output
+    assert record.read_bytes() == repaired
 
 
 def test_a_toy_process_store_has_its_grid_table(tmp_path, tiny_inputs, registered_toy_embedder):

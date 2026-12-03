@@ -107,7 +107,7 @@ _LAUNCHER = textwrap.dedent(
         ),
         budget=Budget(n_trials=11, max_failures=2),
     )
-    (sandbox_dir / "existing.json.pht-tune").write_text(
+    (sandbox_dir / "existing.pht-tune.json").write_text(
         existing.model_dump_json(),
         encoding="utf-8",
     )
@@ -252,14 +252,14 @@ def test_existing_spec_hydrates_run_without_overriding_config(
         "Pipeline: unset",
         timeout=20_000,
     )
-    page.fill("#tune-setup-pipeline-input", "existing.json.pht-tune")
+    page.fill("#tune-setup-pipeline-input", "existing.pht-tune.json")
     page.press("#tune-setup-pipeline-input", "Enter")
     expect(page.locator("#tune-setup-pipeline-source")).to_contain_text(
         "Pipeline (typed):",
         timeout=20_000,
     )
     expect(page.locator("#tune-setup-pipeline-source")).to_contain_text(
-        "existing.json.pht-tune",
+        "existing.pht-tune.json",
     )
     page.wait_for_selector('[id*="tune-setup-space-knob-row"]', timeout=20_000)
     expect(page.locator("#tune-setup-continue")).to_be_enabled(timeout=20_000)

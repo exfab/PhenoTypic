@@ -46,7 +46,11 @@ from phenotypic.sdk_ import (
     zarr_store_path,
 )
 from phenotypic.sdk_._hdf_to_zarr import _dataset_hdf_dir
-from phenotypic.sdk_.ngff_ import PhenotypicAttr, read_phenotypic_attributes
+from phenotypic.sdk_.ngff_ import (
+    PhenotypicAttr,
+    read_phenotypic_attributes,
+    store_promotion_lock_path,
+)
 from tests.fixtures.legacy_hdf._generate import write_v2_grouped
 
 DATASET = "ds"
@@ -219,6 +223,8 @@ def demote_store_to_hdf(output_dir: Path, dataset: str, stem: str) -> Path:
         shutil.copy2(embedded_table, measurements / f"{stem}.parquet")
 
     shutil.rmtree(store)
+    # The synthetic legacy archive predates store publication locks.
+    store_promotion_lock_path(store).unlink(missing_ok=True)
     return hdf_path
 
 

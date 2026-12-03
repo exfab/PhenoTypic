@@ -567,12 +567,12 @@ def metadata_csv_title(
             return str(resolution.path)
         if resolution.state in {"unavailable", "fingerprint_mismatch"}:
             return _UNAVAILABLE_LABEL
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     if not isinstance(payload, dict):
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     path = payload.get("absolute_path_at_selection", payload.get("abs_path"))
     if not isinstance(path, str) or not path:
-        return "No metadata CSV selected"
+        return "No metadata table selected"
     return path
 
 

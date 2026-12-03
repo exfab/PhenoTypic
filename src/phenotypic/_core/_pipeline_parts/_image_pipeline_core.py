@@ -1374,7 +1374,9 @@ class ImagePipelineCore(BaseOperation, LazyWidgetMixin):
 
         return df
 
-    def embed(self, image: Image) -> Dict[str, "EmbeddingPayload"]:
+    def embed(
+        self, image: Image, *, export_series: str | None = None
+    ) -> Dict[str, "EmbeddingPayload"]:
         """Run the pipeline's embedders on *image* and return their tables.
 
         The counterpart of :meth:`measure`, which skips every
@@ -1388,6 +1390,8 @@ class ImagePipelineCore(BaseOperation, LazyWidgetMixin):
         Args:
             image: The image after :meth:`apply`. An objects embedder needs its
                 objmap; a grid embedder does not.
+            export_series: The primary series being written by a single-series
+                export. Defaults to the image's own primary series.
 
         Returns:
             ``{"<model>/<layer>/<region>": EmbeddingPayload}``, one per embedder;
@@ -1419,7 +1423,10 @@ class ImagePipelineCore(BaseOperation, LazyWidgetMixin):
         for i, (key, embedder) in enumerate(embedders):
             logger.debug("Running embedder [%d/%d]: %s", i + 1, len(embedders), key)
             try:
-                payload = embedder.payload(image)
+                if export_series is None:
+                    payload = embedder.payload(image)
+                else:
+                    payload = embedder.payload(image, export_series=export_series)
             except Exception as exc:
                 # Out of memory is the node's state, not the image's: never
                 # wrapped, so the CLI records no terminal failure (review M7).

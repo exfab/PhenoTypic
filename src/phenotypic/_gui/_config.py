@@ -56,6 +56,7 @@ from urllib.parse import urlsplit
 
 from phenotypic.sdk_ import (
     DASHBOARD_HTML,
+    INPUT_TABLE_SUFFIXES,
     DIR_DELIVERABLES,
     DIR_MEASUREMENTS,
     DIR_PHENOTYPIC,
@@ -387,6 +388,7 @@ SANDBOX_PRESETS_SUBDIR: str = "presets"
 
 #: Subdirectory of ``.phenotypic-gui/presets`` holding saved tuning specs.
 SANDBOX_TUNE_PRESETS_SUBDIR: str = "tune"
+TUNE_METADATA_SUFFIXES = INPUT_TABLE_SUFFIXES | {".parquet"}
 
 #: Subdirectory of :data:`SANDBOX_GUI_DIRNAME` holding builder DZI tile
 #: caches per loaded image.

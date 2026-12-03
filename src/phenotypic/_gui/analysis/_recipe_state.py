@@ -42,6 +42,7 @@ from phenotypic._core._pipeline_parts._serializable_pipeline import (
 from phenotypic.sdk_ import (
     DIR_DELIVERABLES,
     atomic_write_text,
+    old_typed_config_sibling,
     bytes_fingerprint,
     file_fingerprint,
     old_typed_config_sibling,
@@ -1158,6 +1159,9 @@ class RecipeState:
 
                 try:
                     atomic_write_text(self.path, payload)
+                    old_path = old_typed_config_sibling(self.path)
+                    if old_path is not None:
+                        old_path.unlink(missing_ok=True)
                 except Exception:
                     logger.warning(
                         "Atomic write failed for %s",

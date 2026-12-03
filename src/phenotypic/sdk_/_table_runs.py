@@ -279,20 +279,17 @@ def embedding_table_relative_path(run_id: str, key: str) -> PurePosixPath:
 
 @dataclass(frozen=True)
 class TableRun:
-    """One run folder of one store, as its root descriptor declares it.
+    """One run folder of one store, as its root descriptor declares it."""
 
-    Attributes:
-        store: The ``*.ome.zarr`` directory.
-        run_id: The folder name, ``<order>-<sha12>`` or ``<order>-unknown``.
-        order: The store-local call-order number (spec D2).
-        pipeline_sha256: The pipeline file's sha256, or ``None`` when unknown.
-        descriptor: The run's entry in ``attributes.phenotypic.tables.runs``.
-    """
-
+    #: The ``*.ome.zarr`` directory.
     store: Path
+    #: The folder name, ``<order>-<sha12>`` or ``<order>-unknown``.
     run_id: str
+    #: The store-local call-order number (spec D2).
     order: int
+    #: The pipeline file's sha256, or ``None`` when unknown.
     pipeline_sha256: str | None
+    #: The run's entry in ``attributes.phenotypic.tables.runs``.
     descriptor: Mapping[str, object]
 
     @property
@@ -930,7 +927,7 @@ def journal_measurement_table(store: Path) -> Path | None:
 
 
 def store_of_table_path(path: Path) -> Path:
-    """The store a table path lies in: its nearest ancestor ending in ``.ome.zarr``.
+    """The store a table path lies in: its nearest ancestor with a supported Zarr suffix.
 
     Works at any depth, so it serves both the v1 flat path and a v2 run
     folder's, which the old ``parents[len(MEASUREMENT_TABLE_RELATIVE_PATH.parts)
@@ -945,10 +942,10 @@ def store_of_table_path(path: Path) -> Path:
         >>> store_of_table_path(s / "tables/2-a71e09c2b4f5/measurements/table.parquet") == s
         True
     """
-    from . import ngff_
+    from ._io_constants import is_zarr_store_name
 
     for ancestor in Path(path).parents:
-        if ancestor.name.endswith(ngff_.STORE_SUFFIX):
+        if is_zarr_store_name(ancestor):
             return ancestor
     raise ValueError(f"{path} does not lie inside an OME-Zarr store")
 
@@ -1071,10 +1068,11 @@ def upstream_entries_for_input(
     import hashlib
 
     from . import ngff_
+    from ._io_constants import is_zarr_store_name
 
     store = Path(input_path)
     root = store / ngff_.STORE_ROOT_JSON
-    if not store.name.endswith(ngff_.STORE_SUFFIX) or not root.is_file():
+    if not is_zarr_store_name(store) or not root.is_file():
         return {}
     raw = root.read_bytes()
     block = _parse_root_bytes(raw)

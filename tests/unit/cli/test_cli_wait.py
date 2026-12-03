@@ -59,6 +59,19 @@ def _fresh_inactive_job_memo():
     _cli_wait._INACTIVE_JOBS.clear()
 
 
+@pytest.fixture
+def ledgered_jobs_ended(monkeypatch):
+    """Every ledgered job has ended in SLURM (U15/D4).
+
+    Once a run ends the waiter drains its generation's ledger, which asks
+    the scheduler even after the fence closed; a test whose submission is
+    over says so here rather than reach the real ``squeue``.
+    """
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", lambda job: False
+    )
+
+
 def _snapshot_seam(completion):
     """A ``_run_snapshot`` stand-in reading *completion*, all images resolved."""
     return lambda d: RunSnapshot(completion)
@@ -528,7 +541,7 @@ def test_measure_resubmission_whose_finalizer_died_exits_5(
     assert "completion=complete" in lines[0]
 
 
-def test_cancelled_resubmission_exits_5(monkeypatch, finished_tiny_run):
+def test_cancelled_resubmission_exits_5(monkeypatch, finished_tiny_run, ledgered_jobs_ended):
     import subprocess
 
     out = finished_tiny_run
@@ -550,7 +563,7 @@ def test_cancelled_resubmission_exits_5(monkeypatch, finished_tiny_run):
     assert "completion=complete" in lines[0]
 
 
-def test_a_finished_resubmission_exits_0(monkeypatch, finished_tiny_run):
+def test_a_finished_resubmission_exits_0(monkeypatch, finished_tiny_run, ledgered_jobs_ended):
     out = finished_tiny_run
     _resubmit(out, "g-done")
     deactivate_generation(out, "g-done", closed_by=FENCE_CLOSED_BY_FINALIZER)
@@ -583,7 +596,7 @@ def test_a_stamped_aggregate_proof_alone_exits_0(
 
 
 def test_a_finalized_resubmission_with_a_failure_exits_3(
-    tiny_inputs_one_bad, tmp_path
+    tiny_inputs_one_bad, tmp_path, ledgered_jobs_ended
 ):
     from tests._tiny_run import run_cli
 
@@ -958,7 +971,7 @@ def test_i1_a_failure_beside_an_unattempted_image_is_5():
 
 
 def test_i1_failed_and_unverified_with_a_finalizer_closed_fence_exits_5(
-    tiny_inputs_one_bad, tmp_path
+    tiny_inputs_one_bad, tmp_path, ledgered_jobs_ended
 ):
     # The review's scenario end to end: {failed: 1, unverified: 1}, and the
     # finalizer found the run incomplete and closed the fence as `finalizer`.
@@ -1020,7 +1033,7 @@ def test_i1_cancelled_reads_only_a_non_finalizer_close_of_this_generation(
 
 
 def test_i1_a_cancelled_process_run_with_a_failure_exits_5_end_to_end(
-    tiny_inputs_one_bad, tmp_path
+    tiny_inputs_one_bad, tmp_path, ledgered_jobs_ended
 ):
     # Before the fix a cancelled process run with one recorded failure exited
     # 3: `process_run` alone licensed the code.
@@ -2102,3 +2115,165 @@ def test_the_variant_under_a_bound_generation_names_the_excluded_store(
     assert code is RunExitCode.ENDED_UNPUBLISHED
     assert "leave out plate/c" in text
     assert "cancelled before it published" not in text
+# U15/D4 (#282 smoke F1): the waiter returns only once every ledgered job of
+# the generation has ended, the trailing recovery controller included.
+
+
+def _finalized_with_a_trailing_controller(out, generation="g-trailing"):
+    """A finished resubmission whose finalizer closed the fence, plus its pre-armed controller."""
+    _resubmit(out, generation, finalizer_job="999")
+    append_lifecycle_entry(
+        out, generation=generation, token="controller-after-998",
+        role="controller", status="submitted", job_id="1000",
+    )
+    deactivate_generation(out, generation, closed_by=FENCE_CLOSED_BY_FINALIZER)
+
+
+def test_a_trailing_controller_still_running_delays_the_return(monkeypatch, finished_tiny_run):
+    out = finished_tiny_run
+    _finalized_with_a_trailing_controller(out)
+    answers = {"999": iter([False]), "1000": iter([True, True, False])}
+    asked = []
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active",
+        lambda job: asked.append(job) or next(answers[job]),
+    )
+    sleeps, lines = [], []
+    code = wait_for_run(out, poll_seconds=7, sleep=sleeps.append, echo=lines.append)
+    assert code is RunExitCode.COMPLETE
+    assert sleeps == [7, 7]                      # two polls found the controller running
+    assert asked.count("1000") == 3
+    waiting = [line for line in lines if "waiting for this submission's ledgered jobs" in line]
+    assert len(waiting) == 2 and all("active: 1000" in line and "COMPLETE" in line for line in waiting)
+    assert lines[-1] == "phenotypic-wait: COMPLETE (exit 0)"
+
+
+def test_a_scheduler_that_cannot_answer_keeps_it_waiting_until_the_timeout(monkeypatch, finished_tiny_run):
+    out = finished_tiny_run
+    _finalized_with_a_trailing_controller(out)
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active",
+        lambda job: False if job == "999" else None,
+    )
+    clock = iter([0.0, 0.0, 30.0, 60.0])
+    lines = []
+    code = wait_for_run(out, poll_seconds=30, timeout_seconds=60, sleep=lambda s: None,
+                        clock=lambda: next(clock), echo=lines.append)
+    assert code is RunExitCode.WAIT_TIMEOUT       # never read as "ended"
+    assert any("unverified (the scheduler could not answer for them): 1000" in line for line in lines)
+
+
+def test_an_unanswered_job_that_then_ends_returns_the_frozen_outcome(monkeypatch, finished_tiny_run):
+    out = finished_tiny_run
+    _finalized_with_a_trailing_controller(out)
+    answers = iter([None, False])
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active",
+        lambda job: False if job == "999" else next(answers),
+    )
+    code, lines = _wait_quietly(out)
+    assert code is RunExitCode.COMPLETE
+    assert sum("waiting for this submission's ledgered jobs" in line for line in lines) == 1
+
+
+def test_a_run_with_no_bound_generation_drains_nothing(monkeypatch, tmp_path):
+    _patch_seams(monkeypatch, completion="complete", jobs=[NONE], generations=(None,),
+                 published=lambda d, g: True)
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "ledgered_jobs_of_generation",
+        lambda *a, **k: pytest.fail("no generation was bound, so there is no ledger to drain"),
+    )
+    assert wait_for_run(tmp_path, sleep=lambda s: None, echo=lambda *_: None) is RunExitCode.COMPLETE
+
+
+# #283 x #282 (PB0 rebase gate, spec §1 step 4, R13): PR A's composed rule 3
+# and #282's U15 drain and U16 terminal fence hold together after the merge.
+
+
+def _measure_pass_closed_unfinished(out, generation="g-u16"):
+    """A measure pass whose finalizer stamped the aggregate proof, then closed its fence failed.
+
+    The order the SLURM measure finalizer takes (``_run_finalize``, U16):
+    ``aggregate_measurements`` under the epoch, then
+    ``mark_generation_failed(..., closed_by=FENCE_CLOSED_BY_FINALIZER)``.
+    """
+    from phenotypic._cli._cli_output_manager import aggregate_measurements
+
+    _resubmit(out, generation)
+    aggregate_measurements(
+        output_dir=out, dataset_names=["ds"], execution_epoch=generation
+    )
+    assert _cli_wait.finished_run_outcome(out, generation).code is RunExitCode.COMPLETE
+    mark_generation_failed(
+        out,
+        generation,
+        "1 image(s) of this measure pass were neither republished nor journalled.",
+        closed_by=FENCE_CLOSED_BY_FINALIZER,
+    )
+    return generation
+
+
+def test_finished_run_outcome_is_5_for_a_finalizer_fence_with_terminal_status(
+    finished_tiny_run,
+):
+    out = finished_tiny_run
+    generation = _measure_pass_closed_unfinished(out)
+    outcome = _cli_wait.finished_run_outcome(out, generation)
+    assert outcome.code is RunExitCode.ENDED_UNPUBLISHED
+    assert outcome.failed_images is None
+
+
+def test_the_u16_line_is_not_shadowed_by_the_published_proof_variant(
+    finished_tiny_run, ledgered_jobs_ended
+):
+    # The submission did publish (its marker carries the epoch), so PR A's
+    # D14 arm would print the gap wording; the finalizer's own reason wins.
+    out = finished_tiny_run
+    generation = _measure_pass_closed_unfinished(out)
+    assert _cli_wait._proof_published_by(out, generation) is not None
+    code, lines = _wait_quietly(out)
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert any(
+        "ended unfinished" in line and "neither republished nor journalled" in line
+        for line in lines
+    ), lines
+    assert not [line for line in lines if "no longer cover" in line]
+
+
+@pytest.mark.parametrize(
+    ("finished_with_failures", "expected"),
+    [
+        (1, RunExitCode.COMPLETE_WITH_FAILURES),
+        (None, RunExitCode.ENDED_UNPUBLISHED),
+    ],
+)
+def test_the_ledger_drain_keeps_the_composed_rule_3_outcome(
+    monkeypatch, tmp_path, finished_with_failures, expected
+):
+    # Rule 3 is decided once (with the sdk_ verdict as a value), frozen, and
+    # returned only after the generation's ledgered jobs have ended (U15).
+    snapshot = RunSnapshot(
+        "failed",
+        accepted=2,
+        verified=1,
+        failed=1,
+        finished_with_failures=finished_with_failures,
+    )
+    _patch_seams(
+        monkeypatch,
+        completion=snapshot,
+        jobs=[NONE],
+        published=lambda d, g: True,
+    )
+    drains = iter([LIVE, NONE])
+    asked = []
+    monkeypatch.setattr(
+        _cli_wait,
+        "_ledgered_jobs",
+        lambda d, g: asked.append(g) or next(drains),
+    )
+    code, lines = _wait_quietly(tmp_path)
+    assert code is expected
+    assert asked == ["g", "g"]
+    waiting = [line for line in lines if "waiting for this submission's ledgered jobs" in line]
+    assert len(waiting) == 1 and expected.name in waiting[0]

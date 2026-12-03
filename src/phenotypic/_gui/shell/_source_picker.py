@@ -121,10 +121,10 @@ def render_metadata_csv_picker_tree(
 
 
 def build_metadata_csv_picker_modal(sandbox: SandboxRoot) -> dbc.Modal:
-    """Build the shell metadata CSV picker modal."""
+    """Build the shell metadata table picker modal."""
     return dbc.Modal(
         [
-            dbc.ModalHeader(dbc.ModalTitle("Pick metadata CSV")),
+            dbc.ModalHeader(dbc.ModalTitle("Pick metadata table")),
             dbc.ModalBody(
                 html.Div(
                     [

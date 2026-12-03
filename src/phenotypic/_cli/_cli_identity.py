@@ -275,9 +275,9 @@ def mint_run_identity(
     # false of this module as written.
     #
     # If you make this eager, check the cycle, not the cost.
-    from ._cli_staged_resume import pipeline_content_digest
+    from ._cli_staged_resume import pipeline_content_digest, submitted_pipeline_digest
 
-    pipeline_sha256 = (
+    pipeline_sha256 = submitted_pipeline_digest(config) or (
         pipeline_content_digest(config.pipeline_json)
         if config.pipeline_json.is_file()
         else None

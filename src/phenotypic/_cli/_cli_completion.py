@@ -369,6 +369,41 @@ def valid_image_success(
     record = read_image_record(output_dir, dataset, image_stem)
     if record is None:
         return False
+    return _valid_image_record(
+        output_dir, record, dataset=dataset, image_stem=image_stem, work_id=work_id
+    )
+
+
+def valid_measure_image_record(
+    output_dir: Path,
+    record: dict[str, object] | None,
+    *,
+    dataset: str,
+    image_stem: str,
+    lifecycle_epoch: str,
+) -> bool:
+    """Verify a record republished by this measure pass under its own epoch.
+
+    A measure publication keeps the forward record's work ID, including a
+    migrated record's legacy identity. Its epoch identifies the measure pass.
+    """
+    if record is None or record.get("lifecycle_epoch") != lifecycle_epoch:
+        return False
+    work_id = record.get("work_id")
+    return isinstance(work_id, str) and _valid_image_record(
+        output_dir, record, dataset=dataset, image_stem=image_stem, work_id=work_id
+    )
+
+
+def _valid_image_record(
+    output_dir: Path,
+    record: dict[str, object],
+    *,
+    dataset: str,
+    image_stem: str,
+    work_id: str,
+) -> bool:
+    """Verify both the record's identity and the artifacts it declares."""
     if (
         record_rejection(
             record,

@@ -72,7 +72,6 @@ from phenotypic._gui.tune._monitor import (
 )
 from phenotypic._gui.tune._run_image_source import resolve_run_images
 from phenotypic._gui.tune._setup_authoring import (
-    SETUP_METADATA_SUFFIXES,
     SetupDraft,
     SetupDraftCache,
     SetupPathResolution,
@@ -88,8 +87,9 @@ from phenotypic._gui.tune._setup_authoring import (
     write_setup_draft_receipt,
 )
 from phenotypic._gui.tune._validation import preflight_issues, spec_path_issue
+from phenotypic._gui._config import TUNE_METADATA_SUFFIXES
 from phenotypic.sdk_ import (
-    CONFIG_SUFFIX_TUNING,
+    TUNING_CONFIG_SUFFIXES,
     PIPELINE_CONFIG_SUFFIXES,
     matches_any_suffix,
 )
@@ -308,7 +308,7 @@ def setup_pipeline_path_from_sources(
         if shared.path is not None:
             candidates.append(str(shared.path))
 
-    valid_suffixes = PIPELINE_CONFIG_SUFFIXES | frozenset({CONFIG_SUFFIX_TUNING})
+    valid_suffixes = PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES
     for candidate in candidates:
         path = candidate.strip()
         if path and matches_any_suffix(path, valid_suffixes):
@@ -1241,7 +1241,7 @@ def _register_setup_picker_callbacks(app, sandbox) -> None:  # type: ignore[no-u
             ids.TUNE_SETUP_PIPELINE_MODAL_BODY,
             ids.TUNE_SETUP_PIPELINE_ENTRY,
             ids.TUNE_SETUP_PIPELINE_PICKER_STORE,
-            PIPELINE_CONFIG_SUFFIXES | frozenset({CONFIG_SUFFIX_TUNING}),
+            PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES,
         ),
         (
             "metadata",
@@ -1252,7 +1252,7 @@ def _register_setup_picker_callbacks(app, sandbox) -> None:  # type: ignore[no-u
             ids.TUNE_SETUP_METADATA_MODAL_BODY,
             ids.TUNE_SETUP_METADATA_ENTRY,
             ids.TUNE_SETUP_METADATA_PICKER_STORE,
-            SETUP_METADATA_SUFFIXES,
+            TUNE_METADATA_SUFFIXES,
         ),
     )
 
@@ -2411,7 +2411,8 @@ def write_space_spec(
             surface it in a note.
     """
     from phenotypic._gui.tune._space import _load_space_source, space_to_spec
-    from phenotypic.sdk_ import atomic_write_text, tuning_spec_path
+    from phenotypic.sdk_ import tuning_spec_path
+    from ._export import publish_typed_config
 
     source = _load_space_source(root)
     if source is None:
@@ -2426,7 +2427,7 @@ def write_space_spec(
     # Atomic write (shared helper): temp file + ``os.replace`` so a reader never
     # sees a half-written spec. A read-only output dir (HPCC) raises
     # PermissionError, re-raised so the caller can surface it in the Space note.
-    atomic_write_text(target, payload)
+    publish_typed_config(target, payload)
     return target
 
 

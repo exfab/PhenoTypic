@@ -44,7 +44,7 @@ def validate_setup(
         if isinstance(domain, (FloatRange, IntRange)) and not domain.high > domain.low:
             issues.append(Issue("search_space", f"{knob.key}: low must be < high."))
     if scorer_kind == "qc" and not metadata_present:
-            issues.append(Issue("scorer", "QC scorer needs a metadata CSV."))
+        issues.append(Issue("scorer", "QC scorer needs a metadata layout file."))
     return issues
 
 

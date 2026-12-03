@@ -37,21 +37,23 @@ from phenotypic.tune.targets import Param
 
 
 def _metadata(path: Path) -> Path:
+    delimiter = "\t" if path.suffix == ".tsv" else ","
     path.write_text(
-        "Metadata_ImageName,Object_Label\n"
-        + "\n".join(f"plate,{i}" for i in range(96)),
+        f"Metadata_ImageName{delimiter}Object_Label\n"
+        + "\n".join(f"plate{delimiter}{i}" for i in range(96)),
         encoding="utf-8",
     )
     return path
 
 
-def test_write_authored_setup_spec_uses_path_backed_qc_scorer(tmp_path: Path):
+@pytest.mark.parametrize("suffix", [".csv", ".tsv"])
+def test_write_authored_setup_spec_uses_path_backed_qc_scorer(tmp_path: Path, suffix: str):
     pipeline_path = tmp_path / "pipeline.json.pht-pipe"
     pipeline_path.write_text(
         ImagePipeline(ops=[BlurGauss(sigma=2.0), OtsuDetector()]).to_json(),
         encoding="utf-8",
     )
-    metadata_path = _metadata(tmp_path / "layout.csv")
+    metadata_path = _metadata(tmp_path / f"layout{suffix}")
 
     written = write_authored_setup_spec(
         sandbox_root=tmp_path,
@@ -61,7 +63,8 @@ def test_write_authored_setup_spec_uses_path_backed_qc_scorer(tmp_path: Path):
 
     assert written.name.endswith(".setup.pht-tune.json")
     assert ".phenotypic-gui" in str(written)
-    reloaded = TuningSpec.model_validate_json(written.read_text(encoding="utf-8"))
+    reloaded = load_pipeline_or_spec(written)
+    assert isinstance(reloaded, TuningSpec)
     assert isinstance(reloaded.scorer, QCScorer)
     assert reloaded.scorer.availability() is True
     assert reloaded.scorer.check.metadata == str(metadata_path)
@@ -171,7 +174,8 @@ def test_write_authored_setup_spec_preserves_existing_spec_search_space(
         budget=Budget(),
     )
     spec_path = tmp_path / "existing.json.pht-tune"
-    spec_path.write_text(original.model_dump_json(), encoding="utf-8")
+    original_json = original.model_dump_json()
+    spec_path.write_text(original_json, encoding="utf-8")
 
     written = write_authored_setup_spec(
         sandbox_root=tmp_path,
@@ -179,6 +183,8 @@ def test_write_authored_setup_spec_preserves_existing_spec_search_space(
         metadata_path=None,
     )
 
+    assert written.name.endswith(".setup.pht-tune.json")
+    assert spec_path.read_text(encoding="utf-8") == original_json
     reloaded = TuningSpec.model_validate_json(written.read_text(encoding="utf-8"))
     assert reloaded.search_space == original.search_space
     assert type(reloaded.scorer) is type(original.scorer)
@@ -393,6 +399,7 @@ def test_setup_draft_is_the_revisioned_validated_write_authority(
     assert base.source_revision == edited.source_revision
 
     written = write_setup_draft(sandbox_root=tmp_path, draft=edited)
+    assert written.name.endswith(".setup.pht-tune.json")
     reloaded = TuningSpec.model_validate_json(written.read_text(encoding="utf-8"))
     edited_knob = next(
         knob for knob in reloaded.search_space.knobs if knob.key == first_knob.key

@@ -18,6 +18,7 @@ See also:
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import math
 import os
@@ -41,6 +42,7 @@ import numpy as np
 # (E4, E7, E9, F).
 
 from ._atomic_io import CommitGuard, publication_commit
+from ._file_locking import exclusive_path_lock
 
 # ---------------------------------------------------------------------------
 # Layout constants
@@ -1689,8 +1691,8 @@ def new_part_path(final: Path) -> Path:
     The uuid -- matching the ``attempt_id = uuid4().hex`` convention already
     used in ``_cli_staged_strategy.py`` (lines 148, 192, 225, 359) -- is what
     keeps two concurrent writers from interleaving chunks into one directory.
-    It is NOT what makes the promote itself benign; that is the retry loop in
-    :func:`promote_store`. An un-suffixed ``.part`` would let two concurrent
+    :func:`promote_store` serializes the subsequent renames.
+    An un-suffixed ``.part`` would let two concurrent
     SLURM tasks interleave chunks into one directory and produce a store that
     *validates*. A PID is not enough: PIDs are reused.
     """
@@ -1785,12 +1787,30 @@ def _reconcile_attempt_trash(trash: Path, final: Path) -> Path | None:
     return None
 
 
+def store_promotion_lock_path(final: Path) -> Path:
+    """Return the stable sibling lock for the destination of a store rename."""
+    target = Path(long_path(final))
+    return target.with_name(f".{target.name}.promote.lock")
+
+
+class StoreRootChangedError(RuntimeError):
+    """A store's root changed while a transaction was being built over it."""
+
+    def __init__(self, store: Path) -> None:
+        super().__init__(
+            f"{store}: its root zarr.json changed while this write was being "
+            "built over it; nothing was written"
+        )
+        self.store = Path(store)
+
+
 def promote_store(
     part: Path,
     final: Path,
     *,
     fsync: bool,
     commit_guard: CommitGuard | None = None,
+    expected_root_sha256: str | None = None,
 ) -> Path:
     """Atomically promote a fully written ``.part`` directory to *final*.
 
@@ -1804,12 +1824,11 @@ def promote_store(
     Windows ``MoveFileEx``'s ``MOVEFILE_REPLACE_EXISTING`` cannot name a
     directory at all.
 
-    The whole ``exists -> move-aside -> replace`` sequence sits inside one
-    retry loop and re-evaluates existence on every attempt. That is what makes
-    duplicate execution benign: a uuid ``.part`` prevents two writers
-    *interleaving chunks*, but it does nothing for the promote itself, where a
-    check-then-act done once lets writer B skip the move-aside because A had not
-    yet renamed, then hit ``ENOTEMPTY`` on a now-non-empty target.
+    Each rename attempt takes the destination's lock, followed by the caller's
+    publication guard. These cover the live root check, both renames, and any
+    rollback. The stable lock file is a sibling so it remains available across
+    store replacements. Flushing the part and waiting between attempts happen
+    outside both locks.
 
     On failure after a successful move-aside, that attempt's trash is
     reconciled before retrying or raising. The previous store is rolled back
@@ -1829,6 +1848,12 @@ def promote_store(
         final: Target store path.
         fsync: Whether to flush *part* before renaming
             (see :func:`durable_writes_enabled`).
+        commit_guard: Optional lifecycle guard for publication.
+        expected_root_sha256: Digest of the root this replacement was built
+            from. When supplied, check it before every attempt.
+
+    Raises:
+        StoreRootChangedError: The expected root has changed or disappeared.
 
     Returns:
         *final*.
@@ -1837,13 +1862,21 @@ def promote_store(
     if fsync:
         fsync_tree(part)
 
+    lock_path = store_promotion_lock_path(final)
     last: OSError | None = None
     for attempt in range(PROMOTE_RETRY_ATTEMPTS):
         trash = final.parent / f".{final.name}.{uuid4().hex}{TRASH_SUFFIX}"
         moved_aside = False
         discard_trash: Path | None = None
         try:
-            with publication_commit(commit_guard):
+            with exclusive_path_lock(lock_path), publication_commit(commit_guard):
+                if expected_root_sha256 is not None:
+                    try:
+                        live = (final / STORE_ROOT_JSON).read_bytes()
+                    except FileNotFoundError as exc:
+                        raise StoreRootChangedError(final) from exc
+                    if hashlib.sha256(live).hexdigest() != expected_root_sha256:
+                        raise StoreRootChangedError(final)
                 try:
                     # Re-evaluate existence EVERY attempt while the commit
                     # fence is held. Preparation and fsync_tree stay outside.

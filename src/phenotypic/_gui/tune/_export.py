@@ -11,6 +11,7 @@ from phenotypic.sdk_ import (
     best_params_path,
     best_pipeline_path,
     atomic_write_text,
+    old_typed_config_sibling,
     pareto_best_pipeline_path,
     resolve_tuning_spec_path,
 )
@@ -35,7 +36,9 @@ def export_winning_pipeline(
     pipeline = build_pipeline(base, params)
     path = best_pipeline_path(output_dir)
     path.parent.mkdir(parents=True, exist_ok=True)
-    pipeline.to_json(path)
+    payload = pipeline.to_json()
+    assert payload is not None
+    publish_typed_config(path, payload)
     return path
 
 
@@ -50,7 +53,9 @@ def export_pareto_pipeline(
     pipeline = build_pipeline(base, params)
     path = pareto_best_pipeline_path(output_dir, objective)
     path.parent.mkdir(parents=True, exist_ok=True)
-    pipeline.to_json(path)
+    payload = pipeline.to_json()
+    assert payload is not None
+    publish_typed_config(path, payload)
     return path
 
 
@@ -90,8 +95,16 @@ def prepare_best_from_run(output_dir: Path) -> PreparedPipelineExport:
 
 def publish_prepared_export(prepared: PreparedPipelineExport) -> Path:
     """Atomically publish one fully prepared pipeline payload."""
-    atomic_write_text(prepared.path, prepared.payload)
+    publish_typed_config(prepared.path, prepared.payload)
     return prepared.path
+
+
+def publish_typed_config(path: Path, payload: str) -> None:
+    """Publish a canonical tune config before removing its old typed sibling."""
+    atomic_write_text(path, payload)
+    old_path = old_typed_config_sibling(path)
+    if old_path is not None:
+        old_path.unlink(missing_ok=True)
 
 
 def export_best_from_run(output_dir: Path) -> Path:

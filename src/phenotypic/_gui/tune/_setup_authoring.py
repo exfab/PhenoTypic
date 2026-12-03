@@ -17,7 +17,7 @@ from typing_extensions import NotRequired
 
 from phenotypic import ImagePipeline
 from phenotypic.analysis import ExpectedVsDetectedCount
-from phenotypic._gui._config import tune_presets_dir
+from phenotypic._gui._config import TUNE_METADATA_SUFFIXES, tune_presets_dir
 from phenotypic._gui.shell._metadata_context import resolve_metadata_csv
 from phenotypic._gui.shell._metadata_context import normalize_metadata_column_reference
 from phenotypic._gui.shell._sandbox import (
@@ -31,8 +31,8 @@ from phenotypic._gui.tune._validation import TUNING_SPEC_TYPED_SUFFIXES
 from phenotypic.schema import IMAGE
 from phenotypic.sdk_ import (
     CONFIG_SUFFIX_TUNING,
-    INPUT_TABLE_SUFFIXES,
     PIPELINE_CONFIG_SUFFIXES,
+    TUNING_CONFIG_SUFFIXES,
     atomic_write_text,
     matches_any_suffix,
 )
@@ -46,8 +46,9 @@ SETUP_DRAFT_VERSION = 2
 _SETUP_DRAFT_CACHE_SIZE = 256
 _SAFE_STEM = re.compile(r"[^A-Za-z0-9_.-]+")
 #: Layout tables the Setup picker offers: the sdk_ input tables plus Parquet.
-SETUP_METADATA_SUFFIXES = INPUT_TABLE_SUFFIXES | frozenset({".parquet"})
-_PIPELINE_SUFFIXES = PIPELINE_CONFIG_SUFFIXES | frozenset({CONFIG_SUFFIX_TUNING})
+#: One definition, :data:`phenotypic._gui._config.TUNE_METADATA_SUFFIXES`.
+SETUP_METADATA_SUFFIXES = TUNE_METADATA_SUFFIXES
+_PIPELINE_SUFFIXES = PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES
 
 
 def _normalize_setup_metadata_groupby(column: str) -> str:
@@ -588,7 +589,7 @@ def build_authored_setup_spec(
         elif not metadata_path.is_file():
             issues.append(f"Metadata file does not exist: {metadata_path}")
         elif not matches_any_suffix(metadata_path, SETUP_METADATA_SUFFIXES):
-            issues.append("Metadata must be a CSV, TSV or Parquet file.")
+            issues.append("Metadata must be a CSV, TSV, or Parquet file.")
     elif metadata_path is not None and not metadata_path.is_file():
         issues.append(f"Selected metadata file does not exist: {metadata_path}")
 

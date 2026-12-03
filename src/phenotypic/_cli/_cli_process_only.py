@@ -120,8 +120,10 @@ def process_only_output_path(
     input_root: Path,
     layer: ProcessOnlyLayer,
     fmt: ProcessFormat = "tiff",
+    *,
+    in_place: bool = False,
 ) -> Path:
-    """Mirror ``image_path`` (relative to ``input_root``) under ``output_dir``.
+    """Return the input store in place, or mirror its stem under ``output_dir``.
 
     Args:
         output_dir: Run output root.
@@ -132,11 +134,15 @@ def process_only_output_path(
         fmt: ``"zarr"`` names a ``<stem>.ome.zarr`` store directory;
             ``"tiff"`` names ``<stem>.png`` for ``objmap`` and
             ``<stem>.tiff`` otherwise.
+        in_place: The process run updates the input store at its actual path.
 
     Returns:
         The output path. Bounded by the 1-level dataset scanner (D12).
     """
     from phenotypic.sdk_ import STORE_SUFFIX
+
+    if in_place:
+        return image_path
 
     if fmt == "zarr":
         ext = STORE_SUFFIX
@@ -501,7 +507,7 @@ def process_single_apply_only_core(
             # embedders that need no objects; empty when there are none, and
             # always so for a flat export, which the refusal above admits
             # only without one.
-            embeddings = embed_in_process_mode(pipeline, image)
+            embeddings = embed_in_process_mode(pipeline, image, export_series=layer)
         # Figures only when there is a store to hold them (spec §3 by mode),
         # and before the status is closed, as in full mode. Measurer-backed
         # bindings recompute inside inspect() here, because apply() never

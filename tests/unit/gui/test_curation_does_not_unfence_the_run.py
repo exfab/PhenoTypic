@@ -89,6 +89,9 @@ def test_curating_a_run_leaves_it_discoverable(
 
     assert core_readable(layout) is True
     assert aggregate_proof_is_current(published_run) is True
+    parquet = pl.read_parquet(layout.mirror_parquet)
+    assert parquet.height == FRAME.height - 1
+    assert pl.read_csv(layout.mirror_tsv, separator="\t").equals(parquet)
     OutputRoot.discover(published_run, cache_root=tmp_path / "cache-after")
 
 

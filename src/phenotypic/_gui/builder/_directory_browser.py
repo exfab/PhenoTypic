@@ -22,7 +22,12 @@ import dash_bootstrap_components as dbc  # type: ignore[import-untyped]
 from dash import dcc, html
 
 from phenotypic._gui._config import IMAGE_EXTS  # re-exported for back-compat
-from phenotypic.sdk_ import PIPELINE_CONFIG_SUFFIXES, matches_any_suffix
+from phenotypic.sdk_ import (
+    CONFIG_SUFFIXES,
+    LEGACY_TYPED_CONFIG_SUFFIXES,
+    PIPELINE_CONFIG_SUFFIXES,
+    matches_any_suffix,
+)
 
 # ---------------------------------------------------------------------------
 # Public constants
@@ -31,9 +36,13 @@ from phenotypic.sdk_ import PIPELINE_CONFIG_SUFFIXES, matches_any_suffix
 #: Pipeline-config file extensions surfaced when the modal is loading a saved
 #: pipeline. Includes the typed pipeline suffix plus legacy plain JSON files.
 #: Plain ``.json`` also matches ``x.pht-tune.json``, ``x.pht-op.json`` and
-#: ``x.pht-cc.json``, so a pipeline picker passes
-#: ``predicate=phenotypic.sdk_.is_pipeline_config_path`` as well.
+#: ``x.pht-cc.json``. :func:`directory_tree` therefore matches a typed config by
+#: its full suffix first (:func:`_matches_file_extensions`), and a pipeline
+#: picker also passes ``predicate=phenotypic.sdk_.is_pipeline_config_path``.
 PIPELINE_EXTS: FrozenSet[str] = PIPELINE_CONFIG_SUFFIXES
+#: Every typed config suffix, canonical and legacy, so a typed file is judged by
+#: its full suffix and never by the trailing ``.json`` it may end in.
+_TYPED_CONFIG_SUFFIXES = CONFIG_SUFFIXES.union(LEGACY_TYPED_CONFIG_SUFFIXES.values())
 
 #: Sentinel path injected into the path input when the user clicks
 #: "Use synthetic plate" and the bundled synthetic plate cannot be located on
@@ -152,6 +161,16 @@ def _entry_item(
     )
 
 
+def _matches_file_extensions(path: Path, extensions: FrozenSet[str] | None) -> bool:
+    """Filter typed configs by their full suffix before falling back to .json."""
+    if extensions is None:
+        return True
+    for suffix in _TYPED_CONFIG_SUFFIXES:
+        if matches_any_suffix(path, (suffix,)):
+            return suffix in extensions
+    return matches_any_suffix(path, extensions)
+
+
 def directory_tree(
     root: Path,
     current: Path | None = None,
@@ -166,8 +185,9 @@ def directory_tree(
     Builds a :class:`dbc.ListGroup` showing the immediate children of
     ``current`` (or ``root`` when ``current`` is ``None``): an optional
     "↑ Parent directory" entry, then subdirectories alphabetically, then
-    selectable files whose suffix matches ``extensions`` and that pass
-    ``predicate``. Hidden entries
+    selectable files whose suffix matches ``extensions`` (a typed config by
+    its full suffix, so ``x.pht-tune.json`` never matches through ``.json``)
+    and that pass ``predicate``. Hidden entries
     (names starting with ``.``) and symlinks that resolve outside ``root``
     are excluded.
 
@@ -270,7 +290,7 @@ def directory_tree(
             subdirs.append(entry)
         elif (
             select_files
-            and (extensions is None or matches_any_suffix(entry, extensions))
+            and _matches_file_extensions(entry, extensions)
             and (predicate is None or predicate(entry))
         ):
             files.append(entry)

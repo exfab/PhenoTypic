@@ -223,6 +223,75 @@ def test_the_core_does_no_work_for_a_store_holding_its_folder(kit, tmp_path):
     assert tree_digest(store) == before
 
 
+@pytest.mark.parametrize("repoint_dataset", [False, True])
+def test_in_place_recomputes_vectors_after_a_level_zero_edit(
+    toy_process_store_tree, tmp_path, repoint_dataset
+):
+    import shutil
+
+    import numpy as np
+    import zarr
+
+    from phenotypic.sdk_ import read_embedding_table
+    from phenotypic.sdk_._measurement_tables import array_digest
+
+    tree = toy_process_store_tree
+    pipeline = _toy_pipeline(tmp_path, 1)
+    store = _stores(tree)[0]
+    key = "toy-v2/rgb/grid"
+    assert in_place(tree, pipeline).exit_code == 0
+    before = read_embedding_table(store, key).column("embedding")
+    dataset = store / "rgb" / "0"
+    if repoint_dataset:
+        new_dataset = dataset.with_name("replacement")
+        shutil.copytree(dataset, new_dataset)
+        metadata = dataset.parent / "zarr.json"
+        group = json.loads(metadata.read_bytes())
+        group["attributes"]["ome"]["multiscales"][0]["datasets"][0]["path"] = new_dataset.name
+        metadata.write_text(json.dumps(group), encoding="utf-8")
+        dataset = new_dataset
+    level0 = zarr.open_array(dataset, mode="r+")
+    level0[:] = 0
+    result = in_place(tree, pipeline)
+    assert result.exit_code == 0, result.output
+    after = read_embedding_table(store, key).column("embedding")
+    assert not after.equals(before)
+    assert (np.asarray(after.to_pylist())[:, -1] == 0).all()
+    entry = list_table_runs(store)[-1].descriptor["embeddings"][key]
+    assert entry["binds"]["array_sha256"] == array_digest(level0[:])
+
+
+def test_resume_reuses_the_promoted_store_after_its_record_is_lost(toy_process_store_tree, tmp_path):
+    from phenotypic.sdk_ import image_record_path
+
+    tree = toy_process_store_tree
+    pipeline = _toy_pipeline(tmp_path, 1)
+    store = _stores(tree)[0]
+    assert in_place(tree, pipeline).exit_code == 0
+    before = tree_digest(store)
+    record = image_record_path(tree, "ds", "plate_1")
+    record.unlink()
+    result = in_place(tree, pipeline)
+    assert result.exit_code == 0, result.output
+    assert record.is_file()
+    assert tree_digest(store) == before
+
+
+def test_plain_zarr_store_is_the_local_artifact_on_resume(toy_process_store_tree, tmp_path):
+    from phenotypic.sdk_ import image_record_path
+
+    tree = toy_process_store_tree
+    store = _stores(tree)[0].rename(tree / "ds" / "plate_1.zarr")
+    pipeline = _toy_pipeline(tmp_path, 1)
+    result = in_place(tree, pipeline)
+    assert result.exit_code == 0, result.output
+    record = image_record_path(tree, "ds", "plate_1")
+    saved = record.read_bytes()
+    assert json.loads(saved)["artifacts"]["process_output"]["path"] == store.relative_to(tree).as_posix()
+    assert in_place(tree, pipeline).exit_code == 0
+    assert record.read_bytes() == saved
+
+
 def test_the_work_id_ignores_the_runs_own_write(kit, tmp_path):
     from phenotypic._cli._cli_failure_tracker import file_sha256
     from phenotypic._cli._cli_process_in_place import in_place_input_digest
@@ -747,10 +816,11 @@ def test_a_copy_runs_machine_state_needs_restart(tmp_path, tiny_inputs, register
     assert [r.order for r in list_table_runs(_stores(tree)[0])] == [1, 2]
 
 
-def test_an_orphaned_trash_is_refused_with_its_restore(toy_process_store_tree, tmp_path):
+@pytest.mark.parametrize("suffix", [".ome.zarr", ".zarr"])
+def test_an_orphaned_trash_is_refused_with_its_restore(toy_process_store_tree, tmp_path, suffix):
     """Review I5: a crash between promote_store's renames leaves only the .trash."""
     tree = toy_process_store_tree
-    store = _stores(tree)[0]
+    store = _stores(tree)[0].rename(tree / "ds" / f"plate_1{suffix}")
     trash = store.parent / f".{store.name}.0123456789abcdef.trash"
     store.rename(trash)
     before = tree_digest(tree)
@@ -795,6 +865,7 @@ def test_an_unselected_input_is_not_blamed(toy_process_store_tree, tmp_path):
 def _block_with_run(entry: dict) -> dict:
     sha = "a" * 64
     return {
+        "series": {"rgb": "rgb"},
         "tables": {
             "schema_version": 2,
             "runs": {f"1-{sha[:12]}": {"order": 1, "pipeline_sha256": sha, **entry}},
@@ -808,18 +879,44 @@ def _block_with_run(entry: dict) -> dict:
     [
         ({}, {"toy-v1/rgb/grid"}, False),
         ({"embeddings": {}}, {"toy-v1/rgb/grid"}, False),
-        ({"embeddings": {"toy-v1/rgb/grid": {"stale": False}}}, {"toy-v1/rgb/grid"}, True),
+        ({"embeddings": {"toy-v1/rgb/grid": {"stale": False}}}, {"toy-v1/rgb/grid"}, False),
         ({"embeddings": {"toy-v1/rgb/grid": {"stale": True}}}, {"toy-v1/rgb/grid"}, False),
         ({"embeddings": {"toy-v2/rgb/grid": {"stale": False}}}, {"toy-v1/rgb/grid"}, False),
         ({"embeddings": {"toy-v1/rgb/grid": {"stale": False}}}, set(), False),
     ],
 )
-def test_the_owned_run_is_current_only_with_every_own_key_fresh(entry, keys, current):
+def test_the_owned_run_is_current_only_with_every_own_key_fresh(tmp_path, entry, keys, current):
     """Review M1."""
     from phenotypic._cli._cli_process_in_place import _owned_run_is_current
 
     block, sha = _block_with_run(entry)
-    assert _owned_run_is_current(block, sha, keys) is current
+    assert _owned_run_is_current(tmp_path, block, sha, keys) is current
+
+
+def test_the_owned_run_digests_a_shared_series_once(tmp_path, monkeypatch):
+    import numpy as np
+
+    from phenotypic._cli import _cli_process_in_place as in_place_worker
+    from phenotypic.sdk_._measurement_tables import array_digest
+
+    pixels = np.arange(18, dtype=np.uint8).reshape(3, 2, 3)
+    reads = []
+
+    def read_level0(store, series):
+        reads.append((store, series))
+        return pixels
+
+    monkeypatch.setattr(in_place_worker, "_stored_level0", read_level0)
+    embeddings = {
+        f"toy-v1/{layer}/grid": {
+            "stale": False, "input": {"series": "rgb", "level": 0, "layer": layer},
+            "binds": {"array_sha256": array_digest(pixels)},
+        }
+        for layer in ("rgb", "gray")
+    }
+    block, sha = _block_with_run({"embeddings": embeddings})
+    assert in_place_worker._owned_run_is_current(tmp_path, block, sha, embeddings)
+    assert reads == [(tmp_path, "rgb")]
 
 
 def test_a_corrupt_root_in_the_skip_check_is_a_per_image_failure(toy_process_store_tree, tmp_path):
@@ -837,6 +934,19 @@ def test_a_corrupt_root_in_the_skip_check_is_a_per_image_failure(toy_process_sto
             toy_process_store_tree,
             layer="rgb",
             read_kwargs=input_read_settings(None, "gray"),
+        )
+
+
+def test_an_unreadable_bound_series_is_a_per_image_failure(toy_process_store_tree, tmp_path):
+    from phenotypic._cli._cli_failure_tracker import PerImageScientificError
+    from phenotypic._cli._cli_process_in_place import process_in_place_core
+
+    store = _stores(toy_process_store_tree)[0]
+    metadata = store / "rgb" / "0" / "zarr.json"
+    metadata.write_text("{invalid", encoding="utf-8")
+    with pytest.raises(PerImageScientificError):
+        process_in_place_core(
+            _toy_pipeline(tmp_path, 0), store, toy_process_store_tree, layer="rgb", read_kwargs={}
         )
 
 
