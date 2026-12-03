@@ -242,7 +242,7 @@ from phenotypic.sdk_.typing_ import (
 from phenotypic._startup_perf import load_runtime_dependencies
 
 if TYPE_CHECKING:
-    from phenotypic._cli._cli_embed_stage import EmbedStageRequest
+    from phenotypic._cli._cli_embed_stage import EmbedStageFacts, EmbedStageRequest
     from phenotypic._cli._cli_execution_strategies import (
         create_execution_strategy,
         uses_staged_gpu_strategy,
@@ -761,25 +761,6 @@ def _reference_operation_paths_for(
     return reference_operation_paths(pipeline, cast(RunMode, cli_mode))
 
 
-def _refuse_measuring_reference_pipeline(paths: Sequence[str]) -> None:
-    """Refuse ``--mode measure`` for a pipeline whose measurers read reference metadata.
-
-    Measure mode plans no references and never touches the run's manifest
-    (it may run beside live forward workers), and its work-ids carry no
-    reference digest, so there is no plan such an operation could read. A
-    refusal up front, un-skippable, is cheaper and truer than every image
-    failing one at a time (user decision, 2026-10-06).
-
-    Raises:
-        click.UsageError: Always, naming every such operation.
-    """
-    raise click.UsageError(
-        "--mode measure cannot re-measure a pipeline that reads reference "
-        f"metadata ({', '.join(paths)}); re-measuring reference pipelines is "
-        "not supported. Run --mode full instead."
-    )
-
-
 def _refuse_grid_preset_unlike_cli_grid(
     *,
     pipeline_json: Optional[Path],
@@ -899,30 +880,31 @@ def _refuse_process_meas_it_would_lose(
         click.echo(f"Warning: {skipped}.", err=True)
 
 
-def _resolve_embed_stage(config: "ExecutionConfig") -> None:
+def _resolve_embed_stage(config: "ExecutionConfig") -> "EmbedStageFacts":
     """Resolve ``--embed-stage`` into ``config.embed_stage``, refusing R1 and R2.
 
     Called in the read-only half, outside ``--skip-validation`` and above
     ``--restart``/``--overwrite`` handling, ``mint_run_identity`` and the
     ``--dry-run`` exit (#282 spec §4.7). Prints U9's and O5's notes, one
-    line each. A pipeline that cannot be loaded resolves ``inline`` and is
-    left to the pipeline validation.
+    line each. A pipeline that cannot be loaded resolves ``inline``, prints
+    nothing, and is left to the pipeline validation.
+
+    Returns:
+        The pipeline's facts, which the continuation's adoption decides from.
 
     Raises:
         click.UsageError: R1 (``gpu`` with ``--mode process``) or R2 (an
             embedder that cannot run in the resolved stage).
     """
     from phenotypic._cli._cli_embed_stage import (
+        decide_embed_stage,
+        embed_stage_facts,
         load_pipeline_or_none,
-        refuse_embed_stage_for_process,
-        refuse_unstageable_embedders,
-        resolve_embed_stage_for_config,
     )
     from phenotypic._cli._cli_execution_strategies import recorded_pipeline_sha256
     from phenotypic._cli._cli_preflight import run_mode_of
 
     mode = run_mode_of(config)
-    refuse_embed_stage_for_process(config.embed_stage_request, mode)
     can_defer = mode in ("full", "measure") and (
         config.embed_stage_request == "gpu"
         or config.embed_stage_request == "auto" and (config.is_slurm_mode() or config.resume)
@@ -933,13 +915,21 @@ def _resolve_embed_stage(config: "ExecutionConfig") -> None:
     )
     if can_defer:
         config.staged_pipeline = pipeline
-    config.embed_stage, notes = resolve_embed_stage_for_config(config, pipeline)
+    facts = embed_stage_facts(pipeline)
+    decision = decide_embed_stage(
+        facts,
+        config.embed_stage_request,
+        mode=mode,
+        is_slurm=config.is_slurm_mode(),
+        gpu_slurm_given=bool(config.gpu_slurm_args),
+        recorded=None,
+        continuing=False,
+    )
+    config.embed_stage = decision.stage
     if pipeline is not None:
-        refuse_unstageable_embedders(
-            pipeline, config.embed_stage_request, config.embed_stage
-        )
-    for note in notes:
-        click.echo(f"Note: {note}.", err=True)
+        for note in decision.notes:
+            click.echo(f"Note: {note}.", err=True)
+    return facts
 
 
 def _refuse_in_place_run(
@@ -3168,7 +3158,11 @@ def phenotypic_cli(
         # the pipeline reads reference metadata from it.
         reference_paths = _reference_operation_paths_for(pipeline_json, cli_mode)
         if measure_only and reference_paths:
-            _refuse_measuring_reference_pipeline(reference_paths)
+            from phenotypic._cli._cli_reference import (
+                refuse_measuring_reference_pipeline,
+            )
+
+            refuse_measuring_reference_pipeline(reference_paths)
         reads_reference_metadata = bool(reference_paths)
         if (
             process_only_layer is not None
@@ -3356,7 +3350,7 @@ def phenotypic_cli(
         # --embed-stage: resolved once, here, with R1 and R2 beside the other
         # un-skippable refusals (#282 spec §4.7). R3 needs the recorded state
         # and sits in the continuation load below.
-        _resolve_embed_stage(config)
+        embed_facts = _resolve_embed_stage(config)
         manifest_snapshot = None
         if image_manifest is not None:
             try:
@@ -3408,23 +3402,24 @@ def phenotypic_cli(
             # explicit conflicting --embed-stage is refused.
             from phenotypic._cli._cli_embed_stage import (
                 EMBED_STAGE_CONFIG_KEY,
-                adopt_recorded_embed_stage,
-                has_slurm_gpu_profile,
-                stage4_supported,
+                decide_embed_stage,
             )
+            from phenotypic._cli._cli_preflight import run_mode_of
 
-            config.embed_stage, adopted_note = adopt_recorded_embed_stage(
-                resume_state.config.get(EMBED_STAGE_CONFIG_KEY),
+            # The same facts the resolution above read, so R1, the
+            # resolution and R2 repeat silently and only adoption is new.
+            decision = decide_embed_stage(
+                embed_facts,
                 config.embed_stage_request,
-                config.embed_stage,
+                mode=run_mode_of(config),
                 is_slurm=config.is_slurm_mode(),
-                stage4_available=stage4_supported(config),
-                gpu_profile=(
-                    not config.is_slurm_mode() or has_slurm_gpu_profile(config)
-                ),
+                gpu_slurm_given=bool(config.gpu_slurm_args),
+                recorded=resume_state.config.get(EMBED_STAGE_CONFIG_KEY),
+                continuing=True,
             )
-            if adopted_note is not None:
-                click.echo(f"Note: {adopted_note}.", err=True)
+            config.embed_stage = decision.stage
+            if decision.adopted_note is not None:
+                click.echo(f"Note: {decision.adopted_note}.", err=True)
             if resume_state.config.get("success_markers_required", False):
                 is_compatible, compatibility_error = (
                     validate_resume_compatibility(resume_state, config)

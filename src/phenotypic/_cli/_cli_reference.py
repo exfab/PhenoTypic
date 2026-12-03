@@ -17,7 +17,7 @@ import os
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Iterable, Iterator, Sequence
+from typing import TYPE_CHECKING, Any, Iterable, Iterator, NoReturn, Sequence
 
 if TYPE_CHECKING:  # pragma: no cover
     from phenotypic import ImagePipeline, ReferenceContext
@@ -269,6 +269,34 @@ def reference_operations_in_scope(
 def reference_operation_paths(pipeline: "ImagePipeline", mode: "RunMode") -> list[str]:
     """Tree paths (``/``-joined) of :func:`reference_operations_in_scope`."""
     return ["/".join(path) for path, _ in reference_operations_with_paths(pipeline, mode)]
+
+
+def refuse_measuring_reference_pipeline(paths: Sequence[str]) -> NoReturn:
+    """Refuse ``--mode measure`` for a pipeline whose measurers read reference metadata.
+
+    Measure mode plans no references and never touches the run's manifest
+    (it may run beside live forward workers), and its work-ids carry no
+    reference digest, so there is no plan such an operation could read. A
+    refusal up front, un-skippable, is cheaper and truer than every image
+    failing one at a time (user decision, 2026-10-06).
+
+    The CLI raises it in its read-only half; the run console's launch plan
+    shows its message as a Run blocker (#283 PB2), so the two say the same.
+
+    Args:
+        paths: The tree paths of :func:`reference_operation_paths` in
+            ``measure`` mode.
+
+    Raises:
+        click.UsageError: Always, naming every such operation.
+    """
+    import click
+
+    raise click.UsageError(
+        "--mode measure cannot re-measure a pipeline that reads reference "
+        f"metadata ({', '.join(paths)}); re-measuring reference pipelines is "
+        "not supported. Run --mode full instead."
+    )
 
 
 def publish_reference_inputs(
