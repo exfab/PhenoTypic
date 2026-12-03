@@ -2720,6 +2720,52 @@ def test_a_measure_launch_ignores_the_hidden_input_folder(
     assert "Source or metadata changed" in click(0, 1, *controls["full"], 0)[1]
 
 
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_a_measure_digest_leaves_out_the_hidden_input_folder(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Final review M5: the command digest describes what was sent.
+
+    Measure never sends the input folder, so it is neither sent nor digested,
+    as the hidden GPU tokens are not (I10). Full mode sends it, and its
+    digest is the one ``test_defaults_leave_the_json_and_the_digest_unchanged``
+    pins: the seam hands the full state through untouched.
+    """
+    from dataclasses import replace
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry)
+    submitted = _spy_submitter(monkeypatch)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        cli_mode=cli_mode,
+    )
+    form_state = _state_from_action_controls(controls, sandbox=sandbox)
+    assert form_state.input_dir is not None  # the slot holds a folder
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "submit spy reached" in response[1]
+    (sent,) = submitted
+    (record,) = registry.list()
+    with_input = callbacks_module._command_digest(form_state)
+    without_input = callbacks_module._command_digest(
+        replace(form_state, input_dir=None)
+    )
+    assert with_input != without_input
+    if cli_mode == "measure":
+        assert sent.input_dir is None
+        assert record.command_digest == without_input
+    else:
+        assert sent == form_state
+        assert record.command_digest == with_input
+
+
 @pytest.mark.parametrize("exec_mode", ["slurm", "local"])
 def test_a_measure_launch_records_cli_mode(
     tmp_path: Path,
@@ -2816,6 +2862,61 @@ def test_a_failed_local_run_records_the_clis_last_line(
 
     assert record.returncode == 1
     assert record.status_detail == "Error: no CUDA device is visible"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals only")
+@pytest.mark.parametrize("cli_mode", ["full", "measure"])
+def test_a_signal_killed_local_run_never_records_its_progress_line(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Final review Important 1, the review's probe 1 driven through the seam.
+
+    A real ``LocalRunner`` child prints one progress line and then kills
+    itself with ``SIGKILL``, as the kernel's OOM killer would. The line is
+    not a reason; the detail names the signal.
+    """
+    script = (
+        "import os, signal, time; "
+        "print('Processing plate_03.jpg  [3/10]', flush=True); "
+        "time.sleep(0.5); os.kill(os.getpid(), signal.SIGKILL)"
+    )
+    argv = [sys.executable, "-u", "-c", script]
+    monkeypatch.setattr(callbacks_module, "_local_argv_for", lambda state: argv)
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode="local", cli_mode=cli_mode,
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+    run_id = response[4]
+    assert run_id, response[1]
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        record = registry.get(run_id)
+        if record is not None and record.status == "failed":
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("the local exit observer did not record the failure")
+
+    assert record.cli_mode == cli_mode
+    assert record.returncode == -9
+    # The progress line did reach the log tail; it is just not the reason.
+    assert "Processing plate_03.jpg  [3/10]" in [
+        line.strip()
+        for line in runner.snapshot_log(run_id, generation=record.generation, tail=50)
+    ]
+    assert record.status_detail == (
+        "local process was killed by signal 9 (SIGKILL; often out of memory)"
+    )
 
 
 @pytest.mark.parametrize("mode", ["slurm", "local"])

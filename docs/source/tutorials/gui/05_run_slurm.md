@@ -45,7 +45,9 @@ because only `--gpu-slurm` counts as a GPU profile there.
 - `GPU-stage delta profile` takes `key=value` lines that change the `--slurm`
   profile for the GPU jobs (`partition`, `account`, `time`, …) and sends them
   as `--gpu-slurm`. Giving a profile is what makes `Embed stage` Auto resolve to
-  `gpu` on SLURM; the hint then reads `Auto → gpu`.
+  `gpu` on SLURM; the hint then reads `Auto → gpu`. In Full mode a `GpuDetector`
+  in the pipeline counts as a GPU profile too, so Auto resolves to `gpu` there
+  with no profile entered.
 - `GPU shards` sets `--gpu-shards`: how many whole GPUs share the work, with one
   resident model per GPU shard, for Stage 2 and Stage 4 alike.
 

@@ -86,7 +86,8 @@ checkboxes sets `--embed-stage`:
 
 - **Auto** (the default) sends no flag. The CLI chooses: `gpu` on SLURM when a
   GPU profile is given, otherwise `inline`. A local run is `inline` unless you
-  choose GPU.
+  choose GPU, or it continues a run recorded as `gpu`: a continuation keeps the
+  stage its run recorded.
 - **GPU** sends `--embed-stage gpu`. It applies to a local run too. On a host
   with no CUDA the run fails, and its status shows the CLI's one-line message
   as the run's detail.
@@ -137,9 +138,10 @@ Measure mode refuses, before anything starts, with the CLI's own text:
 
 - a pipeline whose measurers read reference metadata (for example
   `SubtractBlank`);
-- an output holding both `metadata.csv` and `metadata.tsv`, even when you pick
-  a table;
 - `Embed stage` GPU with a CPU-pinned or stageless embedder.
+
+It also refuses, with the console's own text, an output holding both
+`metadata.csv` and `metadata.tsv`, even when you pick a table.
 
 What the console cannot do for a measure pass:
 
@@ -164,11 +166,16 @@ Runs and the status banner show `measure` beside the mode (`local · measure`).
 
 ## What a failed run says
 
-When a local run exits with an error (any non-zero code except `3`), its status
-detail is the CLI's last output line, so a refused option or a host without a
-GPU reads as the CLI's own message rather than a bare exit code. Exit `3`
-never shows that line: it is the completion tail ("Results saved to: …"),
+When a local run exits with an error (a positive code other than `3`), its
+status detail is the CLI's last output line, so a refused option or a host
+without a GPU reads as the CLI's own message rather than a bare exit code. Exit
+`3` never shows that line: it is the completion tail ("Results saved to: …"),
 which states no failure.
+
+A run killed by a signal never printed a reason, so its detail names the signal
+instead, for example "local process was killed by signal 9 (SIGKILL; often out
+of memory)". `SIGKILL` is often the system's out-of-memory killer; fewer
+workers use less memory.
 
 ## Recent Runs
 

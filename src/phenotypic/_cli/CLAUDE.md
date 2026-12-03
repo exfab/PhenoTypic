@@ -692,9 +692,10 @@ provenance (`measure/CLAUDE.md`).
   `_gui/run_console/_launch_plan.py:_load_pipeline_facts` loads the pipeline
   once per file version (`load_pipeline_or_none`, which returns `None` for an
   unreadable file or an unknown operation class, so the CLI's own message
-  reports those), then asks `find_gpu_detectors` and catches only
-  `UnstageableGpuDetectorError`, keeping its text as
-  `PipelineFacts.gpu_detector_refusal`. `launch_plan` makes it the first
+  reports those), then asks `find_gpu_detectors` inside the same broad
+  `try`, catching `UnstageableGpuDetectorError` first and keeping its text as
+  `PipelineFacts.gpu_detector_refusal` (any other walk error means no facts,
+  as an unloadable pipeline). `launch_plan` makes it the first
   full-mode blocker; it is never a measure blocker, because
   `uses_staged_gpu_strategy` returns `False` for measure. The
   `rc-staged-gpu-refusal` alert shows the first blocker and sits outside the

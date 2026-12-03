@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
+import signal
 import threading
 import time
 from dataclasses import dataclass, field, replace
@@ -232,31 +233,72 @@ def _measure_exit_outcome(
 
     Returns:
         ``(status, detail)``; the detail is *line* for an error exit when
-        given, else a fixed wording. Exit ``3`` always gets
-        :data:`MEASURE_PASS_FAILURES_DETAIL`: its last line is the CLI's
-        completion tail (review-prb-pb1-pb3 I2).
+        given, else, for a negative exit, the signal
+        (:func:`_signal_exit_detail`), else a fixed wording. Exit ``3``
+        always gets :data:`MEASURE_PASS_FAILURES_DETAIL`: its last line is
+        the CLI's completion tail (review-prb-pb1-pb3 I2). The caller passes
+        no line for a negative exit (:func:`_error_exit_line`).
     """
     if returncode == RunExitCode.COMPLETE:
         return "complete", MEASURE_PASS_COMPLETE_DETAIL
     if returncode == RunExitCode.COMPLETE_WITH_FAILURES:
         return "complete_with_failures", MEASURE_PASS_FAILURES_DETAIL
-    return "failed", line or f"measure pass exited with status {returncode}"
+    return "failed", (
+        line
+        or _signal_exit_detail(returncode)
+        or f"measure pass exited with status {returncode}"
+    )
+
+
+def _signal_exit_detail(returncode: int) -> str | None:
+    """Name the signal that killed a local process, from its return code.
+
+    ``LocalRunner`` starts the CLI with no shell, so a process killed by a
+    signal (the kernel's OOM killer, a ``SIGSEGV`` in a native extension, a
+    ``kill`` from outside the GUI) exits with the negative signal number. It
+    never printed a reason, so this is the detail, never its last line
+    (pr-b-final-review Important 1).
+
+    Example:
+        >>> _signal_exit_detail(-9)
+        'local process was killed by signal 9 (SIGKILL; often out of memory)'
+        >>> _signal_exit_detail(-200)
+        'local process was killed by signal 200 (unknown signal)'
+        >>> _signal_exit_detail(1) is None
+        True
+
+    Returns:
+        The detail for a negative *returncode*, else ``None``.
+    """
+    if returncode >= 0:
+        return None
+    number = -returncode
+    try:
+        name = signal.Signals(number).name
+    except ValueError:
+        name = "unknown signal"
+    if name == "SIGKILL":
+        name = "SIGKILL; often out of memory"
+    return f"local process was killed by signal {number} ({name})"
 
 
 def _error_exit_line(returncode: int, detail: str | None) -> str | None:
     """The CLI's last line, as a status detail of an error exit only.
 
-    An error exit (non-zero, not ``3``) ends with the reason, such as a
+    An error exit (positive, not ``3``) ends with the reason, such as a
     ``ClickException``'s ``Error: ...`` (altitude A5). Exit ``0`` and ``3``
     end with the completion tail, ``Results saved to: <output>``
     (``phenotypicCLI.py``), which states no outcome: recorded as the detail
-    of a run with failures it reads as success (review-prb-pb1-pb3 I2).
+    of a run with failures it reads as success (review-prb-pb1-pb3 I2). A
+    negative exit is a signal: the process never printed a reason, and its
+    last line is whatever it was doing, such as a progress line
+    (pr-b-final-review Important 1); :func:`_signal_exit_detail` names it.
 
     Returns:
         *detail* stripped for an error exit, else ``None``; ``None`` too
         when it carries no text.
     """
-    if returncode in (RunExitCode.COMPLETE, RunExitCode.COMPLETE_WITH_FAILURES):
+    if returncode <= 0 or returncode == RunExitCode.COMPLETE_WITH_FAILURES:
         return None
     if detail is None:
         return None
@@ -835,14 +877,18 @@ class RunRegistry:
             generation: Exact launch generation the process ran for.
             returncode: The process's exit code.
             detail: The CLI's last output line (altitude A5). It is the status
-                detail of every **error** exit (non-zero, not ``3``), full
+                detail of every **error** exit (positive, not ``3``), full
                 mode too, so a local ``--embed-stage gpu`` on a host with no
                 CUDA shows the CLI's own line. Without it (or blank) a failed
                 exit keeps "local process exited with status N". Exit ``0``
                 and ``3`` never show it: their last line is the completion
                 tail, "Results saved to: <output>" (review-prb-pb1-pb3 I2),
                 so an unconfirmed full-mode exit ``3`` keeps PR A's "local
-                process exited with status 3".
+                process exited with status 3". A negative exit (a signal)
+                never shows it either: the detail names the signal, "local
+                process was killed by signal 9 (SIGKILL; often out of
+                memory)" (:func:`_signal_exit_detail`, pr-b-final-review
+                Important 1).
 
         Returns:
             ``False`` for a missing record or a stale generation, or when the
@@ -878,7 +924,9 @@ class RunRegistry:
             elif returncode != 0:
                 status = "failed"
                 outcome_detail = (
-                    line or f"local process exited with status {returncode}"
+                    line
+                    or _signal_exit_detail(returncode)
+                    or f"local process exited with status {returncode}"
                 )
             elif record.mode == "validate":
                 status = "complete"

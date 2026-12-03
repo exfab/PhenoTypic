@@ -783,7 +783,11 @@ def _launch_state(
     - the first blocker raises, as the alert shows it;
     - while the GPU section is hidden its tokens are neither sent nor
       digested: the returned state has ``gpu_slurm_args=()`` and
-      ``gpu_shards=1``, before :func:`_command_digest` reads it (I10).
+      ``gpu_shards=1``, before :func:`_command_digest` reads it (I10);
+    - for the same reason a measure state's hidden input folder, which
+      ``to_argv`` never sends, is dropped (``input_dir=None``): the command
+      digest describes what was sent (pr-b-final-review M5). A full state
+      passes through untouched, so every full-mode digest keeps its bytes.
 
     Raises:
         ValueError: A refusal, as one display line.
@@ -805,6 +809,8 @@ def _launch_state(
         raise ValueError(plan.blockers[0])
     if not plan.gpu_section_visible:
         state = dataclasses.replace(state, gpu_slurm_args=(), gpu_shards=1)
+    if state.cli_mode == "measure":
+        state = dataclasses.replace(state, input_dir=None)
     return state
 
 
@@ -813,9 +819,12 @@ def _exit_detail(
 ) -> str | None:
     """The CLI's last output line for a non-zero exit, else ``None`` (altitude A5).
 
-    The registry records it only for an error exit (non-zero, not ``3``):
+    The registry records it only for an error exit (positive, not ``3``):
     exit ``3``'s last line is the completion tail, "Results saved to:
-    <output>" (review-prb-pb1-pb3 I2, ``_runs_registry._error_exit_line``).
+    <output>" (review-prb-pb1-pb3 I2), and a negative exit is a signal whose
+    last line is whatever the process was doing, so the registry names the
+    signal instead (pr-b-final-review Important 1;
+    ``_runs_registry._error_exit_line``).
 
     Read from the runner's in-memory buffer, the one the log tail shows
     (stderr is merged into stdout). The exit observer joins the tee thread

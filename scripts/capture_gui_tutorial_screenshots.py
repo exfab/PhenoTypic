@@ -1322,9 +1322,12 @@ def _frame_run_slurm_gpu_stages(page, output: Path) -> None:
         profile = page.locator("#rc-input-gpu-slurm")
         profile.fill("partition=gpu\nmem=32G")
         profile.press("Enter")
+        # Wait for the resolved stage, not just "Auto": with no profile the
+        # hint already reads "Auto → inline", so a bare "Auto" passes before
+        # the profile's round trip (pr-b-final-review M6).
         page.wait_for_function(
             """() => document.querySelector('#rc-embed-stage-hint')
-                ?.textContent?.includes('Auto')""",
+                ?.textContent?.includes('Auto \u2192 gpu')""",
             timeout=30_000,
         )
         page.wait_for_timeout(700)

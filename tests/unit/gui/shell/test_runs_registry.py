@@ -3179,6 +3179,49 @@ def test_a_full_run_zero_exit_ignores_a_line(tmp_path: Path) -> None:
     assert got.status_detail != "some trailing output"
 
 
+#: A progress line, the last thing a local run prints before the kernel's OOM
+#: killer ends it (pr-b-final-review Important 1, probe 1).
+_PROGRESS_LINE = "Processing plate_03.jpg  [3/10]"
+
+
+@pytest.mark.parametrize("cli_mode", ["full", "measure"])
+@pytest.mark.parametrize(
+    ("rc", "expected"),
+    [
+        (-9, "local process was killed by signal 9 (SIGKILL; often out of memory)"),
+        (-11, "local process was killed by signal 11 (SIGSEGV)"),
+        (-15, "local process was killed by signal 15 (SIGTERM)"),
+        (-200, "local process was killed by signal 200 (unknown signal)"),
+    ],
+)
+def test_a_signal_killed_local_run_names_the_signal_not_its_last_line(
+    tmp_path: Path, cli_mode: str, rc: int, expected: str
+) -> None:
+    """Final review Important 1: a signal is not a reason the CLI printed.
+
+    ``LocalRunner`` runs the CLI with no shell, so a kill arrives as a
+    negative return code, and the last line is whatever the CLI was doing
+    (a progress line), never a statement of why it stopped.
+    """
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+        cli_mode=cli_mode,  # type: ignore[arg-type]
+    )
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, rc, detail=_PROGRESS_LINE
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert (got.status, got.returncode) == ("failed", rc)
+    assert got.status_detail == expected
+
+
 def test_recent_runs_shows_measure_beside_the_execution_mode(tmp_path: Path) -> None:
     """Spec PB5: ``measure`` sits in the Mode cell, not in the status label."""
     from phenotypic._gui.run_console._layout import render_recents_table
