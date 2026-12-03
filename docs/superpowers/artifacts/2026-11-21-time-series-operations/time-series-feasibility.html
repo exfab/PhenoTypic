@@ -1,0 +1,456 @@
+<title>Time-Series Feasibility</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Nunito+Sans:ital,opsz,wght@0,6..12,400;0,6..12,600;0,6..12,700;0,6..12,800;1,6..12,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review the PhenoTypic maintainer acts on and passes to collaborators
+   IDEA the PhenoTypic GUI's own chrome: a navy masthead, white panels on the #FBFEF8 canvas, Okabe-Ito inks for evidence
+   PICTURE the chained pipeline as three lanes (fit run, forward run, finalization) with gold build-step badges on the stations they unlock
+   COLOUR canvas #FBFEF8, ink #2e3a4e, navy #003660 leads, blue #1b75bc supports, gold #febc11 marks the build steps; green/orange/vermilion for verdicts
+   TYPE Nunito Sans for text and headings, JetBrains Mono for every figure, path and citation (the project's DESIGN.md)
+   LAYOUT laptop: navy band with finding, ask and four figures, the route full width under it; phone: stacked, route turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#FBFEF8,#0e1620);--surface:light-dark(#ffffff,#142030);--ink:light-dark(#2e3a4e,#d9e2ec);--head:light-dark(#003660,#b8d4ef);--muted:light-dark(#5f6876,#9aa7b8);--line:light-dark(#dde3ed,#2b3b50);--rule:light-dark(#e8ecf2,#1f2e41);--code:light-dark(#edf2f7,#1a2738);--navy:light-dark(#003660,#0b2745);--blue:light-dark(#1b73b9,#7cb9ec);--gold:#febc11;--goldt:light-dark(#926a00,#f3c94f);--ok:light-dark(#006B4F,#52c9a0);--okf:#009E73;--warn:light-dark(#966800,#efb437);--warnf:#E69F00;--bad:light-dark(#b85100,#ff9156);--badf:#D55E00;--skyf:#56B4E9}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16.5px/1.6 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin-inline:auto}
+h1,h2,h3{color:var(--head);font-weight:700;letter-spacing:-.015em;margin:0}
+h2{font-size:clamp(23px,2.6vw,29px);line-height:1.2;margin-bottom:14px;max-width:30em}
+h3{font-size:18px;line-height:1.3;margin:22px 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--blue)}
+.mono,code,.cite,.fig-v{font-family:"JetBrains Mono",ui-monospace,monospace}
+code{font-size:.86em;background:var(--code);padding:1px 5px;border-radius:3px;overflow-wrap:anywhere}
+.cite{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.inf{font-style:italic;color:var(--muted)}
+.rule{border-top:1px solid var(--line)}
+.hero{background:var(--navy);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,52px))}
+.hero h1{color:#fff;font-size:clamp(32px,4.4vw,50px);line-height:1.06;letter-spacing:-.02em;max-width:17em;margin:8px 0 16px}
+.hero .meta{color:#c9d8e8;font-size:14px;margin:0}
+.hero .lead{font-size:clamp(17px,1.6vw,19px);color:#e8f0f8;max-width:60ch}
+.top{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#2a5178;border:1px solid #2a5178;border-radius:4px;overflow:hidden}
+.figs div{background:var(--navy);padding:14px 16px}
+.fig-v{display:block;font-size:clamp(30px,3.4vw,40px);font-weight:600;color:var(--gold);line-height:1.1}
+.figs span:last-child{color:#d6e2ee;font-size:14px;line-height:1.35;display:block;margin-top:4px}
+.ask{margin-top:22px;background:#fff;color:#1d2a3b;border-left:5px solid var(--gold);border-radius:3px;padding:14px 18px;max-width:70ch}
+.ask b{color:#003660}
+.ask p{margin:0}
+.route{display:grid;gap:12px;margin-top:6px}
+.lane{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:14px 16px}
+.lane-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}
+.lane-h b{color:var(--head);font-size:17px}
+.lane-h span{color:var(--muted);font-size:14px}
+.stations{list-style:none;margin:0;padding:0;display:flex;align-items:stretch;gap:8px}
+.st{flex:1 1 0;position:relative;border:1px solid var(--line);border-radius:4px;padding:10px 12px 10px;background:var(--bg);font-size:14.5px;line-height:1.4}
+.st b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.st span{color:var(--muted)}
+.st.art{border:1.5px dashed var(--blue);background:transparent}
+.arr{flex:0 0 auto;align-self:center;color:var(--blue);font-size:20px;line-height:1}
+.badge{position:absolute;top:-11px;right:10px;width:24px;height:24px;border-radius:50%;background:var(--gold);color:#003660;font:700 13px/24px "JetBrains Mono",monospace;text-align:center}
+.hand{display:flex;align-items:center;gap:10px;color:var(--blue);font-size:14px;padding-left:22px}
+.hand::before{content:"";width:2px;height:22px;background:var(--blue)}
+.opt{border:1.5px dotted var(--goldt);border-radius:4px;padding:12px 16px 12px 52px;position:relative;font-size:15px}
+.opt .badge{top:12px;left:14px;right:auto}
+.steps-key{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
+.steps-key div{font-size:14px;line-height:1.35;display:flex;gap:8px;align-items:flex-start}
+.steps-key i{flex:0 0 22px;height:22px;border-radius:50%;background:var(--gold);color:#003660;font:700 12px/22px "JetBrains Mono",monospace;text-align:center;font-style:normal}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:16px 18px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.45}
+th{text-align:left;font-weight:700;color:var(--head);border-bottom:2px solid var(--line);padding:8px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--rule);padding:9px 10px;vertical-align:top}
+.ladder{display:grid;gap:8px}
+.rung{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) minmax(0,12em);gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+.rung b{color:var(--head)}
+.rung small{display:block;color:var(--muted);font-size:14px}
+.chip{display:inline-flex;gap:8px;align-items:center;font-size:14px;font-weight:600;line-height:1.3}
+.chip::before{content:"";flex:0 0 12px;height:12px;border-radius:50%;background:var(--c)}
+.k1{--c:var(--okf);color:var(--ok)}.k2{--c:var(--warnf);color:var(--warn)}.k3{--c:var(--badf);color:var(--bad)}.k4{--c:var(--skyf);color:var(--blue)}
+.bars{display:grid;gap:7px}
+.bar{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 6.2em;gap:12px;align-items:center;font-size:14.5px}
+.track{height:14px;background:var(--rule);border-radius:2px;position:relative}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--c)}
+.bar .fig-v{font-size:14px;color:var(--ink);text-align:right;white-space:nowrap}
+.eq{font-family:"Nunito Sans",serif;font-style:italic;font-size:18px;background:var(--code);border-radius:4px;padding:12px 16px;margin:10px 0 14px;overflow-x:auto;white-space:nowrap}
+.eq sub,.eq sup{font-size:.7em}
+.note{font-size:15px;color:var(--muted)}
+.plan{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.plan li{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,9em);gap:12px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:12px 14px}
+.plan i{width:28px;height:28px;border-radius:50%;background:var(--gold);color:#003660;font:700 14px/28px "JetBrains Mono",monospace;text-align:center;font-style:normal}
+.plan li.optional{border-style:dotted}
+.plan .size{font-size:14px;font-weight:600;color:var(--head);text-align:right}
+.refs li{margin-bottom:8px;overflow-wrap:anywhere;font-size:15px}
+details{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:10px 14px;margin-top:14px}
+summary{cursor:pointer;font-weight:700;color:var(--head)}
+@media(max-width:900px){.top,.duo{grid-template-columns:minmax(0,1fr)}.steps-key{grid-template-columns:repeat(auto-fit,minmax(11em,1fr))}}
+@media(max-width:760px){.stations{flex-direction:column}.arr{transform:rotate(90deg);align-self:flex-start;margin-left:18px}.rung{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:minmax(0,1fr) 5.4em}.bar .track{grid-column:1/-1;grid-row:2}.plan li{grid-template-columns:34px minmax(0,1fr)}.plan .size{grid-column:2;text-align:left}}
+@media(max-width:600px){table{font-size:14px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:700;color:var(--head);font-size:13px}}
+</style>
+
+<header class="band hero">
+  <div class="wrap">
+    <p class="meta">PhenoTypic design analysis, written 21 November 2026 and revised after your answers. Analysis only: no source code was changed.</p>
+    <div class="top">
+      <div>
+        <h1>Whole-series analysis fits PhenoTypic without rewriting its operations</h1>
+        <p class="lead">The operations keep their one-image contract. The cost sits in the CLI, which treats one image as one task in every record it keeps. Your three cases (BaSiC over a dataset, <code style="background:#1a4572;color:#fff">SubtractBlank</code> after it, and the LBP trajectory method) need one new CLI capability: a task that runs once per group of images.</p>
+      </div>
+      <div class="figs" aria-label="Key figures">
+        <div><span class="fig-v">~135</span><span>existing operations left unchanged (static count)</span></div>
+        <div><span class="fig-v">1</span><span>new CLI task kind: once per group</span></div>
+        <div><span class="fig-v">2</span><span>invocations run your whole chain</span></div>
+        <div><span class="fig-v">0</span><span>barriers between images in either run</span></div>
+      </div>
+    </div>
+    <div class="ask"><p><b>Decision needed.</b> Can BaSiC be fitted in its own run, once per imager group, with later runs reading that fit? If yes, build step 5 is unnecessary, and it is the most expensive CLI work this analysis found.</p></div>
+  </div>
+</header>
+
+<section class="band" aria-labelledby="route-h">
+  <div class="wrap">
+    <h2 id="route-h">Your chain runs as two invocations, each image still its own task</h2>
+    <div class="route">
+      <div class="lane">
+        <div class="lane-h"><b>Run 1: fit</b><span>one task per imager group</span></div>
+        <ol class="stations">
+          <li class="st"><span class="badge">1</span><b>Group the images</b><span>by imager position, from your metadata table</span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st"><span class="badge">3</span><b>Fit BaSiC per group</b><span>flat-field and dark-field, per channel, across many plates</span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st art"><b>One model file per group</b><span>with a digest that provenance records</span></li>
+        </ol>
+      </div>
+      <div class="hand">read as a file, like a blank image today</div>
+      <div class="lane">
+        <div class="lane-h"><b>Run 2: forward</b><span>one task per image, as now</span></div>
+        <ol class="stations">
+          <li class="st"><b>Apply the group's model</b><span>an <code>ImageCorrector</code> on <code>rgb</code> and <code>gray</code></span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st"><span class="badge">4</span><b>SubtractBlank</b><span>the blank gets the same correction</span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st"><b>Detect and refine</b><span>existing operations</span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st"><span class="badge">2</span><b>LBP texture per colony</b><span>a new single-frame measurer</span></li>
+        </ol>
+      </div>
+      <div class="hand">per-image measurement tables</div>
+      <div class="lane">
+        <div class="lane-h"><b>Finalization</b><span>once per run, on the measurement table</span></div>
+        <ol class="stations">
+          <li class="st"><span class="badge">2</span><b>Trajectory analyzer</b><span>interpolate each colony over time, fit the PCA, measure trajectory distances, cluster by minimax linkage</span></li>
+          <li class="arr" aria-hidden="true">&rarr;</li>
+          <li class="st"><b>Prototype figure per cluster</b><span>reads the colony's latest frame from its store</span></li>
+        </ol>
+      </div>
+      <div class="opt"><span class="badge">5</span>Optional: an in-run barrier would merge Run 1 and Run 2 into one invocation. It is a convenience, and it couples every image in a group, so one new frame re-runs them all.</div>
+    </div>
+    <div class="steps-key" aria-label="Build steps">
+      <div><i>1</i>Groupings and frame ordering</div>
+      <div><i>2</i>Series analysis on the table</div>
+      <div><i>3</i>Once-per-group task over pixels</div>
+      <div><i>4</i>Derived blanks for SubtractBlank</div>
+      <div><i>5</i>Optional in-run barrier</div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="premise-h">
+  <div class="wrap duo">
+    <div>
+      <h2 id="premise-h">SubtractBlank subtracts a named frame, not the earliest one</h2>
+      <p>Each image names its own blank in a metadata column (<code>blank_column</code>, default <code>Metadata_BlankImage</code>), and the operation subtracts that one frame from the target's <code>detect_mat</code>. Frame 0 is the usual blank by convention of your table, not of the code; the table may name any file, including one outside the input. <span class="cite">enhance/_subtract_blank.py:80-90, :176; docs/source/how_to/pages/reference_metadata.md:29-35</span></p>
+      <p>The blank is read raw and never passes through earlier operations. The operation therefore refuses to run after an enhancer or any <code>ImageCorrector</code>, because a raw blank could not match the target. <span class="cite">_subtract_blank.py:236-270</span></p>
+    </div>
+    <div class="panel">
+      <p><b>The constraint that shapes everything else.</b> The reference-metadata design record ruled out processing the blank through earlier operations because it "breaks per-image independence in the CLI". <span class="cite">specs/2026-10-05-ref-metadata-ops/design.md:39-43</span></p>
+      <p style="margin:0">Every option below is judged by whether it keeps that independence, restores it, or gives it up knowingly.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="cli-h">
+  <div class="wrap">
+    <h2 id="cli-h">The one-image assumption lives in the CLI's records, not in the operations</h2>
+    <p><code>ImageOperation.apply</code> and <code>MeasureFeatures.measure</code> take one image, but neither needs a new signature: <code>RefMetadata</code> already reaches other images through a context variable, so cross-frame inputs can arrive the same way. <span class="cite">abc_/_image_operation.py:407-510; abc_/_ref_metadata.py:61-156</span> The CLI is different. Discovery yields <code>(dataset, image)</code> tasks for joblib and one image per SLURM array entry, and every identity and state record is keyed by one image.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Record</th><th>Keyed by</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Record">Work-id</td><td data-l="Keyed by">one dataset, path and input SHA-256, plus an optional per-image reference digest</td><td data-l="Evidence"><span class="cite">_cli/_cli_failure_tracker.py:309-344</span></td></tr>
+          <tr><td data-l="Record">Completion record</td><td data-l="Keyed by"><code>.phenotypic/progress/images/&lt;ds&gt;/&lt;stem&gt;.json</code></td><td data-l="Evidence"><span class="cite">_cli/_cli_completion.py:172-188</span></td></tr>
+          <tr><td data-l="Record">Terminal failure</td><td data-l="Keyed by">one work-id and one image path</td><td data-l="Evidence"><span class="cite">_cli/_cli_failure_tracker.py:501-514</span></td></tr>
+          <tr><td data-l="Record">Image store</td><td data-l="Keyed by"><code>results/&lt;ds&gt;/zarr/&lt;stem&gt;.ome.zarr</code></td><td data-l="Evidence"><span class="cite">sdk_/_io_constants.py:1874-1882</span></td></tr>
+          <tr><td data-l="Record">Stage-2 signal</td><td data-l="Keyed by"><code>stage2_raw/&lt;ds&gt;/&lt;slot&gt;/&lt;stem&gt;.npy</code> and a token</td><td data-l="Evidence"><span class="cite">_cli/_cli_stage2_token.py:162-182</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="duo" style="margin-top:22px">
+      <div>
+        <h3>What already works in our favour</h3>
+        <p>The reference channel is threaded through this machinery. At startup the CLI plans every image's references from the table and directory listings, hashes each referenced file into <code>reference_manifest.json</code>, and folds a per-image digest into the work-id, so a changed blank re-runs exactly the frames that named it. <span class="cite">_cli/_cli_reference.py:193-225, 272-321</span> The staged GPU engine is a working precedent for ordered stages that hand state over on disk. <span class="cite">_cli/_cli_staged_strategy.py:242-393</span></p>
+      </div>
+      <div>
+        <h3>Three rules any new design must keep</h3>
+        <p>One identity per image for the whole run, because a later stage certifies an earlier stage's pixels. One writer per artifact per pass, which keeps the verification cache sound. <span class="cite">_cli/CLAUDE.md:799-806</span> And no fifth tracked state: continuation must be derived from artifacts on disk, as Stage-2 signals are. <span class="cite">docs/source/contrib_guide/tracked_state.md</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="kinds-h">
+  <div class="wrap">
+    <h2 id="kinds-h">What a frame needs from other frames sets the cost</h2>
+    <div class="ladder">
+      <div class="rung"><div><b>1. Raw side inputs</b><small>raw pixels of named frames</small></div><div>Blank subtraction (exists), difference from the previous frame, a median of earlier raw frames as background.</div><div><span class="chip k1">Keeps one task per image</span></div></div>
+      <div class="rung"><div><b>2. Processed side inputs</b><small>another frame's pipeline result</small></div><div>Last-frame segmentation applied to earlier frames; one grid per plate; a blank given the same correction as its target.</div><div><span class="chip k2">Keeps it if each frame recomputes the result</span></div></div>
+      <div class="rung"><div><b>3. Series reductions</b><small>one result from many frames</small></div><div>A BaSiC flat-field, a per-pixel growth-onset map, registration to a common frame, a PCA over every colony.</div><div><span class="chip k3">Needs a once-per-group task</span></div></div>
+      <div class="rung"><div><b>4. Cross-frame measurement</b><small>one colony across frames</small></div><div>Radial expansion, area gained since the last frame, time of first appearance. Also needs a colony key, since <code>Object_Label</code> is assigned per image.</div><div><span class="chip k4">Inherits its inputs' cost</span></div></div>
+    </div>
+    <p class="note" style="margin-top:12px">Much of everyday time-series work needs none of this: growth models already fit one curve per group over per-frame measurements, with <code>time_label</code> defaulting to <code>Metadata_Time</code>. <span class="cite">analysis/abc_/_model_fitter.py:24, 77, 359-389</span></p>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="two-h">
+  <div class="wrap">
+    <h2 id="two-h">Your three cases are two kinds of reduction, and only one needs a new task</h2>
+    <div class="duo">
+      <div>
+        <p>A <b>result reduction</b> ends in a table or figure that no later operation reads. For tables, PhenoTypic already has the place to run it: <code>ImagePipeline.analyze</code> runs once over the whole run's measurement mirror at finalization. <span class="cite">_cli/_cli_output_manager.py:870-901, 1038-1237</span></p>
+        <p>A <b>corrective reduction</b> produces an artifact that later per-frame operations consume. It needs either a barrier inside the run, or a fit step whose artifact the forward run reads as a file. The second route turns it back into a kind 1 dependency: per-image independence holds, provenance records one digest, and a newly acquired frame does not invalidate every image sharing the fit.</p>
+      </div>
+      <div>
+        <p>Each reduction should declare its own grouping: the metadata columns forming the key, an optional ordering column, and a minimum size. Group membership is derived from inputs at startup like the reference manifest, so it is a plan, not a tracked state. Preflight would flag images with no group value, undersized groups, duplicate or missing order values, and mixed shapes within a group.</p>
+        <p>One ordering rule is needed. Two already exist and disagree on base: <code>AddFrameIndex</code> is 1-based, while the results viewer ranks <code>Metadata_ImageDatetime</code> within <code>Metadata_PlateID</code> from zero. <span class="cite">post/_add_frame_index.py:22-27; _gui/results_viewer/_scatter_tab/_facets.py:104-145</span></p>
+      </div>
+    </div>
+    <div class="scroll" style="margin-top:8px">
+      <table class="stack">
+        <thead><tr><th>Case</th><th>Group key</th><th>Order</th><th>Kind</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Case">BaSiC</td><td data-l="Group key">images from one imager position and channel setup, across many plates</td><td data-l="Order">none</td><td data-l="Kind">corrective</td></tr>
+          <tr><td data-l="Case">SubtractBlank</td><td data-l="Group key">each target with the blank it names</td><td data-l="Order">none</td><td data-l="Kind">corrective, trivial</td></tr>
+          <tr><td data-l="Case">LBP trajectories</td><td data-l="Group key">one colony across frames (plate plus grid cell), then the whole run for PCA and clustering</td><td data-l="Order"><code>Metadata_Time</code></td><td data-l="Kind">result, on the table</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="lbp-h">
+  <div class="wrap">
+    <h2 id="lbp-h">Case 1: the LBP trajectory method needs no cross-frame image operation</h2>
+    <p>arXiv:2201.05259 was published as Goldschmidt et al. (2022) in <i>Scientific Data</i>; its method was read from the PubMed Central text, which defines every step in prose and contains no equations. Only the texture histogram reads pixels. Every later step works on the measurement table, at the scope the existing analysis stage already provides.</p>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Paper step</th><th>Scope</th><th>PhenoTypic home</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Step">Segment each colony (Canny edges, circular Hough transform, convex hull)</td><td data-l="Scope">per frame</td><td data-l="Home">existing detectors and refiners</td></tr>
+          <tr><td data-l="Step">Relative frequency of ten LBP categories, eight neighbours</td><td data-l="Scope">per colony, per frame</td><td data-l="Home">new <code>MeasureFeatures</code> on <code>skimage.feature.local_binary_pattern</code></td></tr>
+          <tr><td data-l="Step">Bin and interpolate onto shared times; extrapolate to the dataset's median final time</td><td data-l="Scope">per colony, across frames</td><td data-l="Home">analysis filter, grouped by colony, ordered by time</td></tr>
+          <tr><td data-l="Step">Three PCA modes fitted over all colonies at all times</td><td data-l="Scope">whole run</td><td data-l="Home">analysis</td></tr>
+          <tr><td data-l="Step">Summed Euclidean trajectory distance; minimax linkage; Calinski-Harabasz cut</td><td data-l="Scope">whole run</td><td data-l="Home">analysis; reuse <code>pyprotoclust</code></td></tr>
+          <tr><td data-l="Step">Prototype colony per cluster at its latest time</td><td data-l="Scope">per cluster</td><td data-l="Home"><code>PlotAnalysis</code> figure reading stores</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="duo" style="margin-top:18px">
+      <div>
+        <h3>What it needs</h3>
+        <p>The LBP measurer, a cross-frame colony key, a trajectory analyzer, and the shared ordering rule. The paper's images are single-colony crops whose identity comes from the camera gantry's bookkeeping. On a plate image the key would be the grid cell, which needs one grid per plate rather than one per frame. Minimax linkage (Bien and Tibshirani, 2011) is not among SciPy's <code>linkage</code> methods <span class="inf">(general knowledge of SciPy's documentation)</span>. <code>pyprotoclust</code>, MIT-licensed and by the paper's first author, returns a SciPy-compatible linkage matrix with prototypes <span class="inf">(per its listings; maintenance not yet checked)</span>.</p>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Two cautions for the port</h3>
+        <p>The paper does not state the LBP radius, the LBP variant (ten categories with eight neighbours matches scikit-image's <code>uniform</code> method, an inference), the grayscale conversion, whether background pixels count, or the bin width and interpolation. It also gives the frame interval as 23 minutes and as hourly, and the distance as a sum and as a mean. Each choice needs a drift-register row under the porting skill.</p>
+        <p style="margin:0">A PCA fitted on the run's own data moves every coordinate when plates are added, so the analyzer should publish its basis and accept a fixed one from an earlier run.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="basic-h">
+  <div class="wrap">
+    <h2 id="basic-h">Case 2: BaSiC must be ported, and fitted across plates rather than within one</h2>
+    <div class="duo">
+      <div>
+        <p>BaSiC (Peng et al., 2017) models each frame as its true signal scaled by a shared flat-field and offset by a shared dark-field, with a per-frame baseline for time-lapse data. The available text omits equation bodies, so this form is reconstructed from the paper's prose and BaSiCPy's source:</p>
+        <div class="eq">I<sub>i</sub><sup>meas</sup>(x) = ( B<sub>i</sub> + I<sub>i</sub><sup>F</sup>(x) ) S(x) + D(x) &nbsp;&nbsp;&nbsp; &Icirc;<sub>i</sub>(x) = ( I<sub>i</sub><sup>meas</sup>(x) &minus; D(x) ) / S(x) &minus; B<sub>i</sub></div>
+        <p>The fit is one joint low-rank-plus-sparse decomposition over the whole collection, per channel; both reference implementations work at 128 by 128 pixels by default and upsample afterwards.</p>
+        <p><b>The grouping is decisive.</b> The paper assumes "the foreground of every image to be processed should be uncorrelated with the foreground of every other image"; otherwise persistent structure is read "as a local increase in S(x)". A single plate's time series is that failure case <span class="inf">(inferred from the statement)</span>. Fitting across many plates at one imager position, as you proposed, matches it. The main text reports improvement "with as few as five images" and parity with prospective methods "at around 100 images", and gives no minimum.</p>
+      </div>
+      <div>
+        <div class="panel">
+          <h3 style="margin-top:0">Wrapping BaSiCPy is blocked</h3>
+          <p>BaSiCPy 2.0.0 requires <code>scipy&lt;1.13</code>; this repository's lock pins scipy 1.16.3. <span class="cite">uv.lock</span></p>
+          <p>It requires torch on every platform; PhenoTypic installs torch only off Windows. <span class="cite">pyproject.toml:113</span></p>
+          <p style="margin:0">The original MATLAB code is CC BY-NC-ND 4.0, "free for academic use", so it should not be the porting source either.</p>
+        </div>
+        <h3>The route that works</h3>
+        <p>A numpy and scipy port from the paper and the MIT-licensed BaSiCPy source, under the porting skill, with golden fixtures from BaSiCPy in an isolated environment carrying its own scipy pin. BaSiCPy already separates <code>fit</code>, <code>save_model</code> and <code>transform</code>, which is the fit-then-apply split. The apply operation should correct <code>rgb</code> and <code>gray</code> so colour and intensity measures see corrected pixels; BaSiCPy returns unclipped float32 and PhenoTypic stores uint8 or uint16, so requantization and clipping must be an explicit decision.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="chain-h">
+  <div class="wrap">
+    <h2 id="chain-h">Case 3: the blank needs the same correction as its target</h2>
+    <div class="duo">
+      <div>
+        <p>With the same fitted model and each frame's own baseline applied to both, the dark-field cancels:</p>
+        <div class="eq">&Icirc;<sub>t</sub> &minus; &Icirc;<sub>0</sub> = ( I<sub>t</sub><sup>meas</sup> &minus; I<sub>0</sub><sup>meas</sup> ) / S &minus; ( B<sub>t</sub> &minus; B<sub>0</sub> )</div>
+        <p>What BaSiC adds before blank subtraction is gain equalization, so a colony in a vignetted corner reads as strongly as one at the centre, plus removal of baseline drift.</p>
+        <p>The fix is the <code>blank_ops</code> field the design record already names (R1). The guard changes from "no corrector in the target's history" to "the blank's operations reproduce every corrector in that history", compared by class, parameters and model digest. With a fitted model this costs one per-pixel pass per frame.</p>
+      </div>
+      <div>
+        <h3 style="margin-top:0">The shortcut is exact in only one narrow case</h3>
+        <p class="note">Subtracting the raw blank and then dividing by S, compared with correcting both frames first. Maximum absolute gap on synthetic plates.</p>
+        <div class="bars" aria-label="Shortcut error by case">
+          <div class="bar"><span>Signed polarity</span><div class="track"><i style="--c:var(--badf);width:100%"></i></div><span class="fig-v">0.106</span></div>
+          <div class="bar"><span>Baseline drift between frames</span><div class="track"><i style="--c:var(--badf);width:47.2%"></i></div><span class="fig-v">0.050</span></div>
+          <div class="bar"><span>Nonlinear lightness (CIE L*)</span><div class="track"><i style="--c:var(--badf);width:4.7%"></i></div><span class="fig-v">0.0050</span></div>
+          <div class="bar"><span>Per-channel S, pigmented colony</span><div class="track"><i style="--c:var(--badf);width:3.2%"></i></div><span class="fig-v">0.0033</span></div>
+          <div class="bar"><span>Per-channel S, achromatic colony</span><div class="track"><i style="--c:var(--okf);width:0"></i></div><span class="fig-v">2e-16</span></div>
+          <div class="bar"><span>Channel-uniform S, linear, no drift</span><div class="track"><i style="--c:var(--okf);width:0"></i></div><span class="fig-v">3e-16</span></div>
+        </div>
+        <p class="note" style="margin-top:10px">The check caught an error in my own first draft: with achromatic growth a per-channel flat-field cancels exactly, so pigment is what breaks it. <span class="cite">logic_validation_scripts/2026-11-21-time-series-operations/correction_then_blank_order.py</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="plan-h">
+  <div class="wrap">
+    <h2 id="plan-h">Build in five steps; the fifth may never be needed</h2>
+    <ol class="plan">
+      <li><i>1</i><div><b>Groupings and ordering.</b> One ordering rule shared by the planner, <code>AddFrameIndex</code> and the GUI; group planning from metadata into the run plan; new preflight codes. Everything else depends on it.</div><span class="size">Small to medium</span></li>
+      <li><i>2</i><div><b>Series analysis on the table.</b> The LBP measurer, a cross-frame colony key, and a trajectory, PCA and clustering analyzer. Unlocks case 1 inside the existing analysis stage.</div><span class="size">Medium</span></li>
+      <li><i>3</i><div><b>Once-per-group task over pixels.</b> Reads members' images in tiles and writes an artifact under a digest of their inputs and the reduction's configuration; a BaSiC apply operation resolves its group's artifact through the reference channel. Unlocks case 2. The BaSiC port sits here, sized only once the Supplementary Notes are read.</div><span class="size">Largest; about the nested GPU staging change</span></li>
+      <li><i>4</i><div><b>Derived blanks for SubtractBlank.</b> The <code>blank_ops</code> field and the history-equivalence guard. Unlocks case 3.</div><span class="size">Small to medium</span></li>
+      <li class="optional"><i>5</i><div><b>Optional in-run barrier.</b> Fit and apply in one invocation. Worth building only if two invocations prove impractical.</div><span class="size">Large; decided by your answer</span></li>
+    </ol>
+    <p class="note" style="margin-top:14px">Yardsticks from this repository: the reference-metadata change was about 4,200 source lines in 63 files plus 7,200 test lines (merge <span class="mono">2969a392</span>); nested GPU staging was about 2,100 source and 5,500 test lines (merge <span class="mono">7973d960</span>). Sizes above are judgments against those, not measurements.</p>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="risk-h">
+  <div class="wrap">
+    <h2 id="risk-h">Five problems every design must handle</h2>
+    <div class="duo">
+      <div>
+        <h3 style="margin-top:0">Colony identity across frames</h3>
+        <p>Grid edges are not stored; <code>grid.info()</code> refits on every call, so a grid cell is only as stable as the finder on each frame. <span class="cite">_grid_accessor.py:165; _grid_image_handler.py:481-511</span> Colonies on agar grow in place, so transferring labels from one reference segmentation reduces tracking to an overlap lookup, as three of four published tools do.</p>
+        <h3>Registration</h3>
+        <p>Frames are assumed pixel-aligned today. Two of four published tools register images; comparing colony edges is more sensitive to misalignment than blank subtraction is.</p>
+        <h3>Causality and live acquisition</h3>
+        <p>Re-running when new frames appear is the CLI's continuation procedure. A dependency on the whole series (last-frame mask, dataset-wide fit) re-runs every image of the group per new frame; a dependency on earlier frames only does not. Each reduction should declare which it is.</p>
+        <h3>Failures</h3>
+        <p>One bad image fails alone today. A failed group member must make the reduction refuse, proceed with a recorded gap, or treat it as missing data, explicitly, because a silent gap yields a plausible but wrong result.</p>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0">Memory rules out holding a series</h3>
+        <p class="note">Illustrative 24 MP plate, 48 frames, 8-bit RGB: 11 bytes per pixel for <code>rgb</code>, <code>gray</code> and <code>detect_mat</code>; a CLI worker's retained original raises it to 14. <span class="cite">_image_data_manager.py:575-597</span></p>
+        <div class="bars">
+          <div class="bar"><span>Whole series held in memory</span><div class="track"><i style="--c:var(--badf);width:100%"></i></div><span class="fig-v">12.7 GB</span></div>
+          <div class="bar"><span>One frame</span><div class="track"><i style="--c:var(--skyf);width:2.1%"></i></div><span class="fig-v">264 MB</span></div>
+          <div class="bar"><span>One 1024&sup2; tile from all 48 frames</span><div class="track"><i style="--c:var(--okf);width:1.6%"></i></div><span class="fig-v">201 MB</span></div>
+        </div>
+        <p class="note" style="margin-top:12px">Group tasks should read tiles across time, which per-frame OME-Zarr stores allow. Reads also matter: the reference cache holds two images, so a whole-series window read per target costs 1,128 reads for 48 frames. <span class="cite">series_memory.py</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="prior-h">
+  <div class="wrap">
+    <h2 id="prior-h">Published tools carry late-frame colony positions backward</h2>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Tool</th><th>Where colonies are found</th><th>Identity across frames</th><th>Registration</th><th>Time quantities</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Tool">ColTapp (Bär et al., 2020)</td><td data-l="Found">one late reference frame</td><td data-l="Identity">fixed centres, tracked backward</td><td data-l="Registration">optional drift correction</td><td data-l="Time">kymograph radius, then regression</td></tr>
+          <tr><td data-l="Tool">Scan-o-matic (Zackrisson et al., 2016)</td><td data-l="Found">every frame, latest first</td><td data-l="Identity">fixed grid</td><td data-l="Registration">orientation markers</td><td data-l="Time">per-frame population curves</td></tr>
+          <tr><td data-l="Tool">Pyphe (Kamrad et al., 2020)</td><td data-l="Found">last image; mask applied to earlier ones</td><td data-l="Identity">fixed mask</td><td data-l="Registration">not stated</td><td data-l="Time">per-frame curves</td></tr>
+          <tr><td data-l="Tool">ScanLag (Levin-Reisman et al., 2010; 2014)</td><td data-l="Found">detected and tracked per plate</td><td data-l="Identity">tracking, method not stated</td><td data-l="Registration">images aligned</td><td data-l="Time">first detection; area curves</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:10px">None of the four main texts describes subtracting a first frame; absence from a main text is not evidence that a tool does not do it. The Pyphe sentence rests on the PMC full text; two web searches did not independently corroborate it.</p>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="ref-h">
+  <div class="wrap">
+    <h2 id="ref-h">Reference: designs considered and what changes where</h2>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th></th><th>A.1 raw frames</th><th>A.2 derived references</th><th>B series artifacts</th><th>C ImageSeries type</th></tr></thead>
+        <tbody>
+          <tr><td data-l="Aspect">Covers</td><td data-l="A.1">kind 1, and 4 with raw inputs</td><td data-l="A.2">kind 2, and 4 with processed inputs</td><td data-l="B">kinds 2 and 3</td><td data-l="C">all, plus joint segmentation</td></tr>
+          <tr><td data-l="Aspect">Operations changed</td><td data-l="A.1">none</td><td data-l="A.2">none</td><td data-l="B">none</td><td data-l="C">all, at least by broadcasting</td></tr>
+          <tr><td data-l="Aspect">New CLI unit</td><td data-l="A.1">none</td><td data-l="A.2">none</td><td data-l="B">a per-group phase</td><td data-l="C">series throughout</td></tr>
+          <tr><td data-l="Aspect">Redundant work</td><td data-l="A.1">reads grow with window</td><td data-l="A.2">reference processed per frame</td><td data-l="B">none</td><td data-l="C">none</td></tr>
+          <tr><td data-l="Aspect">Invalidation</td><td data-l="A.1">per frame</td><td data-l="A.2">per frame</td><td data-l="B">per group</td><td data-l="C">per series</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note" style="margin-top:10px">Design C, a series value flowing through every operation with a real time axis in the stores, is not recommended: it changes what every operation, validator, provenance record, reader and GUI surface receives, and the store writer can only emit <code>(c,y,x)</code> or <code>(y,x)</code> axes today. <span class="cite">sdk_/ngff_.py:127-137</span></p>
+    <details>
+      <summary>Subsystem changes under the recommended path</summary>
+      <div class="scroll">
+        <table class="stack">
+          <thead><tr><th>Subsystem</th><th>Change</th></tr></thead>
+          <tbody>
+            <tr><td data-l="Subsystem"><code>Image</code>, <code>GridImage</code>, store format</td><td data-l="Change">none</td></tr>
+            <tr><td data-l="Subsystem">ABCs</td><td data-l="Change"><code>RefMetadata</code> allowed on measurers (follow-up R4); window, frame-address and sub-pipeline field types; a group-reduction ABC</td></tr>
+            <tr><td data-l="Subsystem"><code>ReferenceContext</code></td><td data-l="Change">group and series queries, one ordering rule, derived references, a cache keyed by group</td></tr>
+            <tr><td data-l="Subsystem">Provenance</td><td data-l="Change"><code>_references</code> records frame lists, digests and any model or sub-pipeline fingerprint</td></tr>
+            <tr><td data-l="Subsystem">CLI planner and preflight</td><td data-l="Change">group plan at startup; codes for ungroupable, undersized and unordered groups</td></tr>
+            <tr><td data-l="Subsystem">Work-id and continuation</td><td data-l="Change">artifact digests folded in like reference digests; content-defined group tokens</td></tr>
+            <tr><td data-l="Subsystem">Local and SLURM execution</td><td data-l="Change">a group task kind; chunking counts groups</td></tr>
+            <tr><td data-l="Subsystem">GUI</td><td data-l="Change">new fields render; a frame or group picker for preview; colony trajectories in the results viewer</td></tr>
+            <tr><td data-l="Subsystem">Tune</td><td data-l="Change">still refuses reference-metadata pipelines (follow-up R3)</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="band rule" aria-labelledby="check-h">
+  <div class="wrap duo">
+    <div>
+      <h2 id="check-h">How this was checked, and what was not</h2>
+      <p>Code citations were spot-checked against the source on this branch; line numbers first reported by helper agents were corrected where wrong. Two stdlib-and-numpy scripts re-derive the memory, cache-read and shortcut figures, and each caught one error in my own reasoning before publication.</p>
+      <p>Not read: BaSiC's equation bodies and Supplementary Notes (nature.com and PMC pages are blocked here), and arXiv itself (the published <i>Scientific Data</i> version was read instead). No PhenoTypic code was run, because the environment is not synced. <code>pyprotoclust</code> has not been vetted.</p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-top:0">Full record in the repository</h3>
+      <p class="cite" style="margin-bottom:8px">docs/superpowers/reports/2026-11-21-time-series-operations/feasibility.md</p>
+      <p class="cite" style="margin-bottom:8px">docs/superpowers/logic_validation_scripts/2026-11-21-time-series-operations/series_memory.py</p>
+      <p class="cite" style="margin-bottom:8px">docs/superpowers/logic_validation_scripts/2026-11-21-time-series-operations/correction_then_blank_order.py</p>
+      <p style="margin:0;font-size:15px">Branch <span class="mono">claude/focused-curie-mv5pwl</span>, commits <span class="mono">cc69fc70</span> and <span class="mono">c6e5e045</span>.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="band rule" aria-labelledby="refs-h">
+  <div class="wrap">
+    <h2 id="refs-h">References</h2>
+    <ul class="refs">
+      <li>Bär, J., Boumasmoud, M., Kouyos, R. D., Zinkernagel, A. S., &amp; Vulin, C. (2020). Efficient microbial colony growth dynamics quantification with ColTapp. <i>Scientific Reports</i>, 10, 16084. <a href="https://doi.org/10.1038/s41598-020-72979-4">doi:10.1038/s41598-020-72979-4</a></li>
+      <li>Bien, J., &amp; Tibshirani, R. (2011). Hierarchical clustering with prototypes via minimax linkage. <i>Journal of the American Statistical Association</i>, 106(495), 1075-1084. <a href="https://doi.org/10.1198/jasa.2011.tm10183">doi:10.1198/jasa.2011.tm10183</a></li>
+      <li>Goldschmidt, A., Kunert-Graf, J., Scott, A. C., Tan, Z., Dudley, A. M., &amp; Kutz, J. N. (2022). Quantifying yeast colony morphologies with feature engineering from time-lapse photography. <i>Scientific Data</i>, 9, 216. <a href="https://doi.org/10.1038/s41597-022-01340-3">doi:10.1038/s41597-022-01340-3</a> (preprint arXiv:2201.05259)</li>
+      <li>Kamrad, S., et al. (2020). Pyphe, a python toolbox for assessing microbial growth and cell viability in high-throughput colony screens. <i>eLife</i>, 9, e55160. <a href="https://doi.org/10.7554/eLife.55160">doi:10.7554/eLife.55160</a></li>
+      <li>Levin-Reisman, I., Fridman, O., &amp; Balaban, N. Q. (2014). ScanLag: high-throughput quantification of colony growth and lag time. <i>Journal of Visualized Experiments</i>, (89), e51456. <a href="https://doi.org/10.3791/51456">doi:10.3791/51456</a></li>
+      <li>Levin-Reisman, I., et al. (2010). Automated imaging with ScanLag reveals previously undetectable bacterial growth phenotypes. <i>Nature Methods</i>, 7(9), 737-739. <a href="https://doi.org/10.1038/nmeth.1485">doi:10.1038/nmeth.1485</a></li>
+      <li>Peng, T., Thorn, K., Schroeder, T., Wang, L., Theis, F. J., Marr, C., &amp; Navab, N. (2017). A BaSiC tool for background and shading correction of optical microscopy images. <i>Nature Communications</i>, 8, 14836. <a href="https://doi.org/10.1038/ncomms14836">doi:10.1038/ncomms14836</a></li>
+      <li>Zackrisson, M., et al. (2016). Scan-o-matic: high-resolution microbial phenomics at a massive scale. <i>G3</i>, 6(9), 3003-3014. <a href="https://doi.org/10.1534/g3.116.032342">doi:10.1534/g3.116.032342</a></li>
+    </ul>
+    <p class="note">Bibliographic records verified through PubMed. Software listings: <a href="https://pypi.org/project/pyprotoclust">pyprotoclust on PyPI</a>, <a href="https://github.com/peng-lab/BaSiCPy">BaSiCPy on GitHub</a>.</p>
+  </div>
+</footer>
