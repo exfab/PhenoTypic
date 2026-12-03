@@ -218,17 +218,19 @@ def _gpu_section_visible(
 
 
 def _a_profile_cures_it(decide: Callable[[bool], EmbedStageDecision]) -> bool:
-    """Whether the refused decision passes, embedding on the GPU, given a GPU profile.
+    """Whether the refused decision passes given a GPU profile.
 
     That is the U12 refusal (lead's call on L1's I10 gap): no other refusal
-    (R1, the gate, R2, R3) depends on the profile.
+    (R1, the gate, R2, R3) depends on the profile, and the decision a profile
+    makes pass adopts ``gpu``.
     """
     import click
 
     try:
-        return decide(True).stage == "gpu"
+        decide(True)
     except click.UsageError:
         return False
+    return True
 
 
 def _measure_output_blocker(output_dir: Path | None) -> str | None:

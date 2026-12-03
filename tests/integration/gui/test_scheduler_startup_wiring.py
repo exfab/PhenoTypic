@@ -186,6 +186,8 @@ def _slurm_action_controls(
         [],
         preflight.to_json(),
         confirmation.to_json(),
+        "auto",
+        "full",
     )
 
 
