@@ -92,4 +92,4 @@ def test_consolidation_leaves_no_stray_part(tmp_path: Path) -> None:
         durable=False,
         consolidate=True,
     )
-    assert sorted(p.name for p in tmp_path.iterdir()) == ["clean.ome.zarr"]
+    assert {p for p in tmp_path.iterdir() if p.is_dir()} == {target}

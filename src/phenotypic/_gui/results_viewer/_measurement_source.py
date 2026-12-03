@@ -6,7 +6,7 @@ behind the frame in view. This module answers them, and owns the two
 properties that make doing so affordable.
 
 **The column list costs no Parquet read.** Each store enumerates its own
-columns in ``attributes.phenotypic.tables.measurements.measurement_columns``,
+columns in the latest measuring run’s descriptor,
 so populating a picker is a small JSON parse per image and never touches the
 ~130-column payload.
 
@@ -37,6 +37,7 @@ from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.sdk_ import (
     MEASUREMENT_TABLE_RELATIVE_PATH,
     embedded_measurement_columns,
+    latest_measurement_run,
     read_embedded_measurement_column,
 )
 
@@ -57,7 +58,7 @@ def _payload_identity(payload: Path) -> tuple[int, int, int, int]:
     """Identify one generation of a store's Parquet payload.
 
     Args:
-        payload: Path to ``tables/measurements/table.parquet``.
+        payload: Path to the selected run’s measurement table.
 
     Returns:
         Inode, size and both timestamps.
@@ -104,10 +105,14 @@ def _store_and_identity(
     if store is None or not store.is_dir():
         return None
     try:
-        return store, _payload_identity(
-            store / MEASUREMENT_TABLE_RELATIVE_PATH
+        run = latest_measurement_run(store)
+        payload = (
+            run.measurements_path()
+            if run is not None
+            else store / MEASUREMENT_TABLE_RELATIVE_PATH
         )
-    except OSError:
+        return store, _payload_identity(payload)
+    except (OSError, KeyError, ValueError, RuntimeError):
         return None
 
 

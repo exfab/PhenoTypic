@@ -31,12 +31,14 @@ from phenotypic._gui._config import (
     DELIVERABLES_DIRNAME,
     RESULTS_DIRNAME,
 )
-from phenotypic._gui.builder._directory_browser import IMAGE_EXTS
+from phenotypic._gui.builder._directory_browser import (
+    IMAGE_EXTS,
+    PIPELINE_EXTS,
+    _matches_file_extensions,
+)
 from phenotypic.sdk_ import (
     BundleLayout,
-    PIPELINE_CONFIG_SUFFIXES,
     STORE_SUFFIX,
-    matches_any_suffix,
 )
 
 __all__ = ["Capabilities", "classify", "invalidate_cache"]
@@ -218,9 +220,7 @@ def _classify_cached(path_str: str, mtime_ns: int) -> Capabilities:
 
 def _classify_file(path: Path) -> Capabilities:
     """File-only classifier. Currently only flags pipeline config files."""
-    if matches_any_suffix(
-        path, PIPELINE_CONFIG_SUFFIXES
-    ) and _peek_for_pipeline_marker(path):
+    if _matches_file_extensions(path, PIPELINE_EXTS) and _peek_for_pipeline_marker(path):
         return Capabilities(
             is_image_dir=False,
             has_pipeline_json=True,

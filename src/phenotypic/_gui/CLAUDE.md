@@ -254,7 +254,7 @@ from phenotypic._gui._config import (
     MASTER_MEASUREMENTS_PARQUET,  # "master_measurements.parquet"
     MEASUREMENTS_CSV,             # "measurements.csv"
     MEASUREMENTS_PARQUET,         # "measurements.parquet"
-    PIPELINE_JSON,                # "pipeline.json.pht-pipe"
+    PIPELINE_JSON,                # "pipeline.pht-pipe.json"
     RESULTS_DIRNAME,              # "results"
     PROGRESS_DIRNAME,             # "progress"
     DELIVERABLES_DIRNAME,         # "deliverables"

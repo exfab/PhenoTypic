@@ -40,6 +40,7 @@ from phenotypic.sdk_ import (
     metadata_member_for_label,
     normalize_metadata_columns,
 )
+from phenotypic.sdk_._delimited import read_delimited
 from phenotypic.schema import (
     MeasurementInfo,
     METADATA_MATCH,
@@ -56,7 +57,7 @@ if TYPE_CHECKING:
 
 # ``metadata`` is a single, unified field that accepts **either** an
 # in-memory layout :class:`pandas.DataFrame` (an "array") **or** a path
-# string to a ``.csv``/``.parquet`` layout file. The value is stored
+# string to a ``.csv``/``.tsv``/``.parquet`` layout file. The value is stored
 # verbatim — ``self.metadata`` echoes exactly what the caller passed —
 # while the *resolved* frame is precomputed onto the private ``_metadata``
 # slot.
@@ -76,7 +77,7 @@ _MetadataField = Annotated[
             {
                 "type": "string",
                 "description": (
-                    "Path to a .csv/.parquet layout file (the form that "
+                    "Path to a .csv, .tsv, or .parquet layout file (the form that "
                     "round-trips through JSON)."
                 ),
             },
@@ -107,7 +108,7 @@ def _refuse_in_memory_layout(cls_name: str) -> ValueError:
     return ValueError(
         f"{cls_name} was saved with an in-memory layout DataFrame, which has no "
         f"source path to round-trip (its JSON form is {IN_MEMORY_PARAM!r}), so "
-        "it cannot be rebuilt. Configure it from a .csv/.parquet metadata path "
+        "it cannot be rebuilt. Configure it from a .csv, .tsv, or .parquet metadata path "
         "so the layout survives a reload."
     )
 
@@ -282,7 +283,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
 
     The single ``metadata`` argument accepts **either** an in-memory
     :class:`pandas.DataFrame` (an "array") **or** a path (``Path`` or
-    ``str``) to a ``.csv``/``.parquet`` file. The value is stored verbatim
+    ``str``) to a ``.csv``/``.tsv``/``.parquet`` file. The value is stored verbatim
     — ``self.metadata`` echoes exactly what was passed — and the *resolved*
     frame is read once at construction time onto the private ``_metadata``
     slot. Every column named in ``groupby`` must be present in the resolved
@@ -324,7 +325,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
     Args:
         metadata: Layout whose row count per ``groupby`` key is the
             expected colony count. Either an in-memory DataFrame or a path
-            (``Path``/``str``) to a ``.csv``/``.parquet`` file. The path
+            (``Path``/``str``) to a ``.csv``/``.tsv``/``.parquet`` file. The path
             form is what serializes and round-trips through JSON; an
             in-memory frame is runtime-only. **Unset** (the default) means
             "derive the expected positions from the analyzed frame".
@@ -439,7 +440,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
     on: ColumnRef = str(OBJECT.LABEL)
     agg_func: Callable | str | list | dict | None = "first"
     # Single unified field: an in-memory layout DataFrame *or* a path to a
-    # ``.csv``/``.parquet`` layout file. Stored verbatim; the resolved
+    # ``.csv``/``.tsv``/``.parquet`` layout file. Stored verbatim; the resolved
     # frame is precomputed onto the private ``_metadata`` slot. Only a path
     # round-trips through JSON (see ``_serialize_metadata``). NOTE:
     # reassigning ``metadata`` post-construction does not re-resolve
@@ -493,7 +494,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
 
         Args:
             value: An in-memory DataFrame, a path (``Path`` or ``str``) to
-                a ``.csv``/``.parquet`` layout file, or ``None``.
+                a ``.csv``/``.tsv``/``.parquet`` layout file, or ``None``.
 
         Returns:
             ``None`` unchanged, the DataFrame unchanged, or the path coerced
@@ -589,7 +590,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
 
         Args:
             metadata: Either an in-memory DataFrame or a path (``Path``
-                or ``str``) to a ``.csv``/``.parquet`` file.
+                or ``str``) to a ``.csv``/``.tsv``/``.parquet`` file.
 
         Returns:
             A copied resolved DataFrame with layout metadata normalized. Known
@@ -610,12 +611,12 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
             )
 
         suffix = path.suffix.lower()
-        if suffix == ".csv":
-            return _normalize_layout_columns(pd.read_csv(path))
+        if suffix in {".csv", ".tsv"}:
+            return _normalize_layout_columns(read_delimited(path))
         if suffix == ".parquet":
             return _normalize_layout_columns(pd.read_parquet(path))
         raise ValueError(
-            "metadata path must be a .csv or .parquet file; got "
+            "metadata path must be a .csv, .tsv, or .parquet file; got "
             f"suffix {suffix!r}"
         )
 
@@ -762,7 +763,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
                 f"{str(METADATA_MATCH.METADATA_ONLY)!r} column, so it is not "
                 "a metadata left join, every expected position would be one "
                 "that was found, and every group would pass. Pass "
-                "`metadata=` a layout frame or .csv/.parquet path, or run "
+                "`metadata=` a layout frame or .csv, .tsv, or .parquet path, or run "
                 "through the CLI with per-position `--metadata`."
             )
         return positions

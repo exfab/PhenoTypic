@@ -6,7 +6,12 @@ from typing import Literal
 
 from phenotypic._gui.tune._domain_editor import grid_feasibility
 from phenotypic.tune._search_space import FloatRange, IntRange, SearchSpace
-from phenotypic.sdk_ import CONFIG_SUFFIX_TUNING, matches_any_suffix
+from phenotypic.sdk_ import (
+    CONFIG_SUFFIX_TUNING,
+    PIPELINE_CONFIG_SUFFIXES,
+    TUNING_CONFIG_SUFFIXES,
+    matches_any_suffix,
+)
 
 Blocks = Literal["continue", "deploy", "both"]
 
@@ -32,7 +37,7 @@ def validate_setup(
         if isinstance(domain, (FloatRange, IntRange)) and not domain.high > domain.low:
             issues.append(Issue("search_space", f"{knob.key}: low must be < high."))
     if scorer_kind == "qc" and not metadata_present:
-            issues.append(Issue("scorer", "QC scorer needs a metadata CSV."))
+        issues.append(Issue("scorer", "QC scorer needs a metadata layout file."))
     return issues
 
 
@@ -58,11 +63,11 @@ def spec_path_issue(spec_path: str | None) -> Issue | None:
     """Return a Deploy issue when the CLI spec path is not a tuning spec."""
     if not spec_path:
         return Issue("spec", "Choose a pipeline or tuning spec first.", blocks="deploy")
-    if matches_any_suffix(spec_path, (CONFIG_SUFFIX_TUNING,)):
+    if matches_any_suffix(spec_path, TUNING_CONFIG_SUFFIXES - PIPELINE_CONFIG_SUFFIXES):
         return None
     return Issue(
         "spec",
-        "Deploy needs an authored .json.pht-tune spec. Pipeline-only paths "
+        f"Deploy needs an authored {CONFIG_SUFFIX_TUNING} spec. Pipeline-only paths "
         "must be converted in Setup before launch.",
         blocks="deploy",
     )

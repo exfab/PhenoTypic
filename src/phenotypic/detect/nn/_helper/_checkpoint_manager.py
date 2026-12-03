@@ -669,7 +669,7 @@ class Dinov2CheckpointManager:
 
     DINOv2 is Apache-2.0 and ungated — no license-acceptance handshake and no
     token are required. The ``size`` maps to the Hugging Face id
-    (``facebook/dinov2-{small|base|large}``).
+    (``facebook/dinov2-{small|base|large|giant}``).
 
     All ``huggingface_hub`` imports are deferred to
     :func:`snapshot_download`.
@@ -679,6 +679,9 @@ class Dinov2CheckpointManager:
         "small": "facebook/dinov2-small",
         "base": "facebook/dinov2-base",
         "large": "facebook/dinov2-large",
+        # ViT-g/14, for MeasureDinoEmbedding only (#282 U11); DinoSize, the
+        # detectors' size type, does not offer it.
+        "giant": "facebook/dinov2-giant",
     }
 
     def __init__(self, *, size: str = "base") -> None:
@@ -743,13 +746,32 @@ class Dinov3CheckpointManager:
         """The Hugging Face repo id for this manager's ``size``."""
         return self._SIZE_TO_REPO[self.size]
 
-    def download(self, *, interactive: bool = True) -> str:
+    @classmethod
+    def require_license(cls, *, interactive: bool = True) -> None:
+        """:func:`require_license_acceptance` for the DINOv3 License.
+
+        Args:
+            interactive: As :func:`require_license_acceptance`; a batch worker
+                passes ``False`` so it refuses rather than prompts.
+
+        Raises:
+            RuntimeError: If the license has not been accepted.
+        """
+        require_license_acceptance(
+            cls.license_key, cls.license_name, cls.license_url,
+            interactive=interactive,
+        )
+
+    def download(
+        self, *, interactive: bool = True, revision: str | None = None
+    ) -> str:
         """Download the DINOv3 snapshot, gated on license acceptance.
 
         Args:
             interactive: When *True*, fall back to a terminal y/N prompt if
                 ``PHENOTYPIC_ACCEPT_MODEL_LICENSE`` does not already grant
                 acceptance. SLURM/batch callers pass ``False``.
+            revision: Hugging Face commit, branch or tag to download.
 
         Returns:
             The local cache path of the downloaded snapshot.
@@ -758,12 +780,11 @@ class Dinov3CheckpointManager:
             RuntimeError: If the license has not been accepted, or if the pull
                 fails because access was not granted / no token is present.
         """
-        require_license_acceptance(
-            self.license_key, self.license_name, self.license_url,
-            interactive=interactive,
-        )
+        self.require_license(interactive=interactive)
         try:
-            return snapshot_download(repo_id=self.repo_id)
+            if revision is None:
+                return snapshot_download(repo_id=self.repo_id)
+            return snapshot_download(repo_id=self.repo_id, revision=revision)
         except Exception as exc:
             if _is_gated_or_auth_error(exc):
                 raise RuntimeError(
@@ -881,8 +902,12 @@ def microsam_models_dir() -> Path:
     return Path(os.path.expanduser(root)) / "models"
 
 
-def hf_repo_is_cached(repo_id: str) -> bool | None:
-    """Whether a Hugging Face repo's ``config.json`` is in the local cache.
+def hf_repo_is_cached(repo_id: str, *, revision: str | None = None) -> bool | None:
+    """Whether a Hugging Face revision's ``config.json`` is in the local cache.
+
+    Args:
+        repo_id: Hugging Face model repository ID.
+        revision: Commit, branch or tag. ``None`` checks the default branch.
 
     Returns:
         ``True``/``False`` from ``huggingface_hub.try_to_load_from_cache``, or
@@ -895,7 +920,9 @@ def hf_repo_is_cached(repo_id: str) -> bool | None:
         return None
     from huggingface_hub import try_to_load_from_cache
 
-    found = try_to_load_from_cache(repo_id=repo_id, filename="config.json")
+    found = try_to_load_from_cache(
+        repo_id=repo_id, filename="config.json", revision=revision
+    )
     return isinstance(found, str)
 
 
@@ -923,7 +950,7 @@ def sam3_weight_requirement():
     )
 
 
-def dino_weight_requirement(version: int, size: str):
+def dino_weight_requirement(version: int, size: str, *, revision: str | None = None):
     """The DINO backbone a detector loads; DINOv3 is gated, DINOv2 is not."""
     from phenotypic.abc_ import WeightRequirement
 
@@ -937,7 +964,7 @@ def dino_weight_requirement(version: int, size: str):
     return WeightRequirement(
         model=repo_id,
         license_key=license_key,
-        is_cached=lambda: hf_repo_is_cached(repo_id),
+        is_cached=lambda: hf_repo_is_cached(repo_id, revision=revision),
     )
 
 

@@ -1127,6 +1127,7 @@ def _consumed_state_snapshot_paths(layout: BundleLayout) -> tuple[Path, ...]:
     return (
         layout.mirror_parquet,
         layout.mirror_csv,
+        layout.mirror_tsv,
         layout.resolved_pipeline_config_path,
         layout.curation_labels_parquet,
         layout.custom_categories_json,

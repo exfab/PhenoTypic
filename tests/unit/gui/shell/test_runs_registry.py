@@ -421,6 +421,31 @@ def test_a_run_in_flight_refuses_the_claim(tmp_path: Path) -> None:
         )
 
 
+@pytest.mark.parametrize("active", [False, True, None])
+def test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, active: bool | None
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+
+    output = build_incomplete_run(tmp_path)
+    initialize_slurm_lifecycle(output, generation="gen-1", mode="ordinary")
+    append_lifecycle_entry(
+        output, generation="gen-1", token="array", role="array", status="submitted",
+        job_id="12345",
+    )
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _job: active)
+    before = slurm_lifecycle_path(output).read_bytes()
+
+    conflict = RunRegistry._foreign_run_conflict(output, mode="slurm")
+
+    assert (conflict is None) is (active is False)
+    assert slurm_lifecycle_path(output).read_bytes() == before
+
+
 def test_a_staged_orchestration_record_alone_refuses_the_claim(
     tmp_path: Path,
 ) -> None:
@@ -1990,7 +2015,7 @@ def test_a_slurm_owner_is_never_released_by_a_pid_probe(
 
 
 def test_a_record_predating_the_boot_is_released_without_any_pid(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Nothing survives a reboot, so the pid stops mattering.
 
@@ -1999,6 +2024,7 @@ def test_a_record_predating_the_boot_is_released_without_any_pid(
     """
     from dataclasses import replace
 
+    monkeypatch.setattr(runs_registry_module, "_system_boot_time", lambda: 1.0)
     output = tmp_path / "run"
     registry = _abandoned_owner(output, pid=None)
     record = registry.list()[0]

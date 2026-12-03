@@ -29,12 +29,13 @@ from typing import TYPE_CHECKING, Optional
 import dash_bootstrap_components as dbc  # type: ignore[import-untyped]
 from dash import dcc, html
 from dash.development.base_component import Component
+from phenotypic._gui._config import TUNE_METADATA_SUFFIXES
 
 from phenotypic._gui.tune import _ids as ids
 from phenotypic._gui.tune import _nav
 from phenotypic._gui.tune._run_picker import build_run_picker_modal, build_run_picker_row
 from phenotypic._gui.builder._directory_browser import directory_tree
-from phenotypic.sdk_ import CONFIG_SUFFIX_TUNING, PIPELINE_CONFIG_SUFFIXES
+from phenotypic.sdk_ import TUNING_CONFIG_SUFFIXES, PIPELINE_CONFIG_SUFFIXES
 from phenotypic._gui.tune._command import DEFAULT_STORAGE_ENV
 from phenotypic.tune.strategy._config import STRATEGY_CHOICES
 
@@ -197,7 +198,7 @@ def build_setup_view(
                                 id=ids.TUNE_SETUP_METADATA_INPUT,
                                 type="text",
                                 debounce=True,
-                                placeholder="Metadata layout CSV/Parquet",
+                                placeholder="Metadata layout CSV, TSV, or Parquet",
                                 className="tune-setup-path-input",
                             ),
                             html.Button(
@@ -270,9 +271,7 @@ def _build_setup_picker_modals(
     sandbox: "SandboxRoot",
 ) -> list[dbc.Modal]:
     """Build the pipeline/spec and metadata file pickers."""
-    pipeline_suffixes = PIPELINE_CONFIG_SUFFIXES | frozenset(
-        {CONFIG_SUFFIX_TUNING}
-    )
+    pipeline_suffixes = PIPELINE_CONFIG_SUFFIXES | TUNING_CONFIG_SUFFIXES
 
     def _modal(
         *,
@@ -327,7 +326,7 @@ def _build_setup_picker_modals(
             browse_id=ids.TUNE_SETUP_METADATA_BROWSE_DIR,
             cancel_id=ids.TUNE_SETUP_METADATA_CANCEL,
             title="Choose metadata",
-            extensions=frozenset({".csv", ".parquet"}),
+            extensions=TUNE_METADATA_SUFFIXES,
             entry_type=ids.TUNE_SETUP_METADATA_ENTRY,
         ),
     ]

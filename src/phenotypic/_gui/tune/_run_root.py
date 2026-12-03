@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from phenotypic.sdk_ import (
-    best_pipeline_path,
+    resolve_best_pipeline_path,
     resolve_tuning_spec_path,
     trials_parquet_path,
     tune_cache_run_marker_path,
@@ -91,7 +91,7 @@ class TuneRunRoot:
         Reads the three discovery markers in precedence order (``run.json`` →
         ``tuning_spec.json`` → legacy ``trials.parquet`` root). Locates the trial
         journal via :func:`trials_parquet_path` and the tuned winner via
-        :func:`best_pipeline_path` regardless of which marker matched.
+        :func:`resolve_best_pipeline_path` regardless of which marker matched.
 
         Args:
             path: The candidate tune output directory.
@@ -117,7 +117,7 @@ class TuneRunRoot:
                 study_name=study_name,
                 directions=directions,
                 images_dir=images_dir,
-                best_pipeline_path=best_pipeline_path(path),
+                best_pipeline_path=resolve_best_pipeline_path(path),
             )
 
         spec = cls._read_spec_markers(path)
@@ -134,7 +134,7 @@ class TuneRunRoot:
                     study_name=_DEFAULT_STUDY_NAME,
                     directions=directions,
                     images_dir=None,
-                    best_pipeline_path=best_pipeline_path(path),
+                    best_pipeline_path=resolve_best_pipeline_path(path),
                 )
 
         if trials_path is not None:
@@ -147,7 +147,7 @@ class TuneRunRoot:
                 study_name=_DEFAULT_STUDY_NAME,
                 directions=None,
                 images_dir=None,
-                best_pipeline_path=best_pipeline_path(path),
+                best_pipeline_path=resolve_best_pipeline_path(path),
             )
 
         raise TuneRunRootError(

@@ -161,7 +161,8 @@ jobs:
   e2e-tests:
     name: 'Playwright E2E + integration GUI tests'
     needs: features-md-gate
-    runs-on: ubuntu-latest
+    # Playwright 1.59.0 provides native browser dependencies for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     # Headless Qt for the integration suite: pytest-qt imports PyQt6's QtGui
     # at configure time and Qt6's default xcb plugin needs a display.
     env:
@@ -222,7 +223,8 @@ jobs:
   smoke-capture:
     name: 'Smoke-regenerate tutorial screenshots'
     needs: workflows-md-gate
-    runs-on: ubuntu-latest
+    # Playwright 1.59.0 provides native browser dependencies for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6

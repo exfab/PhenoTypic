@@ -500,7 +500,10 @@ def test_load_dino_backbone_loads_safetensors_only_and_no_remote_code(monkeypatc
     import sys
     import types
 
-    from phenotypic.detect.nn._helper._dino_support import load_dino_backbone
+    from phenotypic.detect.nn._helper._dino_support import (
+        load_dino_backbone,
+        resolved_revision,
+    )
 
     calls: list[tuple[str, str, dict]] = []
 
@@ -521,16 +524,71 @@ def test_load_dino_backbone_loads_safetensors_only_and_no_remote_code(monkeypatc
     fake.AutoModel = _recorder("model", _Model())
     fake.AutoImageProcessor = _recorder("processor", object())
     monkeypatch.setitem(sys.modules, "transformers", fake)
+    hub = types.ModuleType("huggingface_hub")
+    config_path = [f"/cache/snapshots/{_PIN}/config.json"]
+    requests = []
 
-    load_dino_backbone(2, "small", "cpu", revision=revision)
+    def fetch_config(**kwargs):
+        requests.append(kwargs)
+        return config_path[0]
+
+    hub.hf_hub_download = fetch_config
+    monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+
+    model, _ = load_dino_backbone(2, "small", "cpu", revision=revision)
 
     (model_kind, model_repo, model_kwargs), (proc_kind, _, proc_kwargs) = calls
     assert (model_kind, proc_kind) == ("model", "processor")
     assert model_repo == "facebook/dinov2-small"
     assert model_kwargs["use_safetensors"] is True
-    assert model_kwargs["revision"] == revision == proc_kwargs["revision"]
+    assert requests == [{
+        "repo_id": model_repo, "filename": "config.json", "revision": revision
+    }]
+    assert model_kwargs["revision"] == _PIN == proc_kwargs["revision"]
     assert not model_kwargs.get("trust_remote_code")
     assert not proc_kwargs.get("trust_remote_code")
+    config_path[:] = [f"/cache/snapshots/{_OTHER}/config.json"]
+    assert resolved_revision(model, revision) == _PIN
+
+
+def test_dinov3_prestage_and_preflight_use_cached_pin(tmp_path, monkeypatch):
+    import sys
+    import types
+
+    from phenotypic.detect.nn._helper import _checkpoint_manager as ckpt
+    from phenotypic.detect.nn._helper._dino_support import load_dino_backbone
+    from phenotypic.measure import MeasureDinoEmbedding
+
+    pytest.importorskip("huggingface_hub")
+    from huggingface_hub import constants
+
+    repo_id = "facebook/dinov3-vitb16-pretrain-lvd1689m"
+    snapshot = tmp_path / "models--facebook--dinov3-vitb16-pretrain-lvd1689m" / "snapshots" / _PIN
+    snapshot.mkdir(parents=True)
+    (snapshot / "config.json").write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(constants, "HF_HUB_CACHE", str(tmp_path))
+    monkeypatch.setattr(constants, "HF_HUB_OFFLINE", True)
+    monkeypatch.setenv("PHENOTYPIC_ACCEPT_MODEL_LICENSE", "dinov3")
+
+    calls = []
+    real_download = ckpt.snapshot_download
+
+    def snapshot_download(**kwargs):
+        calls.append(kwargs)
+        return real_download(**kwargs)
+
+    monkeypatch.setattr(ckpt, "snapshot_download", snapshot_download)
+    fake = types.ModuleType("transformers")
+    model = types.SimpleNamespace(eval=lambda: None)
+    model.to = lambda device: model
+    fake.AutoModel = types.SimpleNamespace(from_pretrained=lambda *a, **k: model)
+    fake.AutoImageProcessor = types.SimpleNamespace(from_pretrained=lambda *a, **k: object())
+    monkeypatch.setitem(sys.modules, "transformers", fake)
+
+    load_dino_backbone(3, "base", "cpu", revision=_PIN)
+    assert calls == [{"repo_id": repo_id, "revision": _PIN}]
+    (weight,) = MeasureDinoEmbedding(version=3, revision=_PIN).preflight_requirements().weights
+    assert weight.is_cached() is True
 
 
 # ---------------------------------------------------------------------------

@@ -26,6 +26,8 @@ from uuid import uuid4
 
 import pytest
 
+from phenotypic.sdk_ import RunExitCode
+
 from phenotypic._cli._cli_slurm_lifecycle import (
     append_lifecycle_entry,
     initialize_slurm_lifecycle,
@@ -102,7 +104,10 @@ def _streamed(
 # Happy path
 # ---------------------------------------------------------------------------
 
-def test_submit_slurm_returns_array_job_id(tmp_path: Path) -> None:
+@pytest.mark.parametrize("exit_code", [RunExitCode.SUBMITTED, RunExitCode.COMPLETE])
+def test_submit_slurm_returns_array_job_id(
+    tmp_path: Path, exit_code: RunExitCode
+) -> None:
     output_dir = tmp_path / "out"
     output_dir.mkdir()
     _write_manifest(output_dir, {"0": "45678901_0", "1": "45678901_1"})
@@ -110,7 +115,7 @@ def test_submit_slurm_returns_array_job_id(tmp_path: Path) -> None:
     state = _state_for(output_dir)
     record_generation = uuid4()
     with mock.patch(
-        _STREAM_TARGET, return_value=_streamed()
+        _STREAM_TARGET, return_value=_streamed(returncode=exit_code)
     ) as run_mock:
         result = submit_slurm(
             state,
@@ -122,7 +127,7 @@ def test_submit_slurm_returns_array_job_id(tmp_path: Path) -> None:
     assert isinstance(result, SlurmSubmitResult)
     assert result.job_id == "45678901"
     assert result.output_dir == output_dir
-    assert result.returncode == 0
+    assert result.returncode == exit_code
     # Subprocess called exactly once with the expected argv tail.
     run_mock.assert_called_once()
     argv = run_mock.call_args.args[0]

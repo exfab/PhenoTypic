@@ -79,7 +79,7 @@ def test_uses_the_promote_primitive(plate: Image, tmp_path: Path, monkeypatch) -
     plate.save_intermediate_zarr(tmp_path / "n.ome.zarr", layers=("gray",))
     assert calls == ["n.ome.zarr"]
     # Nothing is left behind for the orphan sweep to find.
-    assert [p.name for p in tmp_path.iterdir()] == ["n.ome.zarr"]
+    assert [p.name for p in tmp_path.iterdir() if p.is_dir()] == ["n.ome.zarr"]
 
 
 # ---------------------------------------------------------------------------

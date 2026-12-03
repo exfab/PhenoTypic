@@ -92,7 +92,7 @@ _POST_DEFAULTS: dict[str, dict[str, Any]] = {
         "split_pattern": "_",
         "new_columns": ["A", "B"],
     },
-    "MergeMetadata": {"metadata_path": "metadata.csv", "on": KEY_IMAGE_FILE},
+    "MergeMetadata": {"columns": [], "label": ""},
 }
 _FILTER_DEFAULTS: dict[str, dict[str, Any]] = {
     "TukeyOutlierRemover": {

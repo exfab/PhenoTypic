@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic.schema import CONDITION, IMAGE
 
@@ -12,12 +14,17 @@ def _write_csv(path: Path, text: str) -> Path:
     return path
 
 
-def test_metadata_payload_accepts_in_sandbox_csv(tmp_path: Path) -> None:
+@pytest.mark.parametrize(("suffix", "separator"), [(".csv", ","), (".TSV", "\t")])
+def test_metadata_payload_accepts_in_sandbox_csv(
+    tmp_path: Path, suffix: str, separator: str
+) -> None:
     from phenotypic._gui.shell._metadata_context import metadata_payload_from_path
 
+    name = f"layout{suffix}"
     csv_path = _write_csv(
-        tmp_path / "layout.csv",
-        f"{IMAGE.IMAGE_NAME},Treatment\nplate_a,control\nplate_b,stress\n",
+        tmp_path / name,
+        f"{IMAGE.IMAGE_NAME}{separator}Treatment\n"
+        f"plate_a{separator}control\nplate_b{separator}stress\n",
     )
     sandbox = SandboxRoot.from_path(tmp_path)
 
@@ -25,7 +32,7 @@ def test_metadata_payload_accepts_in_sandbox_csv(tmp_path: Path) -> None:
 
     assert payload is not None
     assert payload["kind"] == "metadata_csv"
-    assert payload["relative_path"] == "layout.csv"
+    assert payload["relative_path"] == name
     assert payload["absolute_path_at_selection"] == str(csv_path.resolve())
     assert payload["validation"] == {
         "exists": True,
@@ -36,8 +43,8 @@ def test_metadata_payload_accepts_in_sandbox_csv(tmp_path: Path) -> None:
     assert payload["selected_at"]
     assert payload["sandbox_fingerprint"]
     assert payload["abs_path"] == str(csv_path.resolve())
-    assert payload["rel_path"] == "layout.csv"
-    assert payload["label"] == "layout.csv"
+    assert payload["rel_path"] == name
+    assert payload["label"] == name
     assert payload["validated"] is True
     assert payload["version"] == 2
     assert payload["has_image_name"] is True

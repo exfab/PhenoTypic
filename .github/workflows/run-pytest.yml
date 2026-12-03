@@ -94,7 +94,8 @@ jobs:
         python-version: ["3.11", "3.12"]
         shard: ${{ fromJSON(needs.check-manual-run.outputs.shards) }}
 
-    runs-on: ubuntu-latest
+    # Playwright 1.59.0 provides native browser dependencies for Ubuntu 24.04.
+    runs-on: ${{ matrix.shard.playwright && 'ubuntu-24.04' || 'ubuntu-latest' }}
     # Headless Qt: the test-qt group and napari extra pull PyQt6, whose
     # QtGui is imported by pytest-qt at configure time. The offscreen
     # platform lets widget tests run on a displayless runner.

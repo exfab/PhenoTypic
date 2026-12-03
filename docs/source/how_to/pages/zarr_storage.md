@@ -290,8 +290,10 @@ and its journal gains one `process` application. Nothing else changes:
   changed (a reprocess, or another writer), the run rebuilds that image once
   from the new root. If it changes again, the image fails for this run only,
   and a plain re-run retries it.
-- **Re-running the same command does no work** for a store that already holds
-  this pipeline's folder with every entry `stale: false`.
+- **An unchanged store reuses its embeddings.** If the success record is
+  missing, the worker verifies each expected table's binding against the
+  current level-0 pixels before accepting the existing run folder. An edit
+  to the bound pixels triggers recomputation when you rerun the command.
 - **Machine state lives under the input root**, in `.phenotypic/`, as it does
   under any `--output`. Image discovery skips it.
 - **Another pipeline over the same stores needs `--restart`.** Like any run

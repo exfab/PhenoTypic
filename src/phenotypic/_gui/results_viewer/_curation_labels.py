@@ -29,7 +29,7 @@ from typing import Literal
 import polars as pl
 
 from phenotypic.schema import CURATION, IMAGE, OBJECT, ErrorCategory
-from phenotypic.sdk_ import BundleLayout, paths_fingerprint
+from phenotypic.sdk_ import BundleLayout, paths_fingerprint, write_tsv
 from phenotypic.sdk_._file_locking import ArtifactLockTimeout, exclusive_path_lock
 
 from ._metadata import normalize_viewer_frame
@@ -763,6 +763,7 @@ class CurationLabels:
             layout.master_parquet,
             layout.mirror_parquet,
             layout.mirror_csv,
+            layout.mirror_tsv,
             layout.curation_labels_parquet,
             layout.custom_categories_json,
         ]
@@ -843,6 +844,7 @@ class CurationLabels:
         mirror_source = self._mirror_df if self._mirror_df is not None else self._master_df
         curated = self.filtered_df(mirror_source)
         self.measurements_parquet.parent.mkdir(parents=True, exist_ok=True)
+        write_tsv(curated, self._layout.mirror_tsv)
         _atomic_write_parquet(curated, self.measurements_parquet)
         try:
             _atomic_write_csv(curated, self.measurements_csv)
