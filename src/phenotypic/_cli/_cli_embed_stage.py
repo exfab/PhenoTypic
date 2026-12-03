@@ -467,17 +467,6 @@ def stage4_supported(config: "ExecutionConfig") -> bool:
     return _stage4_available(run_mode_of(config))
 
 
-def _stage4_unavailable_reason(mode: "RunMode") -> str:
-    return f"Stage 4 in --mode {mode} is not available"
-
-
-def stage4_unavailable_reason(config: "ExecutionConfig") -> str:
-    """Why :func:`stage4_supported` is false for *config*: the note's and refusal's words."""
-    from ._cli_preflight import run_mode_of
-
-    return _stage4_unavailable_reason(run_mode_of(config))
-
-
 def _resolve_with_notes(
     facts: EmbedStageFacts,
     requested: EmbedStageRequest,
@@ -525,7 +514,7 @@ def _resolve_with_notes(
             "in Stage 4"
         )
     if resolved == "gpu" and not _stage4_available(mode):
-        why = _stage4_unavailable_reason(mode)
+        why = f"Stage 4 in --mode {mode} is not available"
         if requested == "gpu":
             raise click.UsageError(
                 f"--embed-stage gpu: {why}; pass --embed-stage inline to embed "

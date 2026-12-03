@@ -204,6 +204,47 @@ MEASURE_PREFLIGHT_STATUS: Final = (
 )
 
 
+def _metadata_descriptor_lines(
+    report: MetadataPreflight, *, measure: bool
+) -> list[Any]:
+    """The descriptor line of a picked table, and in full mode its join result.
+
+    Measure checks no source, so its descriptor names no join keys and it has
+    no compatibility line (review-prb-pb1-pb3 M2).
+    """
+    if measure:
+        return [
+            html.Div(
+                [
+                    html.Strong("Metadata descriptor: "),
+                    f"{report.metadata_row_count} row(s), ",
+                    _fingerprint_label(report.metadata_fingerprint),
+                ]
+            )
+        ]
+    return [
+        html.Div(
+            [
+                html.Strong("Metadata descriptor: "),
+                f"{report.metadata_row_count} row(s), preflight join "
+                "keys ",
+                ", ".join(report.join_columns) or "none",
+                ", ",
+                _fingerprint_label(report.metadata_fingerprint),
+            ]
+        ),
+        html.Div(
+            [
+                html.Strong("Compatibility: "),
+                f"{report.matched_source_count}/"
+                f"{report.source_image_count} input image(s) matched; "
+                f"{report.metadata_only_count} metadata-only row(s); "
+                f"{report.duplicate_key_count} duplicate key row(s).",
+            ]
+        ),
+    ]
+
+
 def _metadata_preflight_children(
     report: MetadataPreflight, *, measure: bool = False
 ) -> Any:
@@ -215,7 +256,6 @@ def _metadata_preflight_children(
     left out (review-prb-pb1-pb3 M2).
     """
     metadata_label = report.metadata_path or f"({report.metadata_state})"
-    source_label = report.source_path or f"({report.source_state})"
     color = {
         "compatible": "success",
         "warning": "warning",
@@ -223,72 +263,27 @@ def _metadata_preflight_children(
         "pending": "secondary",
         "absent": "secondary",
     }[report.compatibility]
-    if measure:
-        status = (
-            MEASURE_PREFLIGHT_STATUS
-            if report.compatibility == "pending"
-            else report.compatibility
-        )
-        measure_details: list[Any] = [
-            html.Div([html.Strong("Status: "), status]),
-            html.Div([html.Strong("Ambient metadata: "), metadata_label]),
-        ]
-        if report.metadata_path is not None:
-            measure_details.append(
-                html.Div(
-                    [
-                        html.Strong("Metadata descriptor: "),
-                        f"{report.metadata_row_count} row(s), ",
-                        _fingerprint_label(report.metadata_fingerprint),
-                    ]
-                )
-            )
-        if report.warnings:
-            measure_details.append(
-                html.Ul([html.Li(message) for message in report.warnings])
-            )
-        return dbc.Alert(measure_details, color=color, className="mb-0 py-2")
-    details: list[Any] = [
-        html.Div(
-            [
-                html.Strong("Status: "),
-                report.compatibility,
-            ]
-        ),
-        html.Div([html.Strong("Source: "), source_label]),
-        html.Div(
-            [
-                html.Strong("Source inventory: "),
-                f"{report.source_image_count} image(s), ",
-                _fingerprint_label(report.source_fingerprint),
-            ]
-        ),
-        html.Div([html.Strong("Ambient metadata: "), metadata_label]),
-    ]
-    if report.metadata_path is not None:
+    status: str = report.compatibility
+    if measure and status == "pending":
+        status = MEASURE_PREFLIGHT_STATUS
+    details: list[Any] = [html.Div([html.Strong("Status: "), status])]
+    if not measure:
+        source_label = report.source_path or f"({report.source_state})"
         details.extend(
             [
+                html.Div([html.Strong("Source: "), source_label]),
                 html.Div(
                     [
-                        html.Strong("Metadata descriptor: "),
-                        f"{report.metadata_row_count} row(s), preflight join "
-                        "keys ",
-                        ", ".join(report.join_columns) or "none",
-                        ", ",
-                        _fingerprint_label(report.metadata_fingerprint),
-                    ]
-                ),
-                html.Div(
-                    [
-                        html.Strong("Compatibility: "),
-                        f"{report.matched_source_count}/"
-                        f"{report.source_image_count} input image(s) matched; "
-                        f"{report.metadata_only_count} metadata-only row(s); "
-                        f"{report.duplicate_key_count} duplicate key row(s).",
+                        html.Strong("Source inventory: "),
+                        f"{report.source_image_count} image(s), ",
+                        _fingerprint_label(report.source_fingerprint),
                     ]
                 ),
             ]
         )
+    details.append(html.Div([html.Strong("Ambient metadata: "), metadata_label]))
+    if report.metadata_path is not None:
+        details.extend(_metadata_descriptor_lines(report, measure=measure))
     if report.warnings:
         details.append(
             html.Ul([html.Li(message) for message in report.warnings])
@@ -472,8 +467,8 @@ from phenotypic._gui.run_console._slurm import (  # noqa: E402
 )
 from phenotypic._gui.run_console._state import (  # noqa: E402
     RunConsoleState,
-    _parse_key_value_lines,
     full_only_control_in_measure,
+    parse_gpu_slurm_lines,
     run_state_from_json,
     run_state_to_json,
     state_from_controls,
@@ -668,7 +663,7 @@ def _gpu_text_to_parse(values: tuple[Any, ...], output_dir: Path) -> object:
     """
     text = values[17]
     try:
-        _parse_key_value_lines(text, field_name="GPU-stage SLURM")
+        parse_gpu_slurm_lines(text)
     except ValueError:
         plan = launch_plan(
             pipeline_path=values[0],
@@ -2289,7 +2284,7 @@ def register_callbacks(
         """Bundle all form fields into the run-state store on any change.
 
         The GPU-stage lines are parsed as the launch seam parses them
-        (``_parse_key_value_lines``); on a malformed line the stripped lines
+        (:func:`parse_gpu_slurm_lines`); on a malformed line the stripped lines
         are kept, and the seam's ``state_from_controls`` reports the error.
         """
         payload = _form_inputs_to_state(
@@ -2315,9 +2310,7 @@ def register_callbacks(
             sandbox=sandbox,
         )
         try:
-            gpu_tokens = list(
-                _parse_key_value_lines(gpu_slurm, field_name="GPU-stage SLURM")
-            )
+            gpu_tokens = list(parse_gpu_slurm_lines(gpu_slurm))
         except ValueError:
             gpu_tokens = [
                 line.strip()

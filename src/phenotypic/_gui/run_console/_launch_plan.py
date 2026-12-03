@@ -189,10 +189,10 @@ def _recorded_stage(output_dir: Path) -> RecordedEmbedStage | None:
 
 def _gpu_slurm_given(text: object) -> bool:
     """Whether the GPU section's text holds a token, parsed as the form parses it."""
-    from phenotypic._gui.run_console._state import _parse_key_value_lines
+    from phenotypic._gui.run_console._state import parse_gpu_slurm_lines
 
     try:
-        return bool(_parse_key_value_lines(text, field_name="GPU-stage SLURM"))
+        return bool(parse_gpu_slurm_lines(text))
     except ValueError:
         # The seam's state_from_controls reports the same text at launch.
         return False

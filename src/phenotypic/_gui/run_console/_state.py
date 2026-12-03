@@ -35,7 +35,7 @@ Examples:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal, cast
+from typing import Any, Literal, cast, get_args
 
 from phenotypic._gui.shell._metadata_context import resolve_metadata_csv
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -49,6 +49,7 @@ __all__ = [
     "MEASURE_REFUSES_SAMPLE",
     "RunConsoleState",
     "full_only_control_in_measure",
+    "parse_gpu_slurm_lines",
     "run_state_to_json",
     "run_state_from_json",
     "state_from_controls",
@@ -65,11 +66,11 @@ _ADVANCED_KEYS: frozenset[str] = frozenset(
 
 #: What the console's ``--embed-stage`` control asks for (spec PB1).
 EmbedStageChoice = Literal["auto", "gpu", "inline"]
-_EMBED_STAGES: frozenset[str] = frozenset({"auto", "gpu", "inline"})
+_EMBED_STAGES: frozenset[str] = frozenset(get_args(EmbedStageChoice))
 
 #: The CLI ``--mode`` the console launches (spec PB5, D6).
 CliMode = Literal["full", "measure"]
-_CLI_MODES: frozenset[str] = frozenset({"full", "measure"})
+_CLI_MODES: frozenset[str] = frozenset(get_args(CliMode))
 
 #: The launch seam's refusals of a Full-only control left set in Measure
 #: (review-prb-pb1-pb3 I1). Measure disables the three controls but keeps
@@ -484,6 +485,19 @@ def _parse_key_value_lines(
     return tuple(tokens)
 
 
+def parse_gpu_slurm_lines(value: object) -> tuple[str, ...]:
+    """The GPU section's ``key=value`` lines, parsed as the launch seam parses them.
+
+    The one spelling of the GPU section's parse, shared by
+    :func:`state_from_controls`, the form sync and the launch plan, so a line
+    the seam refuses is refused everywhere with the same field name.
+
+    Raises:
+        ValueError: A line that is not nonempty ``key=value``.
+    """
+    return _parse_key_value_lines(value, field_name="GPU-stage SLURM")
+
+
 def state_from_controls(  # noqa: PLR0913
     *,
     pipeline_path: object,
@@ -648,9 +662,7 @@ def state_from_controls(  # noqa: PLR0913
         retry_failures="retry_failures" in flag_values,
         advanced_args=advanced_args,
         slurm_args=slurm_args,
-        gpu_slurm_args=_parse_key_value_lines(
-            gpu_slurm, field_name="GPU-stage SLURM"
-        ),
+        gpu_slurm_args=parse_gpu_slurm_lines(gpu_slurm),
         gpu_shards=(
             _coerce_optional_int(
                 gpu_shards, field_name="GPU shards", minimum=1
