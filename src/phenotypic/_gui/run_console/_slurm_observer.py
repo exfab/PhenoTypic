@@ -1431,8 +1431,10 @@ def _finished_without_marker_observation(
 
     * the fence's ``terminal_error`` whenever this generation's fence carries
       one, for any run and mode: a U16 measure pass that ended unfinished,
-      whose reason already ends "re-run the same command", or a forward fence
-      closed failed by a chunk-submission failure;
+      whose reason already ends "re-run the same command", a forward fence
+      closed failed by a chunk-submission failure, or a process run the
+      waiter still reads ``3`` (its rule 4 needs no publication). Never with
+      ``COMPLETE``, which such a fence rules out;
     * else, for an unpublished run whose fence was cancelled, "cancelled
       before it published";
     * else, for a ``--mode measure`` record, "measure pass complete" or
@@ -1465,8 +1467,9 @@ def _finished_without_marker_observation(
             job_ids,
             primary,
             logs,
-            outcome.terminal_error
-            or ("measure pass complete" if measure else "SLURM run finished"),
+            # No `terminal_error` here: a fence carrying one never published
+            # (`_published`), and COMPLETE needs this generation's publication.
+            "measure pass complete" if measure else "SLURM run finished",
             terminal=True,
         )
     if outcome.terminal_error:

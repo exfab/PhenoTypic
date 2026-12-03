@@ -2123,3 +2123,49 @@ def test_a_cancelled_fence_says_cancelled(tmp_path: Path, cli_mode: str) -> None
         "failed",
         "cancelled before it published",
     )
+
+
+def test_a_process_run_the_waiter_reads_3_still_shows_its_terminal_error(
+    tmp_path: Path,
+) -> None:
+    """A4, any run: the waiter's rule 4 gives a process run ``3`` without a
+    publication, so a fence its finalizer closed failed still reads
+    ``complete_with_failures``; the fence's reason is the detail."""
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        mark_generation_failed,
+    )
+    from phenotypic.sdk_ import RunExitCode
+    from tests._output_layout import build_run_with_failures
+
+    output_dir = build_run_with_failures(tmp_path, process_only_layer="rgb")
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    initialize_slurm_lifecycle(
+        output_dir, generation=record.generation.hex, mode="ordinary"
+    )
+    _write_jobs(
+        record,
+        {"chunk-0": ("951", "chunk"), "finalizer": ("952", "finalizer")},
+    )
+    reason = "the process finalizer could not publish its outputs"
+    assert mark_generation_failed(
+        output_dir,
+        record.generation.hex,
+        reason,
+        closed_by=FENCE_CLOSED_BY_FINALIZER,
+    )
+
+    got = _observe_ended(registry, record)
+
+    assert _waiter_code(record) is RunExitCode.COMPLETE_WITH_FAILURES
+    assert (got.status, got.status_detail) == ("complete_with_failures", reason)
