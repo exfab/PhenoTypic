@@ -1290,7 +1290,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><code>completion == "active"</code></td>
 <td><code>:1462-1466</code></td>
-<td>A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer</td>
+<td>A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer. <strong>Amended by the merge with <code>main</code> (#282, <code>e8cb451bd</code>; §12):</strong> for a Run, Validate or SLURM launch (<code>mode</code> local, slurm or validate), an <code>active</code> verdict whose fence is one the forward CLI may retire is claimable. That means <code>_retirable_active_fence</code> (active, mode <code>ordinary</code>, <code>recompile</code> or <code>staged-*</code>, no <code>owner_kind</code>), a ledger row for its generation (<code>unledgered_active_fence</code> is <code>None</code>), and <code>live_slurm_job_ids</code> empty (every ledgered job reported ended by the scheduler, no unverified job, no unresolved token). It is the evidence <code>retire_dead_lifecycle_fence</code> accepts (a fence restored by <code>dvc checkout</code>, or a finalizer killed outside PhenoTypic), and the GUI writes nothing; its launched CLI retires the fence. The owner check runs first, so a non-terminal GUI owner (every GUI SLURM launch, a live pid) still refuses. Residual, shared with the CLI: a submitter that wrote an <code>intent</code> row but whose <code>sbatch</code> has not reached <code>squeue</code> is not seen. Pinned by <code>test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination</code></td>
 </tr>
 <tr class="even">
 <td><code>completion == "failed"</code> that the verdict does <strong>not</strong> confirm</td>
@@ -2365,6 +2365,37 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <tr class="odd">
 <td><strong>Minor 9</strong> Review Focus 4 and the SLURM recompile relaunch had no flow test</td>
 <td>A relaunch on a new generation that fixes the last image reads <code>complete</code>, no N, badge <code>Current</code>; a relaunch whose recompile-mode generation the finalizer closes reads <code>complete_with_failures</code> with N</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Merge with <code>main</code> (#282, via #287 at <code>dab321874</code>; 2026-12-02)</strong> (<code>reports/2026-11-24-gui-dvc-followups/merge-main-282.md</code>), the lead's decisions:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Finding</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>PA11 <code>active</code> row</strong> #282's <code>e8cb451bd</code> lets the claim gate pass an <code>active</code> run whose fence the forward CLI would retire</td>
+<td>Kept (option a): PA11's table row is amended. Claimable for Run, Validate and SLURM only when the fence is retirable and ledgered and <code>live_slurm_job_ids</code> is empty, after the owner check. It never claims a generation the scheduler reports live or cannot verify. The CLI shares the residual <code>intent</code>-before-<code>sbatch</code> window</td>
+</tr>
+<tr class="even">
+<td><strong>PA1 exit <code>0</code></strong> #282 bound exit <code>0</code> as a submission</td>
+<td>PR A's table holds: <code>0</code>/<code>3</code> is <code>SlurmFinishedWithoutSubmission</code>. #282's <code>COMPLETE</code> parametrization of the happy-path test is dropped</td>
+</tr>
+<tr class="odd">
+<td><strong>PA9 snapshot order</strong> #282 checked the deliverables snapshot before the picked table</td>
+<td>M-1 holds: the picked table is checked first, and two snapshots give <code>BOTH_METADATA_SNAPSHOTS_MESSAGE</code></td>
+</tr>
+<tr class="even">
+<td><strong>R13 / §1 step 4</strong> #282 merged before PR A, so the waiter composition is PR A's merge to do</td>
+<td><code>wait_for_run</code> keeps #282's U15 frozen-outcome drain, deciding each poll through PR A's <code>_ended_outcome</code>. The U16 "ended unfinished" exit-5 line comes before PA4's published-proof variant, unless cancelled: the measure finalizer stamps the proof before it closes the fence failed. Rebase-gate tests are in <code>test_cli_wait.py</code></td>
+</tr>
+<tr class="odd">
+<td><strong>M-3</strong> <code>tune/_layout.py</code> imported <code>SETUP_METADATA_SUFFIXES</code></td>
+<td>It now imports <code>_config.TUNE_METADATA_SUFFIXES</code> (#282's constant, the one definition), still at module scope. <code>SETUP_METADATA_SUFFIXES</code> aliases it</td>
 </tr>
 </tbody>
 </table></div>

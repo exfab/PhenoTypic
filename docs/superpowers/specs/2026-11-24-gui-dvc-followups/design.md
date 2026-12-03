@@ -1308,7 +1308,7 @@ docstring's "Fires when" list (`:1418-1423`) says so.
 |---|---|---|
 | An owner record that does not parse, or names an unknown status | `:1283-1287` (via `_read_owner_record`, `:1209-1210`) | No owner can be established, so nothing proves the output is free. This includes a newer GUI's `complete_with_failures` read by an older GUI (PA4) |
 | A non-terminal GUI owner with no proof of death, which includes **every SLURM launch** | `:1288-1294`, `_dead_owner_reason` (`:1302+`) | A launch that may still be running; the scheduler, not a pid, owns its liveness |
-| `completion == "active"` | `:1462-1466` | A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer |
+| `completion == "active"` | `:1462-1466` | A liveness authority (a SLURM fence, a live pid) claims the output; a second launch would be a second writer. **Amended by the merge with `main` (#282, `e8cb451bd`; §12):** for a Run, Validate or SLURM launch (`mode` local, slurm or validate), an `active` verdict whose fence is one the forward CLI may retire is claimable. That means `_retirable_active_fence` (active, mode `ordinary`, `recompile` or `staged-*`, no `owner_kind`), a ledger row for its generation (`unledgered_active_fence` is `None`), and `live_slurm_job_ids` empty (every ledgered job reported ended by the scheduler, no unverified job, no unresolved token). It is the evidence `retire_dead_lifecycle_fence` accepts (a fence restored by `dvc checkout`, or a finalizer killed outside PhenoTypic), and the GUI writes nothing; its launched CLI retires the fence. The owner check runs first, so a non-terminal GUI owner (every GUI SLURM launch, a live pid) still refuses. Residual, shared with the CLI: a submitter that wrote an `intent` row but whose `sbatch` has not reached `squeue` is not seen. Pinned by `test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination` |
 | `completion == "failed"` that the verdict does **not** confirm | `:1469-1474` | An unfinished run: an unresolved image, no aggregate proof although an image verified, an aggregate marker beside zero verified images, or a publication that no longer covers the run (C1, D16). Its state is mid-way, and a new launch would mix with it |
 | `completion == "incomplete"` | `:1475-1479` | Accepted work that never verified, or was never published over |
 
@@ -2213,3 +2213,14 @@ that changed the spec:
 | **Minor 7** R6's Excel note was missing | One sentence in the README generator and the DVC how-to |
 | **Minor 8** `_measure_refused` failed open, and failed on a deep output | It reads the config's text (`from_json` reads a path of 256+ characters as JSON) and fails closed: an unloadable pipeline names both remedies |
 | **Minor 9** Review Focus 4 and the SLURM recompile relaunch had no flow test | A relaunch on a new generation that fixes the last image reads `complete`, no N, badge `Current`; a relaunch whose recompile-mode generation the finalizer closes reads `complete_with_failures` with N |
+
+**Merge with `main` (#282, via #287 at `dab321874`; 2026-12-02)**
+(`reports/2026-11-24-gui-dvc-followups/merge-main-282.md`), the lead's decisions:
+
+| Finding | Fix |
+|---|---|
+| **PA11 `active` row** #282's `e8cb451bd` lets the claim gate pass an `active` run whose fence the forward CLI would retire | Kept (option a): PA11's table row is amended. Claimable for Run, Validate and SLURM only when the fence is retirable and ledgered and `live_slurm_job_ids` is empty, after the owner check. It never claims a generation the scheduler reports live or cannot verify. The CLI shares the residual `intent`-before-`sbatch` window |
+| **PA1 exit `0`** #282 bound exit `0` as a submission | PR A's table holds: `0`/`3` is `SlurmFinishedWithoutSubmission`. #282's `COMPLETE` parametrization of the happy-path test is dropped |
+| **PA9 snapshot order** #282 checked the deliverables snapshot before the picked table | M-1 holds: the picked table is checked first, and two snapshots give `BOTH_METADATA_SNAPSHOTS_MESSAGE` |
+| **R13 / §1 step 4** #282 merged before PR A, so the waiter composition is PR A's merge to do | `wait_for_run` keeps #282's U15 frozen-outcome drain, deciding each poll through PR A's `_ended_outcome`. The U16 "ended unfinished" exit-5 line comes before PA4's published-proof variant, unless cancelled: the measure finalizer stamps the proof before it closes the fence failed. Rebase-gate tests are in `test_cli_wait.py` |
+| **M-3** `tune/_layout.py` imported `SETUP_METADATA_SUFFIXES` | It now imports `_config.TUNE_METADATA_SUFFIXES` (#282's constant, the one definition), still at module scope. `SETUP_METADATA_SUFFIXES` aliases it |

@@ -1079,6 +1079,16 @@ PB0.T1 ─► PB1.T1 ─► PB1.T2 ─► PB2.T1 ─► PB3.T1 ─► PB3.T2 ─
 <td>PR A final review Minors 1-7, 9</td>
 <td><code>FEATURES.md</code> rows, <code>tracked_state.md</code> citations by function name, the capture fixture's TSV, the Cancel toast's <code>status_label</code>, "no measured rows" with <code>--metadata</code>, the Excel note, and two flow tests. Record: <code>reports/2026-11-24-gui-dvc-followups/pr-a-final-review-fixes.md</code></td>
 </tr>
+<tr class="odd">
+<td>PA11's <code>active</code> row is amended: a retirable, ledgered fence whose jobs the scheduler confirms ended is claimable</td>
+<td>Merge with <code>main</code> (#282 <code>e8cb451bd</code>), the lead's call (2026-12-02), option (a)</td>
+<td><code>_foreign_run_conflict(output_dir, mode=)</code> returns <code>None</code> for <code>completion == "active"</code> when <code>mode</code> is local, slurm or validate, <code>_retirable_active_fence</code> holds, <code>unledgered_active_fence</code> is <code>None</code>, and <code>live_slurm_job_ids</code> is empty. It is the evidence <code>retire_dead_lifecycle_fence</code> accepts, it writes nothing, and the owner check still runs first. Residual, shared with the CLI: an <code>intent</code> row whose <code>sbatch</code> has not reached <code>squeue</code>. Test: <code>test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_termination</code>. Spec PA11, §12; <code>reports/2026-11-24-gui-dvc-followups/merge-main-282.md</code></td>
+</tr>
+<tr class="even">
+<td>PR A takes #282 by one merge commit, not by #282 rebasing onto PR A</td>
+<td>#282 merged to <code>main</code> first (#287); the lead's call</td>
+<td>§1 step 4's obligation is met in PR A's merge: U15 drain + PA4 composition, and the U16 line before the D14 variant. PB0's step 2 gate tests now live in <code>tests/unit/cli/test_cli_wait.py</code> on PR A. Exit <code>0</code>/<code>3</code> (PA1) and the snapshot order (M-1) keep PR A's side. <code>tune/_layout.py</code> and <code>tune/_callbacks.py</code> import <code>_config.TUNE_METADATA_SUFFIXES</code>, which <code>SETUP_METADATA_SUFFIXES</code> aliases</td>
+</tr>
 </tbody>
 </table></div>
 </section><section class="doc"><h2 class="doctitle" id="d1-top">PA1 · The verdict, the waiter, exit codes and the new status</h2><div class="meta"><p><strong>Spec:</strong> §3.1, §3.2, PA1, PA4, PA11; D10, D13–D16; re-review N1–N4, N7; plan review C1, C2, I1–I5, I10</p>
