@@ -162,8 +162,9 @@ def _guard_action_controls(
     assert len(controls) == 20
     preflight = build_metadata_preflight(
         sandbox,
-        None if cli_mode == "measure" else controls[1],
+        controls[1],
         controls[19],
+        measure=cli_mode == "measure",
     )
     confirmation = confirm_output_target(sandbox, controls[2])
     return (
@@ -2457,10 +2458,13 @@ def _plan_controls(
     cli_mode: str = "measure",
     gpu_slurm: str | None = None,
     gpu_shards: int = 1,
+    flags: list[str] | None = None,
+    sample: object = None,
 ) -> tuple[Any, ...]:
     images.mkdir(exist_ok=True)
     values: list[Any] = [None] * 20
-    values[:5] = [str(pipeline), str(images), str(output), exec_mode, []]
+    values[:5] = [str(pipeline), str(images), str(output), exec_mode, flags or []]
+    values[5] = sample
     if exec_mode == "slurm":
         values[11] = "compute"
     values[17] = gpu_slurm
@@ -2852,3 +2856,266 @@ def test_the_form_sync_parses_gpu_lines_as_the_seam_does(tmp_path: Path) -> None
     # A malformed line: the stripped lines stay; the seam reports the error.
     payload = sync(*prefix, "partition=gpu\n bad ", 2, None, "omit", "auto", "full")
     assert payload["gpu_slurm_args"] == ["partition=gpu", "bad"]
+
+
+# ---------------------------------------------------------------------------
+# PB1-PB3 deep review fixes (review-prb-pb1-pb3.md): I1, I2, M1, M3
+# ---------------------------------------------------------------------------
+
+
+_FULL_ONLY_CONTROLS = {
+    "dry_run": {"flags": ["dry_run"]},
+    "retry_failures": {"flags": ["retry_failures"]},
+    "sample": {"sample": 2},
+}
+
+
+def _full_only_refusal(control: str) -> str:
+    from phenotypic._gui.run_console import _state as state_module
+
+    return {
+        "dry_run": state_module.MEASURE_REFUSES_DRY_RUN,
+        "retry_failures": state_module.MEASURE_REFUSES_RETRY_FAILURES,
+        "sample": state_module.MEASURE_REFUSES_SAMPLE,
+    }[control]
+
+
+@pytest.mark.parametrize("exec_mode", ["slurm", "local"])
+@pytest.mark.parametrize("control", sorted(_FULL_ONLY_CONTROLS))
+def test_the_seam_refuses_a_full_only_control_left_set_in_measure_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    control: str,
+    exec_mode: str,
+) -> None:
+    """Review I1: a box ticked in Full is refused in Measure, never dropped.
+
+    Dropping ``--dry-run`` would turn a no-writes request into a full
+    re-measure, so nothing measure cannot send is ever silently ignored.
+    No record is allocated and nothing is started or submitted.
+    """
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    submitted = _spy_submitter(monkeypatch)
+    monkeypatch.setattr(
+        runner, "start", lambda *a, **k: pytest.fail("a measure run was started")
+    )
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode=exec_mode, **_FULL_ONLY_CONTROLS[control],  # type: ignore[arg-type]
+    )
+    before = [(r.run_id, r.generation, r.status) for r in registry.list()]
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert _full_only_refusal(control) in response[1]
+    assert [(r.run_id, r.generation, r.status) for r in registry.list()] == before
+    assert submitted == []
+    # The value stays in state (Review Focus 5): only the launch refuses it.
+    state = _state_from_action_controls(controls, sandbox=sandbox)
+    assert state.cli_mode == "measure"
+    assert (state.dry_run, state.retry_failures, state.advanced_args.get("sample")) == (
+        control == "dry_run",
+        control == "retry_failures",
+        2 if control == "sample" else None,
+    )
+
+
+@pytest.mark.parametrize("control", sorted(_FULL_ONLY_CONTROLS))
+def test_a_full_only_control_still_launches_in_full_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    control: str,
+) -> None:
+    """Control for I1: the refusal is measure's alone."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    output = tmp_path / "output"
+    output.mkdir()
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", output,
+        cli_mode="full", **_FULL_ONLY_CONTROLS[control],  # type: ignore[arg-type]
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "submit spy reached" in response[1]
+    assert len(submitted) == 1
+
+
+def test_a_measure_launch_ignores_a_hidden_input_outside_the_sandbox(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review M3: measure never sends the input folder, so it never refuses for it."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    outside = tmp_path.parent / f"{tmp_path.name}-not-in-the-sandbox"
+    click = _callback_by_name(app, "click_action")
+
+    def _controls(cli_mode: str) -> tuple[Any, ...]:
+        return _plan_controls(
+            sandbox, plan_pipelines["plain"], outside, finished_output,
+            cli_mode=cli_mode,
+        )
+
+    assert "submit spy reached" in click(0, 1, *_controls("measure"), 0)[1]
+    assert submitted[0].input_dir is None
+    # Control: full mode sends it, so the same value refuses.
+    assert "outside the GUI sandbox" in click(0, 1, *_controls("full"), 0)[1]
+
+
+def test_a_malformed_hidden_sample_names_the_measure_remedy(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review M3: a disabled Sample the user cannot edit in Measure says how to clear it."""
+    from phenotypic._gui.run_console._state import MEASURE_REFUSES_SAMPLE
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        sample="0",
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert MEASURE_REFUSES_SAMPLE in response[1]
+    assert submitted == []
+
+
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_a_malformed_hidden_gpu_section_never_refuses(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Review M3: tokens of a hidden GPU section are never parsed into a refusal."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    output = finished_output if cli_mode == "measure" else tmp_path / "output"
+    output.mkdir(exist_ok=True)
+    click = _callback_by_name(app, "click_action")
+
+    def _controls(pipeline: str) -> tuple[Any, ...]:
+        return _plan_controls(
+            sandbox, plan_pipelines[pipeline], tmp_path / "images", output,
+            cli_mode=cli_mode, gpu_slurm="partition=gpu\nnot a token",
+        )
+
+    assert "submit spy reached" in click(0, 1, *_controls("plain"), 0)[1]
+    assert submitted[0].gpu_slurm_args == ()
+    # Control: where the section is shown, the same text is the user's to fix.
+    response = click(0, 1, *_controls("dino" if cli_mode == "measure" else "detector"), 0)
+    assert "GPU-stage SLURM entries must use" in response[1]
+
+
+def test_switching_the_cli_mode_resets_the_metadata_choice(tmp_path: Path) -> None:
+    """Review M1: the source changes with the mode, so Include is reset on purpose."""
+    from phenotypic._gui.run_console._form import MEASURE_METADATA_HELP
+
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    refresh = _callback_by_name(app, "refresh_metadata_preflight")
+    images = tmp_path / "images"
+    images.mkdir()
+
+    for cli_mode in ("measure", "full"):
+        _children, _payload, choice, acknowledgement, _style = refresh(
+            str(images), None, cli_mode
+        )
+        assert (choice, acknowledgement) == ("omit", [])
+    assert "resets" in MEASURE_METADATA_HELP
+
+
+def test_a_measure_preflight_needs_no_source_acknowledgement(
+    tmp_path: Path,
+) -> None:
+    """Review M2: measure joins against the output's stores; no source warning."""
+    from phenotypic._gui.shell._metadata_context import metadata_payload_from_path
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox)
+    refresh = _callback_by_name(app, "refresh_metadata_preflight")
+    metadata = tmp_path / "layout.csv"
+    metadata.write_text("Metadata_ImageName,Strain\nplate_1,BY4741\n", encoding="utf-8")
+    payload = metadata_payload_from_path(sandbox, metadata)
+
+    children, report, *_rest, style = refresh(None, payload, "measure")
+    assert report["warnings"] == [] and style == {"display": "none"}
+    assert "Select a valid image source" not in str(children)
+    assert "run time" in str(children)
+    # Control: full mode with no source still asks for one.
+    _children, report, *_rest, style = refresh(None, payload, "full")
+    assert any("Select a valid image source" in w for w in report["warnings"])
+    assert style == {"display": "block"}
+
+
+def _wait_for_terminal(registry: RunRegistry, run_id: str, *, timeout: float) -> RunRecord:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        record = registry.get(run_id)
+        if record is not None and record.terminal_at is not None:
+            return record
+        time.sleep(0.1)
+    pytest.fail(f"run {run_id} did not reach a terminal status in {timeout} s")
+
+
+def test_a_real_local_measure_exit_3_never_records_the_results_saved_line(
+    tmp_path: Path,
+    tiny_inputs_one_bad: Path,
+) -> None:
+    """Review I2, measured: the real CLI's last line on exit 3 is not a detail.
+
+    A forward run with one truncated plate, then a GUI-launched local
+    ``--mode measure`` through the real ``python -m phenotypic``. The CLI
+    exits ``3`` and its last line is its completion tail, "Results saved to:
+    <output>" (``phenotypicCLI.py``), which states no failure. The record
+    carries the shared mapping's fixed wording instead.
+    """
+    from tests._tiny_run import run_cli
+
+    from phenotypic._gui.shell._runs_registry import MEASURE_PASS_FAILURES_DETAIL
+
+    out = tmp_path / "out"
+    forward = run_cli(tiny_inputs_one_bad, out)
+    assert forward.exit_code == 3, forward.output
+    pipeline = tmp_path / "tiny_run.pht-pipe.json"
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    controls = _plan_controls(
+        sandbox, pipeline, tiny_inputs_one_bad, out, exec_mode="local"
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+    run_id = response[4]
+    assert isinstance(run_id, str), response[1]
+    record = _wait_for_terminal(registry, run_id, timeout=300.0)
+    assert record.generation is not None
+    lines = [
+        line.strip()
+        for line in runner.snapshot_log(run_id, generation=record.generation, tail=50)
+        if line.strip()
+    ]
+
+    assert record.returncode == 3, lines
+    assert lines[-1] == f"Results saved to: {out}"     # the measured case
+    assert (record.cli_mode, record.status) == ("measure", "complete_with_failures")
+    assert record.status_detail == MEASURE_PASS_FAILURES_DETAIL

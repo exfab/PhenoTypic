@@ -660,6 +660,9 @@ class SlurmLifecycleObserver:
         # staged-completion marker and writes none of its own, so that
         # evidence never matches its epoch, and returning it here made a
         # finished pass terminal `failed` once the grace ran out.
+        # So the publication grace below now covers only an active fence or
+        # jobs still draining; an inactive fence with every job ended never
+        # reaches it.
         if inactive and all_confirmed_inactive:
             return _finished_without_marker_observation(
                 record, binding.scheduler_generation, job_ids, primary, logs

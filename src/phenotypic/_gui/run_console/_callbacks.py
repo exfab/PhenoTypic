@@ -196,8 +196,24 @@ def _fingerprint_label(value: str | None) -> str:
     return value if len(value) <= 24 else f"{value[:20]}…"
 
 
-def _metadata_preflight_children(report: MetadataPreflight) -> Any:
-    """Render the exact ambient descriptor and source compatibility."""
+#: The measure preflight's status line: no source is checked in measure mode
+#: (review-prb-pb1-pb3 M2).
+MEASURE_PREFLIGHT_STATUS: Final = (
+    "not checked here; measure joins the table against the output's stores "
+    "at run time"
+)
+
+
+def _metadata_preflight_children(
+    report: MetadataPreflight, *, measure: bool = False
+) -> Any:
+    """Render the exact ambient descriptor and source compatibility.
+
+    In measure mode there is no source to check: the status says the table
+    is joined against the output's stores at run time, and the source and
+    compatibility lines, which would read "(unset)" and "0/0 matched", are
+    left out (review-prb-pb1-pb3 M2).
+    """
     metadata_label = report.metadata_path or f"({report.metadata_state})"
     source_label = report.source_path or f"({report.source_state})"
     color = {
@@ -207,6 +223,31 @@ def _metadata_preflight_children(report: MetadataPreflight) -> Any:
         "pending": "secondary",
         "absent": "secondary",
     }[report.compatibility]
+    if measure:
+        status = (
+            MEASURE_PREFLIGHT_STATUS
+            if report.compatibility == "pending"
+            else report.compatibility
+        )
+        measure_details: list[Any] = [
+            html.Div([html.Strong("Status: "), status]),
+            html.Div([html.Strong("Ambient metadata: "), metadata_label]),
+        ]
+        if report.metadata_path is not None:
+            measure_details.append(
+                html.Div(
+                    [
+                        html.Strong("Metadata descriptor: "),
+                        f"{report.metadata_row_count} row(s), ",
+                        _fingerprint_label(report.metadata_fingerprint),
+                    ]
+                )
+            )
+        if report.warnings:
+            measure_details.append(
+                html.Ul([html.Li(message) for message in report.warnings])
+            )
+        return dbc.Alert(measure_details, color=color, className="mb-0 py-2")
     details: list[Any] = [
         html.Div(
             [
@@ -432,6 +473,7 @@ from phenotypic._gui.run_console._slurm import (  # noqa: E402
 from phenotypic._gui.run_console._state import (  # noqa: E402
     RunConsoleState,
     _parse_key_value_lines,
+    full_only_control_in_measure,
     run_state_from_json,
     run_state_to_json,
     state_from_controls,
@@ -482,16 +524,6 @@ def _validate_argv_for(state: RunConsoleState) -> list[str]:
     if state.mode == "slurm":
         return _build_subprocess_argv(state)
     return _local_argv_for(state)
-
-
-def _preflight_input_dir(input_dir: object, cli_mode: object) -> object:
-    """The input folder the metadata preflight is built against.
-
-    ``None`` in measure mode: the input slot is hidden and never sent, so the
-    displayed preflight and the seam's re-check both ignore it and their
-    fingerprints agree.
-    """
-    return None if cli_mode == "measure" else input_dir
 
 
 def _action_control_states() -> tuple[State, ...]:
@@ -571,10 +603,11 @@ def _state_from_action_controls(
 ) -> RunConsoleState:
     """Build authoritative state from one action callback's raw controls.
 
-    In measure mode the metadata re-check is built without the hidden input
-    folder (``input_dir=None``), as :func:`refresh_metadata_preflight` builds
-    the displayed one, so a stale or missing input never refuses a measure
-    launch (spec PB5, amended in §12).
+    In measure mode the metadata re-check is built in measure mode, without
+    the hidden input folder, as :func:`refresh_metadata_preflight` builds the
+    displayed one, so a stale or missing input never refuses a measure launch
+    (spec PB5, amended in §12). Nor does the text of a hidden GPU section
+    that does not parse: it is never sent (review-prb-pb1-pb3 M3).
     """
     if len(values) != _ACTION_CONTROL_COUNT:
         raise ValueError(
@@ -588,11 +621,12 @@ def _state_from_action_controls(
     )
     metadata_csv = recheck_metadata_selection(
         sandbox,
-        input_dir=_preflight_input_dir(values[1], values[25]),
+        input_dir=values[1],
         metadata_payload=values[19],
         choice=values[20],
         acknowledgement=values[21],
         preflight_payload=values[22],
+        measure=values[25] == "measure",
     )
     state = state_from_controls(
         pipeline_path=values[0],
@@ -612,7 +646,7 @@ def _state_from_action_controls(
         slurm_cpus=values[14],
         slurm_gpus=values[15],
         slurm_extra=values[16],
-        gpu_slurm=values[17],
+        gpu_slurm=_gpu_text_to_parse(values, output_dir),
         gpu_shards=values[18],
         metadata_payload=None,
         sandbox=sandbox,
@@ -621,6 +655,32 @@ def _state_from_action_controls(
     )
     state.metadata_csv = str(metadata_csv) if metadata_csv is not None else None
     return state
+
+
+def _gpu_text_to_parse(values: tuple[Any, ...], output_dir: Path) -> object:
+    """The GPU section's text, or ``None`` when it is hidden and does not parse.
+
+    A hidden section's tokens are never sent (:func:`_launch_state` drops
+    them), so text the user cannot see must not refuse the launch with "GPU-
+    stage SLURM entries must use ..." (review-prb-pb1-pb3 M3). The launch
+    plan is asked only for text that does not parse; a shown section keeps
+    it, and ``state_from_controls`` reports it.
+    """
+    text = values[17]
+    try:
+        _parse_key_value_lines(text, field_name="GPU-stage SLURM")
+    except ValueError:
+        plan = launch_plan(
+            pipeline_path=values[0],
+            cli_mode=values[25],
+            exec_mode=values[3],
+            embed_stage=values[24],
+            gpu_slurm_text=text,
+            output_dir=output_dir,
+        )
+        if not plan.gpu_section_visible:
+            return None
+    return text
 
 
 def _state_from_preset_controls(
@@ -721,6 +781,10 @@ def _launch_state(
     §12), asked once with the click's own state:
 
     - a stale Validate in measure mode raises the tooltip's text;
+    - a measure state with Dry-run, Retry terminal failures or Sample still
+      set from Full raises :func:`full_only_control_in_measure`'s refusal:
+      measure refuses those flags, and silently dropping them would launch
+      something else than the form shows (review-prb-pb1-pb3 I1);
     - the first blocker raises, as the alert shows it;
     - while the GPU section is hidden its tokens are neither sent nor
       digested: the returned state has ``gpu_slurm_args=()`` and
@@ -739,6 +803,9 @@ def _launch_state(
     )
     if action == "validate" and not plan.validate_allowed:
         raise ValueError(MEASURE_HAS_NO_DRY_RUN)
+    refusal = full_only_control_in_measure(state)
+    if refusal is not None:
+        raise ValueError(refusal)
     if plan.blockers:
         raise ValueError(plan.blockers[0])
     if not plan.gpu_section_visible:
@@ -750,6 +817,10 @@ def _exit_detail(
     runner: LocalRunner, run_id: str, generation: UUID, returncode: int
 ) -> str | None:
     """The CLI's last output line for a non-zero exit, else ``None`` (altitude A5).
+
+    The registry records it only for an error exit (non-zero, not ``3``):
+    exit ``3``'s last line is the completion tail, "Results saved to:
+    <output>" (review-prb-pb1-pb3 I2, ``_runs_registry._error_exit_line``).
 
     Read from the runner's in-memory buffer, the one the log tail shows
     (stderr is merged into stdout). The exit observer joins the tee thread
@@ -2009,13 +2080,14 @@ def register_callbacks(
     ) -> tuple[Any, ...]:
         """Publish a current snapshot and reset request authority to Omit.
 
-        In measure mode it is built without the hidden input folder, as the
-        launch seam's re-check is (:func:`_preflight_input_dir`).
+        In measure mode it is built in measure mode, without the hidden
+        input folder, as the launch seam's re-check is. A mode switch
+        therefore always resets the choice to Omit: the preflight's source
+        changed (the measure help says so; review-prb-pb1-pb3 M1).
         """
+        measure = cli_mode == "measure"
         report = build_metadata_preflight(
-            sandbox,
-            _preflight_input_dir(input_dir, cli_mode),
-            metadata_payload,
+            sandbox, input_dir, metadata_payload, measure=measure
         )
         acknowledgement_style = {
             "display": "block"
@@ -2023,7 +2095,7 @@ def register_callbacks(
             else "none"
         }
         return (
-            _metadata_preflight_children(report),
+            _metadata_preflight_children(report, measure=measure),
             report.to_json(),
             "omit",
             [],
@@ -2083,6 +2155,14 @@ def register_callbacks(
         stops at the first), the Auto hint, the embed control and Validate,
         all from one :func:`launch_plan`. The output directory is resolved
         inside the sandbox first: the form store is client-writable.
+
+        **It fires on form inputs only**, by design: no filesystem work on a
+        timer. So a blocker that reads the disk (measure's "re-measures an
+        existing output", R3's recorded stage) stays as shown until a form
+        value changes, even after a run of that output finishes writing its
+        state; changing any field, or re-picking the output, refreshes it.
+        The launch seam asks the same plan at click time, so a stale alert
+        never lets a refused launch through (review-prb-pb1-pb3 M4).
         """
         plan = launch_plan(
             pipeline_path=pipeline_path,

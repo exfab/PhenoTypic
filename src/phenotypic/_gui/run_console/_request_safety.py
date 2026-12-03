@@ -382,6 +382,8 @@ def build_metadata_preflight(
     sandbox: SandboxRoot,
     input_dir: object,
     metadata_payload: object,
+    *,
+    measure: bool = False,
 ) -> MetadataPreflight:
     """Build one visible, fingerprinted source/metadata compatibility snapshot.
 
@@ -389,13 +391,20 @@ def build_metadata_preflight(
         sandbox: Frozen GUI filesystem boundary.
         input_dir: Current Run input-directory control.
         metadata_payload: Ambient shell metadata descriptor.
+        measure: Build it for a ``--mode measure`` launch (spec PB5). The
+            input folder is hidden and never sent there, so it is ignored;
+            the CLI joins the table against the output's stores, which this
+            preflight does not read, so a readable table is ``pending`` with
+            no "select a source" warning and Include needs no
+            acknowledgement (review-prb-pb1-pb3 M2). The fingerprint records
+            the mode, so a snapshot of one mode never authorizes the other.
 
     Returns:
         A typed snapshot suitable for display and later action-time recheck.
     """
     source_state, source_path, source_hash, images = _source_snapshot(
         sandbox,
-        input_dir,
+        None if measure else input_dir,
     )
     metadata_resolution = resolve_metadata_csv_state(sandbox, metadata_payload)
     metadata_path = metadata_resolution.path
@@ -438,7 +447,9 @@ def build_metadata_preflight(
             compatibility = "blocked"
             warnings.append("Ambient metadata table cannot be read.")
         else:
-            if source_state != "resolved":
+            if measure:
+                compatibility = "pending"
+            elif source_state != "resolved":
                 compatibility = "pending"
                 warnings.insert(
                     0,
@@ -513,6 +524,9 @@ def build_metadata_preflight(
         "compatibility": compatibility,
         "warnings": warnings,
     }
+    if measure:
+        # Only when set, so every full-mode fingerprint keeps its bytes.
+        fingerprint_fields["measure"] = True
     return MetadataPreflight(
         source_state=source_state,
         source_path=str(source_path) if source_path is not None else None,
@@ -634,6 +648,7 @@ def recheck_metadata_selection(
     choice: object,
     acknowledgement: object,
     preflight_payload: object,
+    measure: bool = False,
 ) -> Path | None:
     """Recompute fingerprints and resolve an explicit metadata choice.
 
@@ -645,6 +660,8 @@ def recheck_metadata_selection(
         acknowledgement: Checklist values containing ``"acknowledge"`` when
             the user accepted compatibility warnings.
         preflight_payload: Previously displayed preflight snapshot.
+        measure: Recompute it as :func:`build_metadata_preflight` does for a
+            ``--mode measure`` launch.
 
     Returns:
         The current metadata CSV path when explicitly included, otherwise
@@ -657,7 +674,9 @@ def recheck_metadata_selection(
     if choice not in {"omit", "include"}:
         raise RunRequestSafetyError("Choose whether to omit or include metadata")
     displayed = metadata_preflight_from_json(preflight_payload)
-    current = build_metadata_preflight(sandbox, input_dir, metadata_payload)
+    current = build_metadata_preflight(
+        sandbox, input_dir, metadata_payload, measure=measure
+    )
     if displayed.request_fingerprint != current.request_fingerprint:
         raise RunRequestSafetyError(
             "Source or metadata changed after preflight; reselect it to "

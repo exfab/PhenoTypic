@@ -328,3 +328,39 @@ def test_the_pipeline_is_loaded_once_per_file_version(dino_file: Path, monkeypat
     os.utime(dino_file, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     launch_plan(**form(dino_file))
     assert len(calls) == 2
+
+
+def test_the_recorded_stage_is_reread_when_the_state_changes(dino_file: Path, continuation_recorded) -> None:
+    """Review M7: the recorded-stage cache follows the state file, not the folder alone.
+
+    A long-lived hub must not keep an old answer after a run rewrites its
+    state: the second plan reads the new recorded stage.
+    """
+    from phenotypic.sdk_ import resolve_processing_state_path
+
+    out = continuation_recorded("inline")
+    keywords = form(dino_file, exec_mode="slurm", gpu_slurm_text="partition=exfab", output_dir=out)
+    assert launch_plan(**keywords).stage == "inline"
+
+    path = resolve_processing_state_path(out)
+    state = json.loads(path.read_text(encoding="utf-8"))
+    state["config"]["embed_stage"] = "gpu"
+    path.write_text(json.dumps(state), encoding="utf-8")
+    stat = path.stat()
+    os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+
+    assert launch_plan(**keywords).stage == "gpu"
+
+
+def test_a_pipeline_whose_tree_walk_raises_has_no_facts(
+    dino_file: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review M5: only the refusal is a fact; any other walk error is the CLI's to report."""
+    from phenotypic._cli import _cli_validation
+
+    def _ambiguous(*_args: Any, **_kwargs: Any) -> None:
+        raise KeyError("an ambiguous pipeline slot")
+
+    monkeypatch.setattr(_cli_validation, "find_gpu_detectors", _ambiguous)
+    plan = launch_plan(**form(dino_file, exec_mode="slurm"))
+    assert plan.blockers == () and plan.stage is None

@@ -400,3 +400,36 @@ def test_action_recheck_rejects_changed_source_or_metadata_fingerprint(
             acknowledgement=[],
             preflight_payload=preflight.to_json(),
         )
+
+
+def test_a_measure_preflight_includes_a_readable_table_without_acknowledgement(
+    tmp_path: Path,
+) -> None:
+    """Review M2: measure has no source to check, so it raises no source warning.
+
+    The hidden input folder is ignored, the status is ``pending`` with no
+    warning, and Include needs no acknowledgement. Full mode with no source
+    still warns and asks for one.
+    """
+    source = _one_image_source(tmp_path)
+    metadata = _metadata_csv(tmp_path, "unrelated")
+    sandbox = SandboxRoot.from_path(tmp_path)
+    payload = metadata_payload_from_path(sandbox, metadata)
+
+    measure = build_metadata_preflight(sandbox, str(source), payload, measure=True)
+    assert (measure.source_state, measure.compatibility) == ("unset", "pending")
+    assert measure.warnings == () and not measure.requires_acknowledgement
+    assert recheck_metadata_selection(
+        sandbox,
+        input_dir=str(source),
+        metadata_payload=payload,
+        choice="include",
+        acknowledgement=[],
+        preflight_payload=measure.to_json(),
+        measure=True,
+    ) == metadata
+
+    full = build_metadata_preflight(sandbox, None, payload)
+    assert full.requires_acknowledgement
+    # A full-mode snapshot never authorizes a measure launch, nor the reverse.
+    assert full.request_fingerprint != measure.request_fingerprint

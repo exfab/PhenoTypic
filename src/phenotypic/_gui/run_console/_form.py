@@ -48,7 +48,9 @@ from phenotypic.sdk_ import is_pipeline_config_path
 MEASURE_METADATA_HELP = (
     "Measure joins an included metadata table to the re-measured rows but "
     "does not snapshot it: deliverables/metadata.csv (or .tsv) keeps the "
-    "table the forward run was started with."
+    "table the forward run was started with. Switching between Full and "
+    "Measure resets the choice to Omit, because the table is then checked "
+    "against a different source."
 )
 
 __all__ = [
@@ -282,7 +284,9 @@ def flag_options(*, measure: bool = False) -> list[dict[str, object]]:
 
     The CLI refuses ``--dry-run`` and ``--retry-failures`` with ``--mode
     measure``, and ``to_argv`` never sends them there. A checked box keeps
-    its value, so switching back to Full restores it.
+    its value, so switching back to Full restores it; while it stays
+    checked, the launch seam refuses a measure launch and says how to clear
+    it, rather than dropping it (review-prb-pb1-pb3 I1).
     """
     return [
         {"label": "Dry-run", "value": "dry_run", "disabled": measure},

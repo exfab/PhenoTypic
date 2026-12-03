@@ -905,6 +905,10 @@ def _resolve_embed_stage(config: "ExecutionConfig") -> "EmbedStageFacts":
     from phenotypic._cli._cli_preflight import run_mode_of
 
     mode = run_mode_of(config)
+    # R1 is refused inside decide_embed_stage, after this load. The order is
+    # deliberate (one decision function for the CLI and the GUI, #283 PB1) and
+    # costs only a wasted load on `--mode process --embed-stage gpu`: without
+    # a sha the load never raises, and process never defers.
     can_defer = mode in ("full", "measure") and (
         config.embed_stage_request == "gpu"
         or config.embed_stage_request == "auto" and (config.is_slurm_mode() or config.resume)

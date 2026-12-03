@@ -518,6 +518,13 @@ def test_cli_mode_defaults_to_full() -> None:
 
 
 def test_the_measure_argv_carries_only_accepted_flags() -> None:
+    """``to_argv`` never sends a flag measure refuses (spec PB5).
+
+    This is the argv builder's own guarantee, not the console's behaviour
+    for such a state: the launch seam refuses a measure state with Dry-run,
+    Retry or Sample still set before it builds an argv (review I1,
+    ``test_the_seam_refuses_a_full_only_control_left_set_in_measure_mode``).
+    """
     argv = to_argv(
         _full_state(
             cli_mode="measure",

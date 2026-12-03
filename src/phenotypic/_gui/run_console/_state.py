@@ -44,7 +44,11 @@ from phenotypic.sdk_.typing_ import ExecutionMode
 
 
 __all__ = [
+    "MEASURE_REFUSES_DRY_RUN",
+    "MEASURE_REFUSES_RETRY_FAILURES",
+    "MEASURE_REFUSES_SAMPLE",
     "RunConsoleState",
+    "full_only_control_in_measure",
     "run_state_to_json",
     "run_state_from_json",
     "state_from_controls",
@@ -66,6 +70,26 @@ _EMBED_STAGES: frozenset[str] = frozenset({"auto", "gpu", "inline"})
 #: The CLI ``--mode`` the console launches (spec PB5, D6).
 CliMode = Literal["full", "measure"]
 _CLI_MODES: frozenset[str] = frozenset({"full", "measure"})
+
+#: The launch seam's refusals of a Full-only control left set in Measure
+#: (review-prb-pb1-pb3 I1). Measure disables the three controls but keeps
+#: their values, so each names the way to clear one: the control is not
+#: editable in Measure.
+MEASURE_REFUSES_DRY_RUN = (
+    "Dry-run is still checked, but measure has no dry run (the CLI refuses "
+    "--dry-run with --mode measure), and a measure pass rewrites the output. "
+    "Switch to Full, uncheck Dry-run, then switch back to Measure"
+)
+MEASURE_REFUSES_RETRY_FAILURES = (
+    "Retry terminal failures is still checked, but measure does not retry "
+    "failed images (the CLI refuses --retry-failures with --mode measure). "
+    "Switch to Full, uncheck it, then switch back to Measure"
+)
+MEASURE_REFUSES_SAMPLE = (
+    "Sample is still set, but measure re-measures every image of the run "
+    "(the CLI refuses --sample with --mode measure). Switch to Full, clear "
+    "Sample, then switch back to Measure"
+)
 
 # Fields ``run_state_to_json`` leaves out at these values, so the command
 # digest and a saved preset of every launch that does not use them are the
@@ -372,6 +396,48 @@ def _resolve_control_path(
         raise ValueError(f"{field_name} is outside the GUI sandbox") from exc
 
 
+def _hidden_input_dir(value: object, *, sandbox: SandboxRoot) -> str | None:
+    """The input folder of a measure state, which is never sent.
+
+    Measure hides the slot and ``to_argv`` never sends it, so a value that
+    does not resolve inside the sandbox is dropped rather than refusing the
+    launch (review-prb-pb1-pb3 M3). A valid one is kept, so switching back to
+    Full restores it.
+    """
+    try:
+        return _resolve_control_path(value, field_name="input_dir", sandbox=sandbox)
+    except ValueError:
+        return None
+
+
+def full_only_control_in_measure(state: RunConsoleState) -> str | None:
+    """Why a measure launch must not start: a Full-only control is still set.
+
+    Measure refuses ``--dry-run``, ``--retry-failures`` and ``--sample``, and
+    :func:`to_argv` never sends them; but a control ticked in Full keeps its
+    value in Measure (disabled, not cleared). Dropping it silently would
+    launch something else than the form shows, and for Dry-run the opposite
+    of what was asked: a pass that rewrites every store. So the launch seam
+    refuses instead (review-prb-pb1-pb3 I1). The values stay in state.
+
+    Args:
+        state: The click's state.
+
+    Returns:
+        The refusal for the first control still set, in form order, or
+        ``None`` for a full state or a measure state with none set.
+    """
+    if state.cli_mode != "measure":
+        return None
+    if state.dry_run:
+        return MEASURE_REFUSES_DRY_RUN
+    if state.retry_failures:
+        return MEASURE_REFUSES_RETRY_FAILURES
+    if (state.advanced_args or {}).get("sample") is not None:
+        return MEASURE_REFUSES_SAMPLE
+    return None
+
+
 def _normalize_image_type(value: object) -> str | None:
     """Normalize the optional CLI image class selected by the form."""
     text = _coerce_optional_str(value)
@@ -472,6 +538,10 @@ def state_from_controls(  # noqa: PLR0913
         embed_stage: The ``--embed-stage`` radio: ``"auto"``, ``"gpu"`` or
             ``"inline"``. ``None`` reads as ``"auto"``.
         cli_mode: The Full / Measure radio: ``"full"`` or ``"measure"``.
+            In measure mode the hidden input folder never refuses (one that
+            does not resolve in the sandbox reads as ``None``), and a
+            malformed Sample raises :data:`MEASURE_REFUSES_SAMPLE`
+            (review-prb-pb1-pb3 M3).
             ``None`` reads as ``"full"``. The input folder and the
             full-only flags are kept in state either way.
 
@@ -505,10 +575,18 @@ def state_from_controls(  # noqa: PLR0913
         else set()
     )
 
-    advanced_candidates: dict[str, object] = {
-        "sample": _coerce_optional_int(
+    measure = cli_mode == "measure"
+    try:
+        sample_value = _coerce_optional_int(
             sample, field_name="sample", minimum=1
-        ),
+        )
+    except ValueError:
+        if not measure:
+            raise
+        # Review M3: Sample is disabled in Measure, so name how to clear it.
+        raise ValueError(MEASURE_REFUSES_SAMPLE) from None
+    advanced_candidates: dict[str, object] = {
+        "sample": sample_value,
         "nrows": _coerce_optional_int(
             nrows, field_name="nrows", minimum=1
         ),
@@ -556,7 +634,9 @@ def state_from_controls(  # noqa: PLR0913
         pipeline_path=_resolve_control_path(
             pipeline_path, field_name="pipeline_path", sandbox=sandbox
         ),
-        input_dir=_resolve_control_path(
+        input_dir=_hidden_input_dir(input_dir, sandbox=sandbox)
+        if measure
+        else _resolve_control_path(
             input_dir, field_name="input_dir", sandbox=sandbox
         ),
         output_dir=_resolve_control_path(

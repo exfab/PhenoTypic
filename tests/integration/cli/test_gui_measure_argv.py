@@ -49,17 +49,15 @@ REFUSED = {"--input", "--dry-run", "--retry-failures", "--sample", "--restart", 
 #: The scheduler commands a SLURM launch could reach; each is faked on ``PATH``.
 SCHEDULER_COMMANDS = ("sbatch", "squeue", "scontrol", "sacct", "scancel", "sinfo")
 
-#: Two forms: the minimum a measure launch needs, and every control set.
-#: ``every_flag`` also sets the controls measure must never send (Dry-run,
-#: Retry terminal failures, sample): the form keeps them, the argv drops them.
+#: Two forms: the minimum a measure launch needs, and every control a
+#: measure launch can carry. Dry-run, Retry terminal failures and Sample are
+#: not among them: the launch seam refuses a measure state with any of them
+#: set (review I1), so no measure argv the console builds comes from one.
 FORMS: dict[str, dict[str, object]] = {
     "minimal": {},
     "every_flag": {
         "metadata": True,
-        "dry_run": True,
-        "retry_failures": True,
         "advanced_args": {
-            "sample": 1,
             "nrows": 8,
             "ncols": 12,
             "image_type": "GridImage",

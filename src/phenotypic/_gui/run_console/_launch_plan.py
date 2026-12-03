@@ -114,11 +114,11 @@ def _load_pipeline_facts(path: Path) -> PipelineFacts | None:
     if pipeline is None:
         return None
     try:
-        find_gpu_detectors(pipeline)
-        refusal = None
-    except UnstageableGpuDetectorError as exc:
-        refusal = str(exc)
-    try:
+        try:
+            find_gpu_detectors(pipeline)
+            refusal = None
+        except UnstageableGpuDetectorError as exc:
+            refusal = str(exc)
         return PipelineFacts(
             embed=_cli_embed_stage.embed_stage_facts(pipeline),
             gpu_detector_refusal=refusal,
@@ -129,8 +129,10 @@ def _load_pipeline_facts(path: Path) -> PipelineFacts | None:
             ),
         )
     # A pipeline that loads but cannot be walked is the CLI validation's to
-    # report, as one that does not load is: no fact, no blocker.
-    except (OSError, ValueError, TypeError, AttributeError, ImportError):
+    # report, as one that does not load is: no fact, no blocker. The GPU
+    # detector walk is inside this `try` too, so only its refusal is a fact
+    # (review-prb-pb1-pb3 M5); `KeyError` is `pipeline_slot_of`'s ambiguity.
+    except (OSError, ValueError, TypeError, AttributeError, ImportError, KeyError):
         return None
 
 

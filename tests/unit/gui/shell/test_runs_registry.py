@@ -3091,9 +3091,14 @@ def test_measure_exits_map_by_code_alone(
     assert calls == dict.fromkeys(_FORWARD_EVIDENCE_READERS, 0)
     detail = got.status_detail or ""
     if observe == "local_exit":
-        expected = (
-            "measure pass complete" if rc == 0 else "the CLI's last line"
-        )
+        # Review I2: the CLI's last line is the detail of an error exit only;
+        # exits 0 and 3 end with the completion tail, so they keep the
+        # mapping's fixed wording.
+        expected = {
+            0: "measure pass complete",
+            3: "measure pass complete with failures; see the log",
+            1: "the CLI's last line",
+        }[rc]
         assert detail == expected
     else:
         # No CLI line reaches this observer; its own prefix is kept.
@@ -3211,3 +3216,55 @@ def test_recent_runs_shows_measure_beside_the_execution_mode(tmp_path: Path) -> 
     )
     (row,) = scan_recent_runs(SandboxRoot.from_path(tmp_path), registry=reg)
     assert (row.mode, row.cli_mode) == ("local", "measure")
+
+
+#: The real last line of a local CLI run that finished (``phenotypicCLI.py``,
+#: the completion tail's ``click.echo(f"\nResults saved to: {output_dir}")``),
+#: measured on a real exit-3 measure pass (review-prb-pb1-pb3 I2, job 32685213).
+_RESULTS_SAVED_LINE = "Results saved to: /data/run/out"
+
+
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_an_exit_3_never_records_the_results_saved_line(
+    tmp_path: Path, cli_mode: str
+) -> None:
+    """Review I2: on exit 3 the CLI's last line is its tail, not a failure statement.
+
+    Measure keeps the shared mapping's wording; full mode keeps PR A's text
+    for an exit 3 the output does not confirm (this output holds no run).
+    """
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+        cli_mode=cli_mode,  # type: ignore[arg-type]
+    )
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, 3, detail=_RESULTS_SAVED_LINE
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status == (
+        "complete_with_failures" if cli_mode == "measure" else "failed"
+    )
+    assert got.status_detail == (
+        "measure pass complete with failures; see the log"
+        if cli_mode == "measure"
+        else "local process exited with status 3"
+    )
+
+
+def test_the_results_saved_line_is_the_clis_real_tail() -> None:
+    """Pin the I2 fixture to the CLI's source, so a reworded tail is noticed."""
+    import inspect
+
+    from phenotypic import phenotypicCLI
+
+    assert 'click.echo(f"\\nResults saved to: {output_dir}")' in inspect.getsource(
+        phenotypicCLI
+    )
+    assert _RESULTS_SAVED_LINE.startswith("Results saved to: ")

@@ -166,9 +166,10 @@ FINISHED_WITHOUT_SUBMISSION_DETAIL = (
 _FINISHED_WITHOUT_SUBMISSION_FROM: frozenset[str] = frozenset(
     {"submitting", "reconciling", "unknown", "cancelling"}
 )
-#: Status details of a ``--mode measure`` exit that brought no CLI line
-#: (#282 PB5). A local pass's exit ``3`` normally shows the CLI's own last
-#: line, its summary, since no per-pass failure count exists on disk.
+#: Status details of a ``--mode measure`` exit (#282 PB5). Exit ``0`` and
+#: ``3`` always use them: the CLI's last line there is its completion tail,
+#: "Results saved to: <output>", not a summary (review-prb-pb1-pb3 I2), and
+#: no per-pass failure count exists on disk.
 MEASURE_PASS_COMPLETE_DETAIL = "measure pass complete"
 MEASURE_PASS_FAILURES_DETAIL = (
     "measure pass complete with failures; see the log"
@@ -230,18 +231,33 @@ def _measure_exit_outcome(
             caller.
 
     Returns:
-        ``(status, detail)``; the detail is *line* for a non-zero exit when
-        given, else a fixed wording.
+        ``(status, detail)``; the detail is *line* for an error exit when
+        given, else a fixed wording. Exit ``3`` always gets
+        :data:`MEASURE_PASS_FAILURES_DETAIL`: its last line is the CLI's
+        completion tail (review-prb-pb1-pb3 I2).
     """
     if returncode == RunExitCode.COMPLETE:
         return "complete", MEASURE_PASS_COMPLETE_DETAIL
     if returncode == RunExitCode.COMPLETE_WITH_FAILURES:
-        return "complete_with_failures", line or MEASURE_PASS_FAILURES_DETAIL
+        return "complete_with_failures", MEASURE_PASS_FAILURES_DETAIL
     return "failed", line or f"measure pass exited with status {returncode}"
 
 
-def _exit_line(detail: str | None) -> str | None:
-    """Return *detail* stripped, or ``None`` when it carries no text."""
+def _error_exit_line(returncode: int, detail: str | None) -> str | None:
+    """The CLI's last line, as a status detail of an error exit only.
+
+    An error exit (non-zero, not ``3``) ends with the reason, such as a
+    ``ClickException``'s ``Error: ...`` (altitude A5). Exit ``0`` and ``3``
+    end with the completion tail, ``Results saved to: <output>``
+    (``phenotypicCLI.py``), which states no outcome: recorded as the detail
+    of a run with failures it reads as success (review-prb-pb1-pb3 I2).
+
+    Returns:
+        *detail* stripped for an error exit, else ``None``; ``None`` too
+        when it carries no text.
+    """
+    if returncode in (RunExitCode.COMPLETE, RunExitCode.COMPLETE_WITH_FAILURES):
+        return None
     if detail is None:
         return None
     return detail.strip() or None
@@ -819,17 +835,20 @@ class RunRegistry:
             generation: Exact launch generation the process ran for.
             returncode: The process's exit code.
             detail: The CLI's last output line (altitude A5). It is the status
-                detail of **every** non-zero exit that does not confirm a
-                finished run, full mode too, so a local ``--embed-stage gpu``
-                on a host with no CUDA shows the CLI's own line. Without it
-                (or blank) a failed exit keeps "local process exited with
-                status N". A zero exit never shows it.
+                detail of every **error** exit (non-zero, not ``3``), full
+                mode too, so a local ``--embed-stage gpu`` on a host with no
+                CUDA shows the CLI's own line. Without it (or blank) a failed
+                exit keeps "local process exited with status N". Exit ``0``
+                and ``3`` never show it: their last line is the completion
+                tail, "Results saved to: <output>" (review-prb-pb1-pb3 I2),
+                so an unconfirmed full-mode exit ``3`` keeps PR A's "local
+                process exited with status 3".
 
         Returns:
             ``False`` for a missing record or a stale generation, or when the
             persisted record moved on; ``True`` once the outcome is recorded.
         """
-        line = _exit_line(detail)
+        line = _error_exit_line(returncode, detail)
         with self._lock:
             record = self._records.get(run_id)
             if record is None or record.generation != generation:
