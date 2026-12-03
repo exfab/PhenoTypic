@@ -197,6 +197,23 @@ class TestTsvFirstTextMirror:
             "measurements"
         ) == ["x", "y"]
 
+    def test_a_restored_older_tsv_invalidates_the_cached_csv_columns(self, output_root):
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        deliverables = _deliv(output_root)
+        csv = deliverables / "measurements.csv"
+        tsv = deliverables / "measurements.tsv"
+        pl.DataFrame({"old_csv": [1]}).write_csv(csv)
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["old_csv"]
+
+        write_tsv(pl.DataFrame({"restored_tsv": [1]}), tsv)
+        older = csv.stat().st_mtime_ns - 1_000_000_000
+        os.utime(tsv, ns=(older, older))
+        assert schema.columns_for("measurements") == ["restored_tsv"]
+
     def test_a_new_tsv_invalidates_the_cached_csv_columns(
         self, output_root, monkeypatch
     ):

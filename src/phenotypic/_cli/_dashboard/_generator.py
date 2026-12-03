@@ -11,6 +11,8 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
+import stat
 from collections.abc import Collection, Mapping
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from phenotypic.sdk_ import (
     DIR_PHENOTYPIC,
     DIR_PROGRESS,
     atomic_write_json,
+    atomic_write_with_writer,
     dashboard_html_path,
     manifest_json_path,
 )
@@ -45,6 +48,39 @@ def generate_dashboard(output_dir: Path, *, execution_mode: ExecutionMode = "loc
     dashboard_path.parent.mkdir(parents=True, exist_ok=True)
     dashboard_path.write_text(_build_html(execution_mode), encoding="utf-8")
     logger.info("Dashboard written to %s", dashboard_path)
+
+
+def upgrade_measurements_download(dashboard: Path) -> None:
+    """Atomically update the generated legacy SLURM measurements download."""
+    try:
+        with dashboard.open(encoding="utf-8", newline="") as source:
+            html = source.read()
+            mode = stat.S_IMODE(os.fstat(source.fileno()).st_mode)
+    except FileNotFoundError:
+        return
+    legacy_url = "'deliverables/measurements.csv'"
+    if 'id="cmd-csv"' not in html or legacy_url not in html:
+        return
+    updated = (
+        html.replace('id="cmd-csv"', 'id="cmd-tsv"')
+        .replace("getElementById('cmd-csv')", "getElementById('cmd-tsv')")
+        .replace("Measurements (CSV)", "Measurements (TSV)")
+        .replace(legacy_url, "'deliverables/measurements.tsv'")
+    )
+    temporary: Path | None = None
+
+    def write_dashboard(temporary_path: str) -> None:
+        nonlocal temporary
+        temporary = Path(temporary_path)
+        temporary.write_text(updated, encoding="utf-8", newline="")
+
+    def preserve_mode() -> None:
+        assert temporary is not None
+        temporary.chmod(mode)
+
+    atomic_write_with_writer(
+        dashboard, write_dashboard, pre_replace=preserve_mode
+    )
 
 
 def regenerate_dashboard_artifacts(

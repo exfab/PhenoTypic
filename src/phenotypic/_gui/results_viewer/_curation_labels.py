@@ -30,6 +30,7 @@ import polars as pl
 
 from phenotypic.schema import CURATION, IMAGE, OBJECT, ErrorCategory
 from phenotypic.sdk_ import (
+    DASHBOARD_HTML,
     BundleLayout,
     paths_fingerprint,
     remove_stale_csv_sibling,
@@ -848,7 +849,8 @@ class CurationLabels:
         written first and a failure there propagates. The TSV is the text
         mirror a human opens (#283 PA5). Only after it lands is an older
         run's ``measurements.csv`` unlinked, so a failed publication never
-        costs the previous text table before its replacement exists.
+        costs the previous text table before its replacement exists. Upgrade
+        an older dashboard's download command before retiring its target.
 
         When the TSV write fails, both ``measurements.tsv`` and a pre-PA8
         ``measurements.csv`` are removed (review I7): each predates this
@@ -873,6 +875,18 @@ class CurationLabels:
             )
             self._remove_stale_text_mirrors()
             return
+        from phenotypic._cli._dashboard._generator import upgrade_measurements_download
+
+        dashboard = self._layout.deliverables_base / DASHBOARD_HTML
+        try:
+            upgrade_measurements_download(dashboard)
+        except (OSError, UnicodeError):
+            logger.exception(
+                "Could not update the measurements download in %s. "
+                "Use the curated TSV at %s directly.",
+                dashboard,
+                self.measurements_tsv,
+            )
         try:
             remove_stale_csv_sibling(self.measurements_tsv)
         except OSError:

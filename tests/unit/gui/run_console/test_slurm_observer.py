@@ -1547,6 +1547,26 @@ def test_an_all_failed_finalizer_closed_fence_is_complete_with_failures(
     )
 
 
+def test_finalizer_closed_fence_reconciles_until_the_scheduler_job_exits(
+    tmp_path: Path,
+) -> None:
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(record)
+    scheduler = FakeScheduler({"901": "COMPLETED", "902": "RUNNING"})
+    observer = _bound_observer(registry, record, scheduler)
+
+    observer.observe_once()
+    draining = registry.get(record.run_id)
+    assert draining is not None and draining.status == "reconciling"
+    assert draining.terminal_at is None
+
+    scheduler.states["902"] = "COMPLETED"
+    observer.observe_once()
+    finished = registry.get(record.run_id)
+    assert finished is not None
+    assert (finished.status, finished.failed_images) == ("complete_with_failures", 1)
+
+
 def test_a_slurm_relaunch_that_submits_a_recompile_reads_complete_with_failures(
     tmp_path: Path,
 ) -> None:

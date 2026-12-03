@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -92,33 +93,30 @@ def test_the_capture_dataset_uses_the_canonical_pipeline_name() -> None:
 
 
 def test_a_reused_capture_dataset_drops_its_old_typed_pipeline(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    capture_dataset: Path,
 ) -> None:
     """A dataset generated before the suffix flip keeps one pipeline file."""
-    dataset = tmp_path / "_dataset"
-    dataset.mkdir()
-    (dataset / "pipeline.json.pht-pipe").write_text("{}", encoding="utf-8")
-    monkeypatch.setattr(capture, "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(capture, "DATASET_DIR", dataset)
-    monkeypatch.setattr(capture, "METADATA_CSV", dataset / "metadata.csv")
-    monkeypatch.setattr(capture, "PIPELINE_JSON", dataset / "pipeline.pht-pipe.json")
-    monkeypatch.setattr(capture, "OUTPUT_DIR", dataset / "results")
+    capture.PLATES_DIR.mkdir()
+    for index in range(1, 4):
+        (capture.PLATES_DIR / f"plate_{index:03d}.tif").touch()
+    capture.METADATA_CSV.write_text(
+        "\n".join(capture.METADATA_ROWS) + "\n", encoding="utf-8"
+    )
+    (capture_dataset / "pipeline.json.pht-pipe").write_text(
+        json.dumps(capture.PIPELINE_DOC), encoding="utf-8"
+    )
 
     capture.build_tutorial_dataset(force=False)
 
-    assert sorted(p.name for p in dataset.glob("pipeline*")) == [
+    assert sorted(p.name for p in capture_dataset.glob("pipeline*")) == [
         "pipeline.pht-pipe.json"
     ]
 
 
-def test_a_neutral_dataset_dir_moves_every_path_a_frame_shows(
+@pytest.fixture
+def capture_dataset(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """``--dataset-dir`` relocates the whole fixture, unresolved (I-2).
-
-    Frames show the sandbox root and the run's paths, so a capture meant for
-    the docs must not serve the dataset from the checkout's own path.
-    """
+) -> Path:
     for name in (
         "DATASET_DIR",
         "PLATES_DIR",
@@ -128,8 +126,44 @@ def test_a_neutral_dataset_dir_moves_every_path_a_frame_shows(
     ):
         monkeypatch.setattr(capture, name, getattr(capture, name))
     neutral = tmp_path / "phenotypic-tutorial"
-
     capture._use_dataset_dir(neutral)
+    neutral.mkdir()
+    return neutral
+
+
+def test_an_existing_empty_dataset_dir_is_initialized(capture_dataset: Path) -> None:
+    capture.build_tutorial_dataset()
+    assert sorted(path.name for path in capture.PLATES_DIR.iterdir()) == [
+        "plate_001.tif",
+        "plate_002.tif",
+        "plate_003.tif",
+    ]
+    assert capture.PIPELINE_JSON.is_file()
+    assert capture.METADATA_CSV.is_file()
+    capture.build_tutorial_dataset()  # the new fixture can be reused
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_an_unrelated_dataset_dir_is_refused_without_mutation(
+    capture_dataset: Path, force: bool
+) -> None:
+    pipeline = capture_dataset / "pipeline.json"
+    pipeline.write_text("my pipeline", encoding="utf-8")
+    capture.METADATA_CSV.write_text("my metadata", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="not a tutorial dataset"):
+        capture.build_tutorial_dataset(force=force)
+
+    assert pipeline.read_text(encoding="utf-8") == "my pipeline"
+    assert capture.METADATA_CSV.read_text(encoding="utf-8") == "my metadata"
+    assert not capture.PIPELINE_JSON.exists()
+
+
+def test_a_neutral_dataset_dir_moves_every_path_a_frame_shows(
+    capture_dataset: Path,
+) -> None:
+    """Frames show the run's paths relative to the capture dataset."""
+    neutral = capture_dataset
 
     assert capture.DATASET_DIR == neutral
     assert capture.PLATES_DIR == neutral / "plates"
