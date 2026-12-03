@@ -765,6 +765,54 @@ def test_curation_retires_a_pre_pa8_csv(tmp_path: Path):
     assert layout.mirror_tsv.is_file()
 
 
+def test_curation_updates_a_legacy_slurm_dashboard_download(tmp_path: Path) -> None:
+    import stat
+
+    from tests._output_layout import write_dashboard, write_measurements_mirror
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)
+    dashboard = write_dashboard(tmp_path, execution_mode="slurm")
+    current_html = dashboard.read_text(encoding="utf-8")
+    legacy_html = (
+        current_html.replace("Measurements (TSV)", "Measurements (CSV)")
+        .replace("cmd-tsv", "cmd-csv")
+        .replace("deliverables/measurements.tsv", "deliverables/measurements.csv")
+    )
+    assert legacy_html != current_html
+    dashboard.write_text(legacy_html, encoding="utf-8")
+    dashboard_mode = stat.S_IMODE(dashboard.stat().st_mode)
+
+    CurationLabels.load(layout, _master()).mark("plateA", 2, "debris")
+
+    assert not layout.mirror_csv.exists()
+    assert layout.mirror_tsv.is_file()
+    assert dashboard.read_text(encoding="utf-8") == current_html
+    assert stat.S_IMODE(dashboard.stat().st_mode) == dashboard_mode
+
+
+def test_dashboard_update_error_keeps_curated_outputs_usable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    from tests._output_layout import write_measurements_mirror
+
+    from phenotypic._cli._dashboard import _generator
+
+    def cannot_update_dashboard(path: Path) -> None:
+        raise PermissionError(path)
+
+    layout = _layout(tmp_path)
+    write_measurements_mirror(tmp_path, _master(), csv=True)
+    monkeypatch.setattr(_generator, "upgrade_measurements_download", cannot_update_dashboard)
+
+    CurationLabels.load(layout, _master()).mark("plateA", 2, "debris")
+
+    assert layout.mirror_tsv.is_file()
+    assert not layout.mirror_csv.exists()
+    assert layout.curation_labels_parquet.is_file()
+    assert f"Use the curated TSV at {layout.mirror_tsv} directly." in caplog.text
+
+
 def test_the_csv_is_retired_only_after_the_tsv_lands(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):

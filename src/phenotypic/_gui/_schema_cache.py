@@ -49,11 +49,12 @@ _FILES_BY_SOURCE: "dict[ColumnSource, tuple[str, bool]]" = {
     "measurements": (MEASUREMENTS_PARQUET, True),
     "master_measurements": (MASTER_MEASUREMENTS_PARQUET, False),
 }
+_FileIdentity = tuple[Path, int, int, int, int]
 
 
 @dataclass
 class MeasurementSchema:
-    """Lazy cache of column-name lists keyed by source + mtime.
+    """Lazy cache of column-name lists keyed by source and file identities.
 
     Attributes:
         output_root: Path to the CLI output directory whose
@@ -73,10 +74,9 @@ class MeasurementSchema:
 
     output_root: Path
     _layout: BundleLayout | None = None
-    #: ``source -> (sentinel mtime_ns, columns)``. The sentinel is the
-    #: highest mtime observed across the parquet and both text mirrors, so a
-    #: text-only refresh still invalidates the cache.
-    _cache: dict[str, tuple[int, list[str]]] = field(default_factory=dict)
+    _cache: dict[str, tuple[tuple[_FileIdentity | None, ...], list[str]]] = field(
+        default_factory=dict
+    )
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     def __post_init__(self) -> None:
@@ -118,10 +118,7 @@ class MeasurementSchema:
         Concurrency: the lock spans both the cache lookup AND the
         ``_read_columns`` call so concurrent readers serialize while a
         miss is materializing. Reads are footer-only (a few ms in
-        practice) so the contention window is small. Two readers that
-        both observe the same mtime before either enters the lock
-        agree on the same cached entry — the second hits the cache
-        the first thread just stored.
+        practice) so the contention window is small.
 
         Args:
             source: ``"measurements"`` or ``"master_measurements"``.
@@ -141,16 +138,16 @@ class MeasurementSchema:
         layout = self._layout
         assert layout is not None  # set by __post_init__
         parquet_path = layout.deliverables_base / files[0]
-        text_mirrors = (layout.mirror_tsv, layout.mirror_csv) if files[1] else ()
-        sentinel = _max_mtime_ns(parquet_path, *text_mirrors)
-
         with self._lock:
-            cached = self._cache.get(source_str)
-            if cached is not None and cached[0] == sentinel:
-                return cached[1]
             text_path = layout.measurements_table_path() if files[1] else None
+            # The selected path can change even when its timestamp predates
+            # the previous mirror's (for example, when restoring a TSV).
+            identity = (_file_identity(parquet_path), _file_identity(text_path))
+            cached = self._cache.get(source_str)
+            if cached is not None and cached[0] == identity:
+                return cached[1]
             columns = _read_columns(parquet_path, text_path)
-            self._cache[source_str] = (sentinel, columns)
+            self._cache[source_str] = (identity, columns)
             return columns
 
     def invalidate(self) -> None:
@@ -159,19 +156,15 @@ class MeasurementSchema:
             self._cache.clear()
 
 
-def _max_mtime_ns(*paths: Path) -> int:
-    """Return the highest ``stat().st_mtime_ns`` of the existing paths.
-
-    Returns ``-1`` when none of the paths exist, which makes a missing
-    pair distinguishable from any real (non-negative) mtime.
-    """
-    mtimes = []
-    for p in paths:
-        try:
-            mtimes.append(p.stat().st_mtime_ns)
-        except FileNotFoundError:
-            continue
-    return max(mtimes, default=-1)
+def _file_identity(path: Path | None) -> _FileIdentity | None:
+    """Identify a selected file without reading its contents."""
+    if path is None:
+        return None
+    try:
+        stat = path.stat()
+    except FileNotFoundError:
+        return None
+    return path, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
 
 
 def _read_columns(parquet_path: Path, text_path: Path | None) -> list[str]:

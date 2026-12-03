@@ -51,6 +51,9 @@ PLATES_DIR = DATASET_DIR / "plates"
 METADATA_CSV = DATASET_DIR / "metadata.csv"
 PIPELINE_JSON = DATASET_DIR / "pipeline.pht-pipe.json"
 OUTPUT_DIR = DATASET_DIR / "results"
+_DATASET_MARKER_NAME = ".phenotypic-tutorial-dataset"
+_DATASET_MARKER_CONTENT = "PhenoTypic tutorial dataset\n"
+_PLATE_SEEDS = (1, 2, 3)
 
 VIEWPORT = {"width": 1280, "height": 900}
 
@@ -260,34 +263,59 @@ def build_tutorial_dataset(force: bool = False) -> None:
             metadata.csv             # synthetic plate metadata (Neurospora-style schema)
             pipeline.pht-pipe.json   # BlurGauss + OtsuDetector + MeasureShape + MeasureSize
     """
-    # Current captures should advertise only the canonical typed config. These
-    # are capture-owned legacy residues from earlier fixture generations: the
-    # pre-suffix plain name and the pre-flip ``.json.pht-pipe`` typed name.
-    for legacy_pipeline in (
+    plate_paths = [PLATES_DIR / f"plate_{seed:03d}.tif" for seed in _PLATE_SEEDS]
+    metadata = "\n".join(METADATA_ROWS) + "\n"
+    marker = DATASET_DIR / _DATASET_MARKER_NAME
+    legacy_pipelines = (
         DATASET_DIR / "pipeline.json",
         DATASET_DIR / "pipeline.json.pht-pipe",
         OUTPUT_DIR / "pipeline.json",
+    )
+    managed_paths = (
+        marker,
+        PLATES_DIR,
+        OUTPUT_DIR,
+        METADATA_CSV,
+        PIPELINE_JSON,
+        *plate_paths,
+        *legacy_pipelines,
+    )
+    if any(path.is_symlink() for path in managed_paths):
+        raise ValueError(f"{DATASET_DIR} has symlinked tutorial files or subdirectories")
+
+    has_plates = all(path.is_file() for path in plate_paths)
+    if DATASET_DIR.exists() and (
+        not DATASET_DIR.is_dir() or any(DATASET_DIR.iterdir())
     ):
+        marked = (
+            marker.is_file()
+            and marker.read_text(encoding="utf-8") == _DATASET_MARKER_CONTENT
+        )
+        if not marked and not (
+            has_plates
+            and _is_legacy_tutorial_dataset(
+                metadata, (PIPELINE_JSON, *legacy_pipelines[:2])
+            )
+        ):
+            raise ValueError(
+                f"{DATASET_DIR} is not a tutorial dataset. Choose an empty directory."
+            )
+
+    DATASET_DIR.mkdir(parents=True, exist_ok=True)
+    marker.write_text(_DATASET_MARKER_CONTENT, encoding="utf-8")
+    for legacy_pipeline in legacy_pipelines:
         if legacy_pipeline.is_file():
             legacy_pipeline.unlink()
 
-    if DATASET_DIR.exists() and not force:
-        # Keep reusable fixtures on the current public suffix/schema even when
-        # the large synthetic images and prior CLI output are retained.
-        METADATA_CSV.write_text("\n".join(METADATA_ROWS) + "\n", encoding="utf-8")
-        PIPELINE_JSON.write_text(json.dumps(PIPELINE_DOC, indent=2), encoding="utf-8")
-        print(f"[dataset] reusing existing {_shown(DATASET_DIR)}")
-        return
+    if force or not has_plates:
+        import imageio.v3 as iio
 
-    from phenotypic.data import make_synthetic_plate
-    import imageio.v3 as iio
+        from phenotypic.data import make_synthetic_plate
 
-    print(
-        f"[dataset] generating fresh dataset under {_shown(DATASET_DIR)}")
-    PLATES_DIR.mkdir(parents=True, exist_ok=True)
-
-    for i, seed in enumerate((1, 2, 3), start=1):
-        arr = make_synthetic_plate(
+        print(f"[dataset] generating fresh dataset under {_shown(DATASET_DIR)}")
+        PLATES_DIR.mkdir(parents=True, exist_ok=True)
+        for seed, out in zip(_PLATE_SEEDS, plate_paths, strict=True):
+            plate = make_synthetic_plate(
                 nrows=8,
                 ncols=12,
                 plate_h=1024,
@@ -295,16 +323,30 @@ def build_tutorial_dataset(force: bool = False) -> None:
                 seed=seed,
                 spacing_factor=0.85,
                 colony_size_variation=0.15,
-        )
-        out = PLATES_DIR / f"plate_{i:03d}.tif"
-        iio.imwrite(out, arr)
-        print(f"[dataset]   wrote {out.name} ({arr.shape}, {arr.dtype})")
+            )
+            iio.imwrite(out, plate)
+            print(f"[dataset]   wrote {out.name} ({plate.shape}, {plate.dtype})")
+    else:
+        print(f"[dataset] reusing existing {_shown(DATASET_DIR)}")
 
-    METADATA_CSV.write_text("\n".join(METADATA_ROWS) + "\n", encoding="utf-8")
-    print(f"[dataset]   wrote metadata.csv ({len(METADATA_ROWS) - 1} rows)")
-
+    METADATA_CSV.write_text(metadata, encoding="utf-8")
     PIPELINE_JSON.write_text(json.dumps(PIPELINE_DOC, indent=2), encoding="utf-8")
-    print(f"[dataset]   wrote {PIPELINE_JSON.name}")
+
+
+def _is_legacy_tutorial_dataset(metadata: str, pipelines: tuple[Path, ...]) -> bool:
+    """Recognize unmarked fixtures by the generated metadata and pipeline."""
+    try:
+        if METADATA_CSV.read_text(encoding="utf-8") != metadata:
+            return False
+    except (OSError, UnicodeError):
+        return False
+    for path in pipelines:
+        try:
+            if json.loads(path.read_text(encoding="utf-8")) == PIPELINE_DOC:
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def run_cli_once() -> None:
@@ -2189,7 +2231,8 @@ def main(argv: list[str] | None = None) -> int:
             default=None,
             help=(
                 "Build and serve the tutorial dataset here instead of under "
-                "docs/source/_static/gui_images/_dataset/. Frames show this "
+                "docs/source/_static/gui_images/_dataset/. Use an empty "
+                "directory or an existing tutorial fixture. Frames show this "
                 "path, so pass a short neutral one (e.g. "
                 "/tmp/phenotypic-tutorial) for screenshots meant for the docs."
             ),
@@ -2198,7 +2241,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.dataset_dir is not None:
         _use_dataset_dir(args.dataset_dir)
 
-    build_tutorial_dataset(force=args.force)
+    try:
+        build_tutorial_dataset(force=args.force)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not args.skip_cli:
         run_cli_once()
 

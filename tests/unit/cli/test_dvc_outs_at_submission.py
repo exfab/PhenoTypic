@@ -185,6 +185,120 @@ def test_a_dead_staged_fence_is_retired_through_the_orchestration(
     assert load_orchestration_state(out)["phase"] == "cancelled"
 
 
+@pytest.mark.parametrize("staged", [False, True], ids=["ordinary", "staged"])
+def test_fence_retirement_cannot_close_a_replacement_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staged: bool
+) -> None:
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        deactivate_generation,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic._cli._cli_staged_orchestration import (
+        SlurmFenceChangedError,
+        deactivated_epoch_phase,
+        initialize_orchestration,
+        load_orchestration_state,
+        retire_dead_lifecycle_fence,
+    )
+
+    def initialize(generation: str) -> None:
+        if staged:
+            initialize_orchestration(
+                tmp_path,
+                epoch=generation,
+                mode="forward",
+                controller_config_path=tmp_path / "controller.json",
+            )
+        else:
+            initialize_slurm_lifecycle(
+                tmp_path, generation=generation, mode="ordinary"
+            )
+
+    initialize("old")
+    _dead_job(tmp_path, "old", monkeypatch)
+
+    def check_old_job(job_id: str) -> bool:
+        assert job_id == "77"
+        assert deactivate_generation(tmp_path, "old")
+        initialize("new")
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", check_old_job
+    )
+    with pytest.raises(SlurmFenceChangedError, match="changed during retirement"):
+        retire_dead_lifecycle_fence(tmp_path)
+    fence = load_slurm_lifecycle(tmp_path)
+    assert fence["generation"] == "new" and fence["active"] is True
+    if staged:
+        assert load_orchestration_state(tmp_path)["epoch"] == "new"
+        assert deactivated_epoch_phase(tmp_path, "new") is None
+
+
+def test_fence_retirement_rechecks_the_ledger_after_the_scheduler_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic._cli._cli_staged_orchestration import (
+        SlurmFenceChangedError,
+        retire_dead_lifecycle_fence,
+    )
+
+    initialize_slurm_lifecycle(tmp_path, generation="g", mode="ordinary")
+    _dead_job(tmp_path, "g", monkeypatch)
+
+    def check_ledgered_job(job_id: str) -> bool:
+        assert job_id == "77"
+        append_lifecycle_entry(
+            tmp_path, generation="g", token="next", role="chunk",
+            status="submitted", job_id="78",
+        )  # fmt: skip
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", check_ledgered_job
+    )
+    with pytest.raises(SlurmFenceChangedError, match="changed during retirement"):
+        retire_dead_lifecycle_fence(tmp_path)
+    assert load_slurm_lifecycle(tmp_path)["active"] is True
+
+
+@pytest.mark.parametrize("flag", ["--restart", "--overwrite"])
+def test_a_replacement_fence_stops_output_reset(
+    tmp_path: Path, tiny_inputs: Path, monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        deactivate_generation,
+        initialize_slurm_lifecycle,
+    )
+
+    output = tmp_path / "out"
+    initialize_slurm_lifecycle(output, generation="old", mode="ordinary")
+    _dead_job(output, "old", monkeypatch)
+    queries: list[str] = []
+
+    def check_old_job(job_id: str) -> bool:
+        queries.append(job_id)
+        if len(queries) == 2:  # the retirement check follows CLI preflight
+            assert deactivate_generation(output, "old")
+            initialize_slurm_lifecycle(output, generation="new", mode="ordinary")
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", check_old_job
+    )
+    result = run_cli(tiny_inputs, output, extra=(flag,))
+
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert "changed during retirement" in result.output
+    assert queries == ["77", "77"]
+    fence = load_slurm_lifecycle(output)
+    assert fence["generation"] == "new" and fence["active"] is True
+
+
 @pytest.mark.parametrize(
     "fence",
     [

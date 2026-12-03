@@ -15,6 +15,7 @@ from typing import Protocol
 from uuid import UUID
 
 from phenotypic._cli._cli_slurm_lifecycle import (
+    FENCE_CLOSED_BY_FINALIZER,
     SchedulerQueryUnavailable,
     append_lifecycle_entry,
     load_slurm_lifecycle,
@@ -668,6 +669,17 @@ class SlurmLifecycleObserver:
             if all_confirmed_inactive:
                 return _finished_without_marker_observation(
                     record, binding.scheduler_generation, job_ids, primary, logs
+                )
+            if (
+                lifecycle is not None
+                and lifecycle.get("closed_by") == FENCE_CLOSED_BY_FINALIZER
+            ):
+                return _Observation(
+                    "reconciling",
+                    job_ids,
+                    primary,
+                    logs,
+                    "finalizer closed the lifecycle; awaiting scheduler quiescence",
                 )
             return _Observation(
                 "cancelling",
