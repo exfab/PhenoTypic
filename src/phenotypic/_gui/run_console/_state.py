@@ -156,8 +156,8 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
         state: The state to serialize.
 
     A field at its default in ``_JSON_DEFAULTS`` (``embed_stage="auto"``,
-    ``cli_mode="full"``) is left out, so a state that does not use it serialises, and digests,
-    exactly as it did before the field existed.
+    ``cli_mode="full"``) is left out, so a state that does not use it
+    serialises, and digests, exactly as it did before the field existed.
 
     Returns:
         Dict with the field names of :class:`RunConsoleState`, less those
@@ -242,7 +242,9 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
     )
 
 
-def _choice_or_default(value: object, choices: frozenset[str], default: str) -> str:
+def _choice_or_default(
+    value: object, choices: frozenset[str], default: str
+) -> str:
     """Return ``value`` when it is one of ``choices``, else ``default``.
 
     Tolerant preset loading: an unknown or malformed value (a typo, a
@@ -632,7 +634,12 @@ def to_argv(state: RunConsoleState) -> list[str]:
         )
 
     # Narrowing: the required slots are non-None past the guard above.
-    argv: list[str] = ["--mode", state.cli_mode, "--pipeline", str(state.pipeline_path)]
+    argv: list[str] = [
+        "--mode",
+        state.cli_mode,
+        "--pipeline",
+        str(state.pipeline_path),
+    ]
     if not measure:
         argv.extend(["--input", str(state.input_dir)])
     argv.extend(["--output", str(state.output_dir)])

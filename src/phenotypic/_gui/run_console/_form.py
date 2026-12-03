@@ -1,8 +1,9 @@
 """Run console form — pickers + mode + advanced + slurm config.
 
 Builds the left-column form for the Run console: three picker buttons
-(pipeline config, input directory, output directory), a Local/SLURM mode and a Full/Measure CLI-mode
-toggle, inline lifecycle checkboxes, an Advanced collapse
+(pipeline config, input directory, output directory), a Local/SLURM mode
+toggle and a Full/Measure CLI-mode toggle, inline lifecycle checkboxes and
+the ``--embed-stage`` radio, an Advanced collapse
 (``--sample``, ``--nrows``, ``--ncols``,
 ``--image-type``, ``--workers``, ``--log-level``), and a SLURM config
 collapse (typed common fields plus a free-form ``k=v`` textarea).
