@@ -2,13 +2,38 @@
 
 Make a PhenoTypic run a [DVC](https://dvc.org) pipeline stage, so that the
 inputs, the pipeline parameters, the outputs and the run's summary metrics are
-versioned together. This page covers a local stage, a SLURM stage, a
-process-mode stage, how to change parameters, and what to do after you curate
-results in the GUI.
+versioned together. This page starts with a quick start, then covers a local
+stage, a SLURM stage, a process-mode stage, reading metrics and parameters,
+changing parameters, curating results in the GUI, and returning to an earlier
+revision. The exit codes a stage acts on are summarised
+{ref}`below <dvc-exit-codes>` and listed in full in the
+{ref}`CLI reference <cli-exit-codes>`.
 
-DVC is not a dependency of PhenoTypic and PhenoTypic never imports it. Install
-it in your own environment (for example `uvx --from 'dvc>=3,<4' dvc ...`). The
-commands below were checked against DVC 3.67.1.
+(dvc-install)=
+## Install DVC
+
+DVC is not a dependency of PhenoTypic, and PhenoTypic never imports it. Install
+it **into the same environment as PhenoTypic**, so that `dvc repro` and the
+`python -m phenotypic` it runs see the same installation:
+
+- **With uv** (recommended), from the project that depends on PhenoTypic:
+
+  ```bash
+  uv add --dev "dvc>=3,<4"
+  ```
+
+  `--dev` records DVC as a development tool rather than a dependency of your
+  analysis code, and `uv.lock` pins its exact version, so a collaborator who
+  runs `uv sync` gets the DVC that wrote your `dvc.lock`. Run it as
+  `uv run dvc ...`.
+- **Without uv**, activate the environment PhenoTypic is installed in and run
+  `pip install "dvc>=3,<4"`. Then run `dvc ...` and drop the `uv run` prefix
+  from the commands on this page.
+- **For a one-off command** without changing the project, `uvx --from
+  'dvc>=3,<4' dvc ...` runs DVC from a temporary environment of its own. The
+  stage commands then need their `uv run` prefix, as explained next.
+
+The commands on this page were checked against DVC 3.67.1.
 
 **Every stage command starts with `uv run`.** A stage runs with DVC's own
 environment, and a DVC run through `uvx` puts its own Python first on `PATH`,
@@ -18,9 +43,66 @@ even when your project's environment is activated. A bare
 your environment is activated, and even then the `python` it launches after
 `--` is DVC's. `uv run` resolves both from the project's environment, and a
 command `phenotypic-wait` launches inherits that `PATH`.
-If you do not use uv, install DVC into the same environment as PhenoTypic and
-drop the `uv run`.
 
+(dvc-quick-start)=
+## Quick Start
+
+You need a uv project in which `uv run python -m phenotypic --help` works, your
+plate images under `data/` (one subfolder per dataset, as for any
+`--input`), and a pipeline saved with `pipeline.to_json("pipeline.pht-pipe.json")`.
+
+1. Install DVC (see {ref}`above <dvc-install>`) and set up the repository:
+
+   ```bash
+   uv add --dev "dvc>=3,<4"
+   git init                 # skip if the project is already a Git repository
+   uv run dvc init          # stages .dvc/config, .dvc/.gitignore and .dvcignore
+   git add pyproject.toml uv.lock
+   git commit -m "Initialize DVC"
+   ```
+
+2. Version the images in DVC's cache rather than in Git:
+
+   ```bash
+   uv run dvc add data
+   git add data.dvc .gitignore
+   ```
+
+3. Write `dvc.yaml`. The stage in {ref}`dvc-local-stage` is a complete one;
+   for a cluster run use {ref}`dvc-slurm-stage` instead.
+
+4. Run it, then commit what DVC recorded:
+
+   ```bash
+   uv run dvc repro
+   git add dvc.yaml dvc.lock out/.gitignore pipeline.pht-pipe.json
+   git commit -m "First run"
+   ```
+
+   `dvc.lock` records the hashes of the inputs, the pipeline file and the
+   outputs; `out/.gitignore` keeps the outputs out of Git.
+
+5. Read the summary (see {ref}`dvc-read-results`):
+
+   ```bash
+   uv run dvc metrics show
+   ```
+
+6. Re-run after a change:
+   - **New images:** run `uv run dvc add data`, then `uv run dvc repro`. The run
+     continues, processing only the images it has not seen.
+   - **A changed pipeline:** a plain `dvc repro` is refused; see
+     {ref}`dvc-change-parameters`.
+   - **Nothing changed:** `dvc repro` skips the stage
+     (`Stage 'run' didn't change, skipping`).
+
+   Then commit `dvc.lock` (and `data.dvc` or the pipeline file) again.
+
+To return to an earlier revision, `git checkout` it and run
+`uv run dvc checkout`; see {ref}`dvc-checkout`. After curating results in the
+GUI, run `uv run dvc commit -f`; see {ref}`dvc-after-curation`.
+
+(dvc-three-outputs)=
 ## The Three Outputs
 
 A run writes three directories under `--output`, and nothing else at the root
@@ -50,6 +132,7 @@ all fail ends with the run's own exit code (see {ref}`dvc-exit-codes`) and not
 with this error. A process-mode stage declares a different out; see
 {ref}`dvc-process-mode`.
 
+(dvc-local-stage)=
 ## A Local Stage
 
 ```yaml
@@ -108,7 +191,7 @@ with "All Files"), not by double-click on every platform. Three points follow:
 Run it:
 
 ```bash
-dvc repro
+uv run dvc repro
 ```
 
 (dvc-metrics)=
@@ -145,6 +228,25 @@ dtype, producing measurer, and `MeasurementInfo` description.
 Both files are byte-stable: no timestamps, sorted keys, so identical runs give
 identical bytes and `dvc metrics diff` is meaningful.
 
+(dvc-read-results)=
+### Read metrics, parameters and plots
+
+```bash
+uv run dvc metrics show     # metrics.json of the workspace, one column per key
+uv run dvc metrics diff     # what changed since the last commit
+uv run dvc params diff      # which pipeline parameters changed since the last commit
+uv run dvc plots show       # writes dvc_plots/index.html from the plots: section
+uv run dvc status           # whether the stage is up to date, and why not
+```
+
+`dvc params diff` names each parameter by its path in the pipeline file, for
+example `pipe_cfgs.detect.params.ignore_zeros`: `pipe_cfgs.<OpKey>` for an
+operation under the pipeline's `ops`, and `meas.<key>` for a measurer. Give one
+revision (`uv run dvc params diff HEAD~1`) to compare it with the workspace, or
+two to compare two commits; `dvc metrics diff` takes the same arguments. DVC 3
+has no `dvc params show`; `dvc params diff` is the command.
+
+(dvc-slurm-stage)=
 ## A SLURM Stage
 
 A SLURM run returns exit code `4` at submission, long before it finishes. DVC
@@ -217,19 +319,14 @@ have returned locally:
   outputs still cover the run** (see {ref}`dvc-accept-failures` to complete the
   stage anyway). A run where every image failed published nothing and is `3`
   as well;
-- `5` when no job is alive and the run **ended without finishing**: this
-  submission published nothing (a finalizer killed for running out of memory, a
-  cancelled run), some images were never attempted (an array task killed
-  before its images wrote a result), or it published outputs that **no longer
-  cover the run**. The usual cause of the last is a finalize that left out a
-  store it could not project; the waiter then names the stores and says to
-  re-measure them with `--mode measure` (or, for a pipeline that reads reference
-  metadata, to re-run them with `--restart`). **Every image failed after a
-  `--restart` that kept an earlier run's results** is a fourth case: the
-  finalizer ran, but the earlier master in `deliverables/` means the run cannot
-  be read as finished, and a plain re-run leaves it so. The waiter says to
-  re-run with `--retry-failures` until an image verifies, or to start over with
-  `--overwrite`. Otherwise re-run the same command;
+- `5` when no job is alive and the run **ended without finishing**. The waiter
+  prints one line that says why and what to run next: images that were never
+  attempted, a finalizer that failed or never ran, a cancelled run, outputs
+  that no longer cover the run (for example because the finalizer left out a
+  store it could not project), or every image failed after a `--restart` that
+  kept an earlier run's results. Most say to re-run the same command; every
+  line and its remedy is listed under {ref}`phenotypic-wait exit codes
+  <cli-wait-exit-codes>`;
 - `6` after `--timeout-seconds` (default: wait indefinitely). Nothing is
   cancelled;
 - `1` when the poll itself fails five times in a row (an unreadable state file,
@@ -260,6 +357,7 @@ Details that matter:
   without waiting for the run. Run the same command again to attach to it.
 - It does **not** serve `--mode migrate`.
 
+(dvc-repro-in-slurm)=
 ### Run `dvc repro` itself inside a Slurm job
 
 Head nodes kill long-running processes, and the waiter may poll for days. Run the
@@ -267,7 +365,7 @@ whole `dvc repro` inside a small, long-walltime job:
 
 ```bash
 sbatch --partition=intel --cpus-per-task=1 --mem=4G --time=7-00:00:00 \
-    --output=dvc-repro-%j.log --wrap='uvx --from dvc==3.67.1 dvc repro'
+    --output=dvc-repro-%j.log --wrap='uv run dvc repro'
 ```
 
 **If that job hits its walltime**, or DVC is killed, the SLURM run keeps going
@@ -360,32 +458,82 @@ hash of a full tree still costs part of that time. Note also that
 uncached out cannot be restored by `dvc checkout`. For small runs, keep the
 default. Keep `deliverables` and `.phenotypic` cached either way.
 
+(dvc-change-parameters)=
 ## Change Parameters
 
-The pipeline JSON is the params file. Override a single value for one
-experiment with `dvc exp run -S`:
+The pipeline JSON is the stage's params file, so editing it makes the stage
+out of date:
 
-```bash
-dvc exp run -S 'pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true'
+```text
+$ uv run dvc status
+run:
+	changed deps:
+		pipeline.pht-pipe.json:
+			modified:           pipe_cfgs
 ```
 
-The path is `pipe_cfgs.<OpKey>.params.<field>`, where `<OpKey>` is the key the
-operation has in the pipeline's `ops`. Two caveats:
+**The stage's own command cannot run a changed pipeline over the outputs it
+already wrote.** PhenoTypic refuses to continue a run with a different
+pipeline, so a plain `dvc repro` fails, and DVC records nothing:
 
-- An op key that contains a `.` cannot be addressed, because DVC splits the path
-  on dots.
-- DVC writes JSON through `json.dump`, and likely rewrites the file as a single
-  line. The content is the same; a diff of the file is not readable.
+```text
+Error: Cannot continue - Pipeline contents changed since the original run
+ERROR: failed to reproduce 'run': failed to run: uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16, exited with 1
+```
 
+`dvc exp run -S 'pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true'`
+edits the file and then runs the same command, so it fails the same way once
+the output holds a run.
+
+Start the new run yourself, with the stage's command plus `--restart`, then
+record it:
+
+```bash
+uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16 --restart
+uv run dvc commit -f
+git add dvc.lock pipeline.pht-pipe.json
+git commit -m "Detect with ignore_zeros"
+```
+
+- `--restart` clears the machine state under `out/.phenotypic/` and processes
+  every image again with the new pipeline. The stores and `deliverables/` stay
+  in place and are rewritten as each image and the finalize complete.
+- `dvc commit` without `-f` refuses a stage that changed
+  (`unable to commit changed stage: 'run'. Use -f|--force to force.`). Afterwards `dvc status` reports the stage up to date, and
+  `dvc params diff` and `dvc metrics diff` compare the new run with the last
+  commit.
+- For a SLURM stage, run the stage's whole `phenotypic-wait ... --` command
+  with `--restart` added to the submit, inside a Slurm job as in
+  {ref}`dvc-repro-in-slurm`, and run `dvc commit -f` once it exits `0` (or `3`,
+  if you accept the failed images).
+
+Do not put `--restart` in the stage's `cmd`. DVC re-runs the stage for any
+changed dependency, and with `--restart` every such run processes every image
+again: a few new images in `data/` would re-run the whole dataset instead of
+continuing, and a SLURM stage relaunched after its `dvc repro` job hit its
+walltime would start the run over instead of returning at once.
+
+When you edit the file by hand, the path DVC shows for a value is
+`pipe_cfgs.<OpKey>.params.<field>`, where `<OpKey>` is the key the operation has
+in the pipeline's `ops`. An op key that contains a `.` cannot be addressed with
+`dvc exp run -S`, because DVC splits the path on dots.
+
+(dvc-after-curation)=
 ## After Curation in the GUI
 
 Curating results in the GUI changes files inside `out/deliverables`, so
 `dvc status` reports that out as modified. That is intended. Record the curated
-state with:
+state, and commit the updated lock file:
 
 ```bash
-dvc commit
+uv run dvc commit -f
+git add dvc.lock
+git commit -m "Curated"
 ```
+
+The `-f` is needed: DVC 3.67.1 refuses a plain `dvc commit` of a stage whose
+outs changed (`unable to commit changed stage: 'run'. Use -f|--force to
+force.`) even when its command and dependencies did not.
 
 Curated edits reach `measurements.tsv` and `measurements.parquet` alike.
 
@@ -407,22 +555,23 @@ kept.
 ## Exit Codes
 
 The exit code is a contract: a DVC stage acts on it without parsing logs. The
-values are `phenotypic.sdk_.RunExitCode`.
+reference table, with each code's meaning by mode, every `phenotypic-wait`
+code, and every line the waiter prints when it exits `5`, is
+{ref}`Exit Codes in the CLI reference <cli-exit-codes>`. What each code does
+to a DVC stage:
 
-| Code | Name | Meaning |
-|---|---|---|
-| `0` | `COMPLETE` | finished, no image failed terminally |
-| `1` | `ERROR` | a runtime or configuration error |
-| `2` | none | a usage error: Click's own code, for a refused option combination |
-| `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
-| `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job is alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out); re-run the same command, or re-measure the stores the message names. Every image failed beside an earlier run's master (after `--restart`): re-run with `--retry-failures` until an image verifies, or start over with `--overwrite` |
-| `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
+| Code | Stage outcome |
+|---|---|
+| `0` (`COMPLETE`) | succeeds; DVC writes `dvc.lock` |
+| `3` (`COMPLETE_WITH_FAILURES`) | fails, while the outputs of the images that succeeded stay on disk; see below, and {ref}`dvc-accept-failures` to complete it anyway |
+| `4` (`SUBMITTED`) | fails at submission, long before the run ends, if the stage runs a SLURM submission directly; launch it through `phenotypic-wait` (see {ref}`dvc-slurm-stage`) |
+| `5` (`ENDED_UNPUBLISHED`) | fails; the line the waiter printed above it says why, and what to run next |
+| `1`, `2`, `6`, `130` | fails: an error, a refused option, a `--timeout-seconds` that elapsed, an interrupt |
+| `255` | DVC's own code: a declared out is missing (see {ref}`dvc-three-outputs`) |
 
 `phenotypic-wait --output out -- <submit>` returns the submit's own code
-whenever the submit does not exit `4`, so any code above can come from it, as
-can `128 + N` for a submit killed by signal N. `phenotypic-wait` itself also
-exits `1` when its polls keep failing and `130` when interrupted.
+whenever the submit does not exit `4`, so any PhenoTypic code can come from it,
+as can `128 + N` for a submit killed by signal N.
 
 DVC treats any non-zero code as a failed stage, so by default `3` fails the
 stage while the outputs of the images that succeeded remain on disk. DVC writes
@@ -463,6 +612,7 @@ What it costs:
 
 Without the flag, the exit-code contract is unchanged.
 
+(dvc-checkout)=
 ## After `dvc checkout` of Another Revision
 
 A `dvc checkout` restores `out/.phenotypic` from that revision along with the
@@ -509,7 +659,7 @@ Tracking `.phenotypic/` makes the cache grow: it changes on every run. Remove
 cache entries no revision refers to with:
 
 ```bash
-dvc gc --workspace
+uv run dvc gc --workspace
 ```
 
 `--workspace` keeps only what the current workspace uses; add `--all-branches`

@@ -836,7 +836,13 @@ trio.
 
 The CLI's exit code is a contract (#281 spec C10): an orchestrator such as a
 DVC stage acts on it without parsing logs. Use the enum member at every exit
-site, never a bare literal.
+site, never a bare literal. **The user-facing reference is the "Exit Codes"
+section of `docs/source/api_reference/cli_reference.rst`** (label
+`cli-exit-codes`): the codes by mode, the waiter's codes, and every
+`phenotypic-wait` exit-5 line verbatim, in the order
+`_ended_unpublished_explanation` and `_unpublished_line` check them. The
+DVC, embeddings, batch-tutorial and SLURM pages summarise and link to it. A new exit site, a changed code or a reworded exit-5 line updates
+that section in the same change.
 
 | Code | Name | Meaning |
 |---|---|---|

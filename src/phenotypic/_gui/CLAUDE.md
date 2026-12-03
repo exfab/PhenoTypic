@@ -490,7 +490,15 @@ fence read (#282 PB5, altitude A4). **It decides every finished SLURM run:**
 once the fence is inactive and every ledgered job has ended, the observer asks
 it for every run, staged or not, published or not; only the `cancelling` arm
 and explicit `failed` evidence take precedence, and staged and marker evidence
-only drive `reconciling` while jobs drain (#282 PB5, blocker 2).
+only drive `reconciling` while jobs drain (#282 PB5, blocker 2). **A fence the
+finalizer closed while jobs still drain reads `reconciling`, not
+`cancelling`** (#286, `64bc246ca`; FEATURES row "SLURM finalizer
+reconciliation"): the finalizer closes the fence before its own job and the
+trailing recovery controller exit, so an inactive fence with live jobs is a
+cancel only when its `closed_by` is not `FENCE_CLOSED_BY_FINALIZER`. Once the
+scheduler confirms every job ended, the arm above hands the run to
+`finished_run_outcome`. Pinned by
+`test_finalizer_closed_fence_reconciles_until_the_scheduler_job_exits`.
 
 A **new** `_cli` import that answers "is this run finished?" is a regression;
 one that submits, cancels or polls a scheduler job is not.

@@ -45,10 +45,15 @@ uv run python -m phenotypic --pipeline pipeline.json --input /plates/ -o /output
 ```
 
 The dependent finalizer publishes aggregated outputs and the completion marker.
-Successful submission is not successful processing: follow the printed scheduler
-commands and completion evidence before consuming those outputs. Migration
-submissions print the path of their finalizer's terminal-status file. The
-`--wait` option was removed in version 0.21.0.
+Successful submission is not successful processing: the command exits `4`
+(submitted) as soon as the jobs are queued. Follow the printed scheduler
+commands and completion evidence before consuming those outputs, or run
+`phenotypic-wait --output /output/`, which blocks until the run has ended and
+exits with its own code (see the {ref}`exit-code reference <cli-exit-codes>`;
+a DVC stage uses it the same way, see [Track a Run with DVC](dvc.md)).
+Migration submissions print the path of their finalizer's terminal-status file;
+`phenotypic-wait` does not serve them. The `--wait` option was removed in
+version 0.21.0.
 
 ## Continue on SLURM
 

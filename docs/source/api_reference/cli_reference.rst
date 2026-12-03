@@ -150,13 +150,20 @@ SLURM Options
    keys ``mem_gb`` and ``time``. ``time`` is an **integer number of minutes**.
    The deprecated ``time_min`` key is auto-migrated to ``time``.
 
-SLURM runs return after submission. The CLI prints a submission summary
-and monitoring information; the dependent finalizer publishes aggregated outputs
-and the completion marker. A submission exit code of zero does not certify
-that image processing has completed. Follow the printed scheduler commands
-and the run's completion evidence before starting work that consumes its outputs.
-Migration submissions print a terminal-status file whose verdict is written
-by their finalizer. The ``--wait`` option was removed in version 0.21.0.
+SLURM runs return as soon as their jobs are submitted, with exit code ``4``
+(``SUBMITTED``). The CLI prints a submission summary and monitoring
+information; the dependent finalizer publishes aggregated outputs and the
+completion marker when the jobs finish. Exit code ``4`` means only that the
+jobs were queued, not that any image was processed. To block until the run
+ends and receive its outcome as an exit code, run
+:ref:`phenotypic-wait <cli-phenotypic-wait>`; otherwise follow the printed
+scheduler commands and the run's completion evidence before starting work that
+consumes its outputs. Migration submissions also exit ``4`` and print a
+terminal-status file whose verdict their finalizer writes;
+``phenotypic-wait`` does not serve ``--mode migrate``. The ``--wait`` option of
+``python -m phenotypic`` was removed in version 0.21.0 and has no replacement
+option; ``phenotypic-wait`` is a separate, read-only command. See
+:ref:`cli-exit-codes` for every code.
 
 GPU Staging Options
 -------------------
@@ -228,6 +235,269 @@ Output Options
 
 ``--skip-validation``
    Skip pipeline validation before processing.
+
+.. _cli-phenotypic-wait:
+
+``phenotypic-wait``: Wait for a SLURM Run
+-----------------------------------------
+
+A SLURM run exits ``4`` the moment it is queued. ``phenotypic-wait`` blocks
+until that run has ended, then exits with the code the run would have returned
+locally, so a shell script, a workflow engine or a
+:doc:`DVC stage </how_to/pages/dvc>` can act on the outcome without parsing
+logs.
+
+.. code-block:: bash
+
+   # Launch the submission and wait for it (one command, e.g. a DVC stage)
+   uv run phenotypic-wait --output out -- python -m phenotypic -i data -o out \
+       -p pipeline.pht-pipe.json --slurm slurm_partition=intel
+
+   # Wait for a run that was submitted separately
+   uv run phenotypic-wait --output out
+
+``-o, --output OUTPUT_DIR``
+   The run's ``--output`` directory. Required. Without ``--`` it must already
+   exist; with ``--`` the submit command may create it.
+
+``--poll-seconds SECONDS``
+   Seconds between polls of the scheduler and the run state. Default: ``60``.
+
+``--timeout-seconds SECONDS``
+   Give up after this many seconds and exit ``6``. Nothing is cancelled, and
+   the limit bounds the wait, never the submit. Default: wait indefinitely.
+
+``--accept-failures``
+   Exit ``0`` instead of ``3`` when the run finished with terminal image
+   failures, after printing how many. It applies to a waited run and to a
+   submit that ran locally, and maps **only** a final ``3``.
+
+``-- SUBMIT_COMMAND...``
+   Everything after ``--`` is the submit command, run without a shell. If it
+   exits ``4``, the waiter waits for the run; any other code is returned as-is,
+   without waiting. If a job of ``--output`` is already running, the submit is
+   skipped and the waiter attaches to that run. The command is refused with
+   exit ``2`` before it runs when nothing follows ``--``, when it runs
+   ``--mode migrate``, or when its ``-o``/``--output`` names a different
+   directory from ``--output``.
+
+The waiter never aggregates, publishes or cancels anything, and it returns only
+once every job of the submission has ended, including the trailing recovery
+controller. It does not serve ``--mode migrate``.
+
+.. _cli-exit-codes:
+
+Exit Codes
+----------
+
+The exit code is a contract: a script or a DVC stage can act on it without
+parsing logs, and its values never change. They are the members of
+``phenotypic.sdk_.RunExitCode``. Code ``2`` is not a member: it is
+Click's own code for a usage error. This section is the reference for every
+code; the :ref:`DVC how-to <dvc-exit-codes>` and the
+:doc:`GPU embedding how-to </how_to/pages/embeddings>` summarise what the
+codes mean for their own workflows.
+
+``python -m phenotypic``
+~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 6 24 70
+
+   * - Code
+     - Name
+     - Meaning
+   * - ``0``
+     - ``COMPLETE``
+     - The run finished and no image failed terminally. Also returned by a
+       forward ``--dry-run`` (``full`` or ``process``, local or SLURM), which
+       submits and writes nothing, and by a continuation that finds nothing
+       left to do and no recorded failure.
+   * - ``1``
+     - ``ERROR``
+     - A runtime or configuration error stopped the run. Examples: a run
+       preflight error (nothing under ``--output`` was changed); a
+       continuation whose pipeline contents changed; another SLURM run of the
+       same ``--output`` still live; a local staged run whose outputs were not
+       fully published (``STAGED FINALIZATION FAILED``); a local Stage 4 with
+       no usable CUDA device, stopped on node or model state, or with images
+       still pending; a failed local ``--mode migrate``. Each such message
+       says what to do; most say to run the same command again.
+   * - ``2``
+     - (Click usage error)
+     - A refused option or combination, reported as one usage-error line
+       before anything under ``--output`` is written. This includes values
+       checked after parsing (``--slurm``/``--gpu-slurm`` ``KEY=VALUE`` pairs
+       and ``time=``, ``--ext``, a ``--metadata`` that is not ``.csv`` or
+       ``.tsv``) and the refusals ``--skip-validation`` does not skip (a GPU
+       detector in an unstageable position, a grid preset unlike
+       ``--nrows``/``--ncols``, the ``--embed-stage`` refusals, the in-place
+       process refusals).
+   * - ``3``
+     - ``COMPLETE_WITH_FAILURES``
+     - The run finished, but at least one image failed terminally and is left
+       out of the published outputs (in ``--mode process``, it has no
+       exported layer). The count is the run's, not the invocation's: a plain
+       re-run skips recorded failures and exits ``3`` again, until
+       ``--retry-failures`` retries them. A ``--mode recompile`` over a run
+       that carries a terminal failure also exits ``3``. A local
+       ``--mode measure`` exits ``3`` when an image's re-measure failed in that
+       invocation.
+   * - ``4``
+     - ``SUBMITTED``
+     - The run was submitted to SLURM and has not finished. **Every SLURM
+       submission** exits ``4``: ``full``, ``measure``, ``process`` and staged
+       GPU runs, a SLURM ``--mode recompile`` (or a forward run whose only
+       remaining work is one), a submitted ``--mode migrate``, and a SLURM
+       ``--mode migrate --dry-run``, which submits its validation chain. Use
+       ``phenotypic-wait`` to wait for the outcome.
+   * - ``5``
+     - ``ENDED_UNPUBLISHED``
+     - Returned only by ``phenotypic-wait``; see below.
+   * - ``6``
+     - ``WAIT_TIMEOUT``
+     - Returned only by ``phenotypic-wait``; see below.
+   * - ``130``
+     - (interrupted)
+     - The run was interrupted (Ctrl-C).
+
+Which codes each mode can return, besides ``2`` and ``130``:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 16 42 42
+
+   * - Mode
+     - Local
+     - With ``--slurm``
+   * - ``full``
+     - ``0``, ``3``, ``1``; ``--dry-run``: ``0``
+     - ``4``; ``--dry-run``: ``0``; a continuation with nothing left: ``0``
+       or ``3``
+   * - ``measure``
+     - ``0``, ``3``, ``1``
+     - ``4``
+   * - ``process``
+     - ``0``, ``3``, ``1``; ``--dry-run``: ``0``
+     - ``4``; ``--dry-run``: ``0``; a continuation with nothing left: ``0``
+       or ``3``
+   * - ``recompile``
+     - ``0``, ``3``, ``1``
+     - ``4``; ``0`` or ``3`` when nothing needed SLURM and the recompile ran
+       locally
+   * - ``migrate``
+     - ``0``, ``1``
+     - ``4``, ``--dry-run`` included; read the verdict from the
+       terminal-status file the submission prints
+
+.. _cli-wait-exit-codes:
+
+``phenotypic-wait``
+~~~~~~~~~~~~~~~~~~~
+
+.. list-table::
+   :header-rows: 1
+   :widths: 10 90
+
+   * - Code
+     - Meaning
+   * - ``0``
+     - This submission published and no image failed terminally; or a final
+       ``3`` mapped by ``--accept-failures``.
+   * - ``3``
+     - This submission published, some images failed terminally, every
+       accepted image has a result (a success or a terminal failure), and the
+       published outputs still cover the run. Also: every image failed, so
+       nothing was published; a ``--mode measure`` resubmission whose own jobs
+       recorded a failure; a ``--mode process`` run with failures.
+   * - ``5``
+     - No job is alive and the run **ended without finishing**. The waiter
+       prints one line saying why; the lines are listed below.
+   * - ``6``
+     - ``--timeout-seconds`` elapsed. Nothing is cancelled.
+   * - ``1``
+     - Polling failed five times in a row (an unreadable state file, a
+       scheduler command that raises). Each failure is printed and retried
+       first. Nothing is cancelled.
+   * - ``130``
+     - The waiter was interrupted while waiting. Nothing is cancelled; the run
+       goes on, and the same command attaches to it again.
+   * - ``2``
+     - A usage error: nothing after ``--``, a submit with ``--mode migrate``, a
+       submit whose output differs from ``--output``, or (without ``--``) an
+       ``--output`` that does not exist.
+   * - the submit's code
+     - In the launch form, a submit that does not exit ``4`` has its own code
+       returned unchanged (``0``, ``1``, ``2``, ``3``, …), with no waiting. A
+       submit killed by signal N gives ``128 + N``; one that cannot be found
+       gives ``127``, and one that cannot be executed ``126``. Interrupting the
+       waiter while the submit runs waits for the submit and returns its code.
+
+``--accept-failures`` changes only a final ``3``; every other code, including
+a ``5``, is left alone.
+
+When the waiter exits ``5`` it prints one of these lines, checked in this order
+(``<logs>`` is ``<output>/.phenotypic/logs/slurm``):
+
+.. list-table::
+   :header-rows: 1
+   :widths: 45 55
+
+   * - Line printed
+     - What happened, and what to do
+   * - ``phenotypic-wait: N accepted image(s) have neither a success nor a
+       terminal failure record, so the run did not finish. Re-run the same
+       command to process them.``
+     - Some images were never attempted or never finished: an array task
+       killed before it wrote a result, Stage-1/Stage-3 tasks that kept dying,
+       or a Stage-4 round that stalled. Re-run the same command.
+   * - ``phenotypic-wait: this submission ended unfinished: <reason> The
+       finalizer log under <logs> names each image.``
+     - The finalizer closed its own pass unfinished, for example a SLURM
+       ``--mode measure`` pass that left images neither re-measured nor
+       recorded as failed. ``<reason>`` is the finalizer's own message.
+   * - ``phenotypic-wait: the published outputs leave out <stores>, because
+       their stores declare no table the finalizer can project (its log under
+       <logs> says why).`` followed by a remedy
+     - The finalizer published, but excluded the named stores. Re-measure
+       them with ``--mode measure``; for a pipeline that reads reference
+       metadata, which ``--mode measure`` refuses, re-run those stores' images
+       with ``--restart``. The line says which applies.
+   * - ``phenotypic-wait: this submission published, but its published
+       outputs no longer cover the run: images verified after it published,
+       or the metadata, pipeline or input set changed. Re-run the same
+       command.``
+     - The publication is out of date. Re-run the same command.
+   * - ``phenotypic-wait: output has N failed image(s) and a master from an
+       earlier run, so it cannot be read as finished; re-run with
+       --retry-failures until an image verifies, or start over with
+       --overwrite.``
+     - Every image failed after a ``--restart``, which keeps
+       ``deliverables/``, so an earlier run's master is still there. The
+       finalizer did its job, and a plain re-run leaves the output as it is.
+       Re-run with ``--retry-failures`` until an image verifies, or start over
+       with ``--overwrite``.
+   * - ``phenotypic-wait: this submission was cancelled before it published.
+       Re-run the same command to finish the run.``
+     - The run was cancelled. Re-run the same command to finish it.
+   * - ``phenotypic-wait: no job is alive and this submission published
+       nothing, so its finalizer failed or never ran; see the finalizer log
+       under <logs> for why. Re-run the same command once that cause is
+       fixed.``
+     - The finalizer failed (for example it ran out of memory, or refused an
+       unreadable embedding) or never ran. Fix the cause the log names, then
+       re-run the same command.
+
+Two details:
+
+- **After cancelling a SLURM run and continuing it locally, use the CLI's own
+  exit code.** The waiter binds the run's lifecycle generation at its first
+  poll, a local run writes none, so the waiter keeps following the cancelled
+  generation and can exit ``5`` although the local run exits ``3``.
+- **"Published" means published by this submission.** A resubmission whose
+  finalizer dies is not read as finished because an earlier run's outputs
+  still match.
 
 Tuning CLI
 ==========
