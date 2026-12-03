@@ -472,9 +472,11 @@ def test_the_autonomous_job_metadata_records_the_stage(
     (True, True, False, "gpu", ("gpu", "this run was started with --embed-stage gpu")),
     # U12: no detector and no --gpu-slurm is no profile at all.
     (True, False, False, "gpu", "re-run with the run's --gpu-slurm options"),
+    # --gpu-slurm alone is the profile too.
+    (True, False, True, "gpu", ("gpu", "this run was started with --embed-stage gpu")),
     # A pre-#282 state reads inline, and auto adopts it.
     (False, False, True, None, ("inline", "this run was started with --embed-stage inline")),
-], ids=["detector-is-the-profile", "no-profile", "pre-282-adopts-inline"])
+], ids=["detector-is-the-profile", "no-profile", "gpu-slurm-is-the-profile", "pre-282-adopts-inline"])
 def test_decide_embed_stage_adopts_with_the_clis_profile_rule(cpu_pinned, detector, gpu_slurm, recorded, expected):
     import re
 
@@ -532,3 +534,20 @@ def test_the_cli_adopts_a_gpu_detector_continuation_without_gpu_slurm(
     assert result.exit_code != 2, result.output
     assert "no GPU profile" not in result.output
     assert "this run was started with --embed-stage gpu, so --embed-stage auto continues it as gpu" in result.output
+
+
+def test_an_unloadable_pipeline_prints_no_embed_stage_note(tmp_path: Path, tiny_inputs: Path) -> None:
+    """A pipeline that does not load says nothing about where it embeds; the validation reports it.
+
+    Its facts are a pipeline with no embedder, so under ``--embed-stage gpu``
+    the decision carries O5's note; ``_resolve_embed_stage`` prints notes
+    only for a pipeline it loaded, as before PB1 T1.
+    """
+    from tests._tiny_run import run_cli
+
+    broken = tmp_path / "broken.pht-pipe.json"
+    broken.write_text("{ not json", encoding="utf-8")
+    result = run_cli(tiny_inputs, tmp_path / "out", pipeline=broken, extra=("--embed-stage", "gpu", "--dry-run"))
+    assert result.exit_code != 0, result.output
+    assert "nothing runs in Stage 4" not in result.output
+    assert "Pipeline loading failed" in result.output

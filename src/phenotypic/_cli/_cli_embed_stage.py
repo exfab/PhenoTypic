@@ -595,8 +595,8 @@ def decide_embed_stage(
     3. R2 (:func:`refuse_unstageable_embedders`).
     4. When *continuing*: U12 adoption and R3
        (:func:`adopt_recorded_embed_stage`), with the CLI's GPU-profile
-       rule: not SLURM, or ``--gpu-slurm`` given, or a ``GpuDetector`` in
-       the pipeline, **in any mode**.
+       rule, which it consults only on SLURM: ``--gpu-slurm`` given, or a
+       ``GpuDetector`` in the pipeline, **in any mode**.
 
     Args:
         facts: The pipeline's facts (:func:`embed_stage_facts`).
@@ -629,7 +629,8 @@ def decide_embed_stage(
             stage,
             is_slurm=is_slurm,
             stage4_available=_stage4_available(mode),
-            gpu_profile=not is_slurm or gpu_slurm_given or facts.has_gpu_detector,
+            # Read only on SLURM (a local auto adopts gpu without a profile).
+            gpu_profile=gpu_slurm_given or facts.has_gpu_detector,
         )
     return EmbedStageDecision(stage=stage, notes=tuple(notes), adopted_note=adopted_note)
 
