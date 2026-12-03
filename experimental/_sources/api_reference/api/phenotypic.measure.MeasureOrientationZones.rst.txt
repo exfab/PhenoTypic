@@ -69,6 +69,7 @@ phenotypic.measure.MeasureOrientationZones
       ~MeasureOrientationZones.model_extra
       ~MeasureOrientationZones.model_fields
       ~MeasureOrientationZones.model_fields_set
+      ~MeasureOrientationZones.requires_objects
       ~MeasureOrientationZones.long_range_lag
       ~MeasureOrientationZones.outward_peak_window_rings
       ~MeasureOrientationZones.outward_min_run_rings

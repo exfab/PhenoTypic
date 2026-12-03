@@ -26,6 +26,7 @@ phenotypic.prefab.HeavyOtsuPipeline
       ~HeavyOtsuPipeline.construct
       ~HeavyOtsuPipeline.copy
       ~HeavyOtsuPipeline.dict
+      ~HeavyOtsuPipeline.embed
       ~HeavyOtsuPipeline.from_json
       ~HeavyOtsuPipeline.from_orm
       ~HeavyOtsuPipeline.get_filters

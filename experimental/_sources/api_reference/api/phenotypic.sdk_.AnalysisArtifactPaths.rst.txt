@@ -26,8 +26,9 @@ phenotypic.sdk\_.AnalysisArtifactPaths
 
    .. autosummary::
    
-      ~AnalysisArtifactPaths.csv
+      ~AnalysisArtifactPaths.tsv
       ~AnalysisArtifactPaths.parquet
       ~AnalysisArtifactPaths.manifest
+      ~AnalysisArtifactPaths.csv
    
    

@@ -1,0 +1,6 @@
+phenotypic.sdk\_.schema\_json\_path
+===================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: schema_json_path

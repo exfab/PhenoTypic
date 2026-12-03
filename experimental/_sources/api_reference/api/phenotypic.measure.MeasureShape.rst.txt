@@ -62,5 +62,6 @@ phenotypic.measure.MeasureShape
       ~MeasureShape.model_extra
       ~MeasureShape.model_fields
       ~MeasureShape.model_fields_set
+      ~MeasureShape.requires_objects
    
    

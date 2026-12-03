@@ -1023,6 +1023,24 @@
         <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">infos</span><span class="p">)</span></div>
 
 
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">requires_objects</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether this measurer needs detected objects: ``True`` for every measurer.</span>
+
+<span class="sd">        Every measurement here is keyed on ``Object_Label`` and reads the</span>
+<span class="sd">        image&#39;s object map. ``--mode process`` writes a store without an</span>
+<span class="sd">        object map, so it skips a measurer for which this is ``True`` and</span>
+<span class="sd">        names it in one warning line (#281 spec E4, user decision</span>
+<span class="sd">        2026-11-18). :class:`~phenotypic.abc_.MeasureEmbedding` overrides</span>
+<span class="sd">        it: a grid embedder embeds fixed cells and needs no objects.</span>
+
+<span class="sd">        Examples:</span>
+<span class="sd">            &gt;&gt;&gt; from phenotypic.measure import MeasureSize</span>
+<span class="sd">            &gt;&gt;&gt; MeasureSize().requires_objects</span>
+<span class="sd">            True</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="kc">True</span>
+
 <div class="viewcode-block" id="MeasureFeatures.measure">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureFeatures.html#phenotypic.abc_.MeasureFeatures.measure">[docs]</a>
     <span class="nd">@validate_measure_integrity</span><span class="p">()</span>

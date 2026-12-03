@@ -23,6 +23,7 @@
    
       MeasureBounds
       MeasureColor
+      MeasureDinoEmbedding
       MeasureIntensity
       MeasureOrientationZones
       MeasureShape

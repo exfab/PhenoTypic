@@ -65,6 +65,7 @@ phenotypic.grid.AutoGridFinder
       ~AutoGridFinder.model_extra
       ~AutoGridFinder.model_fields
       ~AutoGridFinder.model_fields_set
+      ~AutoGridFinder.requires_objects
       ~AutoGridFinder.nrows
       ~AutoGridFinder.ncols
       ~AutoGridFinder.residual_fraction

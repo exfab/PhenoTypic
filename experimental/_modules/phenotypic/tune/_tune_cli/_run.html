@@ -592,7 +592,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridImage</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic._execution._slurm</span><span class="w"> </span><span class="kn">import</span> <span class="n">SlurmExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">_io_constants</span> <span class="k">as</span> <span class="n">io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write_text</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write_text</span><span class="p">,</span> <span class="n">old_typed_config_sibling</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">TuningEngine</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._evaluation</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -650,6 +650,21 @@
 <span class="n">_SLURM_SUGAR_KEYS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span><span class="s2">&quot;partition&quot;</span><span class="p">,</span> <span class="s2">&quot;mem&quot;</span><span class="p">,</span> <span class="s2">&quot;time&quot;</span><span class="p">,</span> <span class="s2">&quot;constraint&quot;</span><span class="p">}</span>
 <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_publish_typed_config</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Atomically write a typed config, then retire its pre-flip twin.</span>
+
+<span class="sd">    Spec A4 (review M8): a tune re-run into a folder an older release wrote</span>
+<span class="sd">    would otherwise keep ``best_pipeline.json.pht-pipe`` (and its siblings)</span>
+<span class="sd">    beside the new ``best_pipeline.pht-pipe.json``. The new file is published</span>
+<span class="sd">    first, so a failure never leaves neither; a plain ``.json`` is never</span>
+<span class="sd">    removed.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">atomic_write_text</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="n">old</span> <span class="o">=</span> <span class="n">old_typed_config_sibling</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">old</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">old</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_default_study_db_url</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
@@ -1247,7 +1262,7 @@
                     <span class="n">resolved_spec</span><span class="p">,</span> <span class="n">images</span><span class="p">,</span> <span class="n">output_dir</span>
                 <span class="p">)</span>
                 <span class="n">io</span><span class="o">.</span><span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-                <span class="n">atomic_write_text</span><span class="p">(</span>
+                <span class="n">_publish_typed_config</span><span class="p">(</span>
                     <span class="n">io</span><span class="o">.</span><span class="n">tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span>
                     <span class="n">resolved_spec</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">(</span><span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
                 <span class="p">)</span>
@@ -1300,7 +1315,7 @@
     <span class="n">io</span><span class="o">.</span><span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
     <span class="c1"># Always echo the resolved spec so the deliverable is re-runnable.</span>
-    <span class="n">atomic_write_text</span><span class="p">(</span>
+    <span class="n">_publish_typed_config</span><span class="p">(</span>
         <span class="n">io</span><span class="o">.</span><span class="n">tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">resolved_spec</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">(</span><span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
     <span class="p">)</span>
 
@@ -1809,7 +1824,7 @@
         <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">compute_param_importance</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span>
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">winner_pipeline</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">atomic_write_text</span><span class="p">(</span>
+        <span class="n">_publish_typed_config</span><span class="p">(</span>
             <span class="n">io</span><span class="o">.</span><span class="n">best_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">winner_pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span>
         <span class="p">)</span>
 
@@ -1897,7 +1912,7 @@
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">winner</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">pipeline</span> <span class="o">=</span> <span class="n">build_pipeline</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">winner</span><span class="o">.</span><span class="n">params</span><span class="p">)</span>
-            <span class="n">atomic_write_text</span><span class="p">(</span>
+            <span class="n">_publish_typed_config</span><span class="p">(</span>
                 <span class="n">io</span><span class="o">.</span><span class="n">pareto_best_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">,</span> <span class="n">name</span><span class="p">),</span>
                 <span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span><span class="p">,</span>
             <span class="p">)</span>
@@ -1921,7 +1936,7 @@
     <span class="p">)</span>
     <span class="k">if</span> <span class="n">knee</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
         <span class="n">knee_pipeline</span> <span class="o">=</span> <span class="n">build_pipeline</span><span class="p">(</span><span class="n">spec</span><span class="o">.</span><span class="n">pipeline</span><span class="p">,</span> <span class="n">knee</span><span class="o">.</span><span class="n">params</span><span class="p">)</span>
-        <span class="n">atomic_write_text</span><span class="p">(</span>
+        <span class="n">_publish_typed_config</span><span class="p">(</span>
             <span class="n">io</span><span class="o">.</span><span class="n">best_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">knee_pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span> <span class="ow">or</span> <span class="s2">&quot;&quot;</span>
         <span class="p">)</span>
 </pre></div>

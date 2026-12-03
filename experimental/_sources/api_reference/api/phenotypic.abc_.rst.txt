@@ -30,6 +30,7 @@
       :nosignatures:
    
       MeasureFeatures
+      MeasureEmbedding
       ImageOperation
       ImageEnhancer
       ImageDenoiser

@@ -62,5 +62,6 @@ phenotypic.measure.MeasureGridSpread
       ~MeasureGridSpread.model_extra
       ~MeasureGridSpread.model_fields
       ~MeasureGridSpread.model_fields_set
+      ~MeasureGridSpread.requires_objects
    
    

@@ -26,6 +26,7 @@ phenotypic.prefab.GridSectionPipeline
       ~GridSectionPipeline.construct
       ~GridSectionPipeline.copy
       ~GridSectionPipeline.dict
+      ~GridSectionPipeline.embed
       ~GridSectionPipeline.from_json
       ~GridSectionPipeline.from_orm
       ~GridSectionPipeline.get_filters

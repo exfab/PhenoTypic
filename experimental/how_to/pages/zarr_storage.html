@@ -554,6 +554,7 @@
 <li class="toctree-l1"><a class="reference internal" href="reference_metadata.html">Subtract a media blank with reference metadata</a></li>
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Store Results in OME-Zarr</a></li>
 <li class="toctree-l1"><a class="reference internal" href="generate_reports.html">Generate HTML Processing Reports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dvc.html">Track a Run with DVC</a></li>
 </ul>
 </div>
 </nav></div>
@@ -854,6 +855,89 @@ application, including both pipeline identities. Only a migrated <code class="do
 application may have a null <code class="docutils literal notranslate"><span class="pre">phenotypic_version</span></code>, and only when the historical
 version is unavailable; readers must preserve that null.</p>
 </section>
+<section id="add-a-run-folder-to-stores-in-place">
+<h2>Add a run folder to stores in place<a class="headerlink" href="#add-a-run-folder-to-stores-in-place" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">process</span></code> with <code class="docutils literal notranslate"><span class="pre">--output</span></code> equal to <code class="docutils literal notranslate"><span class="pre">--input</span></code> adds the pipeline’s run
+folder to each input store <strong>where it is</strong>, instead of writing new stores. It
+is for pipelines that detect nothing, such as a grid embedding run over stores
+that AutoConvertRaw-GC has already calibrated and denoised:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>phenotypic<span class="w"> </span>--mode<span class="w"> </span>process<span class="w"> </span>--layer<span class="w"> </span>rgb<span class="w"> </span>--process-format<span class="w"> </span>zarr<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--pipeline<span class="w"> </span>grid_embedding.pht-pipe.json<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--input<span class="w"> </span>/bigdata/.../mirror<span class="w"> </span>--output<span class="w"> </span>/bigdata/.../mirror
+</pre></div>
+</div>
+<p>Each store gains one folder, <code class="docutils literal notranslate"><span class="pre">tables/&lt;n&gt;-&lt;sha12&gt;/embeddings/&lt;model&gt;/rgb/grid/</span></code>,
+and its journal gains one <code class="docutils literal notranslate"><span class="pre">process</span></code> application. Nothing else changes:</p>
+<ul class="simple">
+<li><p><strong>Pixels are never rewritten.</strong> The store is hard-linked into a <code class="docutils literal notranslate"><span class="pre">.part</span></code>, the
+run folder and the run’s figure folder are written there, the root is
+written last and consolidated, and the part is swapped in. Every pixel chunk
+keeps its inode and its bytes, and every other run folder stays
+byte-identical.</p></li>
+<li><p><strong>Each image is checked.</strong> After <code class="docutils literal notranslate"><span class="pre">apply()</span></code>, the exported layer’s level-0
+pixels must equal what was read from the store. If an operation changed
+them, that image fails and nothing is written to it. Any stored dtype is
+supported, a legacy integer <code class="docutils literal notranslate"><span class="pre">gray</span></code> store included.</p></li>
+<li><p><strong>The journal is only appended to.</strong> Earlier applications stay exactly as
+the store holds them; only the new <code class="docutils literal notranslate"><span class="pre">process</span></code> application leaves out the
+wall-clock times.</p></li>
+<li><p><strong>A root that changes under the write is not overwritten.</strong> Just before the
+swap, the run checks that the store’s root is still the one it read. If it
+changed (a reprocess, or another writer), the run rebuilds that image once
+from the new root. If it changes again, the image fails for this run only,
+and a plain re-run retries it.</p></li>
+<li><p><strong>Re-running the same command does no work</strong> for a store that already holds
+this pipeline’s folder with every entry <code class="docutils literal notranslate"><span class="pre">stale:</span> <span class="pre">false</span></code>.</p></li>
+<li><p><strong>Machine state lives under the input root</strong>, in <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code>, as it does
+under any <code class="docutils literal notranslate"><span class="pre">--output</span></code>. Image discovery skips it.</p></li>
+<li><p><strong>Another pipeline over the same stores needs <code class="docutils literal notranslate"><span class="pre">--restart</span></code>.</strong> Like any run
+over an <code class="docutils literal notranslate"><span class="pre">--output</span></code> that already has machine state, a different pipeline is
+refused with <code class="docutils literal notranslate"><span class="pre">Cannot</span> <span class="pre">continue</span> <span class="pre">-</span> <span class="pre">Pipeline</span> <span class="pre">contents</span> <span class="pre">changed</span></code>. Run it with
+<code class="docutils literal notranslate"><span class="pre">--restart</span></code>, which clears only the machine state under <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code> (and
+keeps the terminal-failure records). No store is touched: each one keeps
+every folder it has and gains the new pipeline’s folder.</p></li>
+</ul>
+<p>Each of these is refused, as one usage error (exit <code class="docutils literal notranslate"><span class="pre">2</span></code>), before anything is
+written:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>, which would delete the inputs (<code class="docutils literal notranslate"><span class="pre">--restart</span></code> is allowed);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--process-format</span> <span class="pre">tiff</span></code>, or a <code class="docutils literal notranslate"><span class="pre">--layer</span></code> that writes no store;</p></li>
+<li><p>an <code class="docutils literal notranslate"><span class="pre">ObjectDetector</span></code> anywhere in the pipeline. A store holds one label image,
+so a second detecting pipeline would leave the first one’s table pointing at
+labels it was not computed from;</p></li>
+<li><p>an <code class="docutils literal notranslate"><span class="pre">ImageCorrector</span></code> anywhere in <code class="docutils literal notranslate"><span class="pre">ops</span></code>, which changes the pixels the store
+holds;</p></li>
+<li><p>an <code class="docutils literal notranslate"><span class="pre">--input</span></code> that names one store rather than the directory holding stores;</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">progress/</span></code> folder, <code class="docutils literal notranslate"><span class="pre">processing_state.json</span></code> or <code class="docutils literal notranslate"><span class="pre">processing_events.log</span></code> at
+the input root. Those are the names of a run’s legacy machine state, which a
+run moves into <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code> and <code class="docutils literal notranslate"><span class="pre">--restart</span></code> deletes, so rename yours first;</p></li>
+<li><p>a store moved aside by an interrupted write, <code class="docutils literal notranslate"><span class="pre">.&lt;stem&gt;.ome.zarr.&lt;id&gt;.trash</span></code>,
+with no <code class="docutils literal notranslate"><span class="pre">&lt;stem&gt;.ome.zarr</span></code> beside it. Restore it by renaming it back, as the
+message says (<code class="docutils literal notranslate"><span class="pre">mv</span> <span class="pre">.&lt;stem&gt;.ome.zarr.&lt;id&gt;.trash</span> <span class="pre">&lt;stem&gt;.ome.zarr</span></code>);</p></li>
+<li><p>a store that is a symlink, or that resolves outside <code class="docutils literal notranslate"><span class="pre">--input</span></code>. Run in place
+on the folder the link points to;</p></li>
+<li><p>an input that is not a PhenoTypic store (a raw image, or a third-party
+OME-Zarr), which has nothing to write into;</p></li>
+<li><p>a full run’s store (<code class="docutils literal notranslate"><span class="pre">results/&lt;dataset&gt;/zarr/</span></code>), which carries
+<code class="docutils literal notranslate"><span class="pre">image_class</span></code>: in place is for process stores, and rewriting a full run’s
+store would leave that run incomplete;</p></li>
+<li><p>a store still in the v1 tables layout. Convert it first with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">migrate</span></code>;</p></li>
+<li><p>a <code class="docutils literal notranslate"><span class="pre">--layer</span></code> that is not the store’s primary series (<code class="docutils literal notranslate"><span class="pre">rgb</span></code> when it has one,
+otherwise <code class="docutils literal notranslate"><span class="pre">gray</span></code>).</p></li>
+</ul>
+<p>An output strictly inside the input, or an input strictly inside the output,
+is still refused. Only the equal case runs in place. With <code class="docutils literal notranslate"><span class="pre">--image-manifest</span></code>,
+the checks apply to the images it selects.</p>
+<p>A run that finds <code class="docutils literal notranslate"><span class="pre">.&lt;stem&gt;.ome.zarr.&lt;id&gt;.part</span></code> directories, left by an
+interrupted in-place write, names them in one warning and leaves them alone.
+Delete them once no run is writing to the tree.</p>
+<p><strong>Where to run it: a local copy, never the published tree.</strong> An
+AutoConvertRaw-GC reprocess deletes a store and uploads it again, which drops
+every folder added in place. So run in place on a local copy that you own,
+such as the <code class="docutils literal notranslate"><span class="pre">/bigdata</span></code> mirror. Never run it on the bucket, or on the NAS tree
+that AutoConvertRaw-GC publishes. An in-place run is not a DVC stage either:
+see <a class="reference internal" href="dvc.html"><span class="std std-doc">DVC</span></a>.</p>
+</section>
 <section id="invariants-if-you-are-writing-code-against-a-store">
 <h2>Invariants, if you are writing code against a store<a class="headerlink" href="#invariants-if-you-are-writing-code-against-a-store" title="Link to this heading">#</a></h2>
 <p>Three separate subsystems depend on these, and <strong>none of them can detect a
@@ -947,6 +1031,7 @@ command rather than converting as a side effect.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#open-a-store-in-another-tool">Open a store in another tool</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-an-images-figures">Reading an image’s figures</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#in-a-cli-run">In a CLI run</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#add-a-run-folder-to-stores-in-place">Add a run folder to stores in place</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#invariants-if-you-are-writing-code-against-a-store">Invariants, if you are writing code against a store</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#removed">Removed</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#migration">Migration</a></li>

@@ -1,0 +1,1306 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phenotypic.measure._measure_dino_embedding &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sidebar-resize.css?v=bc74e319" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../../../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/phenotypic/measure/_measure_dino_embedding';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/_modules/phenotypic/measure/_measure_dino_embedding.html" />
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../../../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">phenotypic.measure._measure_dino_embedding</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for phenotypic.measure._measure_dino_embedding</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;``MeasureDinoEmbedding``: DINO feature vectors of colonies or grid cells (#281 spec E3).&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">TypeAlias</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">Field</span><span class="p">,</span> <span class="n">field_validator</span><span class="p">,</span> <span class="n">model_validator</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeasureEmbedding</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_._measure_embedding</span><span class="w"> </span><span class="kn">import</span> <span class="n">GridCellOutsideImageError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">DINO_EMBEDDING</span><span class="p">,</span> <span class="n">MeasurementInfo</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDING_COLUMN</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_.typing_</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">DinoSize</span><span class="p">,</span>
+    <span class="n">DinoVersion</span><span class="p">,</span>
+    <span class="n">EmbeddingDevice</span><span class="p">,</span>
+    <span class="n">EmbeddingDType</span><span class="p">,</span>
+    <span class="n">EmbeddingPooling</span><span class="p">,</span>
+    <span class="n">TuneSpec</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic._core._image</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_._requirements</span><span class="w"> </span><span class="kn">import</span> <span class="n">OperationRequirements</span>
+
+    <span class="c1"># The pydantic mypy plugin resolves the inherited runtime OperationField</span>
+    <span class="c1"># annotation (``grid``) in each concrete model&#39;s module, as in</span>
+    <span class="c1"># ``_measure_symzones.py``. Runtime validation stays on MeasureEmbedding.</span>
+    <span class="n">OperationField</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Any</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;GridCellOutsideImageError&quot;</span><span class="p">,</span> <span class="s2">&quot;MeasureDinoEmbedding&quot;</span><span class="p">]</span>
+
+<span class="c1">#: ViT patch size of each DINO version&#39;s checkpoints: DINOv2 is ViT-*/14, the</span>
+<span class="c1">#: DINOv3 LVD-1689M checkpoints are ViT-*/16. The model token spells it</span>
+<span class="c1">#: before any weights load; the loaded backbone is checked against it.</span>
+<span class="n">_PATCH_SIZE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="mi">2</span><span class="p">:</span> <span class="mi">14</span><span class="p">,</span> <span class="mi">3</span><span class="p">:</span> <span class="mi">16</span><span class="p">}</span>
+
+<span class="c1">#: ``size`` -&gt; the ViT letter of the model token (``vits``, ``vitb``, ``vitl``).</span>
+<span class="n">_SIZE_LETTER</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;small&quot;</span><span class="p">:</span> <span class="s2">&quot;s&quot;</span><span class="p">,</span> <span class="s2">&quot;base&quot;</span><span class="p">:</span> <span class="s2">&quot;b&quot;</span><span class="p">,</span> <span class="s2">&quot;large&quot;</span><span class="p">:</span> <span class="s2">&quot;l&quot;</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_dino_backbone</span><span class="p">(</span>
+    <span class="n">dino_version</span><span class="p">:</span> <span class="n">DinoVersion</span><span class="p">,</span>
+    <span class="n">dino_size</span><span class="p">:</span> <span class="n">DinoSize</span><span class="p">,</span>
+    <span class="n">device</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">revision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Load a frozen DINO ``(model, processor)``; see ``_dino_support.load_dino_backbone``.</span>
+
+<span class="sd">    A thin lazy delegate, so importing ``phenotypic.measure`` does not import</span>
+<span class="sd">    ``phenotypic.detect`` (whose package import pulls in matplotlib and the</span>
+<span class="sd">    detectors). Tests patch this name to load a stub instead.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper</span><span class="w"> </span><span class="kn">import</span> <span class="n">_dino_support</span>
+
+    <span class="k">return</span> <span class="n">_dino_support</span><span class="o">.</span><span class="n">load_dino_backbone</span><span class="p">(</span>
+        <span class="n">dino_version</span><span class="p">,</span> <span class="n">dino_size</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">revision</span><span class="o">=</span><span class="n">revision</span>
+    <span class="p">)</span>
+
+
+<span class="nd">@functools</span><span class="o">.</span><span class="n">lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_cached_backbone</span><span class="p">(</span>
+    <span class="n">version</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">size</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">revision</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">device</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One ``(model, processor)`` per process for each backbone identity.</span>
+
+<span class="sd">    ``(version, size)`` names the Hugging Face id one-to-one</span>
+<span class="sd">    (``hf_dino_id``), so this is the ``(hf_id, revision, device)`` cache of</span>
+<span class="sd">    spec E3. Two entries: one pipeline rarely holds more than one embedder,</span>
+<span class="sd">    and a ViT-L is over a gigabyte.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">load_dino_backbone</span><span class="p">(</span><span class="n">version</span><span class="p">,</span> <span class="n">size</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">revision</span><span class="o">=</span><span class="n">revision</span><span class="p">)</span>  <span class="c1"># type: ignore[arg-type]</span>
+
+
+<div class="viewcode-block" id="MeasureDinoEmbedding">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.measure.MeasureDinoEmbedding.html#phenotypic.measure.MeasureDinoEmbedding">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">MeasureDinoEmbedding</span><span class="p">(</span><span class="n">MeasureEmbedding</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.</span>
+
+<span class="sd">    Each detected colony (``regions=&quot;objects&quot;``) or each cell of a per-rig</span>
+<span class="sd">    grid (``regions=&quot;grid&quot;``) becomes one feature vector from a pretrained</span>
+<span class="sd">    DINOv2 or DINOv3 backbone. The vectors capture a colony&#39;s appearance --</span>
+<span class="sd">    texture, colour, edge, morphology -- without a hand-picked feature, so</span>
+<span class="sd">    they suit clustering, nearest-neighbour search and outlier screens across</span>
+<span class="sd">    a screen, and comparisons of a grid cell&#39;s growth across time points. The</span>
+<span class="sd">    model is never trained here: the same weights give the same vector.</span>
+
+<span class="sd">    The output is not a set of measurement columns. Each image gets one</span>
+<span class="sd">    embedding table, ``Object_Label`` (or the ``Grid_*`` keys) plus an</span>
+<span class="sd">    ``embedding`` vector per row, in its store&#39;s run folder, and the run</span>
+<span class="sd">    gets ``deliverables/embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;.parquet``: the</span>
+<span class="sd">    layer ``rgb`` or ``gray``, the region ``objects`` or ``grid``, or</span>
+<span class="sd">    ``objects-&lt;name&gt;`` / ``grid-&lt;name&gt;`` when named;</span>
+<span class="sd">    :class:`~phenotypic.schema.DINO_EMBEDDING` documents the vector.</span>
+<span class="sd">    :meth:`ImagePipeline.embed` runs it; :meth:`ImagePipeline.measure` does</span>
+<span class="sd">    not. It runs on the CPU unless CUDA is available.</span>
+
+<span class="sd">    **Pooling.** ``crop_cls`` and ``crop_mean`` crop each region, resize the</span>
+<span class="sd">    crop to ``crop_px`` square and take the CLS token or the mean patch</span>
+<span class="sd">    token. A colony&#39;s crop is its bounding box padded by ``crop_pad_frac``</span>
+<span class="sd">    and squared to its longer side about its centre, so an elongated or</span>
+<span class="sd">    filamentous colony keeps its shape; where the square leaves the image it</span>
+<span class="sd">    is zero-filled rather than stretched. A grid cell is cropped exactly. ``masked_dense`` runs the backbone once over the whole plate at</span>
+<span class="sd">    native resolution, in ``crop_px`` tiles, and averages the patch tokens</span>
+<span class="sd">    under each region&#39;s mask (the colony&#39;s own pixels, or the cell): finer</span>
+<span class="sd">    context, no resizing, and about ``H/p * W/p * dim`` float32 of memory for</span>
+<span class="sd">    the plate&#39;s feature grid. ``crop_pad_frac``, ``mask_background`` and</span>
+<span class="sd">    ``batch_size`` do not apply to it.</span>
+
+<span class="sd">    **Identity.** The weights are named by the model token</span>
+<span class="sd">    ``dinov{version}-vit{s|b|l}{patch}`` (``dinov2-vitb14``), the folder its</span>
+<span class="sd">    tables go in, and by ``revision``. Each table&#39;s entry records the</span>
+<span class="sd">    Hugging Face commit actually loaded, pinned or not. The backbone loads</span>
+<span class="sd">    once per process, and each process holds its own copy: a local run with</span>
+<span class="sd">    ``--njobs N`` holds N, about 90 MB each for ViT-S, 350 MB for ViT-B and</span>
+<span class="sd">    1.2 GB for ViT-L in float32, on top of each worker&#39;s images. DINOv3</span>
+<span class="sd">    weights are gated: the run refuses unless</span>
+<span class="sd">    ``PHENOTYPIC_ACCEPT_MODEL_LICENSE`` lists ``dinov3``, and never prompts.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        size: Backbone size, ``&quot;small&quot;`` (ViT-S, 384-d vectors), ``&quot;base&quot;``</span>
+<span class="sd">            (ViT-B, 768-d) or ``&quot;large&quot;`` (ViT-L, 1024-d).</span>
+<span class="sd">        version: DINO version, ``2`` (DINOv2, patch 14, ungated) or ``3``</span>
+<span class="sd">            (DINOv3, patch 16, gated by the DINOv3 License).</span>
+<span class="sd">        revision: The weights&#39; Hugging Face revision, a commit hash, branch</span>
+<span class="sd">            or tag. Pin it to a commit for reproducible vectors. ``None``</span>
+<span class="sd">            loads the hub&#39;s latest in each process, so two runs, or two</span>
+<span class="sd">            workers of one run, may embed with different weights while the</span>
+<span class="sd">            pipeline file stays the same; the run preflight warns</span>
+<span class="sd">            (``PF-EMBED-REVISION-UNPINNED``), and finalization tags each</span>
+<span class="sd">            deliverable row with the ``descriptor_index`` of the weights it</span>
+<span class="sd">            came from. A pin lives in the pipeline file, so changing it</span>
+<span class="sd">            changes the pipeline&#39;s hash.</span>
+<span class="sd">        regions: ``&quot;objects&quot;`` embeds each detected colony; ``&quot;grid&quot;``</span>
+<span class="sd">            embeds each cell of ``grid`` and needs no detection.</span>
+<span class="sd">        grid: A :class:`~phenotypic.grid.ManualGridFinder` with the rig&#39;s</span>
+<span class="sd">            cell edges in pixels of the image the measurer sees. Required</span>
+<span class="sd">            with ``regions=&quot;grid&quot;``, refused otherwise. A cell outside the</span>
+<span class="sd">            image fails that image rather than being clipped.</span>
+<span class="sd">        name: Names this embedder&#39;s table, so one pipeline can hold several</span>
+<span class="sd">            embedders of one model and region -- a rig&#39;s well lattice and</span>
+<span class="sd">            one whole-agar cell, say, or two poolings of the colonies. Its</span>
+<span class="sd">            region is then ``grid-&lt;name&gt;`` (``dinov2-vitb14/rgb/grid-wells``) or</span>
+<span class="sd">            ``objects-&lt;name&gt;`` instead of ``grid`` or ``objects``. A lowercase</span>
+<span class="sd">            slug of 1 to 32 characters: ``a-z``, ``0-9`` and ``_``, starting</span>
+<span class="sd">            with a letter or digit. ``None`` keeps the plain region. Two</span>
+<span class="sd">            embedders of one model, layer and region need different names;</span>
+<span class="sd">            the backbone still loads once for both.</span>
+<span class="sd">        layer: The pixels embedded. ``&quot;rgb&quot;`` (the default) is the colour</span>
+<span class="sd">            layer; ``&quot;gray&quot;`` is the gray layer, scaled to uint8 as an RGB</span>
+<span class="sd">            crop is and stacked to three identical channels, then normalised</span>
+<span class="sd">            as usual. Every pooling, ``mask_background`` and grid cell works</span>
+<span class="sd">            on either. It is the table&#39;s ``&lt;layer&gt;`` folder, so an rgb and a</span>
+<span class="sd">            gray copy of one embedder coexist, even with one ``name``; its</span>
+<span class="sd">            ``params_sha256`` differs too.</span>
+<span class="sd">        pooling: How a region becomes one vector: ``&quot;crop_cls&quot;``,</span>
+<span class="sd">            ``&quot;crop_mean&quot;`` or ``&quot;masked_dense&quot;`` (above).</span>
+<span class="sd">        crop_px: Side of the square crop fed to the backbone, and the tile</span>
+<span class="sd">            side for ``masked_dense``. Must be a multiple of the backbone&#39;s</span>
+<span class="sd">            patch size (14 for DINOv2, 16 for DINOv3), checked when the</span>
+<span class="sd">            backbone loads. Tuned over 112, 224, 336 and 448, the common</span>
+<span class="sd">            multiples of 14 and 16 from 112 to 448: at or above both models&#39;</span>
+<span class="sd">            smallest training crop and below DINOv2&#39;s 518 training</span>
+<span class="sd">            resolution; larger crops only upsample colony-sized boxes at</span>
+<span class="sd">            quadratic attention cost.</span>
+<span class="sd">        crop_pad_frac: Context around a colony, **per side**: its bounding</span>
+<span class="sd">            box grows by this fraction of its height and width on each side,</span>
+<span class="sd">            so the crop is ``1 + 2 * crop_pad_frac`` times the box (1.5x at</span>
+<span class="sd">            the default 0.25). Tuned over 0.0-0.5; beyond that a crop on a</span>
+<span class="sd">            dense plate takes in the neighbouring colonies. Objects only.</span>
+<span class="sd">        mask_background: Zero the pixels of a colony&#39;s crop outside the</span>
+<span class="sd">            colony, so only the colony is embedded. Objects only.</span>
+<span class="sd">        dtype: The stored vector type. Only ``&quot;float16&quot;``.</span>
+<span class="sd">        batch_size: Crops per forward pass. Changes speed and memory. On the</span>
+<span class="sd">            CPU the vectors do not depend on it; on a GPU, batched kernels may</span>
+<span class="sd">            round the last float16 bits differently.</span>
+<span class="sd">        device: ``&quot;auto&quot;`` (CUDA when available, else the CPU), ``&quot;cpu&quot;`` or</span>
+<span class="sd">            ``&quot;cuda&quot;``. Identical runs give byte-identical embedding</span>
+<span class="sd">            deliverables only on the same device and the same BLAS path, but</span>
+<span class="sd">            the vectors of different devices are interchangeable: a CPU and</span>
+<span class="sd">            a GPU embedding of one colony differ by about 1e-6 in cosine</span>
+<span class="sd">            distance, far below what hours of growth change, and two GPU</span>
+<span class="sd">            models by about the last float16 bit. So the device is</span>
+<span class="sd">            provenance, not part of the descriptor: each table&#39;s entry</span>
+<span class="sd">            records the device that ran (``model.device``, ``&quot;cuda&quot;`` or</span>
+<span class="sd">            ``&quot;cpu&quot;``) and on CUDA the GPU&#39;s name (``model.device_name``),</span>
+<span class="sd">            and a run mixing devices still publishes one</span>
+<span class="sd">            ``descriptor_index``.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        Construction needs no weights; the backbone loads on the first</span>
+<span class="sd">        :meth:`measure`.</span>
+
+<span class="sd">        &gt;&gt;&gt; from phenotypic import ImagePipeline</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.detect import OtsuDetector</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.grid import ManualGridFinder</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.measure import MeasureDinoEmbedding</span>
+<span class="sd">        &gt;&gt;&gt; colonies = MeasureDinoEmbedding(size=&quot;small&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; colonies.model_token(), colonies.payload_key()</span>
+<span class="sd">        (&#39;dinov2-vits14&#39;, &#39;dinov2-vits14/rgb/objects&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; whole_plate = MeasureDinoEmbedding(</span>
+<span class="sd">        ...     regions=&quot;grid&quot;, grid=ManualGridFinder(row_edges=[0, 600], col_edges=[0, 800])</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; whole_plate.payload_key(), whole_plate.requires_objects</span>
+<span class="sd">        (&#39;dinov2-vitb14/rgb/grid&#39;, False)</span>
+
+<span class="sd">        Two grids of one model, each in its own table: a rig&#39;s 2 x 3 well</span>
+<span class="sd">        lattice and one cell over the whole agar it covers.</span>
+
+<span class="sd">        &gt;&gt;&gt; wells = MeasureDinoEmbedding(</span>
+<span class="sd">        ...     regions=&quot;grid&quot;, name=&quot;wells&quot;,</span>
+<span class="sd">        ...     grid=ManualGridFinder(row_edges=[0, 300, 600], col_edges=[0, 260, 530, 800]),</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; agar = MeasureDinoEmbedding(</span>
+<span class="sd">        ...     regions=&quot;grid&quot;, name=&quot;agar&quot;,</span>
+<span class="sd">        ...     grid=ManualGridFinder(row_edges=[0, 600], col_edges=[0, 800]),</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; wells.payload_key(), agar.payload_key()</span>
+<span class="sd">        (&#39;dinov2-vitb14/rgb/grid-wells&#39;, &#39;dinov2-vitb14/rgb/grid-agar&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; rig = ImagePipeline(meas={&quot;wells&quot;: wells, &quot;agar&quot;: agar})</span>
+
+<span class="sd">        The same wells on the gray layer sit beside them, in ``gray/``:</span>
+
+<span class="sd">        &gt;&gt;&gt; wells_gray = MeasureDinoEmbedding(</span>
+<span class="sd">        ...     regions=&quot;grid&quot;, name=&quot;wells&quot;, layer=&quot;gray&quot;, grid=wells.grid,</span>
+<span class="sd">        ... )</span>
+<span class="sd">        &gt;&gt;&gt; wells_gray.payload_key()</span>
+<span class="sd">        &#39;dinov2-vitb14/gray/grid-wells&#39;</span>
+<span class="sd">        &gt;&gt;&gt; rig = ImagePipeline(meas={&quot;wells&quot;: wells, &quot;wells_gray&quot;: wells_gray, &quot;agar&quot;: agar})</span>
+<span class="sd">        &gt;&gt;&gt; pipe = ImagePipeline(ops=[OtsuDetector()], meas={&quot;dino&quot;: colonies})</span>
+
+<span class="sd">        With the weights available, ``pipe.embed(image)`` returns one</span>
+<span class="sd">        payload per embedder, and ``colonies.measure(image)`` the table&#39;s frame:</span>
+
+<span class="sd">        &gt;&gt;&gt; from phenotypic.data import load_synth_yeast_plate</span>
+<span class="sd">        &gt;&gt;&gt; frame = colonies.measure(OtsuDetector().apply(load_synth_yeast_plate()))  # doctest: +SKIP</span>
+<span class="sd">        &gt;&gt;&gt; frame.columns.tolist(), frame[&quot;embedding&quot;][0].shape  # doctest: +SKIP</span>
+<span class="sd">        ([&#39;Object_Label&#39;, &#39;embedding&#39;], (384,))</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">_measurement_infoclass</span><span class="p">:</span> <span class="n">ClassVar</span> <span class="o">=</span> <span class="n">DINO_EMBEDDING</span>
+    <span class="n">_requires_rgb_input</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">True</span>
+    <span class="n">_leading_fields</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;size&quot;</span><span class="p">,</span> <span class="s2">&quot;version&quot;</span><span class="p">,</span> <span class="s2">&quot;revision&quot;</span><span class="p">)</span>
+
+    <span class="n">size</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">DinoSize</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="s2">&quot;base&quot;</span>
+    <span class="n">version</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">DinoVersion</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="mi">2</span>
+    <span class="n">revision</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">pooling</span><span class="p">:</span> <span class="n">EmbeddingPooling</span> <span class="o">=</span> <span class="s2">&quot;crop_cls&quot;</span>
+    <span class="n">crop_px</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">categories</span><span class="o">=</span><span class="p">(</span><span class="mi">112</span><span class="p">,</span> <span class="mi">224</span><span class="p">,</span> <span class="mi">336</span><span class="p">,</span> <span class="mi">448</span><span class="p">))]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">224</span><span class="p">,</span> <span class="n">gt</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">crop_pad_frac</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">)]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">mask_background</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">dtype</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">EmbeddingDType</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="s2">&quot;float16&quot;</span>
+    <span class="n">batch_size</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="n">Field</span><span class="p">(</span><span class="mi">64</span><span class="p">,</span> <span class="n">ge</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">device</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">EmbeddingDevice</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="s2">&quot;auto&quot;</span>
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">&quot;revision&quot;</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_revision_is_not_blank</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;A pinned revision names something; ``&quot;&quot;`` would silently load the latest.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">value</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;revision must be None or a non-empty Hugging Face revision&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">&quot;after&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_crop_options_are_objects_only</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;MeasureDinoEmbedding&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``crop_pad_frac`` and ``mask_background`` are refused for a grid (spec E3).</span>
+
+<span class="sd">        A grid cell is cropped exactly, so a non-default value would be</span>
+<span class="sd">        silently ignored. The default ``crop_pad_frac`` is accepted, so a</span>
+<span class="sd">        grid embedder&#39;s pipeline file, which spells every field, round-trips.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;grid&quot;</span><span class="p">:</span>
+            <span class="n">default_pad</span> <span class="o">=</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="n">model_fields</span><span class="p">[</span><span class="s2">&quot;crop_pad_frac&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">default</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_background</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;mask_background is for objects only: a grid cell has no &quot;</span>
+                    <span class="s2">&quot;colony mask. Drop it, or set regions=&#39;objects&#39;&quot;</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">crop_pad_frac</span> <span class="o">!=</span> <span class="n">default_pad</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">&quot;crop_pad_frac is for objects only: a grid cell is cropped &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;exactly. Leave it at </span><span class="si">{</span><span class="n">default_pad</span><span class="si">}</span><span class="s2">, or set regions=&#39;objects&#39;&quot;</span>
+                <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+<div class="viewcode-block" id="MeasureDinoEmbedding.output_header">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.measure.MeasureDinoEmbedding.html#phenotypic.measure.MeasureDinoEmbedding.output_header">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_header</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The column :meth:`measure` writes for *member*: ``embedding``.</span>
+
+<span class="sd">        An embedding table&#39;s vector column is named ``embedding`` in every</span>
+<span class="sd">        table (spec D1), not ``DinoEmbedding_Embedding``, so that is the</span>
+<span class="sd">        header the Measurements reference documents.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            member: ``DINO_EMBEDDING.EMBEDDING``.</span>
+<span class="sd">            on: Unused; accepted for the shared ``output_header`` signature.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            ``&quot;embedding&quot;``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="n">DINO_EMBEDDING</span><span class="o">.</span><span class="n">EMBEDDING</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">EMBEDDING_COLUMN</span>
+        <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">output_header</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># Model identity</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+<div class="viewcode-block" id="MeasureDinoEmbedding.model_token">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.measure.MeasureDinoEmbedding.html#phenotypic.measure.MeasureDinoEmbedding.model_token">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">model_token</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``dinov{version}-vit{s|b|l}{patch}``, e.g. ``&quot;dinov2-vitb14&quot;``.&quot;&quot;&quot;</span>
+        <span class="n">version</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;dinov</span><span class="si">{</span><span class="n">version</span><span class="si">}</span><span class="s2">-vit</span><span class="si">{</span><span class="n">_SIZE_LETTER</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">]</span><span class="si">}{</span><span class="n">_PATCH_SIZE</span><span class="p">[</span><span class="n">version</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span></div>
+
+
+<div class="viewcode-block" id="MeasureDinoEmbedding.entry_descriptor">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.measure.MeasureDinoEmbedding.html#phenotypic.measure.MeasureDinoEmbedding.entry_descriptor">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">entry_descriptor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The model, vector length, stored type and pooling of the table&#39;s entry.</span>
+
+<span class="sd">        Loads the backbone (cached), because the vector length, the resolved</span>
+<span class="sd">        revision and the device are properties of the weights actually</span>
+<span class="sd">        loaded.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            ``{model: {family, hf_id, revision, patch_size, device,</span>
+<span class="sd">            device_name}, dim, dtype, pooling}``, where ``revision`` is the</span>
+<span class="sd">            commit loaded, ``device`` (``&quot;cuda&quot;`` or ``&quot;cpu&quot;``) the device it</span>
+<span class="sd">            ran on, and ``device_name`` the GPU&#39;s name from</span>
+<span class="sd">            ``torch.cuda.get_device_name()`` on CUDA and ``None`` on the CPU.</span>
+<span class="sd">            The two device fields are provenance: the run&#39;s deliverables</span>
+<span class="sd">            group descriptors without them (#281, user decision 2026-11-19).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">backbone_device_name</span><span class="p">,</span>
+            <span class="n">backbone_patch_size</span><span class="p">,</span>
+            <span class="n">hf_dino_id</span><span class="p">,</span>
+            <span class="n">resolved_revision</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">model</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backbone</span><span class="p">()</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">&quot;model&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;family&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;dinov</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;hf_id&quot;</span><span class="p">:</span> <span class="n">hf_dino_id</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">),</span>
+                <span class="s2">&quot;revision&quot;</span><span class="p">:</span> <span class="n">resolved_revision</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">revision</span><span class="p">),</span>
+                <span class="s2">&quot;patch_size&quot;</span><span class="p">:</span> <span class="n">backbone_patch_size</span><span class="p">(</span><span class="n">model</span><span class="p">),</span>
+                <span class="s2">&quot;device&quot;</span><span class="p">:</span> <span class="n">device</span><span class="p">,</span>
+                <span class="s2">&quot;device_name&quot;</span><span class="p">:</span> <span class="n">backbone_device_name</span><span class="p">(</span><span class="n">device</span><span class="p">),</span>
+            <span class="p">},</span>
+            <span class="s2">&quot;dim&quot;</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">),</span>
+            <span class="s2">&quot;dtype&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span>
+            <span class="s2">&quot;pooling&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">pooling</span><span class="p">,</span>
+        <span class="p">}</span></div>
+
+
+<div class="viewcode-block" id="MeasureDinoEmbedding.preflight_requirements">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.measure.MeasureDinoEmbedding.html#phenotypic.measure.MeasureDinoEmbedding.preflight_requirements">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">preflight_requirements</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OperationRequirements</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Packages and weights this measurer loads (run preflight).</span>
+
+<span class="sd">        torch and transformers (the ``foundation`` extra), plus</span>
+<span class="sd">        huggingface_hub for gated DINOv3; RGB input, unless ``layer=&quot;gray&quot;``;</span>
+<span class="sd">        and the backbone&#39;s weights. See ``BaseOperation.preflight_requirements``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">import</span><span class="w"> </span><span class="nn">dataclasses</span>
+
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper</span><span class="w"> </span><span class="kn">import</span> <span class="n">_checkpoint_manager</span> <span class="k">as</span> <span class="n">ckpt</span>
+
+        <span class="n">requirements</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">preflight_requirements</span><span class="p">()</span>
+        <span class="n">modules</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;transformers&quot;</span><span class="p">,</span> <span class="s2">&quot;torch&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="n">modules</span> <span class="o">+=</span> <span class="p">(</span><span class="s2">&quot;huggingface_hub&quot;</span><span class="p">,)</span>
+        <span class="k">return</span> <span class="n">dataclasses</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+            <span class="n">requirements</span><span class="p">,</span>
+            <span class="n">rgb_input</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">layer</span> <span class="o">==</span> <span class="s2">&quot;rgb&quot;</span><span class="p">,</span>
+            <span class="n">modules</span><span class="o">=</span><span class="n">modules</span><span class="p">,</span>
+            <span class="n">extra</span><span class="o">=</span><span class="s2">&quot;foundation&quot;</span><span class="p">,</span>
+            <span class="n">weights</span><span class="o">=</span><span class="p">(</span><span class="n">ckpt</span><span class="o">.</span><span class="n">dino_weight_requirement</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">),),</span>
+        <span class="p">)</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># The backbone</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_backbone</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The cached ``(model, processor, device)``, after the license gate.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            RuntimeError: For DINOv3, if its license is not accepted</span>
+<span class="sd">                (before anything loads).</span>
+<span class="sd">            ValueError: If the loaded patch size is not the version&#39;s, or</span>
+<span class="sd">                ``crop_px`` is not a multiple of it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._checkpoint_manager</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+                <span class="n">Dinov3CheckpointManager</span><span class="p">,</span>
+                <span class="n">require_license_acceptance</span><span class="p">,</span>
+            <span class="p">)</span>
+
+            <span class="c1"># A batch worker has no terminal: refuse rather than prompt.</span>
+            <span class="n">require_license_acceptance</span><span class="p">(</span>
+                <span class="n">Dinov3CheckpointManager</span><span class="o">.</span><span class="n">license_key</span><span class="p">,</span>
+                <span class="n">Dinov3CheckpointManager</span><span class="o">.</span><span class="n">license_name</span><span class="p">,</span>
+                <span class="n">Dinov3CheckpointManager</span><span class="o">.</span><span class="n">license_url</span><span class="p">,</span>
+                <span class="n">interactive</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="n">resolve_backbone_device</span>
+
+        <span class="n">device</span> <span class="o">=</span> <span class="n">resolve_backbone_device</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">device</span><span class="p">)</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">processor</span> <span class="o">=</span> <span class="n">_cached_backbone</span><span class="p">(</span>
+            <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">revision</span><span class="p">,</span> <span class="n">device</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check_geometry</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">model</span><span class="p">,</span> <span class="n">processor</span><span class="p">,</span> <span class="n">device</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_geometry</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="n">backbone_patch_size</span>
+
+        <span class="n">patch</span> <span class="o">=</span> <span class="n">backbone_patch_size</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="n">expected</span> <span class="o">=</span> <span class="n">_PATCH_SIZE</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">patch</span> <span class="o">!=</span> <span class="n">expected</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;the loaded DINOv</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">version</span><span class="p">)</span><span class="si">}</span><span class="s2"> backbone has patch size &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">patch</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">expected</span><span class="si">}</span><span class="s2">; its model token &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">model_token</span><span class="p">()</span><span class="si">!r}</span><span class="s2"> would misname it&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">crop_px</span> <span class="o">%</span> <span class="n">patch</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;crop_px=</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">crop_px</span><span class="si">}</span><span class="s2"> is not a multiple of the patch size &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">patch</span><span class="si">}</span><span class="s2">; use one of 112, 224, 336 or 448&quot;</span>
+            <span class="p">)</span>
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># Embedding</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_embed_boxes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed grid cells, each cropped exactly from its rectangle.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_embed_regions</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_embed_object_boxes</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed colonies: padded boxes, and each colony&#39;s own mask.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_embed_regions</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_embed_regions</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">model</span><span class="p">,</span> <span class="n">processor</span><span class="p">,</span> <span class="n">device</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_backbone</span><span class="p">()</span>
+        <span class="n">rgb</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_layer_pixels</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="n">needs_mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_background</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">pooling</span> <span class="o">==</span> <span class="s2">&quot;masked_dense&quot;</span>
+        <span class="n">objmap</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">objmap</span><span class="p">[:])</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">needs_mask</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">pooling</span> <span class="o">==</span> <span class="s2">&quot;masked_dense&quot;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_masked_dense</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">processor</span><span class="p">,</span> <span class="n">device</span><span class="p">,</span> <span class="n">rgb</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">objmap</span><span class="p">)</span>
+
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="n">embed_crops</span>
+
+        <span class="n">region_labels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">boxes</span><span class="p">)</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">labels</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">vectors</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="c1"># Crops are built one batch at a time: at crop_px=448 a 1536-colony</span>
+        <span class="c1"># plate&#39;s crops would otherwise hold ~0.9 GB at once.</span>
+        <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">boxes</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_size</span><span class="p">):</span>
+            <span class="n">batch</span> <span class="o">=</span> <span class="nb">range</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">start</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_size</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">boxes</span><span class="p">)))</span>
+            <span class="n">crops</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+                <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">_crop</span><span class="p">(</span><span class="n">rgb</span><span class="p">,</span> <span class="n">boxes</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">region_labels</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">objmap</span><span class="p">)</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="n">batch</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">vectors</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">embed_crops</span><span class="p">(</span>
+                    <span class="n">model</span><span class="p">,</span>
+                    <span class="n">processor</span><span class="p">,</span>
+                    <span class="n">crops</span><span class="p">,</span>
+                    <span class="n">pooling</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">pooling</span><span class="p">,</span>  <span class="c1"># type: ignore[arg-type]</span>
+                    <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">,</span>
+                    <span class="n">batch_size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">batch_size</span><span class="p">,</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">vectors</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_crop</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">rgb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">box</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">label</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">objmap</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;One region as a ``(crop_px, crop_px, 3)`` uint8 crop.</span>
+
+<span class="sd">        A colony&#39;s box (``label`` given) is padded by ``crop_pad_frac`` of its</span>
+<span class="sd">        height and width on each side, squared to its longer side about its</span>
+<span class="sd">        centre, and clipped to the image; what the clip removed is zero</span>
+<span class="sd">        padding, so the colony is never stretched. With ``mask_background``</span>
+<span class="sd">        the pixels outside the colony are zeroed. A grid cell</span>
+<span class="sd">        (``label is None``) is its rectangle exactly. Either is then resized</span>
+<span class="sd">        to ``crop_px`` square.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">skimage.transform</span><span class="w"> </span><span class="kn">import</span> <span class="n">resize</span>
+
+        <span class="n">r0</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">box</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">crop</span> <span class="o">=</span> <span class="n">_as_uint8_rgb</span><span class="p">(</span><span class="n">rgb</span><span class="p">[</span><span class="n">r0</span><span class="p">:</span><span class="n">r1</span><span class="p">,</span> <span class="n">c0</span><span class="p">:</span><span class="n">c1</span><span class="p">])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">crop</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_square_colony_crop</span><span class="p">(</span><span class="n">rgb</span><span class="p">,</span> <span class="p">(</span><span class="n">r0</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c1</span><span class="p">),</span> <span class="n">label</span><span class="p">,</span> <span class="n">objmap</span><span class="p">)</span>
+        <span class="n">resized</span> <span class="o">=</span> <span class="n">resize</span><span class="p">(</span>
+            <span class="n">crop</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">crop_px</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">crop_px</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">preserve_range</span><span class="o">=</span><span class="kc">True</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">(</span><span class="n">resized</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">255</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_square_colony_crop</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">rgb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">box</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
+        <span class="n">label</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">objmap</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;A colony&#39;s padded, squared crop at native resolution, zero outside the image.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            rgb: The embedder&#39;s ``(H, W, 3)`` layer pixels (:meth:`_layer_pixels`).</span>
+<span class="sd">            box: The colony&#39;s end-exclusive ``(r0, c0, r1, c1)`` bounding box.</span>
+<span class="sd">            label: Its ``Object_Label``.</span>
+<span class="sd">            objmap: The objmap, needed with ``mask_background``.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            ``(side, side, 3)`` uint8, ``side`` the padded box&#39;s longer side.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">r0</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="n">box</span>
+        <span class="n">height</span><span class="p">,</span> <span class="n">width</span> <span class="o">=</span> <span class="n">rgb</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">pad_r</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">crop_pad_frac</span> <span class="o">*</span> <span class="p">(</span><span class="n">r1</span> <span class="o">-</span> <span class="n">r0</span><span class="p">)))</span>
+        <span class="n">pad_c</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">crop_pad_frac</span> <span class="o">*</span> <span class="p">(</span><span class="n">c1</span> <span class="o">-</span> <span class="n">c0</span><span class="p">)))</span>
+        <span class="n">r0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="n">r0</span> <span class="o">-</span> <span class="n">pad_r</span><span class="p">,</span> <span class="n">r1</span> <span class="o">+</span> <span class="n">pad_r</span><span class="p">,</span> <span class="n">c0</span> <span class="o">-</span> <span class="n">pad_c</span><span class="p">,</span> <span class="n">c1</span> <span class="o">+</span> <span class="n">pad_c</span>
+        <span class="n">side</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">r1</span> <span class="o">-</span> <span class="n">r0</span><span class="p">,</span> <span class="n">c1</span> <span class="o">-</span> <span class="n">c0</span><span class="p">)</span>
+        <span class="n">r0</span> <span class="o">-=</span> <span class="p">(</span><span class="n">side</span> <span class="o">-</span> <span class="p">(</span><span class="n">r1</span> <span class="o">-</span> <span class="n">r0</span><span class="p">))</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="n">c0</span> <span class="o">-=</span> <span class="p">(</span><span class="n">side</span> <span class="o">-</span> <span class="p">(</span><span class="n">c1</span> <span class="o">-</span> <span class="n">c0</span><span class="p">))</span> <span class="o">//</span> <span class="mi">2</span>
+        <span class="n">r1</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="n">r0</span> <span class="o">+</span> <span class="n">side</span><span class="p">,</span> <span class="n">c0</span> <span class="o">+</span> <span class="n">side</span>
+
+        <span class="c1"># The part of the square inside the image, and where it sits in the square.</span>
+        <span class="n">ir0</span><span class="p">,</span> <span class="n">ir1</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">r0</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">height</span><span class="p">,</span> <span class="n">r1</span><span class="p">)</span>
+        <span class="n">ic0</span><span class="p">,</span> <span class="n">ic1</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">c0</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">width</span><span class="p">,</span> <span class="n">c1</span><span class="p">)</span>
+        <span class="n">canvas</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">side</span><span class="p">,</span> <span class="n">side</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">)</span>
+        <span class="n">inside</span> <span class="o">=</span> <span class="n">_as_uint8_rgb</span><span class="p">(</span><span class="n">rgb</span><span class="p">[</span><span class="n">ir0</span><span class="p">:</span><span class="n">ir1</span><span class="p">,</span> <span class="n">ic0</span><span class="p">:</span><span class="n">ic1</span><span class="p">])</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mask_background</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="n">objmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="n">colony</span> <span class="o">=</span> <span class="n">objmap</span><span class="p">[</span><span class="n">ir0</span><span class="p">:</span><span class="n">ir1</span><span class="p">,</span> <span class="n">ic0</span><span class="p">:</span><span class="n">ic1</span><span class="p">]</span> <span class="o">==</span> <span class="n">label</span>
+            <span class="n">inside</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">colony</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">inside</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
+        <span class="n">canvas</span><span class="p">[</span><span class="n">ir0</span> <span class="o">-</span> <span class="n">r0</span> <span class="p">:</span> <span class="n">ir1</span> <span class="o">-</span> <span class="n">r0</span><span class="p">,</span> <span class="n">ic0</span> <span class="o">-</span> <span class="n">c0</span> <span class="p">:</span> <span class="n">ic1</span> <span class="o">-</span> <span class="n">c0</span><span class="p">]</span> <span class="o">=</span> <span class="n">inside</span>
+        <span class="k">return</span> <span class="n">canvas</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_masked_dense</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">model</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">processor</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">device</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">rgb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">objmap</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Average one plate-wide patch-feature grid under each region&#39;s mask.</span>
+
+<span class="sd">        The plate is cut into ``crop_px`` tiles aligned to the patch grid,</span>
+<span class="sd">        and each tile&#39;s features land in one ``(H // p, W // p, dim)`` grid:</span>
+<span class="sd">        ``crop_px`` is a multiple of ``p``, so the tiles abut exactly and no</span>
+<span class="sd">        patch is computed twice. The bottom and right ``H % p`` / ``W % p``</span>
+<span class="sd">        pixels are not covered, as in every DINO dense path here.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+            <span class="n">backbone_patch_size</span><span class="p">,</span>
+            <span class="n">extract_patch_features</span><span class="p">,</span>
+        <span class="p">)</span>
+
+        <span class="n">patch</span> <span class="o">=</span> <span class="n">backbone_patch_size</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+        <span class="n">height</span><span class="p">,</span> <span class="n">width</span> <span class="o">=</span> <span class="n">rgb</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+        <span class="n">grid_h</span><span class="p">,</span> <span class="n">grid_w</span> <span class="o">=</span> <span class="n">height</span> <span class="o">//</span> <span class="n">patch</span><span class="p">,</span> <span class="n">width</span> <span class="o">//</span> <span class="n">patch</span>
+        <span class="k">if</span> <span class="n">grid_h</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">grid_w</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;the image is </span><span class="si">{</span><span class="n">height</span><span class="si">}</span><span class="s2"> x </span><span class="si">{</span><span class="n">width</span><span class="si">}</span><span class="s2">, smaller than one </span><span class="si">{</span><span class="n">patch</span><span class="si">}</span><span class="s2">-px patch&quot;</span>
+            <span class="p">)</span>
+        <span class="n">features</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">grid_h</span><span class="p">,</span> <span class="n">grid_w</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">hidden_size</span><span class="p">)),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span>
+        <span class="p">)</span>
+        <span class="n">tile</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">crop_px</span>
+        <span class="k">for</span> <span class="n">y0</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">grid_h</span> <span class="o">*</span> <span class="n">patch</span><span class="p">,</span> <span class="n">tile</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">x0</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">grid_w</span> <span class="o">*</span> <span class="n">patch</span><span class="p">,</span> <span class="n">tile</span><span class="p">):</span>
+                <span class="n">y1</span><span class="p">,</span> <span class="n">x1</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">y0</span> <span class="o">+</span> <span class="n">tile</span><span class="p">,</span> <span class="n">grid_h</span> <span class="o">*</span> <span class="n">patch</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">x0</span> <span class="o">+</span> <span class="n">tile</span><span class="p">,</span> <span class="n">grid_w</span> <span class="o">*</span> <span class="n">patch</span><span class="p">)</span>
+                <span class="n">dense</span> <span class="o">=</span> <span class="n">extract_patch_features</span><span class="p">(</span>
+                    <span class="n">model</span><span class="p">,</span> <span class="n">processor</span><span class="p">,</span> <span class="n">_as_uint8_rgb</span><span class="p">(</span><span class="n">rgb</span><span class="p">[</span><span class="n">y0</span><span class="p">:</span><span class="n">y1</span><span class="p">,</span> <span class="n">x0</span><span class="p">:</span><span class="n">x1</span><span class="p">]),</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span>
+                <span class="p">)</span>
+                <span class="n">gy</span><span class="p">,</span> <span class="n">gx</span> <span class="o">=</span> <span class="n">y0</span> <span class="o">//</span> <span class="n">patch</span><span class="p">,</span> <span class="n">x0</span> <span class="o">//</span> <span class="n">patch</span>
+                <span class="n">features</span><span class="p">[</span><span class="n">gy</span> <span class="p">:</span> <span class="n">gy</span> <span class="o">+</span> <span class="n">dense</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">gx</span> <span class="p">:</span> <span class="n">gx</span> <span class="o">+</span> <span class="n">dense</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]]</span> <span class="o">=</span> <span class="n">dense</span>
+
+        <span class="n">vectors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">boxes</span><span class="p">),</span> <span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">box</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">boxes</span><span class="p">):</span>
+            <span class="n">r0</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">box</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">region</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">r1</span> <span class="o">-</span> <span class="n">r0</span><span class="p">,</span> <span class="n">c1</span> <span class="o">-</span> <span class="n">c0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="k">assert</span> <span class="n">objmap</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+                <span class="n">region</span> <span class="o">=</span> <span class="n">objmap</span><span class="p">[</span><span class="n">r0</span><span class="p">:</span><span class="n">r1</span><span class="p">,</span> <span class="n">c0</span><span class="p">:</span><span class="n">c1</span><span class="p">]</span> <span class="o">==</span> <span class="nb">int</span><span class="p">(</span><span class="n">labels</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+            <span class="n">vectors</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">_pool_under_mask</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">region</span><span class="p">,</span> <span class="p">(</span><span class="n">r0</span><span class="p">,</span> <span class="n">c0</span><span class="p">),</span> <span class="n">patch</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">vectors</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_uint8_rgb</span><span class="p">(</span><span class="n">array</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;An RGB crop as ``uint8``, scaled by its dtype&#39;s range, as GPU detectors do.</span>
+
+<span class="sd">    Integer crops map ``0..iinfo.max`` to ``0..255``; float crops map</span>
+<span class="sd">    ``0..1``. A ``uint8`` crop is returned as is.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_._gpu_detector</span><span class="w"> </span><span class="kn">import</span> <span class="n">_scale_to_uint8</span>
+
+    <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">array</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">array</span>
+    <span class="k">return</span> <span class="n">_scale_to_uint8</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="s2">&quot;dtype_range&quot;</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pool_under_mask</span><span class="p">(</span>
+    <span class="n">features</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">region</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">origin</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">patch</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Mean patch feature under one region&#39;s mask.</span>
+
+<span class="sd">    The region&#39;s patch-aligned window is cut from the plate&#39;s feature grid,</span>
+<span class="sd">    and the region&#39;s mask is downsampled onto it with ``resize_mask_to_grid``</span>
+<span class="sd">    (nearest, so a patch counts when its centre pixel is in the region).</span>
+<span class="sd">    A region too small for any patch centre falls back to every patch it</span>
+<span class="sd">    touches, and a region in the uncovered bottom/right margin to its</span>
+<span class="sd">    nearest covered patches, so a small colony never gets a zero vector.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        features: ``(Hp, Wp, D)`` plate patch features.</span>
+<span class="sd">        region: ``(h, w)`` boolean mask of the region&#39;s box.</span>
+<span class="sd">        origin: ``(r0, c0)`` of the box in the image.</span>
+<span class="sd">        patch: The backbone&#39;s patch size.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``(D,)`` float32.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.detect.nn._helper._dino_support</span><span class="w"> </span><span class="kn">import</span> <span class="n">resize_mask_to_grid</span>
+
+    <span class="n">grid_h</span><span class="p">,</span> <span class="n">grid_w</span> <span class="o">=</span> <span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">r0</span><span class="p">,</span> <span class="n">c0</span> <span class="o">=</span> <span class="n">origin</span>
+    <span class="n">h</span><span class="p">,</span> <span class="n">w</span> <span class="o">=</span> <span class="n">region</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">pr0</span><span class="p">,</span> <span class="n">pc0</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">r0</span> <span class="o">//</span> <span class="n">patch</span><span class="p">,</span> <span class="n">grid_h</span> <span class="o">-</span> <span class="mi">1</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">c0</span> <span class="o">//</span> <span class="n">patch</span><span class="p">,</span> <span class="n">grid_w</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">pr1</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">r0</span> <span class="o">+</span> <span class="n">h</span><span class="p">)</span> <span class="o">//</span> <span class="n">patch</span><span class="p">),</span> <span class="n">pr0</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">grid_h</span><span class="p">)</span>
+    <span class="n">pc1</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">c0</span> <span class="o">+</span> <span class="n">w</span><span class="p">)</span> <span class="o">//</span> <span class="n">patch</span><span class="p">),</span> <span class="n">pc0</span> <span class="o">+</span> <span class="mi">1</span><span class="p">),</span> <span class="n">grid_w</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span> <span class="o">=</span> <span class="n">pr1</span> <span class="o">-</span> <span class="n">pr0</span><span class="p">,</span> <span class="n">pc1</span> <span class="o">-</span> <span class="n">pc0</span>
+
+    <span class="n">window</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">rows</span> <span class="o">*</span> <span class="n">patch</span><span class="p">,</span> <span class="n">cols</span> <span class="o">*</span> <span class="n">patch</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="n">oy</span><span class="p">,</span> <span class="n">ox</span> <span class="o">=</span> <span class="n">r0</span> <span class="o">-</span> <span class="n">pr0</span> <span class="o">*</span> <span class="n">patch</span><span class="p">,</span> <span class="n">c0</span> <span class="o">-</span> <span class="n">pc0</span> <span class="o">*</span> <span class="n">patch</span>
+    <span class="n">ey</span><span class="p">,</span> <span class="n">ex</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">window</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">oy</span><span class="p">),</span> <span class="nb">min</span><span class="p">(</span><span class="n">w</span><span class="p">,</span> <span class="n">window</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">ox</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ey</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">ex</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">window</span><span class="p">[</span><span class="n">oy</span> <span class="p">:</span> <span class="n">oy</span> <span class="o">+</span> <span class="n">ey</span><span class="p">,</span> <span class="n">ox</span> <span class="p">:</span> <span class="n">ox</span> <span class="o">+</span> <span class="n">ex</span><span class="p">]</span> <span class="o">=</span> <span class="n">region</span><span class="p">[:</span><span class="n">ey</span><span class="p">,</span> <span class="p">:</span><span class="n">ex</span><span class="p">]</span>
+
+    <span class="n">selected</span> <span class="o">=</span> <span class="n">resize_mask_to_grid</span><span class="p">(</span><span class="n">window</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">),</span> <span class="n">patch</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">selected</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">window</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">patch</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">patch</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">selected</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">bool</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">features</span><span class="p">[</span><span class="n">pr0</span><span class="p">:</span><span class="n">pr1</span><span class="p">,</span> <span class="n">pc0</span><span class="p">:</span><span class="n">pc1</span><span class="p">][</span><span class="n">selected</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

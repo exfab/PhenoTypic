@@ -62,5 +62,6 @@ phenotypic.abc\_.MeasureFeatures
       ~MeasureFeatures.model_extra
       ~MeasureFeatures.model_fields
       ~MeasureFeatures.model_fields_set
+      ~MeasureFeatures.requires_objects
    
    

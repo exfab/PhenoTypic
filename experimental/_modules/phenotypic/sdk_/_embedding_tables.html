@@ -1,0 +1,1143 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phenotypic.sdk_._embedding_tables &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sidebar-resize.css?v=bc74e319" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../../../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/phenotypic/sdk_/_embedding_tables';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/_modules/phenotypic/sdk_/_embedding_tables.html" />
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../../../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="../sdk_.html" class="nav-link">phenotypic.sdk_</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">phenotypic.sdk_._embedding_tables</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for phenotypic.sdk_._embedding_tables</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Embedding tables of a table run folder (#281 spec D1, D3, D7, D9; E1, E2).</span>
+
+<span class="sd">An embedding belongs to the pipeline that produced it, so its table lives in</span>
+<span class="sd">that pipeline&#39;s run folder::</span>
+
+<span class="sd">    tables/&lt;n&gt;-&lt;sha12&gt;/embeddings/&lt;model&gt;/&lt;layer&gt;/objects/table.parquet   Object_Label | embedding</span>
+<span class="sd">    tables/&lt;n&gt;-&lt;sha12&gt;/embeddings/&lt;model&gt;/&lt;layer&gt;/grid/table.parquet      Grid_* keys  | embedding</span>
+
+<span class="sd">``&lt;layer&gt;`` is ``rgb`` or ``gray``, the pixels the vectors were computed</span>
+<span class="sd">from, and a named embedder&#39;s region is ``objects-&lt;name&gt;`` or</span>
+<span class="sd">``grid-&lt;name&gt;``. The entry key is ``&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;``.</span>
+
+<span class="sd">:class:`EmbeddingPayload` is what :meth:`ImagePipeline.embed` returns and a</span>
+<span class="sd">store writer consumes: one table&#39;s frame plus the descriptor fields the</span>
+<span class="sd">producer knows (model, vector length, what it read, what it is bound to).</span>
+<span class="sd">:func:`write_embedding_tables` writes payloads into an unpromoted part and</span>
+<span class="sd">returns the run entry&#39;s ``embeddings`` block; :func:`read_embedding_table`</span>
+<span class="sd">reads one back, verified.</span>
+
+<span class="sd">**The vector column is Arrow ``FixedSizeList&lt;float16&gt;[D]``**, built directly</span>
+<span class="sd">with an explicit schema. It never goes through ``pa.Table.from_pandas``, which</span>
+<span class="sd">yields a variable-length ``list&lt;halffloat&gt;`` and pandas schema metadata, and it</span>
+<span class="sd">never enters the master, the mirror, a split or any TSV (spec D1, E5).</span>
+<span class="sd">&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">copy</span><span class="w"> </span><span class="kn">import</span> <span class="n">deepcopy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Final</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>  <span class="c1"># type: ignore[import-untyped]</span>
+
+<span class="c1">#: The vector column of every embedding table (spec D1, E5).</span>
+<span class="n">EMBEDDING_COLUMN</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;embedding&quot;</span>
+
+<span class="c1">#: The ``int16`` column of a run&#39;s embedding deliverable naming each row&#39;s</span>
+<span class="c1">#: entry descriptor: a 0-based index into that key&#39;s ``descriptors`` list in</span>
+<span class="c1">#: ``deliverables/embeddings/manifest.json`` (#281 P4 review Q1). Never in a</span>
+<span class="c1">#: store&#39;s own table.</span>
+<span class="n">DESCRIPTOR_INDEX_COLUMN</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;descriptor_index&quot;</span>
+
+<span class="c1">#: ``files[].media_type`` of an embedding table (spec D3).</span>
+<span class="n">PARQUET_MEDIA_TYPE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;application/vnd.apache.parquet&quot;</span>
+
+<span class="c1">#: ``type`` attribute of an embedding table group: a prefixed extension type in</span>
+<span class="c1">#: RFC-8&#39;s style (spec D4).</span>
+<span class="n">EMBEDDING_TABLE_TYPE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;phenotypic:embedding_table&quot;</span>
+
+<span class="c1">#: The descriptor fields a producer must supply (spec D3); the writer adds</span>
+<span class="c1">#: ``stale`` and ``files``.</span>
+<span class="n">PAYLOAD_DESCRIPTOR_FIELDS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;model&quot;</span><span class="p">,</span> <span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;pooling&quot;</span><span class="p">,</span> <span class="s2">&quot;key&quot;</span><span class="p">,</span> <span class="s2">&quot;input&quot;</span><span class="p">,</span> <span class="s2">&quot;producer&quot;</span><span class="p">,</span> <span class="s2">&quot;binds&quot;</span><span class="p">}</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="EmbeddingPayload">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.EmbeddingPayload.html#phenotypic.sdk_.EmbeddingPayload">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">EmbeddingPayload</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One embedding table a pipeline produced for one image, not yet written.</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        key: ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``, the entry&#39;s key in the run&#39;s</span>
+<span class="sd">            ``embeddings`` block and its folders under ``embeddings/``</span>
+<span class="sd">            (:func:`~phenotypic.sdk_._table_runs.split_embedding_key`).</span>
+<span class="sd">        frame: The table: its key columns (``Object_Label`` for objects, the</span>
+<span class="sd">            ``Grid_*`` keys for a grid) and ``embedding``, one 1-D</span>
+<span class="sd">            ``float16`` vector per row.</span>
+<span class="sd">        descriptor: The entry fields the producer knows (spec D3): ``model``,</span>
+<span class="sd">            ``dim``, ``dtype``, ``pooling``, ``key`` (the index column),</span>
+<span class="sd">            ``input`` (``{series, level, layer}``, the layer the key&#39;s),</span>
+<span class="sd">            ``producer``</span>
+<span class="sd">            (``{class, params_sha256}``) and ``binds`` -- for objects</span>
+<span class="sd">            ``{objmap_path, objmap_sha256}``, for a grid</span>
+<span class="sd">            ``{array_sha256, grid_sha256}``, digests of the image the vectors</span>
+<span class="sd">            were computed from. The writer adds ``stale`` and ``files``.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If *key* is not ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``</span>
+<span class="sd">            (:func:`~phenotypic.sdk_._table_runs.split_embedding_key`), or</span>
+<span class="sd">            *descriptor* lacks a required field.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">frame</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+    <span class="n">descriptor</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__post_init__</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="n">split_embedding_key</span>
+
+        <span class="n">split_embedding_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="n">PAYLOAD_DESCRIPTOR_FIELDS</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">descriptor</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> lacks descriptor fields </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">model</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The model folder, ``&lt;model&gt;`` of :attr:`key`.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">layer</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``&quot;rgb&quot;`` or ``&quot;gray&quot;``, the layer folder of :attr:`key`.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">region</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``&quot;objects&quot;`` or ``&quot;grid&quot;``, optionally ``-&lt;name&gt;``: the region folder of :attr:`key`.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;/&quot;</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">dim</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The vector length, ``descriptor[&quot;dim&quot;]``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="s2">&quot;dim&quot;</span><span class="p">])</span>  <span class="c1"># type: ignore[call-overload]</span></div>
+
+
+
+<div class="viewcode-block" id="EmbeddingTableUnreadableError">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.EmbeddingTableUnreadableError.html#phenotypic.sdk_.EmbeddingTableUnreadableError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">EmbeddingTableUnreadableError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;An embedding entry cannot be read: stale, missing, or not the bytes it declares.</span>
+
+<span class="sd">    Spec D7/D9: a stale entry, or missing or corrupted bytes, make **that</span>
+<span class="sd">    entry** unreadable. They never revoke the run&#39;s measurement authority,</span>
+<span class="sd">    because embeddings are additive.</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        store: The store.</span>
+<span class="sd">        key: The entry&#39;s ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;`` key.</span>
+<span class="sd">        reason: Why it cannot be read.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">reason</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reason</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">key</span><span class="p">,</span> <span class="n">reason</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;embedding table </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> of </span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2"> is unreadable: </span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<div class="viewcode-block" id="EmbeddingTableUnreadableError.__reduce__">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.EmbeddingTableUnreadableError.html#phenotypic.sdk_.EmbeddingTableUnreadableError.__reduce__">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__reduce__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Rebuild from the constructor&#39;s arguments (pickling across workers).&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">store</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">reason</span><span class="p">))</span></div>
+</div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_vector_type</span><span class="p">(</span><span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pa</span><span class="o">.</span><span class="n">DataType</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>  <span class="c1"># type: ignore[import-untyped]</span>
+
+    <span class="k">return</span> <span class="n">pa</span><span class="o">.</span><span class="n">list_</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">float16</span><span class="p">(),</span> <span class="n">dim</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">embedding_table_group_attrs</span><span class="p">(</span><span class="n">index_key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ``attributes`` of an embedding table group (spec D4).&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="n">EMBEDDING_TABLE_TYPE</span><span class="p">,</span>
+        <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="s2">&quot;parquet&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;index_key&quot;</span><span class="p">:</span> <span class="n">index_key</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">embedding_arrow_table</span><span class="p">(</span><span class="n">payload</span><span class="p">:</span> <span class="n">EmbeddingPayload</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;*payload*&#39;s frame as an Arrow table under an explicit schema.</span>
+
+<span class="sd">    Key columns are non-null ``int64``, in frame order; ``embedding`` is the</span>
+<span class="sd">    last column, ``FixedSizeList&lt;float16&gt;[dim]``. The explicit schema, and no</span>
+<span class="sd">    pandas metadata, is what makes identical payloads write identical bytes.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If the frame has no ``embedding`` column, lacks the</span>
+<span class="sd">            descriptor&#39;s ``key`` column, has a non-integer key column, or a</span>
+<span class="sd">            vector whose length is not ``dim``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>  <span class="c1"># type: ignore[import-untyped]</span>
+
+    <span class="n">frame</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">frame</span>
+    <span class="k">if</span> <span class="n">EMBEDDING_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> has no </span><span class="si">{</span><span class="n">EMBEDDING_COLUMN</span><span class="si">!r}</span><span class="s2"> column&quot;</span><span class="p">)</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">frame</span><span class="o">.</span><span class="n">columns</span> <span class="k">if</span> <span class="n">column</span> <span class="o">!=</span> <span class="n">EMBEDDING_COLUMN</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">payload</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="s2">&quot;key&quot;</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> lacks its key column &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="s1">&#39;key&#39;</span><span class="p">]</span><span class="si">!r}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="n">dim</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">dim</span>
+    <span class="n">cells</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="n">EMBEDDING_COLUMN</span><span class="p">]</span><span class="o">.</span><span class="n">to_list</span><span class="p">()</span>
+    <span class="n">vectors</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span> <span class="k">for</span> <span class="n">cell</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">])</span>
+        <span class="k">if</span> <span class="n">cells</span>
+        <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="n">dim</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">vectors</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">frame</span><span class="p">),</span> <span class="n">dim</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> has vectors of shape &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">vectors</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">; its descriptor says dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+    <span class="n">fields</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">arrays</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">frame</span><span class="p">[</span><span class="n">column</span><span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2">: key column </span><span class="si">{</span><span class="n">column</span><span class="si">!r}</span><span class="s2"> is &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">values</span><span class="o">.</span><span class="n">dtype</span><span class="si">}</span><span class="s2">, not an integer&quot;</span>
+            <span class="p">)</span>
+        <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">pa</span><span class="o">.</span><span class="n">int64</span><span class="p">(),</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="n">arrays</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="nb">type</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">int64</span><span class="p">()))</span>
+    <span class="n">fields</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">EMBEDDING_COLUMN</span><span class="p">,</span> <span class="n">_vector_type</span><span class="p">(</span><span class="n">dim</span><span class="p">),</span> <span class="n">nullable</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="n">arrays</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+        <span class="n">pa</span><span class="o">.</span><span class="n">FixedSizeListArray</span><span class="o">.</span><span class="n">from_arrays</span><span class="p">(</span>
+            <span class="n">pa</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ascontiguousarray</span><span class="p">(</span><span class="n">vectors</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="nb">type</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">float16</span><span class="p">()),</span> <span class="n">dim</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span><span class="o">.</span><span class="n">from_arrays</span><span class="p">(</span><span class="n">arrays</span><span class="p">,</span> <span class="n">schema</span><span class="o">=</span><span class="n">pa</span><span class="o">.</span><span class="n">schema</span><span class="p">(</span><span class="n">fields</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_file_sha256</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">digest</span> <span class="o">=</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">()</span>
+    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">&quot;rb&quot;</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="nb">iter</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">handle</span><span class="o">.</span><span class="n">read</span><span class="p">(</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="mi">20</span><span class="p">),</span> <span class="sa">b</span><span class="s2">&quot;&quot;</span><span class="p">):</span>
+            <span class="n">digest</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">block</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">digest</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_write_embedding_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">table</span><span class="p">:</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Atomically write *table*; reread it and check the vector type before it lands.&quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.parquet</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pq</span>  <span class="c1"># type: ignore[import-untyped]</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._atomic_io</span><span class="w"> </span><span class="kn">import</span> <span class="n">PARQUET_WRITE_OPTIONS</span><span class="p">,</span> <span class="n">atomic_write_with_writer</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_write</span><span class="p">(</span><span class="n">temp_path</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">pq</span><span class="o">.</span><span class="n">write_table</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">temp_path</span><span class="p">,</span> <span class="o">**</span><span class="n">PARQUET_WRITE_OPTIONS</span><span class="p">)</span>
+        <span class="n">reread</span> <span class="o">=</span> <span class="n">pq</span><span class="o">.</span><span class="n">read_table</span><span class="p">(</span><span class="n">temp_path</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span>
+            <span class="n">reread</span><span class="o">.</span><span class="n">column_names</span> <span class="o">!=</span> <span class="n">table</span><span class="o">.</span><span class="n">column_names</span>
+            <span class="ow">or</span> <span class="n">reread</span><span class="o">.</span><span class="n">num_rows</span> <span class="o">!=</span> <span class="n">table</span><span class="o">.</span><span class="n">num_rows</span>
+            <span class="ow">or</span> <span class="n">reread</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">EMBEDDING_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="n">_vector_type</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;embedding table </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> failed schema validation: read back &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">reread</span><span class="o">.</span><span class="n">schema</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+
+    <span class="n">atomic_write_with_writer</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">_write</span><span class="p">,</span> <span class="n">temp_suffix</span><span class="o">=</span><span class="s2">&quot;.parquet.tmp&quot;</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="write_embedding_tables">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.write_embedding_tables.html#phenotypic.sdk_.write_embedding_tables">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">write_embedding_tables</span><span class="p">(</span>
+    <span class="n">part</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">run_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">payloads</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">EmbeddingPayload</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">objmap_sha256</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">array_sha256</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Write *payloads* into run *run_id* of *part*; return its ``embeddings`` block (spec D3).</span>
+
+<span class="sd">    Each payload becomes ``tables/&lt;run_id&gt;/embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/table.parquet``,</span>
+<span class="sd">    every level a Zarr v3 group and the table group carrying</span>
+<span class="sd">    :func:`embedding_table_group_attrs` (spec D4). Its entry is the payload&#39;s</span>
+<span class="sd">    descriptor plus ``stale: false`` and ``files: [{path, sha256,</span>
+<span class="sd">    media_type}]``; the file&#39;s sha256 lives in the root, so the completion</span>
+<span class="sd">    marker covers it (D9).</span>
+
+<span class="sd">    ``stale`` is then **recomputed** from the entry&#39;s ``binds`` (spec D7):</span>
+<span class="sd">    the binds name the image the vectors were computed from, and</span>
+<span class="sd">    *objmap_sha256* / *array_sha256* the store being written, so a payload</span>
+<span class="sd">    computed from another objmap is written stale. When both are ``None`` --</span>
+<span class="sd">    a write that writes no objmap and no array, the measure rewrite -- the</span>
+<span class="sd">    entries stay ``stale: false``, bound to the image the caller embedded.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        part: An **unpromoted** ``*.ome.zarr.part`` directory.</span>
+<span class="sd">        run_id: The run folder. Its folder must not hold these tables yet.</span>
+<span class="sd">        payloads: ``{&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;: EmbeddingPayload}``; each</span>
+<span class="sd">            mapping key must equal its payload&#39;s :attr:`~EmbeddingPayload.key`,</span>
+<span class="sd">            and its descriptor&#39;s ``input.layer`` the key&#39;s layer.</span>
+<span class="sd">        objmap_sha256: :func:`~phenotypic.sdk_._measurement_tables.objmap_digest`</span>
+<span class="sd">            of the objmap this write certifies, or ``None``.</span>
+<span class="sd">        array_sha256: :func:`~phenotypic.sdk_._measurement_tables.array_digest`</span>
+<span class="sd">            of each level-0 series written, keyed by ``input.series``, or</span>
+<span class="sd">            ``None``.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{key: entry}``, in *payloads* order.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: If a mapping key and its payload&#39;s key differ, a</span>
+<span class="sd">            payload&#39;s ``input.layer`` is not its key&#39;s layer, or a payload&#39;s</span>
+<span class="sd">            frame does not fit its descriptor.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._measurement_tables</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">_ensure_group</span><span class="p">,</span>
+        <span class="n">_group_document</span><span class="p">,</span>
+        <span class="n">refresh_embedding_staleness</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDINGS_KEY</span><span class="p">,</span> <span class="n">embedding_table_relative_path</span>
+
+    <span class="n">part</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">part</span><span class="p">)</span>
+    <span class="n">block</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">payload</span> <span class="ow">in</span> <span class="n">payloads</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> given under the key </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="n">source</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">descriptor</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;input&quot;</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="ow">or</span> <span class="n">source</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;layer&quot;</span><span class="p">)</span> <span class="o">!=</span> <span class="n">payload</span><span class="o">.</span><span class="n">layer</span><span class="p">:</span>
+            <span class="n">recorded</span> <span class="o">=</span> <span class="n">source</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;layer&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;embedding payload </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> records input.layer &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">recorded</span><span class="si">!r}</span><span class="s2">, not its key&#39;s layer </span><span class="si">{</span><span class="n">payload</span><span class="o">.</span><span class="n">layer</span><span class="si">!r}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="n">relative</span> <span class="o">=</span> <span class="n">embedding_table_relative_path</span><span class="p">(</span><span class="n">run_id</span><span class="p">,</span> <span class="n">payload</span><span class="o">.</span><span class="n">key</span><span class="p">)</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">part</span> <span class="o">/</span> <span class="n">relative</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">embedding_arrow_table</span><span class="p">(</span><span class="n">payload</span><span class="p">)</span>
+        <span class="n">_ensure_group</span><span class="p">(</span><span class="n">part</span> <span class="o">/</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">TABLES_GROUP</span><span class="p">)</span>
+        <span class="n">_ensure_group</span><span class="p">(</span><span class="n">part</span> <span class="o">/</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">TABLES_GROUP</span> <span class="o">/</span> <span class="n">run_id</span><span class="p">)</span>
+        <span class="n">_ensure_group</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">3</span><span class="p">])</span>  <span class="c1"># embeddings/</span>
+        <span class="n">_ensure_group</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span>  <span class="c1"># embeddings/&lt;model&gt;/</span>
+        <span class="n">_ensure_group</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">parents</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>  <span class="c1"># embeddings/&lt;model&gt;/&lt;layer&gt;/</span>
+        <span class="n">_ensure_group</span><span class="p">(</span>
+            <span class="n">path</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span>
+            <span class="n">_group_document</span><span class="p">(</span><span class="n">embedding_table_group_attrs</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="s2">&quot;key&quot;</span><span class="p">]))),</span>
+        <span class="p">)</span>
+        <span class="n">_write_embedding_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">payload</span><span class="o">.</span><span class="n">dim</span><span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="n">deepcopy</span><span class="p">(</span><span class="nb">dict</span><span class="p">(</span><span class="n">payload</span><span class="o">.</span><span class="n">descriptor</span><span class="p">))</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;stale&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">entry</span><span class="p">[</span><span class="s2">&quot;files&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;path&quot;</span><span class="p">:</span> <span class="n">relative</span><span class="o">.</span><span class="n">as_posix</span><span class="p">(),</span>
+                <span class="s2">&quot;sha256&quot;</span><span class="p">:</span> <span class="n">_file_sha256</span><span class="p">(</span><span class="n">path</span><span class="p">),</span>
+                <span class="s2">&quot;media_type&quot;</span><span class="p">:</span> <span class="n">PARQUET_MEDIA_TYPE</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">]</span>
+        <span class="n">block</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">entry</span>
+    <span class="k">if</span> <span class="n">objmap_sha256</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">array_sha256</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">refresh_embedding_staleness</span><span class="p">(</span>
+            <span class="p">{</span><span class="n">run_id</span><span class="p">:</span> <span class="p">{</span><span class="n">EMBEDDINGS_KEY</span><span class="p">:</span> <span class="n">block</span><span class="p">}},</span>
+            <span class="n">objmap_sha256</span><span class="o">=</span><span class="n">objmap_sha256</span><span class="p">,</span>
+            <span class="n">array_sha256</span><span class="o">=</span><span class="n">array_sha256</span> <span class="ow">or</span> <span class="p">{},</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">block</span></div>
+
+
+
+<div class="viewcode-block" id="read_embedding_table">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.read_embedding_table.html#phenotypic.sdk_.read_embedding_table">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">read_embedding_table</span><span class="p">(</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">run_id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read embedding table *key* of *store*, verified against its entry.</span>
+
+<span class="sd">    Which run (spec D6a, for a reader without a record): *run_id* when given,</span>
+<span class="sd">    otherwise the highest-numbered run whose ``embeddings`` declares *key*.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        store: A promoted ``*.ome.zarr`` store.</span>
+<span class="sd">        key: ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``.</span>
+<span class="sd">        run_id: Read this run folder&#39;s entry instead of the latest one.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The table, whose ``embedding`` column is ``FixedSizeList&lt;float16&gt;[dim]``.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        KeyError: If no run (or not *run_id*) declares *key*.</span>
+<span class="sd">        EmbeddingTableUnreadableError: If the entry is stale, its file is</span>
+<span class="sd">            missing, its bytes do not match the recorded sha256, or the file</span>
+<span class="sd">            is not the table the entry describes. Embeddings are additive, so</span>
+<span class="sd">            this never touches the run&#39;s measurements (spec D9).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDINGS_KEY</span><span class="p">,</span> <span class="n">list_table_runs</span>
+
+    <span class="n">store</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="n">runs</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">run</span>
+        <span class="k">for</span> <span class="n">run</span> <span class="ow">in</span> <span class="n">list_table_runs</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">run_id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">run</span><span class="o">.</span><span class="n">run_id</span> <span class="o">==</span> <span class="n">run_id</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">run</span><span class="o">.</span><span class="n">descriptor</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">EMBEDDINGS_KEY</span><span class="p">),</span> <span class="n">Mapping</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">run</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="n">EMBEDDINGS_KEY</span><span class="p">]</span>  <span class="c1"># type: ignore[operator]</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">runs</span><span class="p">:</span>
+        <span class="n">where</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;run </span><span class="si">{</span><span class="n">run_id</span><span class="si">!r}</span><span class="s2"> of </span><span class="si">{</span><span class="n">store</span><span class="si">}</span><span class="s2">&quot;</span> <span class="k">if</span> <span class="n">run_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">KeyError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">where</span><span class="si">}</span><span class="s2"> declares no embedding table </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">read_embedding_entry</span><span class="p">(</span>
+        <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="n">runs</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">descriptor</span><span class="p">[</span><span class="n">EMBEDDINGS_KEY</span><span class="p">][</span><span class="n">key</span><span class="p">]</span>  <span class="c1"># type: ignore[index]</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">embedding_entry_is_stale</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Whether an embedding entry is stale: its ``stale`` is anything but ``False``.</span>
+
+<span class="sd">    The one predicate (spec D7). A writer records ``stale: false`` or</span>
+<span class="sd">    ``stale: true``, so an entry with no ``stale`` key, or a ``null``, was</span>
+<span class="sd">    not written by this build&#39;s writer and describes nothing a reader can</span>
+<span class="sd">    trust: it reads as stale, the same answer :func:`read_embedding_entry`</span>
+<span class="sd">    and the deliverables aggregation both give.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;stale&quot;</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_entry_file_path</span><span class="p">(</span><span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">relative</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;*store* joined with *relative*, or ``None`` when it would leave the store.</span>
+
+<span class="sd">    The check is **lexical**, on the unresolved paths, never through</span>
+<span class="sd">    ``Path.resolve``: a store under a symlinked ``results/`` is still inside</span>
+<span class="sd">    itself, and a file that is a symlink out of the store (DVC&#39;s</span>
+<span class="sd">    ``cache.type=symlink``) is still that store&#39;s file. Only an absolute</span>
+<span class="sd">    *relative* or one that climbs out with ``..`` is refused.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">isabs</span><span class="p">(</span><span class="n">relative</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">joined</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">store</span><span class="p">),</span> <span class="n">relative</span><span class="p">))</span>
+    <span class="n">root</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">normpath</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">abspath</span><span class="p">(</span><span class="n">store</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">commonpath</span><span class="p">([</span><span class="n">root</span><span class="p">,</span> <span class="n">joined</span><span class="p">])</span> <span class="o">!=</span> <span class="n">root</span> <span class="ow">or</span> <span class="n">joined</span> <span class="o">==</span> <span class="n">root</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">joined</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">read_embedding_entry</span><span class="p">(</span>
+    <span class="n">store</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="nb">object</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pa</span><span class="o">.</span><span class="n">Table</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Read the table *entry* describes, verified, with one read of its bytes.</span>
+
+<span class="sd">    :func:`read_embedding_table` once it has found the entry, and the</span>
+<span class="sd">    deliverables aggregation, which holds each certified run&#39;s entry already.</span>
+<span class="sd">    The file is read once, hashed, and parsed from those bytes, so the table</span>
+<span class="sd">    returned is the one whose sha256 was checked.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        store: A promoted ``*.ome.zarr`` store.</span>
+<span class="sd">        key: The entry&#39;s ``&quot;&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;&quot;`` key, for messages.</span>
+<span class="sd">        entry: The entry, from the store root&#39;s ``embeddings`` block.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The table, whose ``embedding`` column is ``FixedSizeList&lt;float16&gt;[dim]``.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        EmbeddingTableUnreadableError: If the entry is not a mapping or is</span>
+<span class="sd">            stale (:func:`embedding_entry_is_stale`), its file is missing or</span>
+<span class="sd">            outside the store, its bytes do not match the recorded sha256,</span>
+<span class="sd">            or the file is not the table the entry describes.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pa</span>  <span class="c1"># type: ignore[import-untyped]</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">pyarrow.parquet</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pq</span>  <span class="c1"># type: ignore[import-untyped]</span>
+
+    <span class="n">store</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">store</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">&quot;its entry is not a mapping&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">embedding_entry_is_stale</span><span class="p">(</span><span class="n">entry</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span>
+            <span class="s2">&quot;the entry is stale: the store no longer holds the objmap or array &quot;</span>
+            <span class="s2">&quot;its vectors were computed from&quot;</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;files&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">,</span> <span class="nb">list</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="n">files</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">Mapping</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;path&quot;</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;sha256&quot;</span><span class="p">),</span> <span class="nb">str</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="s2">&quot;the entry lists no file&quot;</span><span class="p">)</span>
+    <span class="n">relative</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;path&quot;</span><span class="p">])</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">_entry_file_path</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">relative</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;its file </span><span class="si">{</span><span class="n">relative</span><span class="si">}</span><span class="s2"> lies outside the store&quot;</span>
+        <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;its file </span><span class="si">{</span><span class="n">relative</span><span class="si">}</span><span class="s2"> is missing (</span><span class="si">{</span><span class="n">exc</span><span class="o">.</span><span class="n">strerror</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">exc</span><span class="si">}</span><span class="s2">)&quot;</span>
+        <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="k">if</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">data</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span> <span class="o">!=</span> <span class="n">files</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;sha256&quot;</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">relative</span><span class="si">}</span><span class="s2"> does not match its recorded sha256&quot;</span>
+        <span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">table</span> <span class="o">=</span> <span class="n">pq</span><span class="o">.</span><span class="n">read_table</span><span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">BufferReader</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">pa</span><span class="o">.</span><span class="n">ArrowException</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span><span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">relative</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">dim</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;dim&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">(</span>
+        <span class="n">EMBEDDING_COLUMN</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">column_names</span>
+        <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">dim</span><span class="p">,</span> <span class="nb">int</span><span class="p">)</span>
+        <span class="ow">or</span> <span class="n">table</span><span class="o">.</span><span class="n">schema</span><span class="o">.</span><span class="n">field</span><span class="p">(</span><span class="n">EMBEDDING_COLUMN</span><span class="p">)</span><span class="o">.</span><span class="n">type</span> <span class="o">!=</span> <span class="n">_vector_type</span><span class="p">(</span><span class="n">dim</span><span class="p">)</span>
+    <span class="p">):</span>
+        <span class="k">raise</span> <span class="n">EmbeddingTableUnreadableError</span><span class="p">(</span>
+            <span class="n">store</span><span class="p">,</span> <span class="n">key</span><span class="p">,</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">relative</span><span class="si">}</span><span class="s2"> is not a FixedSizeList&lt;float16&gt;[</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">] table&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">table</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

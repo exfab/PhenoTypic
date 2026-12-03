@@ -26,6 +26,7 @@ phenotypic.abc\_.PrefabPipeline
       ~PrefabPipeline.construct
       ~PrefabPipeline.copy
       ~PrefabPipeline.dict
+      ~PrefabPipeline.embed
       ~PrefabPipeline.from_json
       ~PrefabPipeline.from_orm
       ~PrefabPipeline.get_filters

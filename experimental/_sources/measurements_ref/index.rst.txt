@@ -18,6 +18,7 @@ Measurements
 
    measure/MeasureBounds
    measure/MeasureColor
+   measure/MeasureDinoEmbedding
    measure/MeasureGridLinRegStats
    measure/MeasureGridSpread
    measure/MeasureIntensity
@@ -128,6 +129,9 @@ Operations
    * - :doc:`MeasureColor <measure/MeasureColor>`
      - Object measurements
      - Measure robust colorimetric statistics for each colony.
+   * - :doc:`MeasureDinoEmbedding <measure/MeasureDinoEmbedding>`
+     - Object measurements
+     - Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.
    * - :doc:`MeasureGridLinRegStats <measure/MeasureGridLinRegStats>`
      - Object measurements
      - Evaluate grid alignment quality using row-wise and column-wise linear regression.

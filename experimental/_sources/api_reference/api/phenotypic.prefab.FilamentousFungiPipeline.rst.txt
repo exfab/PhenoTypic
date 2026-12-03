@@ -26,6 +26,7 @@ phenotypic.prefab.FilamentousFungiPipeline
       ~FilamentousFungiPipeline.construct
       ~FilamentousFungiPipeline.copy
       ~FilamentousFungiPipeline.dict
+      ~FilamentousFungiPipeline.embed
       ~FilamentousFungiPipeline.from_json
       ~FilamentousFungiPipeline.from_orm
       ~FilamentousFungiPipeline.get_filters

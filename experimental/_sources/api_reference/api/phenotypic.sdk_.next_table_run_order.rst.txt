@@ -1,0 +1,6 @@
+phenotypic.sdk\_.next\_table\_run\_order
+========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: next_table_run_order

@@ -875,6 +875,21 @@ its user-facing consumer is not wired — the message a user sees still comes
 from <code class="docutils literal notranslate"><span class="pre">OutputRoot.discover</span></code>. This is the capability, not its wiring.</p>
 </div>
 </section>
+<section id="which-submission-published">
+<h3>Which submission published<a class="headerlink" href="#which-submission-published" title="Link to this heading">#</a></h3>
+<p>The aggregate proof and the run proof both carry <code class="docutils literal notranslate"><span class="pre">execution_epoch</span></code>: the SLURM
+generation of the finalizer that wrote them, or <code class="docutils literal notranslate"><span class="pre">&quot;local&quot;</span></code> (run proof) / <code class="docutils literal notranslate"><span class="pre">null</span></code>
+(aggregate proof) for a local run. A finalizer that closes the lifecycle fence
+also records <code class="docutils literal notranslate"><span class="pre">closed_by:</span> <span class="pre">&quot;finalizer&quot;</span></code> in it. A cancel (<code class="docutils literal notranslate"><span class="pre">cancel_generation</span></code>,
+<code class="docutils literal notranslate"><span class="pre">deactivate_orchestration</span></code>) leaves <code class="docutils literal notranslate"><span class="pre">closed_by</span></code> unset, and so does
+<code class="docutils literal notranslate"><span class="pre">retire_dead_lifecycle_fence</span></code>, which a forward run or recompile calls to close a
+fence whose jobs have all ended before it publishes its own. <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> reads
+these to decide whether <em>this</em> submission published (#281 spec C3). Digests
+cannot answer that: a <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> resubmission keeps no run state, so an
+earlier run’s proofs still match it after its own finalizer dies. Neither field
+is a verdict input: <code class="docutils literal notranslate"><span class="pre">resolve_run_state</span></code> never reads them. An aggregate proof or
+fence written before the fields existed reads as “not this submission”.</p>
+</section>
 </section>
 <hr class="docutils" />
 <section id="derived-and-by-what">
@@ -972,8 +987,10 @@ demonstrably inconsistent.</p></li>
 <p class="admonition-title">The naming clause is a SUBSET — two of the four causes</p>
 <p><code class="docutils literal notranslate"><span class="pre">project_embedded_measurement_table</span></code> excludes a store for four reasons. The
 naming clause covers the two that are visible in the store’s root document: no
-<code class="docutils literal notranslate"><span class="pre">tables.measurements</span></code> descriptor, and a descriptor whose <code class="docutils literal notranslate"><span class="pre">measurement_columns</span></code>
-is not a list of strings.</p>
+<code class="docutils literal notranslate"><span class="pre">measurements</span></code> descriptor for the run folder the record certifies
+(<code class="docutils literal notranslate"><span class="pre">tables.runs.&lt;n&gt;-&lt;sha12&gt;.measurements</span></code>, or <code class="docutils literal notranslate"><span class="pre">tables.measurements</span></code> in a v1
+flat store), and a descriptor whose <code class="docutils literal notranslate"><span class="pre">measurement_columns</span></code> is not a list of
+strings.</p>
 <p>The other two are properties of the Parquet payload — a metadata-joined table
 that repeats rows while declaring no <code class="docutils literal notranslate"><span class="pre">target.column</span></code>, and one whose same-label
 rows disagree across the projected columns — and <strong>they are not named, by
@@ -1107,17 +1124,23 @@ the difference is the code path, not the mode:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">migrated</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Migrating the image artifact itself</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">_cli_migrate_image.py:589</span></code> via <code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code></p></td>
-<td><p><strong><code class="docutils literal notranslate"><span class="pre">forward</span></code></strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_cli_migrate_image.py</span></code> (<code class="docutils literal notranslate"><span class="pre">migrate_image_task</span></code>) via <code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code></p></td>
+<td><p>the existing record’s, when it carries an identity for this image (<code class="docutils literal notranslate"><span class="pre">_existing_marker_identity</span></code>); otherwise <strong><code class="docutils literal notranslate"><span class="pre">forward</span></code></strong></p></td>
+</tr>
+<tr class="row-odd"><td><p>Republishing after a table rewrite (migrate’s <code class="docutils literal notranslate"><span class="pre">tables_v2</span></code> step, <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">_cli_recompile_tables._republish_table_marker</span></code> via <code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code></p></td>
+<td><p>the record’s own, kept verbatim</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code> has <strong>no <code class="docutils literal notranslate"><span class="pre">provenance</span></code> parameter</strong>, so records it writes
-take <code class="docutils literal notranslate"><span class="pre">publish_image_record</span></code>’s <code class="docutils literal notranslate"><span class="pre">PROVENANCE_FORWARD</span></code> default. This is why
-<code class="docutils literal notranslate"><span class="pre">_cli_migrate_state.py</span></code>’s mint path calls <code class="docutils literal notranslate"><span class="pre">publish_image_record</span></code> directly and
-its docstring says <code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code> is <em>“the wrong entry despite being
-the forward one”</em>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">publish_image_success</span></code> takes a <code class="docutils literal notranslate"><span class="pre">provenance</span></code> parameter that defaults to
+<code class="docutils literal notranslate"><span class="pre">PROVENANCE_FORWARD</span></code>. Only the two paths that keep an existing record’s
+identity pass anything else (#281 P3 review I1, I2): a republish that kept a
+migrated <code class="docutils literal notranslate"><span class="pre">work_id</span></code> but wrote <code class="docutils literal notranslate"><span class="pre">forward</span></code> would fence the record on an identity it
+was never minted for. A record migrate builds from the legacy marker or from
+defaults is still <code class="docutils literal notranslate"><span class="pre">forward</span></code>, which is why <code class="docutils literal notranslate"><span class="pre">_cli_migrate_state.py</span></code>’s mint path
+calls <code class="docutils literal notranslate"><span class="pre">publish_image_record</span></code> directly.</p>
 <p><strong>Do not use record provenance to ask whether a tree was migrated.</strong> Use the
 migration manifest.</p>
 </section>
@@ -1184,6 +1207,11 @@ here when you add a consumer.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
 <td><p>Whether a SLURM run is reconciling or done</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">_cli/_cli_wait.py</span></code> (<code class="docutils literal notranslate"><span class="pre">_completion</span></code>, <code class="docutils literal notranslate"><span class="pre">_published</span></code>; <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.completion</span></code>; the fence’s <code class="docutils literal notranslate"><span class="pre">closed_by</span></code>, both proofs’ <code class="docutils literal notranslate"><span class="pre">execution_epoch</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">shallow</span></code></p></td>
+<td><p>Whether a SLURM submission has ended, and which exit code it ends with</p></td>
 </tr>
 </tbody>
 </table>
@@ -1320,6 +1348,7 @@ being wrong.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#b-content-proofs-evidence-not-tracked-state">(b) Content proofs — evidence, not tracked state</a><ul class="visible nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#why-the-aggregate-proof-refuses">Why the aggregate proof refuses</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#which-submission-published">Which submission published</a></li>
 </ul>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#derived-and-by-what">© Derived, and by what</a></li>

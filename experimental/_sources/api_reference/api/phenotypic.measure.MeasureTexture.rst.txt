@@ -62,6 +62,7 @@ phenotypic.measure.MeasureTexture
       ~MeasureTexture.model_extra
       ~MeasureTexture.model_fields
       ~MeasureTexture.model_fields_set
+      ~MeasureTexture.requires_objects
       ~MeasureTexture.scale
       ~MeasureTexture.quant_lvl
       ~MeasureTexture.enhance

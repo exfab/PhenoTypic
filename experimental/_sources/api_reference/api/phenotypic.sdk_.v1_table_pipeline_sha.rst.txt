@@ -1,0 +1,6 @@
+phenotypic.sdk\_.v1\_table\_pipeline\_sha
+=========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: v1_table_pipeline_sha

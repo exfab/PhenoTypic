@@ -599,7 +599,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">_io_constants</span> <span class="k">as</span> <span class="n">io</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write_text</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">atomic_write_text</span><span class="p">,</span> <span class="n">old_typed_config_sibling</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">.._search_space</span><span class="w"> </span><span class="kn">import</span> <span class="n">InferredSearchSpace</span><span class="p">,</span> <span class="n">infer_search_space</span>
 
@@ -633,9 +633,12 @@
     <span class="n">output_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
     <span class="n">io</span><span class="o">.</span><span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="n">proposal</span> <span class="o">=</span> <span class="n">infer_search_space</span><span class="p">(</span><span class="n">pipeline</span><span class="p">)</span>
-    <span class="n">atomic_write_text</span><span class="p">(</span>
-        <span class="n">io</span><span class="o">.</span><span class="n">tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">proposal</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">(</span><span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-    <span class="p">)</span>
+    <span class="n">spec_path</span> <span class="o">=</span> <span class="n">io</span><span class="o">.</span><span class="n">tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="n">atomic_write_text</span><span class="p">(</span><span class="n">spec_path</span><span class="p">,</span> <span class="n">proposal</span><span class="o">.</span><span class="n">model_dump_json</span><span class="p">(</span><span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">))</span>
+    <span class="c1"># Spec A4: publish the new name first, then retire a pre-flip twin.</span>
+    <span class="n">old_typed</span> <span class="o">=</span> <span class="n">old_typed_config_sibling</span><span class="p">(</span><span class="n">spec_path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">old_typed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">old_typed</span><span class="o">.</span><span class="n">unlink</span><span class="p">(</span><span class="n">missing_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">proposal</span></div>
 
 

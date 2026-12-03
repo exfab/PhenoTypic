@@ -1,0 +1,110 @@
+phenotypic.schema.DINO\_EMBEDDING
+=================================
+
+.. currentmodule:: phenotypic.schema
+
+.. autoclass:: DINO_EMBEDDING
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~DINO_EMBEDDING.tier
+      ~DINO_EMBEDDING.kind
+      ~DINO_EMBEDDING.metric_family
+      ~DINO_EMBEDDING.default_unit
+      ~DINO_EMBEDDING.rembi_module
+      ~DINO_EMBEDDING.change_note
+      ~DINO_EMBEDDING.header_scheme
+      ~DINO_EMBEDDING.member_for_header
+      ~DINO_EMBEDDING.owns_header
+      ~DINO_EMBEDDING.get_labels
+      ~DINO_EMBEDDING.get_headers
+      ~DINO_EMBEDDING.rst_table
+      ~DINO_EMBEDDING.append_rst_to_doc
+      ~DINO_EMBEDDING.encode
+      ~DINO_EMBEDDING.replace
+      ~DINO_EMBEDDING.split
+      ~DINO_EMBEDDING.rsplit
+      ~DINO_EMBEDDING.join
+      ~DINO_EMBEDDING.capitalize
+      ~DINO_EMBEDDING.casefold
+      ~DINO_EMBEDDING.title
+      ~DINO_EMBEDDING.center
+      ~DINO_EMBEDDING.count
+      ~DINO_EMBEDDING.expandtabs
+      ~DINO_EMBEDDING.find
+      ~DINO_EMBEDDING.partition
+      ~DINO_EMBEDDING.index
+      ~DINO_EMBEDDING.ljust
+      ~DINO_EMBEDDING.lower
+      ~DINO_EMBEDDING.lstrip
+      ~DINO_EMBEDDING.rfind
+      ~DINO_EMBEDDING.rindex
+      ~DINO_EMBEDDING.rjust
+      ~DINO_EMBEDDING.rstrip
+      ~DINO_EMBEDDING.rpartition
+      ~DINO_EMBEDDING.splitlines
+      ~DINO_EMBEDDING.strip
+      ~DINO_EMBEDDING.swapcase
+      ~DINO_EMBEDDING.translate
+      ~DINO_EMBEDDING.upper
+      ~DINO_EMBEDDING.startswith
+      ~DINO_EMBEDDING.endswith
+      ~DINO_EMBEDDING.removeprefix
+      ~DINO_EMBEDDING.removesuffix
+      ~DINO_EMBEDDING.isascii
+      ~DINO_EMBEDDING.islower
+      ~DINO_EMBEDDING.isupper
+      ~DINO_EMBEDDING.istitle
+      ~DINO_EMBEDDING.isspace
+      ~DINO_EMBEDDING.isdecimal
+      ~DINO_EMBEDDING.isdigit
+      ~DINO_EMBEDDING.isnumeric
+      ~DINO_EMBEDDING.isalpha
+      ~DINO_EMBEDDING.isalnum
+      ~DINO_EMBEDDING.isidentifier
+      ~DINO_EMBEDDING.isprintable
+      ~DINO_EMBEDDING.zfill
+      ~DINO_EMBEDDING.format
+      ~DINO_EMBEDDING.format_map
+      ~DINO_EMBEDDING.maketrans
+      ~DINO_EMBEDDING.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~DINO_EMBEDDING.METRIC_FAMILY
+      ~DINO_EMBEDDING.resolved_kind
+      ~DINO_EMBEDDING.resolved_tier
+      ~DINO_EMBEDDING.unit
+      ~DINO_EMBEDDING.resolved_rembi_module
+      ~DINO_EMBEDDING.use_label
+      ~DINO_EMBEDDING.use_badge
+      ~DINO_EMBEDDING.category_badges
+      ~DINO_EMBEDDING.EMBEDDING
+      ~DINO_EMBEDDING.label
+      ~DINO_EMBEDDING.desc
+      ~DINO_EMBEDDING.bio_desc
+      ~DINO_EMBEDDING.image
+      ~DINO_EMBEDDING.pair
+      ~DINO_EMBEDDING.tier_override
+      ~DINO_EMBEDDING.unit_override
+      ~DINO_EMBEDDING.derivation_type
+      ~DINO_EMBEDDING.derives_from
+      ~DINO_EMBEDDING.rembi_module_override
+      ~DINO_EMBEDDING.categories
+   
+   

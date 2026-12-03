@@ -1,0 +1,6 @@
+phenotypic.sdk\_.latest\_measurement\_run
+=========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: latest_measurement_run

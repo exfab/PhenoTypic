@@ -62,6 +62,7 @@ phenotypic.measure.MeasureColor
       ~MeasureColor.model_extra
       ~MeasureColor.model_fields
       ~MeasureColor.model_fields_set
+      ~MeasureColor.requires_objects
       ~MeasureColor.include_XYZ
       ~MeasureColor.include_xy
       ~MeasureColor.geomedian_max_iter

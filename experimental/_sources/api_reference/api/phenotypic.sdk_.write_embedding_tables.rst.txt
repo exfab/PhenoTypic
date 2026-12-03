@@ -1,0 +1,6 @@
+phenotypic.sdk\_.write\_embedding\_tables
+=========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: write_embedding_tables

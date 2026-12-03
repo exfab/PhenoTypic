@@ -64,6 +64,7 @@ phenotypic.grid.ManualGridFinder
       ~ManualGridFinder.model_extra
       ~ManualGridFinder.model_fields
       ~ManualGridFinder.model_fields_set
+      ~ManualGridFinder.requires_objects
       ~ManualGridFinder.nrows
       ~ManualGridFinder.ncols
       ~ManualGridFinder.row_edges

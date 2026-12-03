@@ -643,6 +643,7 @@
     <span class="n">atomic_write_json</span><span class="p">,</span>
     <span class="n">publication_commit</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">,</span> <span class="n">delimiter_for</span><span class="p">,</span> <span class="n">read_delimited</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._file_locking</span><span class="w"> </span><span class="kn">import</span> <span class="n">exclusive_file_lock</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._io_constants</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">DATASET_AGGREGATED_PARQUET</span><span class="p">,</span>
@@ -1045,9 +1046,11 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_load_table</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">kind</span><span class="p">:</span> <span class="n">TargetKind</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
     <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;csv&quot;</span><span class="p">:</span>
-        <span class="c1"># CSV has no persisted dtype schema. Reading as text prevents header-only</span>
-        <span class="c1"># migration from converting values such as zero-padded plate IDs.</span>
-        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">keep_default_na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+        <span class="c1"># Delimited text (``.csv`` or ``.tsv``, spec B4; the delimiter follows</span>
+        <span class="c1"># the suffix) has no persisted dtype schema. Reading as text prevents</span>
+        <span class="c1"># header-only migration from converting values such as zero-padded</span>
+        <span class="c1"># plate IDs.</span>
+        <span class="k">return</span> <span class="n">read_delimited</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">str</span><span class="p">,</span> <span class="n">keep_default_na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
             <span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">NA</span>
         <span class="p">)</span>
     <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
@@ -1463,7 +1466,8 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_kind_for_file</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TargetKind</span><span class="p">:</span>
     <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.csv&quot;</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">:</span>
+        <span class="c1"># &quot;csv&quot; is the delimited-text kind; the delimiter follows the suffix.</span>
         <span class="k">return</span> <span class="s2">&quot;csv&quot;</span>
     <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.parquet&quot;</span><span class="p">:</span>
         <span class="k">return</span> <span class="s2">&quot;parquet&quot;</span>
@@ -1756,7 +1760,7 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_bundle_target_is_mixed_table</span><span class="p">(</span><span class="n">layout</span><span class="p">:</span> <span class="n">BundleLayout</span><span class="p">,</span> <span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether a bundle table also carries non-metadata measurements.&quot;&quot;&quot;</span>
-    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;.csv&quot;</span><span class="p">,</span> <span class="s2">&quot;.parquet&quot;</span><span class="p">}:</span>
+    <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">INPUT_TABLE_SUFFIXES</span> <span class="o">|</span> <span class="p">{</span><span class="s2">&quot;.parquet&quot;</span><span class="p">}:</span>
         <span class="k">return</span> <span class="kc">False</span>
     <span class="k">if</span> <span class="n">layout</span><span class="o">.</span><span class="n">output_root</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="k">return</span> <span class="kc">True</span>
@@ -3516,7 +3520,8 @@
             <span class="k">else</span> <span class="n">normalize_metadata_columns</span><span class="p">(</span><span class="n">source_frame</span><span class="p">)</span>
         <span class="p">)</span>
         <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">&quot;csv&quot;</span><span class="p">:</span>
-            <span class="n">frame</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="c1"># Same delimiter as the source, so a .tsv stays tab-separated.</span>
+            <span class="n">frame</span><span class="o">.</span><span class="n">to_csv</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">sep</span><span class="o">=</span><span class="n">delimiter_for</span><span class="p">(</span><span class="n">source</span><span class="p">))</span>
         <span class="k">else</span><span class="p">:</span>
             <span class="n">frame</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="n">temp</span><span class="p">,</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
         <span class="n">shutil</span><span class="o">.</span><span class="n">copystat</span><span class="p">(</span><span class="n">source</span><span class="p">,</span> <span class="n">temp</span><span class="p">)</span>

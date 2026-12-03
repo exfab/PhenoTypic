@@ -529,6 +529,7 @@
 <ul class="nav bd-sidenav">
 <li class="toctree-l1"><a class="reference internal" href="measure/MeasureBounds.html">MeasureBounds</a></li>
 <li class="toctree-l1"><a class="reference internal" href="measure/MeasureColor.html">MeasureColor</a></li>
+<li class="toctree-l1"><a class="reference internal" href="measure/MeasureDinoEmbedding.html">MeasureDinoEmbedding</a></li>
 <li class="toctree-l1"><a class="reference internal" href="measure/MeasureGridLinRegStats.html">MeasureGridLinRegStats</a></li>
 <li class="toctree-l1"><a class="reference internal" href="measure/MeasureGridSpread.html">MeasureGridSpread</a></li>
 <li class="toctree-l1"><a class="reference internal" href="measure/MeasureIntensity.html">MeasureIntensity</a></li>
@@ -715,87 +716,91 @@ trusted; the <a class="reference internal" href="tier_system.html"><span class="
 <td><p>Object measurements</p></td>
 <td><p>Measure robust colorimetric statistics for each colony.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureGridLinRegStats.html"><span class="doc">MeasureGridLinRegStats</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureDinoEmbedding.html"><span class="doc">MeasureDinoEmbedding</span></a></p></td>
+<td><p>Object measurements</p></td>
+<td><p>Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureGridLinRegStats.html"><span class="doc">MeasureGridLinRegStats</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Evaluate grid alignment quality using row-wise and column-wise linear regression.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureGridSpread.html"><span class="doc">MeasureGridSpread</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureGridSpread.html"><span class="doc">MeasureGridSpread</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Quantify within-well colony dispersion using pairwise centroid distances.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureIntensity.html"><span class="doc">MeasureIntensity</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureIntensity.html"><span class="doc">MeasureIntensity</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure grayscale intensity statistics of detected colonies.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureNeighborDist.html"><span class="doc">MeasureNeighborDist</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureNeighborDist.html"><span class="doc">MeasureNeighborDist</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure distances to grid neighbours and to the nearest object.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureOrientationZones.html"><span class="doc">MeasureOrientationZones</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureOrientationZones.html"><span class="doc">MeasureOrientationZones</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure absolute and radial-relative hyphal orientation by growth zone.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureShape.html"><span class="doc">MeasureShape</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureShape.html"><span class="doc">MeasureShape</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure the form of each detected colony.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureSize.html"><span class="doc">MeasureSize</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureSize.html"><span class="doc">MeasureSize</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure the key size magnitudes of each detected colony.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureSymZones.html"><span class="doc">MeasureSymZones</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureSymZones.html"><span class="doc">MeasureSymZones</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure colony radial expansion, symmetry, and canonical radial zones.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureTexture.html"><span class="doc">MeasureTexture</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureTexture.html"><span class="doc">MeasureTexture</span></a></p></td>
 <td><p>Object measurements</p></td>
 <td><p>Measure colony surface texture using Haralick features from gray-level co-occurrence matrices.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/ExpectedVsDetectedCount.html"><span class="doc">ExpectedVsDetectedCount</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="qc/ExpectedVsDetectedCount.html"><span class="doc">ExpectedVsDetectedCount</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag groups whose detected colony count diverges from metadata.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/FittingWindow.html"><span class="doc">FittingWindow</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="qc/FittingWindow.html"><span class="doc">FittingWindow</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Propose the frames over which a condition’s replicates agree well enough to fit.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/GridOccupancy.html"><span class="doc">GridOccupancy</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="qc/GridOccupancy.html"><span class="doc">GridOccupancy</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag groups whose grid occupancy (filled cells / expected) is low.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/ICC.html"><span class="doc">ICC</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="qc/ICC.html"><span class="doc">ICC</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag <code class="docutils literal notranslate"><span class="pre">groupby</span></code> groups whose replicates have low ICC(2,1) agreement.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/MaxModifiedZScore.html"><span class="doc">MaxModifiedZScore</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="qc/MaxModifiedZScore.html"><span class="doc">MaxModifiedZScore</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins whose worst member is a robust outlier.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/RelativeMAD.html"><span class="doc">RelativeMAD</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="qc/RelativeMAD.html"><span class="doc">RelativeMAD</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor robust agreement across replicates.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/ReplicateAgreement.html"><span class="doc">ReplicateAgreement</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="qc/ReplicateAgreement.html"><span class="doc">ReplicateAgreement</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor agreement across replicates.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/TukeyOutlierFraction.html"><span class="doc">TukeyOutlierFraction</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="qc/TukeyOutlierFraction.html"><span class="doc">TukeyOutlierFraction</span></a></p></td>
 <td><p>Quality control</p></td>
 <td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with a high fraction of Tukey outliers.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="models/LinearCapAndLagModel.html"><span class="doc">LinearCapAndLagModel</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="models/LinearCapAndLagModel.html"><span class="doc">LinearCapAndLagModel</span></a></p></td>
 <td><p>Growth models</p></td>
 <td><p>Linear-softplus growth fitter with a softplus saturation ceiling.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="models/LinearLagModel.html"><span class="doc">LinearLagModel</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="models/LinearLagModel.html"><span class="doc">LinearLagModel</span></a></p></td>
 <td><p>Growth models</p></td>
 <td><p>Linear-with-softplus lag-phase growth fitter (no saturation).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="models/LogGrowthModel.html"><span class="doc">LogGrowthModel</span></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="models/LogGrowthModel.html"><span class="doc">LogGrowthModel</span></a></p></td>
 <td><p>Growth models</p></td>
 <td><p>Logistic-growth model fitter with regularized least-squares objective.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="correction/EdgeCorrector.html"><span class="doc">EdgeCorrector</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="correction/EdgeCorrector.html"><span class="doc">EdgeCorrector</span></a></p></td>
 <td><p>Plate correction</p></td>
 <td><p>Analyzer for detecting and correcting edge effects in arrayed colony growth.</p></td>
 </tr>

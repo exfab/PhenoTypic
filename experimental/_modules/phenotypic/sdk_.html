@@ -592,6 +592,10 @@
 <span class="n">_LAZY_ATTRS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;colourspace&quot;</span><span class="p">:</span> <span class="s2">&quot;.colourspace&quot;</span><span class="p">,</span>
     <span class="s2">&quot;HDF&quot;</span><span class="p">:</span> <span class="s2">&quot;.hdf_&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EmbeddingPayload&quot;</span><span class="p">:</span> <span class="s2">&quot;._embedding_tables&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EmbeddingTableUnreadableError&quot;</span><span class="p">:</span> <span class="s2">&quot;._embedding_tables&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;read_embedding_table&quot;</span><span class="p">:</span> <span class="s2">&quot;._embedding_tables&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;write_embedding_tables&quot;</span><span class="p">:</span> <span class="s2">&quot;._embedding_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PreparedEmbeddedMeasurementTable&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PreparedImageTables&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;build_measurement_table_descriptor&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
@@ -599,6 +603,7 @@
     <span class="s2">&quot;embedded_measurement_columns&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;read_embedded_measurement_column&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;read_embedded_measurement_descriptor&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;convert_tables_v1_to_v2&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;replace_embedded_measurement_table&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;replace_image_tables&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;write_embedded_measurement_table&quot;</span><span class="p">:</span> <span class="s2">&quot;._measurement_tables&quot;</span><span class="p">,</span>
@@ -653,6 +658,12 @@
 
 <span class="k">if</span> <span class="n">_TYPE_CHECKING</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">colourspace</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">EmbeddingPayload</span><span class="p">,</span>
+        <span class="n">EmbeddingTableUnreadableError</span><span class="p">,</span>
+        <span class="n">read_embedding_table</span><span class="p">,</span>
+        <span class="n">write_embedding_tables</span><span class="p">,</span>
+    <span class="p">)</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">._measurement_tables</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
         <span class="n">PreparedEmbeddedMeasurementTable</span><span class="p">,</span>
         <span class="n">PreparedImageTables</span><span class="p">,</span>
@@ -661,6 +672,7 @@
         <span class="n">embedded_measurement_columns</span><span class="p">,</span>
         <span class="n">read_embedded_measurement_column</span><span class="p">,</span>
         <span class="n">read_embedded_measurement_descriptor</span><span class="p">,</span>
+        <span class="n">convert_tables_v1_to_v2</span><span class="p">,</span>
         <span class="n">replace_embedded_measurement_table</span><span class="p">,</span>
         <span class="n">replace_image_tables</span><span class="p">,</span>
         <span class="n">write_embedded_measurement_table</span><span class="p">,</span>
@@ -708,6 +720,17 @@
     <span class="n">atomic_write_with_writer</span><span class="p">,</span>
     <span class="n">publication_commit</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CSV_SUFFIX</span><span class="p">,</span>
+    <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">,</span>
+    <span class="n">TSV_SUFFIX</span><span class="p">,</span>
+    <span class="n">delimiter_for</span><span class="p">,</span>
+    <span class="n">misdelimited_table_hint</span><span class="p">,</span>
+    <span class="n">read_delimited</span><span class="p">,</span>
+    <span class="n">remove_stale_csv_sibling</span><span class="p">,</span>
+    <span class="n">write_tsv</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._exit_codes</span><span class="w"> </span><span class="kn">import</span> <span class="n">RunExitCode</span>  <span class="c1"># noqa: E402</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._column_ref</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
     <span class="n">ColumnRef</span><span class="p">,</span>
     <span class="n">ColumnRefList</span><span class="p">,</span>
@@ -772,10 +795,12 @@
     <span class="n">GUI_LOG_FILENAMES</span><span class="p">,</span>
     <span class="n">JOB_METADATA_JSON</span><span class="p">,</span>
     <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">,</span>
+    <span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">,</span>
     <span class="n">LOCAL_SCHEDULER_EPOCH</span><span class="p">,</span>
     <span class="n">MANIFEST_JSON</span><span class="p">,</span>
     <span class="n">MASTER_MEASUREMENTS_PARQUET</span><span class="p">,</span>
     <span class="n">MEASUREMENTS_CSV</span><span class="p">,</span>
+    <span class="n">MEASUREMENTS_TSV</span><span class="p">,</span>
     <span class="n">MEASUREMENTS_PARQUET</span><span class="p">,</span>
     <span class="n">PARAM_IMPORTANCE_JSON</span><span class="p">,</span>
     <span class="n">PARETO_FRONT_PARQUET</span><span class="p">,</span>
@@ -798,6 +823,10 @@
     <span class="n">QC_DUCKDB</span><span class="p">,</span>
     <span class="n">QC_REVIEW_STATE_JSON</span><span class="p">,</span>
     <span class="n">README_MD</span><span class="p">,</span>
+    <span class="n">METRICS_JSON</span><span class="p">,</span>
+    <span class="n">SCHEMA_JSON</span><span class="p">,</span>
+    <span class="n">DIR_EMBEDDINGS</span><span class="p">,</span>
+    <span class="n">EMBEDDINGS_MANIFEST_JSON</span><span class="p">,</span>
     <span class="n">RECOMPILE_TASK_MANIFEST_JSON</span><span class="p">,</span>
     <span class="n">RESTART_EPOCH_JSON</span><span class="p">,</span>
     <span class="n">REMBI_MANIFEST_YAML</span><span class="p">,</span>
@@ -827,6 +856,7 @@
     <span class="n">aggregate_publication_marker_path</span><span class="p">,</span>
     <span class="n">analysis_manifest_path</span><span class="p">,</span>
     <span class="n">best_pipeline_path</span><span class="p">,</span>
+    <span class="n">best_pipeline_candidates</span><span class="p">,</span>
     <span class="n">best_params_path</span><span class="p">,</span>
     <span class="n">bytes_fingerprint</span><span class="p">,</span>
     <span class="n">chunk_lock_path</span><span class="p">,</span>
@@ -860,6 +890,7 @@
     <span class="n">errors_dir</span><span class="p">,</span>
     <span class="n">event_log_path</span><span class="p">,</span>
     <span class="n">ensure_typed_json_suffix</span><span class="p">,</span>
+    <span class="n">old_typed_config_sibling</span><span class="p">,</span>
     <span class="n">failures_jsonl_path</span><span class="p">,</span>
     <span class="n">file_fingerprint</span><span class="p">,</span>
     <span class="n">generalization_path</span><span class="p">,</span>
@@ -872,20 +903,28 @@
     <span class="n">job_metadata_path</span><span class="p">,</span>
     <span class="n">load_image_from_store</span><span class="p">,</span>
     <span class="n">logs_dir</span><span class="p">,</span>
+    <span class="n">slurm_logs_dir</span><span class="p">,</span>
     <span class="n">manifest_json_path</span><span class="p">,</span>
     <span class="n">master_measurements_parquet_path</span><span class="p">,</span>
     <span class="n">measurements_by_category_dir</span><span class="p">,</span>
     <span class="n">measurements_by_feature_dir</span><span class="p">,</span>
     <span class="n">measurements_csv_path</span><span class="p">,</span>
+    <span class="n">measurements_table_path</span><span class="p">,</span>
+    <span class="n">measurements_tsv_path</span><span class="p">,</span>
     <span class="n">measurements_parquet_path</span><span class="p">,</span>
     <span class="n">migration_backup_dir</span><span class="p">,</span>
     <span class="n">migration_backup_path</span><span class="p">,</span>
     <span class="n">migration_lock_path</span><span class="p">,</span>
     <span class="n">migration_receipt_path</span><span class="p">,</span>
     <span class="n">named_analysis_csv_path</span><span class="p">,</span>
+    <span class="n">named_analysis_tsv_path</span><span class="p">,</span>
     <span class="n">named_analysis_parquet_path</span><span class="p">,</span>
     <span class="n">named_analysis_paths</span><span class="p">,</span>
     <span class="n">metadata_csv_deliverable_path</span><span class="p">,</span>
+    <span class="n">metadata_snapshot_path</span><span class="p">,</span>
+    <span class="n">reference_snapshot_path</span><span class="p">,</span>
+    <span class="n">resolve_metadata_snapshot_path</span><span class="p">,</span>
+    <span class="n">resolve_reference_metadata_snapshot_path</span><span class="p">,</span>
     <span class="n">terminal_failures_jsonl_path</span><span class="p">,</span>
     <span class="n">matches_any_suffix</span><span class="p">,</span>
     <span class="n">param_importance_path</span><span class="p">,</span>
@@ -895,6 +934,8 @@
     <span class="n">pareto_importance_path</span><span class="p">,</span>
     <span class="n">phenotypic_cache_dir</span><span class="p">,</span>
     <span class="n">phenotypic_cache_pipeline_json_path</span><span class="p">,</span>
+    <span class="n">phenotypic_cache_pipeline_candidates</span><span class="p">,</span>
+    <span class="n">pipeline_config_candidates</span><span class="p">,</span>
     <span class="n">pipeline_json_path</span><span class="p">,</span>
     <span class="n">pipeline_publication_lock_path</span><span class="p">,</span>
     <span class="n">paths_fingerprint</span><span class="p">,</span>
@@ -905,6 +946,10 @@
     <span class="n">qc_duckdb_path</span><span class="p">,</span>
     <span class="n">qc_review_state_path</span><span class="p">,</span>
     <span class="n">readme_md_path</span><span class="p">,</span>
+    <span class="n">metrics_json_path</span><span class="p">,</span>
+    <span class="n">schema_json_path</span><span class="p">,</span>
+    <span class="n">embeddings_dir</span><span class="p">,</span>
+    <span class="n">embeddings_manifest_path</span><span class="p">,</span>
     <span class="n">read_run_manifest</span><span class="p">,</span>
     <span class="n">recompile_dir</span><span class="p">,</span>
     <span class="n">recompile_status_dir</span><span class="p">,</span>
@@ -913,6 +958,8 @@
     <span class="n">resolve_execution_mode</span><span class="p">,</span>
     <span class="n">resolve_manifest_json_path</span><span class="p">,</span>
     <span class="n">resolve_pipeline_config_path</span><span class="p">,</span>
+    <span class="n">resolve_best_pipeline_path</span><span class="p">,</span>
+    <span class="n">resolve_phenotypic_cache_pipeline_path</span><span class="p">,</span>
     <span class="n">resolve_processing_state_path</span><span class="p">,</span>
     <span class="n">resolve_progress_dir</span><span class="p">,</span>
     <span class="n">resolve_split_assignment_path</span><span class="p">,</span>
@@ -946,6 +993,7 @@
     <span class="n">tune_cache_splits_dir</span><span class="p">,</span>
     <span class="n">tune_cache_study_db_path</span><span class="p">,</span>
     <span class="n">tuning_spec_path</span><span class="p">,</span>
+    <span class="n">tuning_spec_candidates</span><span class="p">,</span>
     <span class="n">verification_cache_path</span><span class="p">,</span>
     <span class="n">verified_parquet_path</span><span class="p">,</span>
     <span class="n">validate_analysis_id</span><span class="p">,</span>
@@ -1011,6 +1059,25 @@
     <span class="n">sweep_orphan_parts</span><span class="p">,</span>
     <span class="n">valid_staged_store</span><span class="p">,</span>
 <span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">TABLE_RUN_ID_RE</span><span class="p">,</span>
+    <span class="n">TableRun</span><span class="p">,</span>
+    <span class="n">UpstreamChangedError</span><span class="p">,</span>
+    <span class="n">choose_table_run_id</span><span class="p">,</span>
+    <span class="n">follow_upstream</span><span class="p">,</span>
+    <span class="n">journal_measurement_table</span><span class="p">,</span>
+    <span class="n">journal_table_run</span><span class="p">,</span>
+    <span class="n">latest_measurement_run</span><span class="p">,</span>
+    <span class="n">list_table_runs</span><span class="p">,</span>
+    <span class="n">next_table_run_order</span><span class="p">,</span>
+    <span class="n">owned_table_run_id</span><span class="p">,</span>
+    <span class="n">store_of_table_path</span><span class="p">,</span>
+    <span class="n">store_tables_schema</span><span class="p">,</span>
+    <span class="n">v1_table_pipeline_sha</span><span class="p">,</span>
+    <span class="n">declared_measurement_table_path</span><span class="p">,</span>
+    <span class="n">table_run_id</span><span class="p">,</span>
+    <span class="n">upstream_entries_for_input</span><span class="p">,</span>
+<span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.typing_</span><span class="w"> </span><span class="kn">import</span> <span class="n">InputLayer</span><span class="p">,</span> <span class="n">NormOut</span><span class="p">,</span> <span class="n">ProcessOnlyLayer</span>  <span class="c1"># noqa: E402</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
@@ -1021,6 +1088,7 @@
     <span class="s2">&quot;ColumnSource&quot;</span><span class="p">,</span>
     <span class="s2">&quot;RefColumn&quot;</span><span class="p">,</span>
     <span class="s2">&quot;RefImageColumn&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;RunExitCode&quot;</span><span class="p">,</span>
     <span class="s2">&quot;FootprintMixin&quot;</span><span class="p">,</span>
     <span class="s2">&quot;GridInferenceMixin&quot;</span><span class="p">,</span>
     <span class="s2">&quot;HDF&quot;</span><span class="p">,</span>
@@ -1041,6 +1109,14 @@
     <span class="s2">&quot;atomic_write_text&quot;</span><span class="p">,</span>
     <span class="s2">&quot;atomic_write_with_writer&quot;</span><span class="p">,</span>
     <span class="s2">&quot;publication_commit&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;CSV_SUFFIX&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;INPUT_TABLE_SUFFIXES&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TSV_SUFFIX&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;delimiter_for&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;misdelimited_table_hint&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;read_delimited&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;remove_stale_csv_sibling&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;write_tsv&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PARQUET_WRITE_OPTIONS&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PreparedEmbeddedMeasurementTable&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PreparedImageTables&quot;</span><span class="p">,</span>
@@ -1049,11 +1125,16 @@
     <span class="s2">&quot;embedded_measurement_columns&quot;</span><span class="p">,</span>
     <span class="s2">&quot;read_embedded_measurement_column&quot;</span><span class="p">,</span>
     <span class="s2">&quot;read_embedded_measurement_descriptor&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;convert_tables_v1_to_v2&quot;</span><span class="p">,</span>
     <span class="s2">&quot;replace_embedded_measurement_table&quot;</span><span class="p">,</span>
     <span class="s2">&quot;replace_image_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;write_embedded_measurement_table&quot;</span><span class="p">,</span>
     <span class="s2">&quot;write_image_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;write_metadata_table&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EmbeddingPayload&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EmbeddingTableUnreadableError&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;read_embedding_table&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;write_embedding_tables&quot;</span><span class="p">,</span>
     <span class="s2">&quot;canonical_metadata_order&quot;</span><span class="p">,</span>
     <span class="s2">&quot;colourspace&quot;</span><span class="p">,</span>
     <span class="s2">&quot;constants_&quot;</span><span class="p">,</span>
@@ -1100,6 +1181,24 @@
     <span class="s2">&quot;read_phenotypic_attributes&quot;</span><span class="p">,</span>
     <span class="s2">&quot;sweep_orphan_parts&quot;</span><span class="p">,</span>
     <span class="s2">&quot;valid_staged_store&quot;</span><span class="p">,</span>
+    <span class="c1"># Per-pipeline table runs (#281 P3, spec D1-D6a)</span>
+    <span class="s2">&quot;TABLE_RUN_ID_RE&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;TableRun&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;UpstreamChangedError&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;choose_table_run_id&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;follow_upstream&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;journal_measurement_table&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;journal_table_run&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;latest_measurement_run&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;list_table_runs&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;next_table_run_order&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;owned_table_run_id&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;store_of_table_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;store_tables_schema&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;v1_table_pipeline_sha&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;declared_measurement_table_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;table_run_id&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;upstream_entries_for_input&quot;</span><span class="p">,</span>
     <span class="c1"># Run-state readers (spec §5.2). The four frozen types land in P1</span>
     <span class="c1"># Task 2, clear_verification_cache in Task 3, the identity readers in</span>
     <span class="c1"># Task 4 and resolve_run_state in Task 5 -- each exported by the task</span>
@@ -1153,10 +1252,12 @@
     <span class="s2">&quot;GUI_LOG_FILENAMES&quot;</span><span class="p">,</span>
     <span class="s2">&quot;JOB_METADATA_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;LEGACY_JSON_SUFFIX&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;LEGACY_TYPED_CONFIG_SUFFIXES&quot;</span><span class="p">,</span>
     <span class="s2">&quot;LOCAL_SCHEDULER_EPOCH&quot;</span><span class="p">,</span>
     <span class="s2">&quot;MANIFEST_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;MASTER_MEASUREMENTS_PARQUET&quot;</span><span class="p">,</span>
     <span class="s2">&quot;MEASUREMENTS_CSV&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;MEASUREMENTS_TSV&quot;</span><span class="p">,</span>
     <span class="s2">&quot;MEASUREMENTS_PARQUET&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PARAM_IMPORTANCE_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;PARETO_FRONT_PARQUET&quot;</span><span class="p">,</span>
@@ -1179,6 +1280,10 @@
     <span class="s2">&quot;QC_DUCKDB&quot;</span><span class="p">,</span>
     <span class="s2">&quot;QC_REVIEW_STATE_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;README_MD&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;METRICS_JSON&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;SCHEMA_JSON&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;DIR_EMBEDDINGS&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;EMBEDDINGS_MANIFEST_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;RECOMPILE_TASK_MANIFEST_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;RESTART_EPOCH_JSON&quot;</span><span class="p">,</span>
     <span class="s2">&quot;REMBI_MANIFEST_YAML&quot;</span><span class="p">,</span>
@@ -1236,6 +1341,7 @@
     <span class="s2">&quot;analysis_full_parquet_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;analysis_manifest_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;best_pipeline_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;best_pipeline_candidates&quot;</span><span class="p">,</span>
     <span class="s2">&quot;best_params_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;bytes_fingerprint&quot;</span><span class="p">,</span>
     <span class="s2">&quot;chunk_lock_path&quot;</span><span class="p">,</span>
@@ -1268,6 +1374,7 @@
     <span class="s2">&quot;errors_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;event_log_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;ensure_typed_json_suffix&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;old_typed_config_sibling&quot;</span><span class="p">,</span>
     <span class="s2">&quot;failures_jsonl_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;file_fingerprint&quot;</span><span class="p">,</span>
     <span class="s2">&quot;generalization_path&quot;</span><span class="p">,</span>
@@ -1290,6 +1397,7 @@
     <span class="s2">&quot;job_metadata_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;load_image_from_store&quot;</span><span class="p">,</span>
     <span class="s2">&quot;logs_dir&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;slurm_logs_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;manifest_json_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;master_carries_user_metadata&quot;</span><span class="p">,</span>
     <span class="s2">&quot;user_metadata_headers&quot;</span><span class="p">,</span>
@@ -1297,15 +1405,22 @@
     <span class="s2">&quot;measurements_by_category_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;measurements_by_feature_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;measurements_csv_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;measurements_table_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;measurements_tsv_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;measurements_parquet_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;migration_backup_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;migration_backup_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;migration_lock_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;migration_receipt_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;named_analysis_csv_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;named_analysis_tsv_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;named_analysis_parquet_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;named_analysis_paths&quot;</span><span class="p">,</span>
     <span class="s2">&quot;metadata_csv_deliverable_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;metadata_snapshot_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;reference_snapshot_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;resolve_metadata_snapshot_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;resolve_reference_metadata_snapshot_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;terminal_failures_jsonl_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;matches_any_suffix&quot;</span><span class="p">,</span>
     <span class="s2">&quot;migrate_legacy_machine_state&quot;</span><span class="p">,</span>
@@ -1320,6 +1435,8 @@
     <span class="s2">&quot;pareto_importance_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;phenotypic_cache_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;phenotypic_cache_pipeline_json_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;phenotypic_cache_pipeline_candidates&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;pipeline_config_candidates&quot;</span><span class="p">,</span>
     <span class="s2">&quot;pipeline_json_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;pipeline_publication_lock&quot;</span><span class="p">,</span>
     <span class="s2">&quot;pipeline_publication_lock_path&quot;</span><span class="p">,</span>
@@ -1331,6 +1448,10 @@
     <span class="s2">&quot;qc_duckdb_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;qc_review_state_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;readme_md_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;metrics_json_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;schema_json_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;embeddings_dir&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;embeddings_manifest_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;read_run_manifest&quot;</span><span class="p">,</span>
     <span class="s2">&quot;recompile_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;recompile_status_dir&quot;</span><span class="p">,</span>
@@ -1339,6 +1460,8 @@
     <span class="s2">&quot;resolve_execution_mode&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_manifest_json_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_pipeline_config_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;resolve_best_pipeline_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;resolve_phenotypic_cache_pipeline_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_processing_state_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_progress_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_split_assignment_path&quot;</span><span class="p">,</span>
@@ -1367,6 +1490,7 @@
     <span class="s2">&quot;tune_cache_splits_dir&quot;</span><span class="p">,</span>
     <span class="s2">&quot;tune_cache_study_db_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;tuning_spec_path&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;tuning_spec_candidates&quot;</span><span class="p">,</span>
     <span class="s2">&quot;verification_cache_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;verified_parquet_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;validate_analysis_id&quot;</span><span class="p">,</span>

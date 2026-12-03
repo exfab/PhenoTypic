@@ -635,6 +635,35 @@
 <span class="c1">#: no Enum partner, mirroring ``DetectMode`` / ``ExecutionMode``.</span>
 <span class="n">InputLayer</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;detect_mat&quot;</span><span class="p">,</span> <span class="s2">&quot;rgb&quot;</span><span class="p">]</span>
 
+<span class="c1">#: What a ``MeasureEmbedding`` embeds (#281 spec E1): ``&quot;objects&quot;`` crops each</span>
+<span class="c1">#: detected colony&#39;s bounding box and writes ``embeddings/&lt;model&gt;/&lt;layer&gt;/objects/``;</span>
+<span class="c1">#: ``&quot;grid&quot;`` crops each cell of a user-set grid and writes</span>
+<span class="c1">#: ``embeddings/&lt;model&gt;/&lt;layer&gt;/grid/``; either gains ``-&lt;name&gt;`` with a</span>
+<span class="c1">#: ``name``. Literal-only, like ``InputLayer``.</span>
+<span class="n">EmbeddingRegions</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;objects&quot;</span><span class="p">,</span> <span class="s2">&quot;grid&quot;</span><span class="p">]</span>
+
+<span class="c1">#: Which pixels a ``MeasureEmbedding`` reads (#281, user decision 2026-11-19):</span>
+<span class="c1">#: ``&quot;rgb&quot;`` the colour layer as stored; ``&quot;gray&quot;`` the gray layer, scaled to</span>
+<span class="c1">#: uint8 and stacked to three identical channels. It is the ``&lt;layer&gt;`` folder</span>
+<span class="c1">#: of the table, ``embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/``. Literal-only, like</span>
+<span class="c1">#: ``InputLayer``.</span>
+<span class="n">EmbeddingLayer</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;rgb&quot;</span><span class="p">,</span> <span class="s2">&quot;gray&quot;</span><span class="p">]</span>
+
+<span class="c1">#: How ``MeasureDinoEmbedding`` turns a region into one vector (#281 spec E3):</span>
+<span class="c1">#: ``&quot;crop_cls&quot;`` and ``&quot;crop_mean&quot;`` take the CLS token or the mean patch</span>
+<span class="c1">#: token of the region&#39;s resized crop; ``&quot;masked_dense&quot;`` averages the</span>
+<span class="c1">#: patch tokens of one tiled pass over the plate under the region&#39;s mask.</span>
+<span class="n">EmbeddingPooling</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;crop_cls&quot;</span><span class="p">,</span> <span class="s2">&quot;crop_mean&quot;</span><span class="p">,</span> <span class="s2">&quot;masked_dense&quot;</span><span class="p">]</span>
+
+<span class="c1">#: The stored type of an embedding vector. Only ``&quot;float16&quot;``: every</span>
+<span class="c1">#: embedding table&#39;s vector column is ``FixedSizeList&lt;float16&gt;[D]`` (#281</span>
+<span class="c1">#: spec D1). A wider type would be a widening of this alias.</span>
+<span class="n">EmbeddingDType</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;float16&quot;</span><span class="p">]</span>
+
+<span class="c1">#: Where ``MeasureDinoEmbedding`` runs its backbone. ``&quot;auto&quot;`` takes CUDA</span>
+<span class="c1">#: when it is available and the CPU otherwise.</span>
+<span class="n">EmbeddingDevice</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="s2">&quot;cpu&quot;</span><span class="p">,</span> <span class="s2">&quot;cuda&quot;</span><span class="p">]</span>
+
 <span class="c1">#: Output-range policy for operations that guard ``detect_mat``&#39;s [0, 1]</span>
 <span class="c1">#: contract. ``&quot;clip&quot;`` saturates, ``&quot;rescale&quot;`` normalizes the full</span>
 <span class="c1">#: histogram, ``None`` passes values through untouched (the escape hatch</span>

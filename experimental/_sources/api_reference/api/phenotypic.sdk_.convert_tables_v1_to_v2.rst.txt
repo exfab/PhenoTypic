@@ -1,0 +1,6 @@
+phenotypic.sdk\_.convert\_tables\_v1\_to\_v2
+============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: convert_tables_v1_to_v2

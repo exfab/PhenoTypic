@@ -648,8 +648,10 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">types</span><span class="w"> </span><span class="kn">import</span> <span class="n">MappingProxyType</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="n">CSV_SUFFIX</span><span class="p">,</span> <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">,</span> <span class="n">TSV_SUFFIX</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.typing_</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">CheckpointType</span><span class="p">,</span>
     <span class="n">ExecutionMode</span><span class="p">,</span>
@@ -670,10 +672,26 @@
 <span class="c1"># ---------------------------------------------------------------------------</span>
 
 <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.json&quot;</span>
-<span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.json.pht-pipe&quot;</span>
-<span class="n">CONFIG_SUFFIX_OPERATION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.json.pht-op&quot;</span>
-<span class="n">CONFIG_SUFFIX_COLOR_CHECKER</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.json.pht-cc&quot;</span>
-<span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.json.pht-tune&quot;</span>
+
+<span class="c1">#: Canonical typed config suffixes. Each ends in ``.json`` because DVC picks</span>
+<span class="c1">#: its params parser from the last, lower-cased suffix and falls back to YAML</span>
+<span class="c1">#: for an unknown one, so ``x.pht-pipe.json`` is read and written as JSON.</span>
+<span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.pht-pipe.json&quot;</span>
+<span class="n">CONFIG_SUFFIX_OPERATION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.pht-op.json&quot;</span>
+<span class="n">CONFIG_SUFFIX_COLOR_CHECKER</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.pht-cc.json&quot;</span>
+<span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;.pht-tune.json&quot;</span>
+
+<span class="c1">#: Each canonical typed suffix mapped to its pre-flip ``.json.pht-*`` form.</span>
+<span class="c1">#: The old forms are **read-only legacy**: readers accept them, and writers</span>
+<span class="c1">#: produce one only when a caller names it explicitly.</span>
+<span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="n">MappingProxyType</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">:</span> <span class="s2">&quot;.json.pht-pipe&quot;</span><span class="p">,</span>
+        <span class="n">CONFIG_SUFFIX_OPERATION</span><span class="p">:</span> <span class="s2">&quot;.json.pht-op&quot;</span><span class="p">,</span>
+        <span class="n">CONFIG_SUFFIX_COLOR_CHECKER</span><span class="p">:</span> <span class="s2">&quot;.json.pht-cc&quot;</span><span class="p">,</span>
+        <span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">:</span> <span class="s2">&quot;.json.pht-tune&quot;</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
 <span class="n">CONFIG_SUFFIXES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
     <span class="p">{</span>
         <span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">,</span>
@@ -682,11 +700,21 @@
         <span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: Every suffix a pipeline config may carry: canonical, old typed, plain.</span>
 <span class="n">PIPELINE_CONFIG_SUFFIXES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">,</span> <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">}</span>
+    <span class="p">{</span>
+        <span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">,</span>
+        <span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">[</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">],</span>
+        <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">,</span>
+    <span class="p">}</span>
 <span class="p">)</span>
+<span class="c1">#: Every suffix a tuning spec may carry: canonical, old typed, plain.</span>
 <span class="n">TUNING_CONFIG_SUFFIXES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">,</span> <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">}</span>
+    <span class="p">{</span>
+        <span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">,</span>
+        <span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">[</span><span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">],</span>
+        <span class="n">LEGACY_JSON_SUFFIX</span><span class="p">,</span>
+    <span class="p">}</span>
 <span class="p">)</span>
 
 
@@ -714,21 +742,79 @@
 <div class="viewcode-block" id="ensure_typed_json_suffix">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.ensure_typed_json_suffix.html#phenotypic.sdk_.ensure_typed_json_suffix">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">ensure_typed_json_suffix</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``path`` with the canonical typed JSON suffix appended.</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``path`` carrying the typed config ``suffix``.</span>
 
-<span class="sd">    Bare stems receive the full typed suffix. Legacy ``.json`` paths receive</span>
-<span class="sd">    only the typed tail, preserving the user-provided stem and case.</span>
+<span class="sd">    Rules, checked in order (all case-insensitive):</span>
+
+<span class="sd">    1. ``path`` already ends with ``suffix`` or its legacy typed form (see</span>
+<span class="sd">       :data:`LEGACY_TYPED_CONFIG_SUFFIXES`): returned unchanged, so a file is</span>
+<span class="sd">       never written somewhere other than where the caller asked.</span>
+<span class="sd">    2. ``path`` ends with ``.json``: the typed stem is inserted before it,</span>
+<span class="sd">       keeping the caller&#39;s ``.json`` spelling (``x.JSON`` becomes</span>
+<span class="sd">       ``x.pht-pipe.JSON``).</span>
+<span class="sd">    3. Otherwise ``suffix`` is appended.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        path: The caller&#39;s target path.</span>
+<span class="sd">        suffix: A canonical typed suffix, e.g. :data:`CONFIG_SUFFIX_PIPELINE`.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The path to write.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.sdk_ import CONFIG_SUFFIX_PIPELINE, ensure_typed_json_suffix</span>
+<span class="sd">        &gt;&gt;&gt; str(ensure_typed_json_suffix(&quot;run&quot;, CONFIG_SUFFIX_PIPELINE))</span>
+<span class="sd">        &#39;run.pht-pipe.json&#39;</span>
+<span class="sd">        &gt;&gt;&gt; str(ensure_typed_json_suffix(&quot;run.json&quot;, CONFIG_SUFFIX_PIPELINE))</span>
+<span class="sd">        &#39;run.pht-pipe.json&#39;</span>
+<span class="sd">        &gt;&gt;&gt; str(ensure_typed_json_suffix(&quot;run.json.pht-pipe&quot;, CONFIG_SUFFIX_PIPELINE))</span>
+<span class="sd">        &#39;run.json.pht-pipe&#39;</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
     <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">target</span><span class="p">)</span>
-    <span class="n">lowered</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="n">canonical_suffix</span> <span class="o">=</span> <span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-    <span class="k">if</span> <span class="n">lowered</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">canonical_suffix</span><span class="p">):</span>
+    <span class="n">recognised</span> <span class="o">=</span> <span class="p">[</span><span class="n">suffix</span><span class="p">]</span>
+    <span class="n">legacy_typed</span> <span class="o">=</span> <span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">suffix</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">legacy_typed</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">recognised</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">legacy_typed</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">has_config_suffix</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">recognised</span><span class="p">):</span>
         <span class="k">return</span> <span class="n">target</span>
-    <span class="k">if</span> <span class="n">lowered</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="p">):</span>
-        <span class="n">typed_tail</span> <span class="o">=</span> <span class="n">suffix</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">text</span><span class="si">}{</span><span class="n">typed_tail</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="p">):</span>
+        <span class="n">cut</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="p">)</span>
+        <span class="n">typed_stem</span> <span class="o">=</span> <span class="n">suffix</span><span class="o">.</span><span class="n">removesuffix</span><span class="p">(</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">text</span><span class="p">[:</span><span class="n">cut</span><span class="p">]</span><span class="si">}{</span><span class="n">typed_stem</span><span class="si">}{</span><span class="n">text</span><span class="p">[</span><span class="n">cut</span><span class="p">:]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">text</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="old_typed_config_sibling">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.old_typed_config_sibling.html#phenotypic.sdk_.old_typed_config_sibling">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">old_typed_config_sibling</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the pre-flip ``.json.pht-*`` twin of a canonical typed config path.</span>
+
+<span class="sd">    A writer that publishes ``x.pht-pipe.json`` into a folder an older release</span>
+<span class="sd">    wrote retires ``x.json.pht-pipe`` after the publish, so the folder keeps one</span>
+<span class="sd">    current file (spec A4). A plain ``x.json`` has no typed twin and is never</span>
+<span class="sd">    retired.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        path: A path ending in one of :data:`CONFIG_SUFFIXES` (matched</span>
+<span class="sd">            case-sensitively, as the writers spell them).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The same folder and stem with the old typed suffix, or ``None`` when</span>
+<span class="sd">        ``path`` carries no canonical typed suffix.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.sdk_ import old_typed_config_sibling</span>
+<span class="sd">        &gt;&gt;&gt; old_typed_config_sibling(&quot;best_pipeline.pht-pipe.json&quot;).name</span>
+<span class="sd">        &#39;best_pipeline.json.pht-pipe&#39;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">legacy</span> <span class="ow">in</span> <span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">name</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="n">suffix</span><span class="p">):</span>
+            <span class="n">stem</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">name</span><span class="p">[:</span> <span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="n">suffix</span><span class="p">)]</span>
+            <span class="k">return</span> <span class="n">target</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}{</span><span class="n">legacy</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
 
 
 
@@ -843,13 +929,14 @@
 <span class="sd">    is intentionally about publication, not one particular migration, so CLI,</span>
 <span class="sd">    QC, Analysis, and compatibility writers serialize against each other.</span>
 
-<span class="sd">    Legacy ``pipeline.json`` and canonical ``pipeline.json.pht-pipe`` paths</span>
-<span class="sd">    intentionally map to the same output-level identity. This prevents a V1</span>
-<span class="sd">    reader/writer and a V2 writer from bypassing one another merely because</span>
-<span class="sd">    they selected different compatibility filenames.</span>
+<span class="sd">    Legacy ``pipeline.json``, the old typed ``pipeline.json.pht-pipe`` and</span>
+<span class="sd">    the canonical ``pipeline.pht-pipe.json`` intentionally map to the same</span>
+<span class="sd">    output-level identity. This prevents a V1 reader/writer, a writer from</span>
+<span class="sd">    before the suffix flip and a current writer from bypassing one another</span>
+<span class="sd">    merely because they selected different compatibility filenames.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">config</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">config_path</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="p">{</span><span class="n">PIPELINE_JSON</span><span class="p">,</span> <span class="n">_LEGACY_PIPELINE_JSON</span><span class="p">}:</span>
+    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">name</span> <span class="ow">in</span> <span class="n">_PIPELINE_CONFIG_NAMES</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">config</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">&quot;.pipeline-config.migration.lock&quot;</span>
     <span class="k">return</span> <span class="n">config</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;.</span><span class="si">{</span><span class="n">config</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">.migration.lock&quot;</span><span class="p">)</span></div>
 
@@ -938,21 +1025,33 @@
 <span class="c1">#: colonies. Re-running the CLI overwrites it with a fresh full copy.</span>
 <span class="n">MEASUREMENTS_CSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.csv&quot;</span>
 
+<span class="c1">#: TSV twin of :data:`MEASUREMENTS_CSV`, written by finalize from the same</span>
+<span class="c1">#: post-applied frame (spec B2/B9). The GUI curates the ``.csv`` and the</span>
+<span class="c1">#: ``.parquet`` but not this file until #283, so after a curation save it still</span>
+<span class="c1">#: holds the frame finalize published.</span>
+<span class="n">MEASUREMENTS_TSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.tsv&quot;</span>
+
 <span class="c1">#: Editable curated Parquet companion to :data:`MEASUREMENTS_CSV`. The</span>
 <span class="c1">#: parquet is the GUI&#39;s source of truth at boot (CSV is the human-readable</span>
 <span class="c1">#: mirror); both are written atomically together.</span>
 <span class="n">MEASUREMENTS_PARQUET</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.parquet&quot;</span>
 
-<span class="c1">#: Best-effort co-located copy of the run&#39;s ``--metadata`` source CSV,</span>
-<span class="c1">#: written into :data:`DIR_DELIVERABLES` by</span>
-<span class="c1">#: :func:`phenotypic._cli._cli_output_manager.finalize_post_master_outputs`.</span>
-<span class="c1">#: The post-applied mirror carries the metadata columns, while this file</span>
-<span class="c1">#: preserves the full portable original mapping.</span>
+<span class="c1">#: The run&#39;s byte-exact ``--metadata`` snapshot when the user&#39;s table was a</span>
+<span class="c1">#: ``.csv`` (the only name before #281 P1, so every existing tree has it).</span>
+<span class="c1">#: Since spec B5 the snapshot keeps the input&#39;s suffix: build the name with</span>
+<span class="c1">#: :func:`metadata_snapshot_path` and find it with</span>
+<span class="c1">#: :func:`resolve_metadata_snapshot_path`, never by this constant alone.</span>
 <span class="n">DELIVERABLES_METADATA_CSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;metadata.csv&quot;</span>
+
+<span class="c1">#: Stem of ``deliverables/metadata.&lt;ext&gt;`` (spec B5); ``&lt;ext&gt;`` is ``.csv`` or</span>
+<span class="c1">#: ``.tsv``, the user&#39;s own suffix, lower-cased.</span>
+<span class="n">_DELIVERABLES_METADATA_STEM</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;metadata&quot;</span>
 
 <span class="c1">#: Authoritative index for class-named analysis table artifacts.</span>
 <span class="n">ANALYSIS_MANIFEST_FILENAME</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;analysis_manifest.json&quot;</span>
-<span class="n">ANALYSIS_MANIFEST_SCHEMA_VERSION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="c1">#: ``2`` since P1 (spec B3): entries name a ``tsv`` table and its</span>
+<span class="c1">#: ``tsv_sha256``. A version-1 manifest (``csv``/``csv_sha256``) still reads.</span>
+<span class="n">ANALYSIS_MANIFEST_SCHEMA_VERSION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
 
 <span class="n">_ANALYSIS_ID_PATTERN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;[A-Za-z][A-Za-z0-9_.-]{0,127}\Z&quot;</span><span class="p">,</span> <span class="n">re</span><span class="o">.</span><span class="n">ASCII</span><span class="p">)</span>
 
@@ -964,6 +1063,7 @@
         <span class="k">for</span> <span class="n">filename</span> <span class="ow">in</span> <span class="p">(</span>
             <span class="n">MASTER_MEASUREMENTS_PARQUET</span><span class="p">,</span>
             <span class="n">MEASUREMENTS_CSV</span><span class="p">,</span>
+            <span class="n">MEASUREMENTS_TSV</span><span class="p">,</span>
             <span class="n">MEASUREMENTS_PARQUET</span><span class="p">,</span>
             <span class="n">DELIVERABLES_METADATA_CSV</span><span class="p">,</span>
             <span class="n">ERROR_ANALYSIS_CSV</span><span class="p">,</span>
@@ -1008,11 +1108,17 @@
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.AnalysisArtifactPaths.html#phenotypic.sdk_.AnalysisArtifactPaths">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AnalysisArtifactPaths</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Concrete paths for one named analysis generation.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Concrete paths for one named analysis generation.</span>
 
-    <span class="n">csv</span><span class="p">:</span> <span class="n">Path</span>
+<span class="sd">    ``tsv`` is the text table a generation publishes (spec B2). ``csv`` names</span>
+<span class="sd">    the pre-P1 ``&lt;AnalysisClass&gt;.csv`` a tree written before the cutover may</span>
+<span class="sd">    still hold; nothing writes it any more.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">tsv</span><span class="p">:</span> <span class="n">Path</span>
     <span class="n">parquet</span><span class="p">:</span> <span class="n">Path</span>
-    <span class="n">manifest</span><span class="p">:</span> <span class="n">Path</span></div>
+    <span class="n">manifest</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="n">csv</span><span class="p">:</span> <span class="n">Path</span></div>
 
 
 
@@ -1029,6 +1135,14 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">named_analysis_csv_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the named CSV artifact path for ``analysis_id``.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">validate_analysis_id</span><span class="p">(</span><span class="n">analysis_id</span><span class="p">)</span><span class="si">}</span><span class="s2">.csv&quot;</span></div>
+
+
+
+<div class="viewcode-block" id="named_analysis_tsv_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.named_analysis_tsv_path.html#phenotypic.sdk_.named_analysis_tsv_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">named_analysis_tsv_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the named TSV artifact path for ``analysis_id``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">Path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">)</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">validate_analysis_id</span><span class="p">(</span><span class="n">analysis_id</span><span class="p">)</span><span class="si">}</span><span class="s2">.tsv&quot;</span></div>
 
 
 
@@ -1052,9 +1166,10 @@
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AnalysisArtifactPaths</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return all persisted paths associated with one analysis ID.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">AnalysisArtifactPaths</span><span class="p">(</span>
-        <span class="n">csv</span><span class="o">=</span><span class="n">named_analysis_csv_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">),</span>
+        <span class="n">tsv</span><span class="o">=</span><span class="n">named_analysis_tsv_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">),</span>
         <span class="n">parquet</span><span class="o">=</span><span class="n">named_analysis_parquet_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">),</span>
         <span class="n">manifest</span><span class="o">=</span><span class="n">analysis_manifest_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">),</span>
+        <span class="n">csv</span><span class="o">=</span><span class="n">named_analysis_csv_path</span><span class="p">(</span><span class="n">deliverables_base</span><span class="p">,</span> <span class="n">analysis_id</span><span class="p">),</span>
     <span class="p">)</span></div>
 
 
@@ -1070,7 +1185,18 @@
 <span class="c1">#: operations, measurements, post, filters, and model — i.e. the whole</span>
 <span class="c1">#: reproducibility surface.</span>
 <span class="n">PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;pipeline</span><span class="si">{</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="c1">#: The pre-flip typed name (``pipeline.json.pht-pipe``); read-only legacy.</span>
+<span class="n">_OLD_TYPED_PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">f</span><span class="s2">&quot;pipeline</span><span class="si">{</span><span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">[</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="p">)</span>
+<span class="c1">#: The plain V1 name (``pipeline.json``); read-only legacy.</span>
 <span class="n">_LEGACY_PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;pipeline</span><span class="si">{</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="c1">#: Every name a run&#39;s pipeline config may carry, in resolution order.</span>
+<span class="n">_PIPELINE_CONFIG_NAMES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">PIPELINE_JSON</span><span class="p">,</span>
+    <span class="n">_OLD_TYPED_PIPELINE_JSON</span><span class="p">,</span>
+    <span class="n">_LEGACY_PIPELINE_JSON</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="c1">#: Resume-state JSON written by ``ProcessingState.save`` and read by</span>
 <span class="c1">#: ``ProcessingState.load`` during automatic continuation.</span>
@@ -1082,14 +1208,44 @@
 <span class="c1">#: :func:`readme_md_path`.</span>
 <span class="n">README_MD</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;README.md&quot;</span>
 
+<span class="c1">#: The run summary a DVC stage reads with ``dvc metrics show`` (#281 spec C4):</span>
+<span class="c1">#: image and object counts, the PhenoTypic version and the shared pipeline</span>
+<span class="c1">#: digest. Written by ``finalize_run``, byte-stable, and never read back by</span>
+<span class="c1">#: PhenoTypic, so it is a deliverable rather than tracked state. See</span>
+<span class="c1">#: :func:`metrics_json_path`.</span>
+<span class="n">METRICS_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;metrics.json&quot;</span>
+
+<span class="c1">#: The column schema of every published deliverables table (#281 spec C12):</span>
+<span class="c1">#: each column&#39;s dtype, unit, producing measurer and ``MeasurementInfo``</span>
+<span class="c1">#: member. Written by ``finalize_run`` beside :data:`METRICS_JSON`, byte-stable,</span>
+<span class="c1">#: never read back. See :func:`schema_json_path`.</span>
+<span class="n">SCHEMA_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;schema.json&quot;</span>
+
+<span class="c1">#: The run&#39;s embedding deliverables (#281 spec E5), under</span>
+<span class="c1">#: :data:`DIR_DELIVERABLES`: one ``&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;.parquet`` per entry</span>
+<span class="c1">#: key, plus :data:`EMBEDDINGS_MANIFEST_JSON`. Parquet only, never joined to</span>
+<span class="c1">#: metadata. See :func:`embeddings_dir`.</span>
+<span class="n">DIR_EMBEDDINGS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;embeddings&quot;</span>
+
+<span class="c1">#: Each embedding deliverable&#39;s descriptor, row count, sha256 and the stores</span>
+<span class="c1">#: skipped as stale (#281 spec E5). Byte-stable, never read back. See</span>
+<span class="c1">#: :func:`embeddings_manifest_path`.</span>
+<span class="n">EMBEDDINGS_MANIFEST_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;manifest.json&quot;</span>
+
 <span class="c1">#: The resolved tuning spec echoed by ``python -m phenotypic.tune``</span>
 <span class="c1">#: into :data:`DIR_DELIVERABLES` — the self-contained, re-runnable recipe.</span>
 <span class="n">TUNING_SPEC_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;tuning_spec</span><span class="si">{</span><span class="n">CONFIG_SUFFIX_TUNING</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="n">_OLD_TYPED_TUNING_SPEC_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">f</span><span class="s2">&quot;tuning_spec</span><span class="si">{</span><span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">[</span><span class="n">CONFIG_SUFFIX_TUNING</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="p">)</span>
 <span class="n">_LEGACY_TUNING_SPEC_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;tuning_spec</span><span class="si">{</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="si">}</span><span class="s2">&quot;</span>
 
 <span class="c1">#: The winning best pipeline written by the tune CLI into</span>
 <span class="c1">#: :data:`DIR_DELIVERABLES`; reloads as a runnable ``ImagePipeline``.</span>
 <span class="n">BEST_PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;best_pipeline</span><span class="si">{</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="n">_OLD_TYPED_BEST_PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="sa">f</span><span class="s2">&quot;best_pipeline</span><span class="si">{</span><span class="n">LEGACY_TYPED_CONFIG_SUFFIXES</span><span class="p">[</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+<span class="p">)</span>
 <span class="n">_LEGACY_BEST_PIPELINE_JSON</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;best_pipeline</span><span class="si">{</span><span class="n">LEGACY_JSON_SUFFIX</span><span class="si">}</span><span class="s2">&quot;</span>
 
 <span class="c1">#: Sidecar with the selected headline trial&#39;s params and scores, written by the</span>
@@ -1350,8 +1506,17 @@
 <span class="c1">#: ``--metadata`` table for a ``--mode process`` run whose pipeline reads</span>
 <span class="c1">#: reference metadata (full mode reads ``deliverables/metadata.csv`` instead).</span>
 <span class="c1">#: Preserved across ``--restart``, as ``deliverables/metadata.csv`` is; the</span>
-<span class="c1">#: reason is at :data:`_PRESERVED_ON_RESTART`.</span>
+<span class="c1">#: reason is at :data:`_PRESERVED_ON_RESTART`. Since spec B5 the snapshot keeps</span>
+<span class="c1">#: the input&#39;s suffix, so a ``.tsv`` table snapshots to</span>
+<span class="c1">#: :data:`REFERENCE_METADATA_TSV`; see :func:`reference_snapshot_path`.</span>
 <span class="n">REFERENCE_METADATA_CSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;reference_metadata.csv&quot;</span>
+
+<span class="c1">#: ``&lt;output&gt;/.phenotypic/reference_metadata.tsv`` -- the same snapshot as</span>
+<span class="c1">#: :data:`REFERENCE_METADATA_CSV`, for a tab-separated ``--metadata`` table.</span>
+<span class="n">REFERENCE_METADATA_TSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;reference_metadata.tsv&quot;</span>
+
+<span class="c1">#: Stem of ``.phenotypic/reference_metadata.&lt;ext&gt;``.</span>
+<span class="n">_REFERENCE_METADATA_STEM</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;reference_metadata&quot;</span>
 
 <span class="c1">#: ``&lt;output&gt;/.phenotypic/reference_manifest.json`` -- the run&#39;s resolved</span>
 <span class="c1">#: reference plan (table, reader settings, reference-image paths, per-image</span>
@@ -1433,6 +1598,10 @@
 
 <span class="c1">#: SLURM stdout/stderr subdirectory inside the hidden machine-state cache.</span>
 <span class="n">DIR_LOGS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;logs&quot;</span>
+
+<span class="c1">#: Subdirectory of :data:`DIR_LOGS` holding every SLURM job&#39;s log, the</span>
+<span class="c1">#: finalizer&#39;s included: ``&lt;output&gt;/.phenotypic/logs/slurm/``.</span>
+<span class="n">DIR_SLURM_LOGS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;slurm&quot;</span>
 
 <span class="c1">#: HDF5 image-state subdirectory of a LEGACY run: ``&lt;output&gt;/results/&lt;ds&gt;/hdf/``.</span>
 <span class="c1">#: Module-private since Phase 6. The only thing here that still needs it is</span>
@@ -1755,6 +1924,80 @@
     <span class="k">return</span> <span class="n">phenotypic_cache_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">REFERENCE_METADATA_CSV</span>
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_snapshot_suffix</span><span class="p">(</span><span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lower-case *suffix* and refuse anything but ``.csv``/``.tsv``.</span>
+
+<span class="sd">    Lower-casing keeps one spelling on disk, so a resolver probing</span>
+<span class="sd">    ``metadata.tsv`` finds a snapshot of ``plates.TSV`` on a case-sensitive</span>
+<span class="sd">    filesystem too.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">normalized</span> <span class="o">=</span> <span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">normalized</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;A metadata snapshot must be a .csv or .tsv table (got suffix </span><span class="si">{</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">)&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">normalized</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_resolve_snapshot</span><span class="p">(</span><span class="n">directory</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">stem</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;directory&gt;/&lt;stem&gt;.tsv`` or ``.csv``, whichever exists.</span>
+
+<span class="sd">    The snapshot writers keep exactly one; finding both means the provenance</span>
+<span class="sd">    of the run&#39;s table is ambiguous, so this refuses rather than picking.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">directory</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="k">for</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="p">(</span><span class="n">TSV_SUFFIX</span><span class="p">,</span> <span class="n">CSV_SUFFIX</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">directory</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">stem</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;Both </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> and </span><span class="si">{</span><span class="n">found</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2"> exist in </span><span class="si">{</span><span class="n">directory</span><span class="si">}</span><span class="s2">; a run &quot;</span>
+            <span class="s2">&quot;keeps exactly one metadata snapshot. Remove the one that is not &quot;</span>
+            <span class="s2">&quot;the table this run used, or re-run with --metadata.&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">found</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">found</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<div class="viewcode-block" id="reference_snapshot_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.reference_snapshot_path.html#phenotypic.sdk_.reference_snapshot_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">reference_snapshot_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/.phenotypic/reference_metadata&lt;suffix&gt;`` (spec B5).</span>
+
+<span class="sd">    Pure path expression for the process-mode reference snapshot, which keeps</span>
+<span class="sd">    the ``--metadata`` table&#39;s own suffix. The writer is</span>
+<span class="sd">    :func:`phenotypic._cli._cli_reference.snapshot_reference_metadata`.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        output_dir: The run&#39;s ``--output``.</span>
+<span class="sd">        suffix: The input table&#39;s suffix, ``.csv`` or ``.tsv`` (any case).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The snapshot path, its suffix lower-cased.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: For any other suffix.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">phenotypic_cache_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_REFERENCE_METADATA_STEM</span><span class="si">}{</span><span class="n">_snapshot_suffix</span><span class="p">(</span><span class="n">suffix</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="resolve_reference_metadata_snapshot_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.resolve_reference_metadata_snapshot_path.html#phenotypic.sdk_.resolve_reference_metadata_snapshot_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_reference_metadata_snapshot_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the process-mode reference snapshot that exists, or ``None``.</span>
+
+<span class="sd">    Looks for ``reference_metadata.tsv``, then ``reference_metadata.csv``.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Both exist (the writer keeps exactly one).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_resolve_snapshot</span><span class="p">(</span><span class="n">phenotypic_cache_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">_REFERENCE_METADATA_STEM</span><span class="p">)</span></div>
+
+
+
 <span class="k">def</span><span class="w"> </span><span class="nf">reference_manifest_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/.phenotypic/reference_manifest.json``.</span>
 
@@ -2056,6 +2299,7 @@
         <span class="n">RESTART_EPOCH_JSON</span><span class="p">,</span>
         <span class="n">DIR_LEGACY_V2</span><span class="p">,</span>
         <span class="n">REFERENCE_METADATA_CSV</span><span class="p">,</span>
+        <span class="n">REFERENCE_METADATA_TSV</span><span class="p">,</span>
     <span class="p">}</span>
 <span class="p">)</span>
 
@@ -2178,6 +2422,36 @@
 
 
 
+<div class="viewcode-block" id="measurements_tsv_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.measurements_tsv_path.html#phenotypic.sdk_.measurements_tsv_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">measurements_tsv_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/measurements.tsv`` (post-applied mirror).&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">MEASUREMENTS_TSV</span></div>
+
+
+
+<div class="viewcode-block" id="measurements_table_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">measurements_table_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the mirror&#39;s text table: ``.tsv`` first, then a pre-cutover ``.csv``.</span>
+
+<span class="sd">    A tree finalized before #281 P1 holds only ``measurements.csv``. When</span>
+<span class="sd">    neither exists the ``.tsv`` path is returned, the name a finalize writes.</span>
+
+<span class="sd">    **No CLI reader calls this until #283** (spec B6). The GUI&#39;s curation</span>
+<span class="sd">    rewrites ``measurements.csv`` and ``measurements.parquet`` but never</span>
+<span class="sd">    ``measurements.tsv``, so on a curated tree the ``.tsv`` this prefers is</span>
+<span class="sd">    stale; a reader that wants the curated mirror reads the ``.parquet``.</span>
+<span class="sd">    Keep it unwired until #283 makes curation update the ``.tsv``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">tsv</span> <span class="o">=</span> <span class="n">measurements_tsv_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tsv</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+        <span class="k">return</span> <span class="n">tsv</span>
+    <span class="n">csv</span> <span class="o">=</span> <span class="n">measurements_csv_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">csv</span> <span class="k">if</span> <span class="n">csv</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="n">tsv</span></div>
+
+
+
 <div class="viewcode-block" id="measurements_parquet_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.measurements_parquet_path.html#phenotypic.sdk_.measurements_parquet_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">measurements_parquet_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -2189,8 +2463,53 @@
 <div class="viewcode-block" id="metadata_csv_deliverable_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.metadata_csv_deliverable_path.html#phenotypic.sdk_.metadata_csv_deliverable_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">metadata_csv_deliverable_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/metadata.csv`` (co-located ``--metadata`` copy).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/metadata.csv`` (co-located ``--metadata`` copy).</span>
+
+<span class="sd">    The pre-B5 name, kept with its one-argument signature because the GUI</span>
+<span class="sd">    calls it. A run given a ``.tsv`` table snapshots to ``metadata.tsv``</span>
+<span class="sd">    instead, so a reader resolves with :func:`resolve_metadata_snapshot_path`.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">DELIVERABLES_METADATA_CSV</span></div>
+
+
+
+<div class="viewcode-block" id="metadata_snapshot_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.metadata_snapshot_path.html#phenotypic.sdk_.metadata_snapshot_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">metadata_snapshot_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/metadata&lt;suffix&gt;`` (spec B5).</span>
+
+<span class="sd">    Pure path expression for the byte-exact ``--metadata`` startup snapshot,</span>
+<span class="sd">    which keeps the input&#39;s suffix. The writer is</span>
+<span class="sd">    ``phenotypicCLI._snapshot_metadata_csv``; nothing else writes it.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        output_dir: The run&#39;s ``--output``.</span>
+<span class="sd">        suffix: The input table&#39;s suffix, ``.csv`` or ``.tsv`` (any case).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The snapshot path, its suffix lower-cased.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: For any other suffix.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">_DELIVERABLES_METADATA_STEM</span><span class="si">}{</span><span class="n">_snapshot_suffix</span><span class="p">(</span><span class="n">suffix</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="resolve_metadata_snapshot_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.resolve_metadata_snapshot_path.html#phenotypic.sdk_.resolve_metadata_snapshot_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_metadata_snapshot_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the run&#39;s ``deliverables/metadata.&lt;ext&gt;`` snapshot, or ``None``.</span>
+
+<span class="sd">    Looks for ``metadata.tsv``, then ``metadata.csv`` (every tree written</span>
+<span class="sd">    before spec B5 has the latter).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: Both exist (the writer keeps exactly one).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_resolve_snapshot</span><span class="p">(</span><span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">),</span> <span class="n">_DELIVERABLES_METADATA_STEM</span><span class="p">)</span></div>
 
 
 
@@ -2202,6 +2521,21 @@
 
 
 
+<span class="k">def</span><span class="w"> </span><span class="nf">_first_existing</span><span class="p">(</span><span class="n">candidates</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the first existing path in ``candidates``, else the first one.</span>
+
+<span class="sd">    The first candidate is always the canonical name, so a writer handed the</span>
+<span class="sd">    result of a miss creates the canonical file.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">next</span><span class="p">((</span><span class="n">path</span> <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">exists</span><span class="p">()),</span> <span class="n">candidates</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pipeline_config_candidates_in</span><span class="p">(</span><span class="n">folder</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``folder``&#39;s pipeline config names: new, old typed, plain.&quot;&quot;&quot;</span>
+    <span class="n">new</span><span class="p">,</span> <span class="n">old_typed</span><span class="p">,</span> <span class="n">plain</span> <span class="o">=</span> <span class="n">_PIPELINE_CONFIG_NAMES</span>
+    <span class="k">return</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">new</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">old_typed</span><span class="p">,</span> <span class="n">folder</span> <span class="o">/</span> <span class="n">plain</span>
+
+
 <div class="viewcode-block" id="pipeline_json_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.pipeline_json_path.html#phenotypic.sdk_.pipeline_json_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">pipeline_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -2210,9 +2544,23 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_legacy_pipeline_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the legacy plain-JSON pipeline config path under ``deliverables/``.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">_LEGACY_PIPELINE_JSON</span>
+<div class="viewcode-block" id="pipeline_config_candidates">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.pipeline_config_candidates.html#phenotypic.sdk_.pipeline_config_candidates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">pipeline_config_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return every name the run&#39;s pipeline config may carry, in resolution order.</span>
+
+<span class="sd">    The canonical ``pipeline.pht-pipe.json``, then the pre-flip</span>
+<span class="sd">    ``pipeline.json.pht-pipe``, then the plain V1 ``pipeline.json``, all</span>
+<span class="sd">    under ``deliverables/``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        output_dir: The run&#39;s output root.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``(new, old_typed, plain)``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_pipeline_config_candidates_in</span><span class="p">(</span><span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
+
 
 
 <div class="viewcode-block" id="resolve_pipeline_config_path">
@@ -2220,17 +2568,11 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_pipeline_config_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best existing pipeline config path for ``output_dir``.</span>
 
-<span class="sd">    Resolution prefers the canonical typed path, falls back to legacy</span>
-<span class="sd">    ``pipeline.json`` when present, and returns the canonical path when neither</span>
-<span class="sd">    exists so writers naturally create typed config files.</span>
+<span class="sd">    Walks :func:`pipeline_config_candidates` and returns the first that exists,</span>
+<span class="sd">    or the canonical path when none does, so writers naturally create the</span>
+<span class="sd">    canonical typed config file.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="n">canonical</span> <span class="o">=</span> <span class="n">pipeline_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">canonical</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">canonical</span>
-    <span class="n">legacy</span> <span class="o">=</span> <span class="n">_legacy_pipeline_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">legacy</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">legacy</span>
-    <span class="k">return</span> <span class="n">canonical</span></div>
+    <span class="k">return</span> <span class="n">_first_existing</span><span class="p">(</span><span class="n">pipeline_config_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
 
 
 
@@ -2242,22 +2584,28 @@
 
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_legacy_tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the legacy plain-JSON tuning spec path under ``deliverables/``.&quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">_LEGACY_TUNING_SPEC_JSON</span>
+<div class="viewcode-block" id="tuning_spec_candidates">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.tuning_spec_candidates.html#phenotypic.sdk_.tuning_spec_candidates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">tuning_spec_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the tuning spec&#39;s names under ``deliverables/``: new, old typed, plain.&quot;&quot;&quot;</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">TUNING_SPEC_JSON</span><span class="p">,</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">_OLD_TYPED_TUNING_SPEC_JSON</span><span class="p">,</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">_LEGACY_TUNING_SPEC_JSON</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="resolve_tuning_spec_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.resolve_tuning_spec_path.html#phenotypic.sdk_.resolve_tuning_spec_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">resolve_tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best existing tuning spec path for ``output_dir``.&quot;&quot;&quot;</span>
-    <span class="n">canonical</span> <span class="o">=</span> <span class="n">tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">canonical</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">canonical</span>
-    <span class="n">legacy</span> <span class="o">=</span> <span class="n">_legacy_tuning_spec_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
-    <span class="k">if</span> <span class="n">legacy</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-        <span class="k">return</span> <span class="n">legacy</span>
-    <span class="k">return</span> <span class="n">canonical</span></div>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best existing tuning spec path for ``output_dir``.</span>
+
+<span class="sd">    The first of :func:`tuning_spec_candidates` that exists, else the</span>
+<span class="sd">    canonical path.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_first_existing</span><span class="p">(</span><span class="n">tuning_spec_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
 
 
 
@@ -2266,6 +2614,33 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">best_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the canonical typed tuned-winner pipeline path.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">BEST_PIPELINE_JSON</span></div>
+
+
+
+<div class="viewcode-block" id="best_pipeline_candidates">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.best_pipeline_candidates.html#phenotypic.sdk_.best_pipeline_candidates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">best_pipeline_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the tuned winner&#39;s names under ``deliverables/``: new, old typed, plain.&quot;&quot;&quot;</span>
+    <span class="n">folder</span> <span class="o">=</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">BEST_PIPELINE_JSON</span><span class="p">,</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">_OLD_TYPED_BEST_PIPELINE_JSON</span><span class="p">,</span>
+        <span class="n">folder</span> <span class="o">/</span> <span class="n">_LEGACY_BEST_PIPELINE_JSON</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="resolve_best_pipeline_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.resolve_best_pipeline_path.html#phenotypic.sdk_.resolve_best_pipeline_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_best_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best existing tuned-winner pipeline path for ``output_dir``.</span>
+
+<span class="sd">    The first of :func:`best_pipeline_candidates` that exists, else the</span>
+<span class="sd">    canonical path. No non-GUI code reads the tuned winner, so nothing calls</span>
+<span class="sd">    this yet; it is the reader #283 gives the GUI&#39;s tune export, which today</span>
+<span class="sd">    looks only at the canonical name.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_first_existing</span><span class="p">(</span><span class="n">best_pipeline_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
 
 
 
@@ -2579,10 +2954,32 @@
 <div class="viewcode-block" id="phenotypic_cache_pipeline_json_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.phenotypic_cache_pipeline_json_path.html#phenotypic.sdk_.phenotypic_cache_pipeline_json_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">phenotypic_cache_pipeline_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/.phenotypic/pipeline.json.pht-pipe`` — the process-only run&#39;s</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/.phenotypic/pipeline.pht-pipe.json`` — the process-only run&#39;s</span>
 <span class="sd">    reproducibility copy. Distinct from :func:`pipeline_json_path`, which roots</span>
 <span class="sd">    under ``deliverables/`` (process-only writes no deliverables).&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">phenotypic_cache_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">PIPELINE_JSON</span></div>
+
+
+
+<div class="viewcode-block" id="phenotypic_cache_pipeline_candidates">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.phenotypic_cache_pipeline_candidates.html#phenotypic.sdk_.phenotypic_cache_pipeline_candidates">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">phenotypic_cache_pipeline_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">,</span> <span class="n">Path</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the process-only copy&#39;s names under ``.phenotypic/``: new, old typed, plain.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_pipeline_config_candidates_in</span><span class="p">(</span><span class="n">phenotypic_cache_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="resolve_phenotypic_cache_pipeline_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.resolve_phenotypic_cache_pipeline_path.html#phenotypic.sdk_.resolve_phenotypic_cache_pipeline_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_phenotypic_cache_pipeline_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the best existing process-only pipeline copy for ``output_dir``.</span>
+
+<span class="sd">    The first of :func:`phenotypic_cache_pipeline_candidates` that exists,</span>
+<span class="sd">    else the canonical path. The process-only copy is a reproducibility record</span>
+<span class="sd">    for people; no code reads it back, so this has no caller and exists for a</span>
+<span class="sd">    reader that needs it, beside the old-name-aware resolvers of its siblings.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_first_existing</span><span class="p">(</span><span class="n">phenotypic_cache_pipeline_candidates</span><span class="p">(</span><span class="n">output_dir</span><span class="p">))</span></div>
 
 
 
@@ -3125,6 +3522,19 @@
 
 
 
+<div class="viewcode-block" id="slurm_logs_dir">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.slurm_logs_dir.html#phenotypic.sdk_.slurm_logs_dir">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">slurm_logs_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/.phenotypic/logs/slurm/``, where SLURM jobs write their logs.</span>
+
+<span class="sd">    The per-image arrays, the dispatchers and the finalizer of an ordinary or</span>
+<span class="sd">    staged run write directly into it (a recompile&#39;s into its ``recompile/``</span>
+<span class="sd">    subfolder).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">logs_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">DIR_SLURM_LOGS</span></div>
+
+
+
 <div class="viewcode-block" id="chunks_dir">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.chunks_dir.html#phenotypic.sdk_.chunks_dir">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">chunks_dir</span><span class="p">(</span><span class="n">progress_dir_</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -3329,6 +3739,38 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">readme_md_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/README.md``.&quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">README_MD</span></div>
+
+
+
+<div class="viewcode-block" id="metrics_json_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.metrics_json_path.html#phenotypic.sdk_.metrics_json_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">metrics_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/metrics.json``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">METRICS_JSON</span></div>
+
+
+
+<div class="viewcode-block" id="schema_json_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.schema_json_path.html#phenotypic.sdk_.schema_json_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">schema_json_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/schema.json``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">SCHEMA_JSON</span></div>
+
+
+
+<div class="viewcode-block" id="embeddings_dir">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.embeddings_dir.html#phenotypic.sdk_.embeddings_dir">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">embeddings_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/embeddings/``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">DIR_EMBEDDINGS</span></div>
+
+
+
+<div class="viewcode-block" id="embeddings_manifest_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.embeddings_manifest_path.html#phenotypic.sdk_.embeddings_manifest_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">embeddings_manifest_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/embeddings/manifest.json``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">embeddings_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">EMBEDDINGS_MANIFEST_JSON</span></div>
 
 
 
@@ -3853,14 +4295,15 @@
 <span class="sd">    that also holds ``results/`` and ``.phenotypic/``). A standalone bundle has</span>
 <span class="sd">    ``output_root is None``; deliverables-internal artefacts always resolve from</span>
 <span class="sd">    ``deliverables_base`` so the bundle is portable.</span>
-
-<span class="sd">    Attributes:</span>
-<span class="sd">        deliverables_base: Folder containing ``master_measurements.parquet``.</span>
-<span class="sd">        output_root: Parent run directory holding ``results/`` + machine state,</span>
-<span class="sd">            or ``None`` for a standalone (deliverables-only) bundle.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
+    <span class="c1"># The fields are documented here (``#:``), not in an ``Attributes:``</span>
+    <span class="c1"># section: autodoc already documents each dataclass field, so a napoleon</span>
+    <span class="c1"># section described it a second time (&quot;duplicate object description&quot;).</span>
+    <span class="c1">#: Folder containing ``master_measurements.parquet``.</span>
     <span class="n">deliverables_base</span><span class="p">:</span> <span class="n">Path</span>
+    <span class="c1">#: Parent run directory holding ``results/`` + machine state, or ``None``</span>
+    <span class="c1">#: for a standalone (deliverables-only) bundle.</span>
     <span class="n">output_root</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span>
 
 <div class="viewcode-block" id="BundleLayout.detect">
@@ -3965,8 +4408,31 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">mirror_csv</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``measurements.csv`` (post-applied mirror).&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``measurements.csv`` (post-applied mirror).</span>
+
+<span class="sd">        The GUI&#39;s curation write target until #283 (spec B9), so it keeps</span>
+<span class="sd">        naming the ``.csv`` even though finalize also writes :attr:`mirror_tsv`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span> <span class="o">/</span> <span class="n">MEASUREMENTS_CSV</span>
+
+<div class="viewcode-block" id="BundleLayout.measurements_table_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.BundleLayout.html#phenotypic.sdk_.BundleLayout.measurements_table_path">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">measurements_table_path</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the mirror&#39;s text table: ``.tsv``, else a pre-cutover ``.csv``.</span>
+
+<span class="sd">        When neither exists, the ``.tsv`` path (what a finalize would write).</span>
+<span class="sd">        Unwired until #283, for the reason :func:`measurements_table_path`</span>
+<span class="sd">        gives: curation does not update the ``.tsv``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_tsv</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_tsv</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_csv</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_csv</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_tsv</span></div>
+
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">mirror_tsv</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``measurements.tsv`` (post-applied mirror, TSV).&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span> <span class="o">/</span> <span class="n">MEASUREMENTS_TSV</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">plots_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -3975,7 +4441,7 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">pipeline_config_path</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``pipeline.json`` in the deliverables base.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to the canonical pipeline config in the deliverables base.&quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span> <span class="o">/</span> <span class="n">PIPELINE_JSON</span>
 
     <span class="nd">@property</span>
@@ -3985,17 +4451,13 @@
 <span class="sd">        Mirrors :func:`resolve_pipeline_config_path`&#39;s precedence but anchored</span>
 <span class="sd">        on :attr:`deliverables_base` (so a standalone bundle resolves *inside</span>
 <span class="sd">        itself* without double-joining ``deliverables/``): the canonical typed</span>
-<span class="sd">        config when present, else the legacy plain ``pipeline.json`` when</span>
-<span class="sd">        present, else the canonical path (so writers naturally create typed</span>
-<span class="sd">        config files).</span>
+<span class="sd">        config, else the old typed ``pipeline.json.pht-pipe``, else the legacy</span>
+<span class="sd">        plain ``pipeline.json``, else the canonical path (so writers naturally</span>
+<span class="sd">        create typed config files).</span>
 <span class="sd">        &quot;&quot;&quot;</span>
-        <span class="n">canonical</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pipeline_config_path</span>
-        <span class="k">if</span> <span class="n">canonical</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="k">return</span> <span class="n">canonical</span>
-        <span class="n">legacy</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span> <span class="o">/</span> <span class="n">_LEGACY_PIPELINE_JSON</span>
-        <span class="k">if</span> <span class="n">legacy</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
-            <span class="k">return</span> <span class="n">legacy</span>
-        <span class="k">return</span> <span class="n">canonical</span>
+        <span class="k">return</span> <span class="n">_first_existing</span><span class="p">(</span>
+            <span class="n">_pipeline_config_candidates_in</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span><span class="p">)</span>
+        <span class="p">)</span>
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">qc_dir</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>

@@ -26,6 +26,7 @@ phenotypic.prefab.HeavyWatershedPipeline
       ~HeavyWatershedPipeline.construct
       ~HeavyWatershedPipeline.copy
       ~HeavyWatershedPipeline.dict
+      ~HeavyWatershedPipeline.embed
       ~HeavyWatershedPipeline.from_json
       ~HeavyWatershedPipeline.from_orm
       ~HeavyWatershedPipeline.get_filters

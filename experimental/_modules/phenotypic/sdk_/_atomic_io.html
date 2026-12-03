@@ -595,9 +595,20 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Union</span>
 
+<span class="c1">#: Every Parquet write&#39;s options. Byte-stable deliverables (#281 spec C11)</span>
+<span class="c1">#: need the row-group layout pinned rather than left to the writer&#39;s default:</span>
+<span class="c1">#: ``row_group_size`` is spelled the same by polars ``write_parquet``, pyarrow</span>
+<span class="c1">#: ``write_table`` and pandas ``to_parquet`` (which forwards it to pyarrow),</span>
+<span class="c1">#: so one key pins all three. 122,880 rows is polars 1.41&#39;s own default, so</span>
+<span class="c1">#: the pin changed no file written before it; it stops a dependency upgrade</span>
+<span class="c1">#: from silently re-splitting a table, and with it every DVC downstream</span>
+<span class="c1">#: stage. polars writes ``created_by = &quot;Polars&quot;``, with no version, and no</span>
+<span class="c1">#: key-value metadata beyond ``ARROW:schema``; pinned by</span>
+<span class="c1">#: ``tests/unit/sdk_/test_parquet_write_options.py``.</span>
 <span class="n">PARQUET_WRITE_OPTIONS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">&quot;compression&quot;</span><span class="p">:</span> <span class="s2">&quot;zstd&quot;</span><span class="p">,</span>
     <span class="s2">&quot;compression_level&quot;</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span>
+    <span class="s2">&quot;row_group_size&quot;</span><span class="p">:</span> <span class="mi">122_880</span><span class="p">,</span>
 <span class="p">}</span>
 
 <span class="n">CommitGuard</span> <span class="o">=</span> <span class="n">Callable</span><span class="p">[[],</span> <span class="n">AbstractContextManager</span><span class="p">[</span><span class="kc">None</span><span class="p">]]</span>

@@ -554,6 +554,7 @@
 <li class="toctree-l1"><a class="reference internal" href="reference_metadata.html">Subtract a media blank with reference metadata</a></li>
 <li class="toctree-l1"><a class="reference internal" href="zarr_storage.html">Store Results in OME-Zarr</a></li>
 <li class="toctree-l1"><a class="reference internal" href="generate_reports.html">Generate HTML Processing Reports</a></li>
+<li class="toctree-l1"><a class="reference internal" href="dvc.html">Track a Run with DVC</a></li>
 </ul>
 </div>
 </nav></div>
@@ -727,8 +728,9 @@ parallelism. The command returns after durable submission and prints the
 generation, control root, manifest, finalizer script, and terminal-status path.
 The dependent finalizer writes that generation’s success or failure verdict
 to the printed status file before closing the lifecycle. Inspect the status
-file and the scheduler logs to determine the outcome; exit code zero from the
-submitting command certifies submission only. Version 0.21.0 removed <code class="docutils literal notranslate"><span class="pre">--wait</span></code>.</p>
+file and the scheduler logs to determine the outcome; exit code <code class="docutils literal notranslate"><span class="pre">4</span></code>
+(submitted) from the submitting command certifies submission only. A SLURM
+<code class="docutils literal notranslate"><span class="pre">--dry-run</span></code> submits its validation chain and exits <code class="docutils literal notranslate"><span class="pre">4</span></code> too. Version 0.21.0 removed <code class="docutils literal notranslate"><span class="pre">--wait</span></code>.</p>
 <p>Full runs retain the metadata → image → seal → optional reclaim → finalizer
 chain. Direct stores and process trees use an indexed store array → provenance
 seal → finalizer chain. Both go through the shared drip-feed dispatcher and
@@ -804,9 +806,11 @@ upgrade root provenance and have no legacy image source to reclaim.</p>
 <h2>What a converted full run contains<a class="headerlink" href="#what-a-converted-full-run-contains" title="Link to this heading">#</a></h2>
 <ul class="simple">
 <li><p><strong>Stores.</strong> Each image becomes <code class="docutils literal notranslate"><span class="pre">results/&lt;ds&gt;/zarr/&lt;stem&gt;.ome.zarr</span></code>, and its
-external Parquet is embedded at <code class="docutils literal notranslate"><span class="pre">tables/measurements/table.parquet</span></code>. When the
+external Parquet is embedded at
+<code class="docutils literal notranslate"><span class="pre">tables/&lt;n&gt;-&lt;sha12&gt;/measurements/table.parquet</span></code>, the run folder of the
+pipeline that measured it (see <em>Per-pipeline table folders</em> below). When the
 run has a <code class="docutils literal notranslate"><span class="pre">deliverables/metadata.csv</span></code>, that table is written in the older,
-metadata-joined shape and the store has no separate <code class="docutils literal notranslate"><span class="pre">tables/metadata/</span></code> table.
+metadata-joined shape and the store has no separate <code class="docutils literal notranslate"><span class="pre">metadata/</span></code> table.
 The store’s descriptor still lists only the measured columns, in
 <code class="docutils literal notranslate"><span class="pre">measurement_columns</span></code>.</p></li>
 <li><p><strong>Master.</strong> Migration finalizes the run again. Each embedded table is cut back
@@ -814,7 +818,7 @@ to its own <code class="docutils literal notranslate"><span class="pre">measurem
 <code class="docutils literal notranslate"><span class="pre">deliverables/master_measurements.parquet</span></code> carries measurements and the
 image’s intrinsic identity only — no user metadata — exactly like a run
 written by the current release. <code class="docutils literal notranslate"><span class="pre">master_measurements.csv</span></code> is deleted.</p></li>
-<li><p><strong>Mirror.</strong> <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.{csv,parquet}</span></code> joins <code class="docutils literal notranslate"><span class="pre">metadata.csv</span></code>
+<li><p><strong>Mirror.</strong> <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.{tsv,csv,parquet}</span></code> joins <code class="docutils literal notranslate"><span class="pre">metadata.csv</span></code>
 once, on the columns the master and the CSV share — for a plate run typically
 <code class="docutils literal notranslate"><span class="pre">Metadata_ImageName</span></code>, <code class="docutils literal notranslate"><span class="pre">Metadata_Dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">Grid_RowNum</span></code> and <code class="docutils literal notranslate"><span class="pre">Grid_ColNum</span></code>.
 Metadata is the left side of that join: a metadata row with no measured object
@@ -827,6 +831,34 @@ belong to the experiment.</p></li>
 header-normalized view is written beside it as <code class="docutils literal notranslate"><span class="pre">metadata.canonical.csv</span></code>.</p></li>
 <li><p><strong>Sources.</strong> <code class="docutils literal notranslate"><span class="pre">.h5</span></code> files and external Parquets stay unless you passed
 <code class="docutils literal notranslate"><span class="pre">--delete-sources</span></code>.</p></li>
+</ul>
+</section>
+<section id="per-pipeline-table-folders">
+<h2>Per-pipeline table folders<a class="headerlink" href="#per-pipeline-table-folders" title="Link to this heading">#</a></h2>
+<p>Each store keeps one table folder per pipeline that measured it,
+<code class="docutils literal notranslate"><span class="pre">tables/&lt;n&gt;-&lt;sha12&gt;/</span></code>, holding <code class="docutils literal notranslate"><span class="pre">measurements/table.parquet</span></code> and, when the run
+had metadata, <code class="docutils literal notranslate"><span class="pre">metadata/pht-metadata.parquet</span></code>. <code class="docutils literal notranslate"><span class="pre">&lt;n&gt;</span></code> counts the pipelines that
+have written to the store, and <code class="docutils literal notranslate"><span class="pre">&lt;sha12&gt;</span></code> is the first 12 hex digits of the
+pipeline file’s sha256.</p>
+<p>Stores written before this layout keep one table at
+<code class="docutils literal notranslate"><span class="pre">tables/measurements/table.parquet</span></code>. Every mode except migrate refuses a tree
+that still holds such a store, names the store, and points at this command.
+<code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> does not bypass it; migrate or delete the tree.
+Migrate converts each one:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">tables/measurements/</span></code> and <code class="docutils literal notranslate"><span class="pre">tables/metadata/</span></code> move into <code class="docutils literal notranslate"><span class="pre">tables/1-&lt;sha12&gt;/</span></code>.
+The Parquet files are hard-linked, not rewritten, and no pixel array is
+touched.</p></li>
+<li><p>The digest is taken from the store’s most recent figure run, since a table
+that <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> rewrote was never recorded in the journal. Without a
+figure run it comes from the latest journal application that measured. When
+neither names a pipeline, the folder is <code class="docutils literal notranslate"><span class="pre">1-unknown</span></code>. A digest is never made
+up.</p></li>
+<li><p>The conversion rewrites the store root, so migrate republishes the image’s
+record, pointing it at the new table, and then the run proof. A run that was
+complete before migrating is still complete afterwards.</p></li>
+<li><p>A direct-store target is converted the same way. It has no record to
+republish.</p></li>
 </ul>
 </section>
 <section id="check-the-result">
@@ -915,6 +947,7 @@ status files.</p>
 </li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#source-deletion">Source deletion</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-a-converted-full-run-contains">What a converted full run contains</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#per-pipeline-table-folders">Per-pipeline table folders</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#check-the-result">Check the result</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#provenance-schema-v2-convention">Provenance schema-v2 convention</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#failure-and-recovery">Failure and recovery</a></li>

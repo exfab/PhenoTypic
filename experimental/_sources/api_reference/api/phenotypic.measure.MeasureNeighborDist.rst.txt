@@ -62,5 +62,6 @@ phenotypic.measure.MeasureNeighborDist
       ~MeasureNeighborDist.model_extra
       ~MeasureNeighborDist.model_fields
       ~MeasureNeighborDist.model_fields_set
+      ~MeasureNeighborDist.requires_objects
    
    

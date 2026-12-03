@@ -1,0 +1,6 @@
+phenotypic.sdk\_.store\_of\_table\_path
+=======================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: store_of_table_path

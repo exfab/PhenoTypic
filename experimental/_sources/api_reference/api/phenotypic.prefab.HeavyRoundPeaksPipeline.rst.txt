@@ -26,6 +26,7 @@ phenotypic.prefab.HeavyRoundPeaksPipeline
       ~HeavyRoundPeaksPipeline.construct
       ~HeavyRoundPeaksPipeline.copy
       ~HeavyRoundPeaksPipeline.dict
+      ~HeavyRoundPeaksPipeline.embed
       ~HeavyRoundPeaksPipeline.from_json
       ~HeavyRoundPeaksPipeline.from_orm
       ~HeavyRoundPeaksPipeline.get_filters

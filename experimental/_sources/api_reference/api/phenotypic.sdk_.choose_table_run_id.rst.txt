@@ -1,0 +1,6 @@
+phenotypic.sdk\_.choose\_table\_run\_id
+=======================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: choose_table_run_id

@@ -655,7 +655,9 @@ match the preset, or remove it from the pipeline file.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>phenotypic<span class="w"> </span>--mode<span class="w"> </span>full<span class="w"> </span>--pipeline<span class="w"> </span>pipeline.json<span class="w"> </span>--input<span class="w"> </span>/plates/<span class="w"> </span>--output<span class="w"> </span>/output/<span class="w"> </span>--njobs<span class="w"> </span><span class="m">4</span>
 </pre></div>
 </div>
-<p>Omit <code class="docutils literal notranslate"><span class="pre">--njobs</span></code> to use all available CPU cores.</p>
+<p>Omit <code class="docutils literal notranslate"><span class="pre">--njobs</span></code> to use all available CPU cores. Each worker loads its own
+copy of any model the pipeline runs, so memory grows with <code class="docutils literal notranslate"><span class="pre">--njobs</span></code>: a
+<code class="docutils literal notranslate"><span class="pre">MeasureDinoEmbedding(size=&quot;base&quot;)</span></code> is about 350 MB per worker.</p>
 </section>
 <section id="continue-after-interruption">
 <h2>Continue After Interruption<a class="headerlink" href="#continue-after-interruption" title="Link to this heading">#</a></h2>
@@ -708,6 +710,10 @@ the run cannot proceed without: the GPU placement refusal (a GPU detector in
 a position the staged GPU engine cannot run), the refusal of a <code class="docutils literal notranslate"><span class="pre">--restart</span></code> or
 <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> that would delete the run’s own inputs, and the parsing of
 <code class="docutils literal notranslate"><span class="pre">--metadata</span></code>, <code class="docutils literal notranslate"><span class="pre">--bit-depth</span></code>, and <code class="docutils literal notranslate"><span class="pre">--gpu-slurm</span></code> values.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--metadata</span></code> must be a <code class="docutils literal notranslate"><span class="pre">.csv</span></code> or <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> table; the delimiter follows the
+suffix. Any other suffix is refused as a usage error (exit 2) in every mode.
+Earlier releases read any suffix in <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">full</span></code>, so a comma-separated
+<code class="docutils literal notranslate"><span class="pre">plates.txt</span></code> that used to work must now be renamed <code class="docutils literal notranslate"><span class="pre">plates.csv</span></code>.</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <thead>
 <tr class="row-odd"><th class="head"><p>Code</p></th>
@@ -757,145 +763,155 @@ a position the staged GPU engine cannot run), the refusal of a <code class="docu
 <td><p>warning</p></td>
 <td><p>Pre-download them on a node with network access</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SBATCH-REJECTED</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-EMBED-REVISION-UNPINNED</span></code></p></td>
+<td><p>A <code class="docutils literal notranslate"><span class="pre">MeasureDinoEmbedding</span></code> the mode runs sets no <code class="docutils literal notranslate"><span class="pre">revision</span></code>, so each process loads the hub’s latest weights and vectors may change between runs or workers</p></td>
+<td><p>warning</p></td>
+<td><p>Pin <code class="docutils literal notranslate"><span class="pre">revision</span></code> to a commit hash</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SBATCH-REJECTED</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sbatch</span> <span class="pre">--test-only</span></code> names a configuration fault in a profile the run submits: an invalid partition, account, QoS, GRES or option</p></td>
 <td><p>error</p></td>
 <td><p>Fix the option <code class="docutils literal notranslate"><span class="pre">sbatch</span></code> names</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SBATCH-UNAVAILABLE</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SBATCH-UNAVAILABLE</span></code></p></td>
 <td><p>A profile could not be confirmed: no <code class="docutils literal notranslate"><span class="pre">sbatch</span></code>, a timeout, a controller fault, or a failure a real submission may queue through (e.g. every node of the partition drained)</p></td>
 <td><p>warning</p></td>
 <td><p>Read <code class="docutils literal notranslate"><span class="pre">sbatch</span></code>’s message; a real submission still reports real failures</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-TIME-OVER-PARTITION</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-TIME-OVER-PARTITION</span></code></p></td>
 <td><p>The requested time exceeds the partition’s <code class="docutils literal notranslate"><span class="pre">MaxTime</span></code> (for a partition list, per the cluster’s <code class="docutils literal notranslate"><span class="pre">EnforcePartLimits</span></code>)</p></td>
 <td><p>warning</p></td>
 <td><p>Lower the time, or choose another partition</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SLURM-LIMIT</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-SLURM-LIMIT</span></code></p></td>
 <td><p>The staged GPU engine cannot fit the cluster’s <code class="docutils literal notranslate"><span class="pre">MaxSubmitJobs</span></code> or array limit</p></td>
 <td><p>error</p></td>
 <td><p>Reduce <code class="docutils literal notranslate"><span class="pre">--gpu-shards</span></code>, or ask for a higher limit</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-GPU-PARTITION</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-GPU-PARTITION</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">sinfo</span></code> lists the GRES of the partition a GPU job runs in, and none is a GPU</p></td>
 <td><p>error</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--gpu-slurm</span> <span class="pre">slurm_partition=&lt;gpu-partition&gt;</span></code> (or <code class="docutils literal notranslate"><span class="pre">--slurm</span></code> for <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">process</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-HEADER-UNREADABLE</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-HEADER-UNREADABLE</span></code></p></td>
 <td><p>An input file’s header cannot be read</p></td>
 <td><p>by reach</p></td>
 <td><p>Replace or remove the files listed</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-CHANNELS</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-CHANNELS</span></code></p></td>
 <td><p>An input has 2, or 5 or more, channels, which <code class="docutils literal notranslate"><span class="pre">Image.imread</span></code> refuses</p></td>
 <td><p>by reach</p></td>
 <td><p>Convert the files to grayscale or RGB(A)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-DETECT-MODE-GRAY</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-DETECT-MODE-GRAY</span></code></p></td>
 <td><p>A color <code class="docutils literal notranslate"><span class="pre">--detect-mode</span></code> is set, but inputs are grayscale</p></td>
 <td><p>by reach</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--detect-mode</span> <span class="pre">gray</span></code>, or supply RGB images</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-RGB-OP-GRAY</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-RGB-OP-GRAY</span></code></p></td>
 <td><p>A color operation or measurer runs on grayscale inputs</p></td>
 <td><p>by reach</p></td>
 <td><p>Supply RGB images, or remove the color operations</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-BIT-DEPTH</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-BIT-DEPTH</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--bit-depth</span></code> contradicts the depth the files store (JPEG is exempt: it is always read as 8-bit)</p></td>
 <td><p>by reach</p></td>
 <td><p>Drop <code class="docutils literal notranslate"><span class="pre">--bit-depth</span></code>, or set it to the stored depth</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-RAW-NO-RAWPY</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-RAW-NO-RAWPY</span></code></p></td>
 <td><p>RAW inputs, but <code class="docutils literal notranslate"><span class="pre">rawpy</span></code> is not installed (it is not installed on Windows)</p></td>
 <td><p>by reach</p></td>
 <td><p>Install <code class="docutils literal notranslate"><span class="pre">rawpy</span></code>, or convert the RAW files to TIFF</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-STEM-COLLISION</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-STEM-COLLISION</span></code></p></td>
 <td><p>Two inputs in one dataset share a name without extension (e.g. <code class="docutils literal notranslate"><span class="pre">a.png</span></code>, <code class="docutils literal notranslate"><span class="pre">a.tif</span></code>)</p></td>
 <td><p>error</p></td>
 <td><p>Rename or move one file of each pair</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-PARSE</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-PARSE</span></code></p></td>
 <td><p>The <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> CSV does not parse</p></td>
 <td><p>error</p></td>
 <td><p>Fix the CSV</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-ALIAS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-ALIAS</span></code></p></td>
 <td><p>The CSV has a legacy and a current spelling of one column, with conflicting values</p></td>
 <td><p>error</p></td>
 <td><p>Keep one spelling</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-NO-KEYS</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-NO-KEYS</span></code></p></td>
 <td><p>The CSV shares no column that identifies an image</p></td>
 <td><p>error; warning when its keys may be measurement columns such as <code class="docutils literal notranslate"><span class="pre">Grid_RowNum</span></code>, or metadata the images carry themselves (PhenoTypic exports, custom operations)</p></td>
-<td><p>Add an <code class="docutils literal notranslate"><span class="pre">ImageName</span></code> column</p></td>
+<td><p>Add an <code class="docutils literal notranslate"><span class="pre">ImageName</span></code> column; if the message says the table looks comma- or tab-separated, fix its suffix</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-DUP-KEYS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-DUP-KEYS</span></code></p></td>
 <td><p>A join key repeats in the CSV</p></td>
 <td><p>as <code class="docutils literal notranslate"><span class="pre">PF-META-NO-KEYS</span></code></p></td>
 <td><p>Make each key unique</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-UNMATCHED</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-UNMATCHED</span></code></p></td>
 <td><p>Some images have no metadata row</p></td>
 <td><p>warning</p></td>
 <td><p>Add rows, or match <code class="docutils literal notranslate"><span class="pre">ImageName</span></code> to the file names</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-ORPHANS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-ORPHANS</span></code></p></td>
 <td><p>Some metadata rows match no image</p></td>
 <td><p>warning</p></td>
 <td><p>Expected for wells that grew nothing</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-UNVERIFIED</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-META-UNVERIFIED</span></code></p></td>
 <td><p>The CSV joins on columns only measurements carry</p></td>
 <td><p>warning</p></td>
 <td><p>None needed; the join is checked at finalization</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-NO-TABLE</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-NO-TABLE</span></code></p></td>
 <td><p>The pipeline has an operation that reads reference metadata (e.g. <code class="docutils literal notranslate"><span class="pre">SubtractBlank</span></code>), no <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> was given, and the run has no snapshot to fall back to</p></td>
 <td><p>error</p></td>
 <td><p>Pass <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> with the reference columns</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-TABLE</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-TABLE</span></code></p></td>
 <td><p>The reference table cannot be read or has no <code class="docutils literal notranslate"><span class="pre">ImageName</span></code> column</p></td>
 <td><p>error</p></td>
 <td><p>Fix the table</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-COLUMN</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-COLUMN</span></code></p></td>
 <td><p>The table lacks a column an operation reads</p></td>
 <td><p>error</p></td>
 <td><p>Add the column, or change the operation’s column parameter</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-UNMATCHED</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-UNMATCHED</span></code></p></td>
 <td><p>Some images have no row in the reference table</p></td>
 <td><p>warning (error if all)</p></td>
 <td><p>Add rows, or leave the images out with <code class="docutils literal notranslate"><span class="pre">--image-manifest</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-AMBIGUOUS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-AMBIGUOUS</span></code></p></td>
 <td><p>Some images’ rows are empty or disagree for a reference column</p></td>
 <td><p>warning (error if all)</p></td>
 <td><p>Give each image one value</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-UNRESOLVED</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-REF-UNRESOLVED</span></code></p></td>
 <td><p>A named reference image matches no single file in the image’s directory, or a reference file path is not an existing image</p></td>
 <td><p>warning (error if all)</p></td>
 <td><p>Name an existing file, by stem or full name, or give a path to one</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-OUTPUT-UNWRITABLE</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-OUTPUT-UNWRITABLE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--output</span></code> (or its nearest existing parent) is not writable</p></td>
 <td><p>error</p></td>
 <td><p>Choose another <code class="docutils literal notranslate"><span class="pre">--output</span></code>, or fix permissions</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-OUTPUT-SPACE</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-OUTPUT-SPACE</span></code></p></td>
 <td><p>A <code class="docutils literal notranslate"><span class="pre">full</span></code> run’s output disk has less free space than the inputs’ size (a heuristic)</p></td>
 <td><p>warning</p></td>
 <td><p>Free space, or choose another <code class="docutils literal notranslate"><span class="pre">--output</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-NODE-LOCAL</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-NODE-LOCAL</span></code></p></td>
 <td><p>On a SLURM run, a path workers read or write is on node-local storage</p></td>
 <td><p>warning</p></td>
 <td><p>Move it to shared storage</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">PF-DVC-LINKED-CACHE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--output</span></code> is inside a DVC project whose <code class="docutils literal notranslate"><span class="pre">.dvc/config</span></code> or <code class="docutils literal notranslate"><span class="pre">.dvc/config.local</span></code> sets <code class="docutils literal notranslate"><span class="pre">cache.type</span></code> to <code class="docutils literal notranslate"><span class="pre">hardlink</span></code> or <code class="docutils literal notranslate"><span class="pre">symlink</span></code> (global and system DVC config are not read)</p></td>
+<td><p>warning</p></td>
+<td><p>Keep DVC’s default <code class="docutils literal notranslate"><span class="pre">reflink,copy</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">PF-CHECK-CRASHED</span></code></p></td>
 <td><p>A check itself failed</p></td>

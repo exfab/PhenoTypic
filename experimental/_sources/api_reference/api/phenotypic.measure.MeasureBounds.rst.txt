@@ -62,5 +62,6 @@ phenotypic.measure.MeasureBounds
       ~MeasureBounds.model_extra
       ~MeasureBounds.model_fields
       ~MeasureBounds.model_fields_set
+      ~MeasureBounds.requires_objects
    
    

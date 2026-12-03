@@ -578,7 +578,7 @@
 <span class="sd">The source determines the **modality**:</span>
 
 <span class="sd">* a **directory** of per-image masks → ``&quot;mask&quot;`` (the object-overlap path);</span>
-<span class="sd">* a ``.csv`` / ``.parquet`` file of per-image counts → ``&quot;count&quot;`` (the count-MAE path,</span>
+<span class="sd">* a ``.csv`` / ``.tsv`` / ``.parquet`` file of per-image counts → ``&quot;count&quot;`` (the count-MAE path,</span>
 <span class="sd">  consumed by chunk B&#39;s ``SupervisedScorer`` via ``ExpectedVsDetectedCount``);</span>
 <span class="sd">* ``None`` or an empty/absent directory → ``&quot;none&quot;`` (abstain).</span>
 
@@ -598,6 +598,7 @@
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy.typing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">npt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="n">INPUT_TABLE_SUFFIXES</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">BaseModel</span><span class="p">,</span>
     <span class="n">ConfigDict</span><span class="p">,</span>
@@ -637,7 +638,8 @@
 <span class="n">_MASK_SUFFIX_PRIORITY</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">&quot;.npy&quot;</span><span class="p">,</span> <span class="s2">&quot;.tif&quot;</span><span class="p">,</span> <span class="s2">&quot;.png&quot;</span><span class="p">)</span>
 
 <span class="c1">#: Count-source suffixes (a per-image expected-count table, not per-image masks).</span>
-<span class="n">_COUNT_SUFFIXES</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;.csv&quot;</span><span class="p">,</span> <span class="s2">&quot;.parquet&quot;</span><span class="p">})</span>
+<span class="c1">#: A delimited table may be ``.csv`` or ``.tsv`` (spec B4), like every user table.</span>
+<span class="n">_COUNT_SUFFIXES</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">INPUT_TABLE_SUFFIXES</span> <span class="o">|</span> <span class="p">{</span><span class="s2">&quot;.parquet&quot;</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="GroundTruthMasks">
@@ -654,7 +656,7 @@
 
 <span class="sd">    Args:</span>
 <span class="sd">        gt_masks_source: Path to the ground-truth source — a **directory** of</span>
-<span class="sd">            per-image masks (``modality &quot;mask&quot;``), a ``.csv``/``.parquet`` count</span>
+<span class="sd">            per-image masks (``modality &quot;mask&quot;``), a ``.csv``/``.tsv``/``.parquet`` count</span>
 <span class="sd">            table (``modality &quot;count&quot;``), or ``None`` to abstain</span>
 <span class="sd">            (``modality &quot;none&quot;``). Captured as a string in the serialized surface</span>
 <span class="sd">            so the source round-trips through ``tuning_spec.json``.</span>
@@ -745,7 +747,7 @@
 
 <span class="sd">        Returns:</span>
 <span class="sd">            ``&quot;mask&quot;`` when ``gt_masks_source`` is a directory holding at least one</span>
-<span class="sd">            recognized mask file; ``&quot;count&quot;`` when it is a ``.csv``/``.parquet``</span>
+<span class="sd">            recognized mask file; ``&quot;count&quot;`` when it is a ``.csv``/``.tsv``/``.parquet``</span>
 <span class="sd">            count table; ``&quot;none&quot;`` when no source is configured, the directory is</span>
 <span class="sd">            empty/absent, or the path is otherwise unusable (abstain).</span>
 <span class="sd">        &quot;&quot;&quot;</span>

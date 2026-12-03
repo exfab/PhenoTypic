@@ -1,0 +1,6 @@
+phenotypic.sdk\_.delimiter\_for
+===============================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: delimiter_for

@@ -572,7 +572,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">TypeAlias</span><span class="p">,</span> <span class="n">TypeGuard</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">TypeAlias</span><span class="p">,</span> <span class="n">TypeGuard</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -1032,6 +1032,202 @@
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *column* to its member&#39;s ``desc`` across all schemes, or None.&quot;&quot;&quot;</span>
     <span class="n">member</span> <span class="o">=</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">member</span><span class="o">.</span><span class="n">desc</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="c1">#: ``schema.json``&#39;s own format version (#281 spec C12).</span>
+<span class="n">OUTPUT_SCHEMA_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_member_id</span><span class="p">(</span><span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Name *member* as ``&lt;enum class&gt;.&lt;member name&gt;``, e.g. ``SIZE.AREA``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">member</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">member</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_table_schema</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``column -&gt; dtype`` for a frame or for an already-read schema.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">LazyFrame</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">collect_schema</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">):</span> <span class="n">dtype</span> <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">dtypes</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">table</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;expected a DataFrame or a column -&gt; dtype mapping, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">table</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">embedding_vector_member</span><span class="p">(</span><span class="n">producer</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MeasurementInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The schema member of producer class *producer*&#39;s ``embedding`` column.</span>
+
+<span class="sd">    An embedding table&#39;s vector column is named ``embedding`` in every table</span>
+<span class="sd">    (#281 spec D1), not by its member&#39;s prefixed header, so it is resolved</span>
+<span class="sd">    through the producer that wrote it: the member of the producer&#39;s schemas</span>
+<span class="sd">    whose :meth:`MeasurementProducer.output_header` is ``embedding``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        producer: The producing class&#39;s name, as an embedding entry records</span>
+<span class="sd">            it under ``producer.class`` (``&quot;MeasureDinoEmbedding&quot;``).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The member, or ``None`` when no public producer of that name declares</span>
+<span class="sd">        one.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.util._measurement_outputs import embedding_vector_member</span>
+<span class="sd">        &gt;&gt;&gt; embedding_vector_member(&quot;MeasureDinoEmbedding&quot;).name</span>
+<span class="sd">        &#39;EMBEDDING&#39;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDING_COLUMN</span>
+
+    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">_discover_measurement_producers</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">output_key</span> <span class="o">!=</span> <span class="n">producer</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">candidate</span><span class="o">.</span><span class="n">primary_infos</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">output_header</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="o">==</span> <span class="n">EMBEDDING_COLUMN</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">member</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_schema_row</span><span class="p">(</span>
+    <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dtype</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">producer</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One ``schema.json`` column row (#281 spec C12).&quot;&quot;&quot;</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">unit</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">column</span><span class="p">,</span>
+        <span class="s2">&quot;dtype&quot;</span><span class="p">:</span> <span class="n">dtype</span><span class="p">,</span>
+        <span class="s2">&quot;unit&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span> <span class="k">if</span> <span class="n">unit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;producer&quot;</span><span class="p">:</span> <span class="n">producer</span><span class="p">,</span>
+        <span class="s2">&quot;member&quot;</span><span class="p">:</span> <span class="n">_member_id</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;desc&quot;</span><span class="p">:</span> <span class="n">member</span><span class="o">.</span><span class="n">desc</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="c1">#: ``schema.json``&#39;s ``desc`` of an embedding deliverable&#39;s ``descriptor_index``</span>
+<span class="c1">#: column, which no schema member owns (#281 P4 review Q1).</span>
+<span class="n">DESCRIPTOR_INDEX_DESC</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;Which model descriptor produced this row&#39;s vector: a 0-based index into &quot;</span>
+    <span class="s2">&quot;this table&#39;s descriptors list in deliverables/embeddings/manifest.json &quot;</span>
+    <span class="s2">&quot;(model id, revision and device, vector length, pooling, producer &quot;</span>
+    <span class="s2">&quot;parameters). &quot;</span>
+    <span class="s2">&quot;0 on every row when all stores share one descriptor; compare vectors &quot;</span>
+    <span class="s2">&quot;only within one index.&quot;</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_embedding_rows</span><span class="p">(</span><span class="n">embedding</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ``schema.json`` rows of one embedding table (#281 spec C12, E5).&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">DESCRIPTOR_INDEX_COLUMN</span><span class="p">,</span> <span class="n">EMBEDDING_COLUMN</span>
+
+    <span class="n">producer</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;producer&quot;</span><span class="p">])</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;columns&quot;</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">raw_column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">column</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw_column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="n">DESCRIPTOR_INDEX_COLUMN</span><span class="p">:</span>
+            <span class="c1"># Written by finalization, not by the embedder; no member owns it.</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">_schema_row</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;desc&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">DESCRIPTOR_INDEX_DESC</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="o">!=</span> <span class="n">EMBEDDING_COLUMN</span><span class="p">:</span>
+            <span class="c1"># A key or identity column: written as a key, not measured.</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_schema_row</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">),</span> <span class="kc">None</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="n">_schema_row</span><span class="p">(</span>
+            <span class="n">column</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;FixedSizeList&lt;float16&gt;[</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s1">&#39;dim&#39;</span><span class="p">])</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">,</span>  <span class="c1"># type: ignore[call-overload]</span>
+            <span class="n">embedding_vector_member</span><span class="p">(</span><span class="n">producer</span><span class="p">),</span>
+            <span class="n">producer</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">])</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">rows</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_output_schema</span><span class="p">(</span>
+    <span class="n">tables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">embedding_tables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Describe every column of each published table, for ``deliverables/schema.json``.</span>
+
+<span class="sd">    Each column gets its name, its dtype, and -- when a public schema enum</span>
+<span class="sd">    owns the header -- the owning ``MeasurementInfo`` member, that member&#39;s</span>
+<span class="sd">    ``desc`` and unit, and the measurer that produces it. The member is</span>
+<span class="sd">    decoded from the header with the same recognition schemes the</span>
+<span class="sd">    per-feature split uses, and the producer comes from the</span>
+<span class="sd">    :func:`measurement_producers` registry the deliverables README reads, so</span>
+<span class="sd">    the schema, the split and the README cannot disagree about a column.</span>
+
+<span class="sd">    A column no enum owns (a user metadata column, a run&#39;s own bookkeeping)</span>
+<span class="sd">    gets ``member``, ``desc``, ``unit`` and ``producer`` all ``None``. A</span>
+<span class="sd">    column an enum owns but no measurer writes (``Object_Label``, the</span>
+<span class="sd">    ``Metadata_*`` image identity) gets its member with ``producer: None``.</span>
+<span class="sd">    ``unit`` is the member&#39;s own unit, else its enum&#39;s ``default_unit()``,</span>
+<span class="sd">    written as the ``UNITS`` key (``&quot;px2&quot;``); an input-dependent unit is</span>
+<span class="sd">    written unresolved (``&quot;of_input&quot;``), because the column it was computed</span>
+<span class="sd">    on is not recoverable from every header.</span>
+
+<span class="sd">    Columns keep each table&#39;s own order and tables are keyed by name, so a</span>
+<span class="sd">    canonical JSON dump of the result is byte-stable for identical tables.</span>
+
+<span class="sd">    **Embedding tables** (#281 spec E5) come from *embedding_tables*. Their</span>
+<span class="sd">    ``embedding`` column has the same name in every table, so no header</span>
+<span class="sd">    decodes to its member: it is resolved through the producer that wrote it</span>
+<span class="sd">    (:func:`embedding_vector_member`), its dtype is</span>
+<span class="sd">    ``FixedSizeList&lt;float16&gt;[D]``, and its row also carries ``model``, the</span>
+<span class="sd">    model folder. Their key and identity columns resolve as any column does,</span>
+<span class="sd">    with ``producer: None``, because the embedder writes them as keys.</span>
+<span class="sd">    ``descriptor_index`` (``Int16``) has no member; its ``desc`` says it</span>
+<span class="sd">    indexes the manifest&#39;s ``descriptors`` list.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        tables: Table name -&gt; the table, as a polars or pandas frame, or as a</span>
+<span class="sd">            ``column -&gt; dtype`` mapping (a Parquet footer read with</span>
+<span class="sd">            ``pl.read_parquet_schema``). ``dtype`` is rendered with ``str``.</span>
+<span class="sd">        embedding_tables: Table name (``embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;``, the</span>
+<span class="sd">            region ``objects`` or ``grid``, either optionally ``-&lt;name&gt;``) -&gt;</span>
+<span class="sd">            ``{&quot;columns&quot;: {column: dtype}, &quot;dim&quot;, &quot;model&quot;, &quot;producer&quot;}``,</span>
+<span class="sd">            where ``producer`` is the writing class&#39;s name. ``None`` lists</span>
+<span class="sd">            none.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{&quot;schema_version&quot;: 1, &quot;tables&quot;: {name: [{&quot;name&quot;, &quot;dtype&quot;, &quot;unit&quot;,</span>
+<span class="sd">        &quot;producer&quot;, &quot;member&quot;, &quot;desc&quot;}, ...]}}``.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import polars as pl</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.util._measurement_outputs import build_output_schema</span>
+<span class="sd">        &gt;&gt;&gt; frame = pl.DataFrame({&quot;Size_Area&quot;: [12.0], &quot;Strain&quot;: [&quot;BY4741&quot;]})</span>
+<span class="sd">        &gt;&gt;&gt; area, strain = build_output_schema({&quot;measurements&quot;: frame})[&quot;tables&quot;][&quot;measurements&quot;]</span>
+<span class="sd">        &gt;&gt;&gt; area[&quot;producer&quot;], area[&quot;member&quot;], area[&quot;unit&quot;]</span>
+<span class="sd">        (&#39;MeasureSize&#39;, &#39;SIZE.AREA&#39;, &#39;px2&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; strain[&quot;member&quot;] is None and strain[&quot;producer&quot;] is None</span>
+<span class="sd">        True</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">described</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">table</span> <span class="ow">in</span> <span class="n">tables</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">schema</span> <span class="o">=</span> <span class="n">_table_schema</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">schema</span><span class="p">]</span>
+        <span class="n">producer_of</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">producer</span><span class="p">,</span> <span class="n">owned</span> <span class="ow">in</span> <span class="n">_producer_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">owned</span><span class="p">:</span>
+                <span class="n">producer_of</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">producer</span><span class="p">)</span>
+        <span class="n">described</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">_schema_row</span><span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span>
+                <span class="n">_member_for_column</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)),</span>
+                <span class="n">producer_of</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">schema</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">embedding</span> <span class="ow">in</span> <span class="p">(</span><span class="n">embedding_tables</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">described</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="n">_embedding_rows</span><span class="p">(</span><span class="n">embedding</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;schema_version&quot;</span><span class="p">:</span> <span class="n">OUTPUT_SCHEMA_VERSION</span><span class="p">,</span> <span class="s2">&quot;tables&quot;</span><span class="p">:</span> <span class="n">described</span><span class="p">}</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">unit_of_column</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedUnit</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>

@@ -647,9 +647,21 @@
 <span class="n">TABLES_GROUP</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;tables&quot;</span>
 <span class="n">MEASUREMENT_TABLE_GROUP</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements&quot;</span>
 <span class="n">MEASUREMENT_TABLE_FILENAME</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;table.parquet&quot;</span>
+<span class="c1">#: The **v1** flat measurement-table path, ``tables/measurements/table.parquet``.</span>
+<span class="c1">#: Since #281 P3 a store&#39;s tables live one folder per measuring pipeline,</span>
+<span class="c1">#: ``tables/&lt;n&gt;-&lt;sha12&gt;/measurements/table.parquet`` (spec D1), reached through</span>
+<span class="c1">#: :mod:`phenotypic.sdk_._table_runs`. This constant is kept for the legacy v1</span>
+<span class="c1">#: readers (``--mode migrate``) and because the GUI imports it until #283.</span>
 <span class="n">MEASUREMENT_TABLE_RELATIVE_PATH</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span>
     <span class="n">TABLES_GROUP</span><span class="p">,</span> <span class="n">MEASUREMENT_TABLE_GROUP</span><span class="p">,</span> <span class="n">MEASUREMENT_TABLE_FILENAME</span>
 <span class="p">)</span>
+<span class="c1">#: The ``attributes.phenotypic.tables`` descriptor version this writer writes</span>
+<span class="c1">#: (spec D3): ``{&quot;schema_version&quot;: 2, &quot;runs&quot;: {...}, &quot;upstream&quot;: {...}}``. A v1</span>
+<span class="c1">#: descriptor has no top-level ``schema_version``; its ``measurements`` and</span>
+<span class="c1">#: ``metadata`` sub-descriptors carry their own.</span>
+<span class="n">TABLES_SCHEMA_VERSION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="c1">#: The per-run embeddings group, ``tables/&lt;run&gt;/embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/``.</span>
+<span class="n">EMBEDDINGS_TABLE_GROUP</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;embeddings&quot;</span>
 <span class="n">MEASUREMENT_TABLE_SCHEMA_VERSION</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>
 
 <span class="c1">#: The user-metadata sibling of the measurement table (spec §7.1-7.2). The</span>

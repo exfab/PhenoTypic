@@ -23,16 +23,24 @@
       atomic_write_text
       atomic_write_with_writer
       publication_commit
+      delimiter_for
+      misdelimited_table_hint
+      read_delimited
+      remove_stale_csv_sibling
+      write_tsv
       build_measurement_table_descriptor
       build_metadata_table_descriptor
       embedded_measurement_columns
       read_embedded_measurement_column
       read_embedded_measurement_descriptor
+      convert_tables_v1_to_v2
       replace_embedded_measurement_table
       replace_image_tables
       write_embedded_measurement_table
       write_image_tables
       write_metadata_table
+      read_embedding_table
+      write_embedding_tables
       canonical_metadata_order
       ensure_metadata_prefix
       external_metadata_preserved_columns
@@ -62,6 +70,20 @@
       read_phenotypic_attributes
       sweep_orphan_parts
       valid_staged_store
+      choose_table_run_id
+      follow_upstream
+      journal_measurement_table
+      journal_table_run
+      latest_measurement_run
+      list_table_runs
+      next_table_run_order
+      owned_table_run_id
+      store_of_table_path
+      store_tables_schema
+      v1_table_pipeline_sha
+      declared_measurement_table_path
+      table_run_id
+      upstream_entries_for_input
       aggregate_proof_is_current
       assert_identity_current
       clear_verification_cache
@@ -72,6 +94,7 @@
       analysis_full_parquet_path
       analysis_manifest_path
       best_pipeline_path
+      best_pipeline_candidates
       best_params_path
       bytes_fingerprint
       chunk_lock_path
@@ -103,6 +126,7 @@
       errors_dir
       event_log_path
       ensure_typed_json_suffix
+      old_typed_config_sibling
       failures_jsonl_path
       file_fingerprint
       generalization_path
@@ -118,6 +142,7 @@
       job_metadata_path
       load_image_from_store
       logs_dir
+      slurm_logs_dir
       manifest_json_path
       master_carries_user_metadata
       user_metadata_headers
@@ -125,15 +150,22 @@
       measurements_by_category_dir
       measurements_by_feature_dir
       measurements_csv_path
+      measurements_table_path
+      measurements_tsv_path
       measurements_parquet_path
       migration_backup_dir
       migration_backup_path
       migration_lock_path
       migration_receipt_path
       named_analysis_csv_path
+      named_analysis_tsv_path
       named_analysis_parquet_path
       named_analysis_paths
       metadata_csv_deliverable_path
+      metadata_snapshot_path
+      reference_snapshot_path
+      resolve_metadata_snapshot_path
+      resolve_reference_metadata_snapshot_path
       terminal_failures_jsonl_path
       matches_any_suffix
       migrate_legacy_machine_state
@@ -148,6 +180,8 @@
       pareto_importance_path
       phenotypic_cache_dir
       phenotypic_cache_pipeline_json_path
+      phenotypic_cache_pipeline_candidates
+      pipeline_config_candidates
       pipeline_json_path
       pipeline_publication_lock
       pipeline_publication_lock_path
@@ -159,6 +193,10 @@
       qc_duckdb_path
       qc_review_state_path
       readme_md_path
+      metrics_json_path
+      schema_json_path
+      embeddings_dir
+      embeddings_manifest_path
       read_run_manifest
       recompile_dir
       recompile_status_dir
@@ -167,6 +205,8 @@
       resolve_execution_mode
       resolve_manifest_json_path
       resolve_pipeline_config_path
+      resolve_best_pipeline_path
+      resolve_phenotypic_cache_pipeline_path
       resolve_processing_state_path
       resolve_progress_dir
       resolve_split_assignment_path
@@ -195,6 +235,7 @@
       tune_cache_splits_dir
       tune_cache_study_db_path
       tuning_spec_path
+      tuning_spec_candidates
       verification_cache_path
       verified_parquet_path
       validate_analysis_id
@@ -211,6 +252,7 @@
       :template: class.rst
       :nosignatures:
    
+      RunExitCode
       FootprintMixin
       GridInferenceMixin
       HDF
@@ -220,11 +262,13 @@
       NormalizedOutputMixin
       PreparedEmbeddedMeasurementTable
       PreparedImageTables
+      EmbeddingPayload
       MetadataMigrationAuthority
       MetadataMigrationReport
       MetadataMigrationResult
       MetadataMigrationTarget
       PhenotypicAttr
+      TableRun
       ImageState
       RunDiagnostics
       RunIdentity
@@ -255,6 +299,8 @@
       ReferenceLookupError
       ReferenceTableError
       StaleDetectMatError
+      EmbeddingTableUnreadableError
+      UpstreamChangedError
    
    
 

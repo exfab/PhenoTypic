@@ -1,0 +1,6 @@
+phenotypic.sdk\_.pipeline\_config\_candidates
+=============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: pipeline_config_candidates

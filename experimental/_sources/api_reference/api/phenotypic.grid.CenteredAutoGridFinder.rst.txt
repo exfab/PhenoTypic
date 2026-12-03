@@ -68,6 +68,7 @@ phenotypic.grid.CenteredAutoGridFinder
       ~CenteredAutoGridFinder.model_extra
       ~CenteredAutoGridFinder.model_fields
       ~CenteredAutoGridFinder.model_fields_set
+      ~CenteredAutoGridFinder.requires_objects
       ~CenteredAutoGridFinder.nrows
       ~CenteredAutoGridFinder.ncols
       ~CenteredAutoGridFinder.residual_fraction

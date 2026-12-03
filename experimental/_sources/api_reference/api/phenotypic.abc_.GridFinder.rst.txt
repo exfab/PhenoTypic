@@ -64,6 +64,7 @@ phenotypic.abc\_.GridFinder
       ~GridFinder.model_extra
       ~GridFinder.model_fields
       ~GridFinder.model_fields_set
+      ~GridFinder.requires_objects
       ~GridFinder.nrows
       ~GridFinder.ncols
    

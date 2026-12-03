@@ -62,5 +62,6 @@ phenotypic.abc\_.GridMeasureFeatures
       ~GridMeasureFeatures.model_extra
       ~GridMeasureFeatures.model_fields
       ~GridMeasureFeatures.model_fields_set
+      ~GridMeasureFeatures.requires_objects
    
    

@@ -1,0 +1,28 @@
+.. _measurement-op-measuredinoembedding:
+
+MeasureDinoEmbedding
+====================
+
+Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.
+
+Parameters and usage: :py:class:`MeasureDinoEmbedding <phenotypic.measure.MeasureDinoEmbedding>`.
+
+- **One row per:** detected colony
+- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureDinoEmbedding.csv``, each with a ``.parquet`` beside it
+- **Columns:** 1
+
+.. _measurement-info-dino-embedding:
+
+:doc:`DINO_EMBEDDING </api_reference/api/phenotypic.schema.DINO_EMBEDDING>`
+---------------------------------------------------------------------------
+
+.. list-table:: Metric family: **DinoEmbedding**
+   :header-rows: 1
+   :class: phenotypic-measurement-table
+
+   * - Column
+     - Description
+     - Type
+   * - ``embedding``
+     - A fixed-length float16 feature vector for one colony crop or grid cell, stored as an Arrow FixedSizeList<float16>[D] column named ``embedding``. D is the backbone's hidden size: 384 for ViT-S, 768 for ViT-B and 1024 for ViT-L. With pooling ``crop_cls`` it is the CLS token of the region's crop, resized to ``crop_px`` square; with ``crop_mean`` it is the mean of that crop's patch tokens, with the CLS and register tokens left out; with ``masked_dense`` it is the mean of the plate's patch tokens under the region's mask, from one tiled pass over the whole image at native resolution. A component has no unit and no fixed range. Compare vectors from the same model, revision and pooling only, by cosine similarity or Euclidean distance, never as single values.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`

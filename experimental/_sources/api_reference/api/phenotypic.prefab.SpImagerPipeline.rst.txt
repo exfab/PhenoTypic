@@ -26,6 +26,7 @@ phenotypic.prefab.SpImagerPipeline
       ~SpImagerPipeline.construct
       ~SpImagerPipeline.copy
       ~SpImagerPipeline.dict
+      ~SpImagerPipeline.embed
       ~SpImagerPipeline.from_json
       ~SpImagerPipeline.from_orm
       ~SpImagerPipeline.get_filters

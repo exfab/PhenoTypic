@@ -66,6 +66,7 @@ phenotypic.measure.MeasureSymZones
       ~MeasureSymZones.model_extra
       ~MeasureSymZones.model_fields
       ~MeasureSymZones.model_fields_set
+      ~MeasureSymZones.requires_objects
       ~MeasureSymZones.intensity_source
       ~MeasureSymZones.center_detector
       ~MeasureSymZones.legacy_mode

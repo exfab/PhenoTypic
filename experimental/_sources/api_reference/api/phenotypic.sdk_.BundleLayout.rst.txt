@@ -19,6 +19,7 @@ phenotypic.sdk\_.BundleLayout
       ~BundleLayout.__init__
       ~BundleLayout.detect
       ~BundleLayout.error_category_parquet
+      ~BundleLayout.measurements_table_path
       ~BundleLayout.overlay_path
       ~BundleLayout.overlays_dir
       ~BundleLayout.store_path
@@ -41,6 +42,7 @@ phenotypic.sdk\_.BundleLayout
       ~BundleLayout.master_parquet
       ~BundleLayout.mirror_csv
       ~BundleLayout.mirror_parquet
+      ~BundleLayout.mirror_tsv
       ~BundleLayout.pipeline_config_path
       ~BundleLayout.plots_dir
       ~BundleLayout.qc_dir

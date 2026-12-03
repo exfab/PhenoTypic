@@ -57,6 +57,7 @@
       Colorxy
       ColorXYZ
       CURATION
+      DINO_EMBEDDING
       LINEAR_CAP_AND_LAG_MODEL
       EDGE_CORRECTION
       ErrorCategory

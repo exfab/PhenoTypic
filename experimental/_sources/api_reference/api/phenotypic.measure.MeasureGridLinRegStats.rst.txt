@@ -62,6 +62,7 @@ phenotypic.measure.MeasureGridLinRegStats
       ~MeasureGridLinRegStats.model_extra
       ~MeasureGridLinRegStats.model_fields
       ~MeasureGridLinRegStats.model_fields_set
+      ~MeasureGridLinRegStats.requires_objects
       ~MeasureGridLinRegStats.section_num
    
    

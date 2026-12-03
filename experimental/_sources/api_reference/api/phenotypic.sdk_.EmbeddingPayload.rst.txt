@@ -1,0 +1,37 @@
+phenotypic.sdk\_.EmbeddingPayload
+=================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoclass:: EmbeddingPayload
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~EmbeddingPayload.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~EmbeddingPayload.dim
+      ~EmbeddingPayload.layer
+      ~EmbeddingPayload.model
+      ~EmbeddingPayload.region
+      ~EmbeddingPayload.key
+      ~EmbeddingPayload.frame
+      ~EmbeddingPayload.descriptor
+   
+   

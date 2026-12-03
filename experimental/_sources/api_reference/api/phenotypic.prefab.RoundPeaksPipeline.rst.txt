@@ -26,6 +26,7 @@ phenotypic.prefab.RoundPeaksPipeline
       ~RoundPeaksPipeline.construct
       ~RoundPeaksPipeline.copy
       ~RoundPeaksPipeline.dict
+      ~RoundPeaksPipeline.embed
       ~RoundPeaksPipeline.from_json
       ~RoundPeaksPipeline.from_orm
       ~RoundPeaksPipeline.get_filters

@@ -26,6 +26,7 @@ phenotypic.prefab.BacterSamPipeline
       ~BacterSamPipeline.construct
       ~BacterSamPipeline.copy
       ~BacterSamPipeline.dict
+      ~BacterSamPipeline.embed
       ~BacterSamPipeline.from_json
       ~BacterSamPipeline.from_orm
       ~BacterSamPipeline.get_filters

@@ -1,0 +1,6 @@
+phenotypic.sdk\_.old\_typed\_config\_sibling
+============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: old_typed_config_sibling

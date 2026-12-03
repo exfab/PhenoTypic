@@ -62,5 +62,6 @@ phenotypic.measure.MeasureIntensity
       ~MeasureIntensity.model_extra
       ~MeasureIntensity.model_fields
       ~MeasureIntensity.model_fields_set
+      ~MeasureIntensity.requires_objects
    
    
