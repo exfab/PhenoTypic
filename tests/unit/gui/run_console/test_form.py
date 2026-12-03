@@ -150,6 +150,24 @@ def test_the_embed_stage_radio_sits_beside_retry_failures(tmp_path) -> None:
         assert _ids.RC_RADIO_EMBED_STAGE not in inside
 
 
+def test_the_cli_mode_radio_sits_beside_the_execution_mode(tmp_path) -> None:
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    radio = _by_id(form)[_ids.RC_RADIO_CLI_MODE]
+
+    assert radio.value == "full"
+    assert [option["value"] for option in radio.options] == ["full", "measure"]
+    mode_row = _parent_of(form, _ids.RC_RADIO_MODE)
+    assert _ids.RC_RADIO_CLI_MODE in {
+        getattr(child, "id", None) for child in mode_row.children
+    }
+
+
+def test_the_gpu_textarea_is_debounced(tmp_path) -> None:
+    """The launch plan reads it; a keystroke must not re-plan (efficiency 2)."""
+    form = _form.build_form(SandboxRoot.from_path(tmp_path))
+    assert _by_id(form)[_ids.RC_INPUT_GPU_SLURM].debounce is True
+
+
 def _walk_components(component: Any):
     yield component
     children = getattr(component, "children", None)

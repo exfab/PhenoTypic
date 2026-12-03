@@ -441,6 +441,7 @@ def test_gpu_and_inline_emit_the_flag(stage: str) -> None:
 def test_an_old_preset_loads_with_both_defaults() -> None:
     state = run_state_from_json(PRE_PR_B_JSON)
     assert state.embed_stage == "auto"
+    assert state.cli_mode == "full"
 
 
 def test_an_unknown_embed_stage_in_a_preset_loads_as_auto() -> None:
@@ -458,6 +459,11 @@ def test_defaults_leave_the_json_and_the_digest_unchanged() -> None:
     assert _command_digest(gpu) != PRE_PR_B_DIGEST
     assert run_state_from_json(run_state_to_json(gpu)) == gpu
 
+    measure = replace(state, cli_mode="measure")
+    assert run_state_to_json(measure)["cli_mode"] == "measure"
+    assert _command_digest(measure) != PRE_PR_B_DIGEST
+    assert run_state_from_json(run_state_to_json(measure)) == measure
+
 
 @pytest.mark.parametrize("stage", ["auto", "gpu", "inline"])
 def test_state_from_controls_reads_the_embed_stage(tmp_path, stage: str) -> None:
@@ -470,6 +476,109 @@ def test_state_from_controls_refuses_an_unknown_embed_stage(tmp_path) -> None:
     controls = _raw_controls(SandboxRoot.from_path(tmp_path))
     with pytest.raises(ValueError, match="embed_stage"):
         state_from_controls(**controls, embed_stage="cuda")
+
+
+# ---------------------------------------------------------------------------
+# --mode measure (PB3 T1)
+# ---------------------------------------------------------------------------
+
+#: Flags the CLI refuses with ``--mode measure`` (spec §3.4, PB5).
+REFUSED = {
+    "--input",
+    "--dry-run",
+    "--retry-failures",
+    "--sample",
+    "--restart",
+    "--overwrite",
+}
+
+
+def _full_state(**overrides: object) -> RunConsoleState:
+    fields: dict[str, object] = {
+        "pipeline_path": "/p.json",
+        "input_dir": "/in",
+        "output_dir": "/out",
+        "metadata_csv": "/layout.tsv",
+        "advanced_args": {
+            "sample": 2,
+            "nrows": 8,
+            "ncols": 12,
+            "image_type": "GridImage",
+            "workers": 3,
+            "log_level": "INFO",
+        },
+    }
+    fields.update(overrides)
+    return RunConsoleState(**fields)  # type: ignore[arg-type]
+
+
+def test_cli_mode_defaults_to_full() -> None:
+    assert RunConsoleState().cli_mode == "full"
+    assert to_argv(_argv_state())[:2] == ["--mode", "full"]
+
+
+def test_the_measure_argv_carries_only_accepted_flags() -> None:
+    argv = to_argv(
+        _full_state(
+            cli_mode="measure",
+            retry_failures=True,
+            dry_run=True,
+            embed_stage="gpu",
+        )
+    )
+    assert argv[:2] == ["--mode", "measure"] and not REFUSED & set(argv)
+    assert argv == [
+        "--mode", "measure",
+        "--pipeline", "/p.json",
+        "--output", "/out",
+        "--metadata", "/layout.tsv",
+        "--nrows", "8",
+        "--ncols", "12",
+        "--image-type", "GridImage",
+        "--njobs", "3",
+        "--embed-stage", "gpu",
+    ]
+
+
+def test_a_measure_argv_needs_no_input_folder() -> None:
+    state = _full_state(cli_mode="measure", input_dir=None)
+    assert to_argv(state)[:6] == [
+        "--mode", "measure", "--pipeline", "/p.json", "--output", "/out",
+    ]
+    with pytest.raises(ValueError, match="input_dir"):
+        to_argv(replace(state, cli_mode="full"))
+    with pytest.raises(ValueError, match="output_dir"):
+        to_argv(replace(state, output_dir=None))
+
+
+def test_switching_cli_mode_keeps_the_input_slot() -> None:            # Review Focus 5
+    state = _full_state(input_dir="/p/in")
+    measure = replace(state, cli_mode="measure")
+    assert measure.input_dir == "/p/in" and "--input" not in to_argv(measure)
+    back = replace(measure, cli_mode="full")
+    assert back.input_dir == "/p/in"
+    argv = to_argv(back)
+    assert argv[argv.index("--input") + 1] == "/p/in"
+
+
+def test_an_unknown_cli_mode_in_a_preset_loads_as_full() -> None:
+    assert run_state_from_json({"cli_mode": "process"}).cli_mode == "full"
+    assert run_state_from_json({"cli_mode": ["measure"]}).cli_mode == "full"
+
+
+@pytest.mark.parametrize("cli_mode", ["full", "measure"])
+def test_state_from_controls_reads_the_cli_mode(tmp_path, cli_mode: str) -> None:
+    controls = _raw_controls(SandboxRoot.from_path(tmp_path))
+    assert state_from_controls(**controls).cli_mode == "full"
+    state = state_from_controls(**controls, cli_mode=cli_mode)
+    assert state.cli_mode == cli_mode
+    assert state.input_dir == str(tmp_path / "images")       # kept in measure too
+
+
+def test_state_from_controls_refuses_an_unknown_cli_mode(tmp_path) -> None:
+    controls = _raw_controls(SandboxRoot.from_path(tmp_path))
+    with pytest.raises(ValueError, match="cli_mode"):
+        state_from_controls(**controls, cli_mode="process")
 
 
 # ---------------------------------------------------------------------------

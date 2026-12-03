@@ -63,10 +63,14 @@ _ADVANCED_KEYS: frozenset[str] = frozenset(
 EmbedStageChoice = Literal["auto", "gpu", "inline"]
 _EMBED_STAGES: frozenset[str] = frozenset({"auto", "gpu", "inline"})
 
+#: The CLI ``--mode`` the console launches (spec PB5, D6).
+CliMode = Literal["full", "measure"]
+_CLI_MODES: frozenset[str] = frozenset({"full", "measure"})
+
 # Fields ``run_state_to_json`` leaves out at these values, so the command
 # digest and a saved preset of every launch that does not use them are the
 # bytes they were before the fields existed (spec PB1, amended in §12).
-_JSON_DEFAULTS: dict[str, object] = {"embed_stage": "auto"}
+_JSON_DEFAULTS: dict[str, object] = {"embed_stage": "auto", "cli_mode": "full"}
 
 # Recognised keys for ``RunConsoleState.slurm_args``. ``extra`` is the
 # free-form ``--slurm k=v`` pass-through bucket.
@@ -112,6 +116,12 @@ class RunConsoleState:
         embed_stage: Where the run embeds, as ``--embed-stage`` asks:
             ``"auto"`` (the CLI resolves it, and no flag is sent),
             ``"gpu"`` (Stage 4) or ``"inline"``.
+        cli_mode: The CLI ``--mode``: ``"full"`` (a forward run) or
+            ``"measure"`` (re-measure the stores of an existing output).
+            Independent of ``mode``, the execution mode. Measure never
+            sends ``--input``, ``--dry-run``, ``--retry-failures`` or
+            ``--sample``; ``input_dir`` and the flags stay in state, so
+            switching back to Full sends them again.
     """
 
     pipeline_path: str | None = None
@@ -126,6 +136,7 @@ class RunConsoleState:
     gpu_slurm_args: tuple[str, ...] = ()
     gpu_shards: int = 1
     embed_stage: EmbedStageChoice = "auto"
+    cli_mode: CliMode = "full"
 
 
 # ---------------------------------------------------------------------------
@@ -144,8 +155,8 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
     Args:
         state: The state to serialize.
 
-    A field at its default in ``_JSON_DEFAULTS`` (``embed_stage="auto"``)
-    is left out, so a state that does not use it serialises, and digests,
+    A field at its default in ``_JSON_DEFAULTS`` (``embed_stage="auto"``,
+    ``cli_mode="full"``) is left out, so a state that does not use it serialises, and digests,
     exactly as it did before the field existed.
 
     Returns:
@@ -168,6 +179,8 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
     }
     if state.embed_stage != _JSON_DEFAULTS["embed_stage"]:
         payload["embed_stage"] = state.embed_stage
+    if state.cli_mode != _JSON_DEFAULTS["cli_mode"]:
+        payload["cli_mode"] = state.cli_mode
     return payload
 
 
@@ -207,6 +220,10 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         "EmbedStageChoice",
         _choice_or_default(payload.get("embed_stage"), _EMBED_STAGES, "auto"),
     )
+    cli_mode = cast(
+        "CliMode",
+        _choice_or_default(payload.get("cli_mode"), _CLI_MODES, "full"),
+    )
 
     return RunConsoleState(
         pipeline_path=_coerce_optional_str(payload.get("pipeline_path")),
@@ -221,6 +238,7 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         gpu_slurm_args=gpu_slurm_args,
         gpu_shards=gpu_shards,
         embed_stage=embed_stage,
+        cli_mode=cli_mode,
     )
 
 
@@ -422,6 +440,7 @@ def state_from_controls(  # noqa: PLR0913
     gpu_slurm: object = None,
     gpu_shards: object = 1,
     embed_stage: object = "auto",
+    cli_mode: object = "full",
 ) -> RunConsoleState:
     """Build authoritative run state directly from raw Dash controls.
 
@@ -450,6 +469,9 @@ def state_from_controls(  # noqa: PLR0913
             (Stage 2 and Stage 4).
         embed_stage: The ``--embed-stage`` radio: ``"auto"``, ``"gpu"`` or
             ``"inline"``. ``None`` reads as ``"auto"``.
+        cli_mode: The Full / Measure radio: ``"full"`` or ``"measure"``.
+            ``None`` reads as ``"full"``. The input folder and the
+            full-only flags are kept in state either way.
 
     Returns:
         A validated :class:`RunConsoleState` reflecting the controls supplied
@@ -466,6 +488,10 @@ def state_from_controls(  # noqa: PLR0913
         embed_stage = "auto"
     if not isinstance(embed_stage, str) or embed_stage not in _EMBED_STAGES:
         raise ValueError("embed_stage must be 'auto', 'gpu' or 'inline'")
+    if cli_mode is None:
+        cli_mode = "full"
+    if not isinstance(cli_mode, str) or cli_mode not in _CLI_MODES:
+        raise ValueError("cli_mode must be 'full' or 'measure'")
 
     flag_values = (
         {
@@ -550,6 +576,7 @@ def state_from_controls(  # noqa: PLR0913
             or 1
         ),
         embed_stage=cast("EmbedStageChoice", embed_stage),
+        cli_mode=cast("CliMode", cli_mode),
     )
 
 
@@ -566,9 +593,17 @@ def to_argv(state: RunConsoleState) -> list[str]:
     equivalent shell incantation). ``--slurm k=v`` pairs are not added here;
     SLURM-specific argv extension is the SLURM runner's responsibility.
 
+    A ``measure`` state sends only what the CLI accepts with ``--mode
+    measure`` (spec §3.4, PB5): ``--pipeline``, ``--output``,
+    ``--metadata``, ``--nrows``, ``--ncols``, ``--image-type``, ``--njobs``
+    and ``--embed-stage``. It never sends ``--input``, ``--dry-run``,
+    ``--retry-failures`` or ``--sample``, whatever the state holds, rather
+    than relying on the CLI to refuse them.
+
     Args:
         state: The form state to translate. Must have non-``None``
-            ``pipeline_path``, ``input_dir``, and ``output_dir``.
+            ``pipeline_path`` and ``output_dir``, and ``input_dir`` unless
+            ``cli_mode`` is ``"measure"``.
 
     Returns:
         List of argv tokens, e.g.
@@ -576,16 +611,17 @@ def to_argv(state: RunConsoleState) -> list[str]:
         "--output", "/out", "--dry-run"]``.
 
     Raises:
-        ValueError: If any of ``pipeline_path``, ``input_dir``, or
-            ``output_dir`` is missing. The caller is responsible for
+        ValueError: If ``pipeline_path`` or ``output_dir`` is missing, or
+            ``input_dir`` is in full mode. The caller is responsible for
             filesystem-existence checks; this function only enforces that
             the slots are populated.
     """
 
+    measure = state.cli_mode == "measure"
     missing: list[str] = []
     if not state.pipeline_path:
         missing.append("pipeline_path")
-    if not state.input_dir:
+    if not measure and not state.input_dir:
         missing.append("input_dir")
     if not state.output_dir:
         missing.append("output_dir")
@@ -595,34 +631,25 @@ def to_argv(state: RunConsoleState) -> list[str]:
             + ", ".join(missing)
         )
 
-    # Narrowing: the three slots are non-None past the guard above.
-    pipeline_path = str(state.pipeline_path)
-    input_dir = str(state.input_dir)
-    output_dir = str(state.output_dir)
-
-    argv: list[str] = [
-        "--mode",
-        "full",
-        "--pipeline",
-        pipeline_path,
-        "--input",
-        input_dir,
-        "--output",
-        output_dir,
-    ]
+    # Narrowing: the required slots are non-None past the guard above.
+    argv: list[str] = ["--mode", state.cli_mode, "--pipeline", str(state.pipeline_path)]
+    if not measure:
+        argv.extend(["--input", str(state.input_dir)])
+    argv.extend(["--output", str(state.output_dir)])
 
     if state.metadata_csv:
         argv.extend(["--metadata", str(state.metadata_csv)])
 
-    if state.dry_run:
-        argv.append("--dry-run")
-    if state.retry_failures:
-        argv.append("--retry-failures")
-
+    # The full-only options: measure refuses each (spec §3.4).
     advanced = state.advanced_args or {}
-    sample = advanced.get("sample")
-    if sample is not None:
-        argv.extend(["--sample", str(sample)])
+    if not measure:
+        if state.dry_run:
+            argv.append("--dry-run")
+        if state.retry_failures:
+            argv.append("--retry-failures")
+        sample = advanced.get("sample")
+        if sample is not None:
+            argv.extend(["--sample", str(sample)])
 
     nrows = advanced.get("nrows")
     if nrows is not None:

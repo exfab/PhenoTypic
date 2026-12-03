@@ -1,7 +1,7 @@
 """Run console form — pickers + mode + advanced + slurm config.
 
 Builds the left-column form for the Run console: three picker buttons
-(pipeline config, input directory, output directory), a Local/SLURM mode
+(pipeline config, input directory, output directory), a Local/SLURM mode and a Full/Measure CLI-mode
 toggle, inline lifecycle checkboxes, an Advanced collapse
 (``--sample``, ``--nrows``, ``--ncols``,
 ``--image-type``, ``--workers``, ``--log-level``), and a SLURM config
@@ -534,6 +534,7 @@ def _build_slurm_section() -> html.Div:
                                             "slurm_account=lab"
                                         ),
                                         rows=4,
+                                        debounce=True,
                                         style={
                                             "fontFamily": FONT_FAMILY_MONO
                                         },
@@ -699,7 +700,7 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
         1. Three picker rows (pipeline / input / output) — buttons that
            open modal pickers; the selected path is shown in monospace
            next to each button.
-        2. Mode toggle (Local / SLURM radio).
+        2. Mode toggles: Local / SLURM, and the CLI mode (Full / Measure).
         3. Inline checkboxes (``Dry-run``, ``Retry terminal failures``)
            and the ``--embed-stage`` radio (Auto / GPU / Inline) with its
            hint.
@@ -748,6 +749,20 @@ def build_form(sandbox: SandboxRoot) -> html.Div:
                     {"label": "SLURM", "value": "slurm"},
                 ],
                 value="local",
+                inline=True,
+            ),
+            dbc.Label(
+                "CLI mode",
+                html_for=ids.RC_RADIO_CLI_MODE,
+                className="run-console-form-label",
+            ),
+            dbc.RadioItems(
+                id=ids.RC_RADIO_CLI_MODE,
+                options=[
+                    {"label": "Full", "value": "full"},
+                    {"label": "Measure", "value": "measure"},
+                ],
+                value="full",
                 inline=True,
             ),
         ],

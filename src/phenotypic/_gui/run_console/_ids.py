@@ -104,6 +104,9 @@ RC_STORE_RECENTS_REFRESH = "rc-store-recents-refresh"
 #: Local / SLURM radio.
 RC_RADIO_MODE = "rc-radio-mode"
 
+#: Full / Measure radio: the CLI ``--mode``, independent of Local / SLURM.
+RC_RADIO_CLI_MODE = "rc-radio-cli-mode"
+
 #: Inline checklist with dry-run and terminal-failure retry options.
 RC_CHECKS_FLAGS = "rc-checks-flags"
 
@@ -302,6 +305,7 @@ __all__ = [
     "RC_STORE_BROWSE_DIR_OUTPUT",
     "RC_STORE_RECENTS_REFRESH",
     "RC_RADIO_MODE",
+    "RC_RADIO_CLI_MODE",
     "RC_CHECKS_FLAGS",
     "RC_COLLAPSE_ADVANCED",
     "RC_BTN_TOGGLE_ADVANCED",
