@@ -766,29 +766,25 @@ def test_curation_retires_a_pre_pa8_csv(tmp_path: Path):
 
 
 def test_curation_updates_a_legacy_slurm_dashboard_download(tmp_path: Path) -> None:
+    """The real pre-#283 page, not one derived from today's template (review m10)."""
     import stat
 
-    from tests._output_layout import write_dashboard, write_measurements_mirror
+    from tests._output_layout import (
+        assert_download_upgraded_to_tsv,
+        write_legacy_slurm_dashboard,
+        write_measurements_mirror,
+    )
 
     layout = _layout(tmp_path)
     write_measurements_mirror(tmp_path, _master(), csv=True)
-    dashboard = write_dashboard(tmp_path, execution_mode="slurm")
-    current_html = dashboard.read_text(encoding="utf-8")
-    legacy_html = (
-        current_html.replace("Measurements (TSV)", "Measurements (CSV)")
-        .replace("cmd-tsv", "cmd-csv")
-        .replace("deliverables/measurements.tsv", "deliverables/measurements.csv")
-    )
-    assert legacy_html != current_html
-    dashboard.write_text(legacy_html, encoding="utf-8")
-    dashboard_mode = stat.S_IMODE(dashboard.stat().st_mode)
+    dashboard = write_legacy_slurm_dashboard(tmp_path, mode=0o640)
 
     CurationLabels.load(layout, _master()).mark("plateA", 2, "debris")
 
     assert not layout.mirror_csv.exists()
     assert layout.mirror_tsv.is_file()
-    assert dashboard.read_text(encoding="utf-8") == current_html
-    assert stat.S_IMODE(dashboard.stat().st_mode) == dashboard_mode
+    assert_download_upgraded_to_tsv(dashboard)
+    assert stat.S_IMODE(dashboard.stat().st_mode) == 0o640
 
 
 def test_dashboard_update_error_keeps_curated_outputs_usable(
