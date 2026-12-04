@@ -134,3 +134,123 @@ titled "Track a Run with DVC"; unchanged.
   output. The page documents the manual recipe; whether the CLI should offer a
   DVC-friendly path (for example, starting over automatically when the
   pipeline digest changed and an opt-in flag is set) is not decided here.
+
+## CLI reference options
+
+Docs commits `aa8313f7f` (the refresh) and `4bade6859` (moves
+`--random-seed` back beside `--sample`; a reorder, verified by `diff` of
+the sorted lines). Base `35ad78974`. Nothing pushed. Every entry was checked
+against `uv run python -m phenotypic --help` and the code that handles the
+option; where the two disagree, the code was followed.
+
+### Entries added
+
+| Option | Section | Source read |
+|---|---|---|
+| `--image-manifest` | Path Options | `phenotypicCLI.py:2917-2933` (full/process only, needs `--input`, refuses `--sample`), `:3370-3375` (empty manifest is a usage error), `:3484-3512` (`--restart` with a different manifest); `_cli_directory_scanner.py:249-364` (entry rules; a bad entry exits `1` via `:3586-3588`); `_cli_state_management.py:530-542` (continuation needs the same digest) |
+| `--process-format` | Execution Options | `_cli_process_only.py:51-115` (per-layer default, the two refusals and their reasons); `_cli_process_meas.py:148-190` (an embedder that runs in process mode refuses a flat output); `_cli_failure_tracker.py:395-414` (format in the work id) |
+| `--durable-writes / --no-durable-writes` | Execution Options | `phenotypicCLI.py:2879-2888`, `:431-433` (rejected by recompile, migrate); `sdk_/ngff_.py:1597-1648` (auto-detect reads `SLURM_JOB_ID` or `SLURM_CPUS_PER_TASK`) |
+| `--drop-originals` | Execution Options | `phenotypicCLI.py:2799-2802` (full only); `_cli_state_management.py:549-563` (continuation must match) |
+| `--embed-stage` | GPU Staging Options | `_cli_embed_stage.py` (`resolve_embed_stage`, R1-R3, `adopt_recorded_embed_stage`, `prepare_stage4_environment`); links the embeddings how-to |
+| `--delete-sources` | new Migrate Options | `phenotypicCLI.py:2841-2844`; `_cli_migrate.py:1426`, `:1603-1606`, `:1983`, `:2494-2498` |
+| `--revert` | new Migrate Options | `phenotypicCLI.py:2845-2848`; `_cli_migrate.py:2145-2207` (refuses `--dry-run`, `--delete-sources`, `--slurm`, explicit `--njobs`; exit `1` on its own refusals) |
+
+`--drop-originals` and `--revert` were not on the brief's list but had no
+entry either.
+
+### Entries corrected
+
+- **`--layer`**: `rgb` no longer "an integer TIFF". `rgb`/`gray` default to a
+  single-series OME-Zarr store (provenance, figures, no `image_class`;
+  `load_zarr` refuses it, `imread` reads it); with `--process-format tiff`,
+  `rgb` is an integer TIFF and `gray` a float TIFF; `detect_mat` a float
+  TIFF; `objmap` a 16-bit PNG of the post-detector objmap.
+- **`--mode process`**: grid embedders run and write into the store;
+  `--metadata` is ignored only when the pipeline reads no reference metadata
+  (`phenotypicCLI.py:3181-3190`), not always.
+- **`--mode migrate`**: now three targets (full legacy run, direct store,
+  process tree), rejects `--pipeline` too, local or SLURM attempt, links the
+  migrate how-to.
+- **`-p/--pipeline`**: also rejected by `migrate`; legacy `.json` accepted.
+- **`-i/--input`**: a file or directory; also rejected by `migrate`; a tree
+  of stores is valid process input, and `--output` equal to `--input` runs in
+  place (links the OME-Zarr how-to); other overlaps refused
+  (`phenotypicCLI.py:2858-2873`).
+- **`--bit-depth`**: was "Force bit depth"; now says when to pass it (help
+  text).
+- **`--force-local`**: was "even if SLURM is available"; the CLI never
+  auto-detects SLURM, it ignores `--slurm`.
+- **`--dry-run`**: now the help's definition, and `--mode migrate --dry-run`
+  is accepted (`phenotypicCLI.py:2832-2840`); its SLURM form submits and
+  exits `4`.
+- **`--sample`**: rejected by measure and with `--image-manifest`.
+- **`--retry-failures`, `--restart`, `--overwrite`**: measure refuses each;
+  `--restart`/`--overwrite` are mutually exclusive (`:3016-3019`); in-place
+  refuses `--overwrite`; both refuse a delete that reaches a run input.
+- **Continuation and Recovery intro**: which settings a continuation must
+  match, and the `Cannot continue` exit `1` (`:3439-3457`).
+- **`--slurm`**: `time` was "an integer number of minutes"; it also takes
+  `HH:MM:SS` and `D-HH:MM:SS` (`sdk_/slurm/_sbatch.py:27-67`).
+- **GPU Staging intro** ("These flags tune Stage 2") and **`--gpu-slurm`**
+  (explicit `slurm_gpus_per_node=0`, `_cli_staged_slurm.py:140-160`).
+- **`--study`**: was "silently ignored by recompile"; it has no effect in
+  recompile, process or migrate (process exits before the finalizer reads it,
+  `phenotypicCLI.py:4497`, before `:4514`).
+- **`--skip-validation`**: was "Skip pipeline validation"; now the help's
+  definition plus the refusals it does not skip.
+
+Checked and unchanged: `-o`, `--image-type`, `--nrows`, `--ncols`,
+`--detect-mode`, `--ext`, `--njobs`, `--checkpoint-interval`,
+`--gpu-shards`, `--gpu-workers-per-gpu`, `--overlay-alpha`,
+`--no-dataset-column`, `--metadata`, `--no-qc`, and the `full`, `measure`,
+`recompile` mode entries.
+
+### Code versus brief or `CLAUDE.md`
+
+1. **The brief said `auto` gives `gpu` on "a local CUDA device".** The code
+   does not: `resolve_embed_stage` returns `inline` for any non-SLURM run
+   (`_cli_embed_stage.py:257`), and `prepare_stage4_environment` says "a
+   local `auto` never resolves `gpu`". A local Stage 4 needs an explicit
+   `--embed-stage gpu`. The page follows the code, as `embeddings.md` already
+   did. A `GpuDetector` counts as a GPU profile only in `--mode full`; in
+   measure only `--gpu-slurm` does.
+2. **Root `CLAUDE.md` lists `PROCESS_LAYER_SEMANTICS_REVISION` up to `4`;**
+   the code is at `6` (`_cli_failure_tracker.py:337-344`: `5` process mode
+   runs `meas` embedders, `6` embedding binding). Root `CLAUDE.md` also
+   calls the mirror `measurements.{csv,parquet}`; the code writes
+   `measurements.tsv` (`sdk_/_io_constants.py:464`). Neither changed here.
+3. **A code inconsistency, not changed:** a continuation rewrites
+   `processing_state.json` config without `process_format`
+   (`phenotypicCLI.py:4264-4300`; `create_initial_state` records it,
+   `_cli_state_management.py:389`). `validate_resume_compatibility` skips an
+   absent key (`:549-563`), so the format check fires only on the first
+   continuation; after that only the work id catches a switch. The page's
+   wording ("never reuses outputs of the other kind") holds either way.
+4. **`--help` layout:** the command docstring's `recompile`/`process` lines
+   are re-wrapped by Click into one run-on paragraph ("`--input or
+   --pipeline ...   process Apply-only export`"); the mode list lacks a
+   `\b` guard there. Cosmetic.
+5. `tutorials/pages/cli_modes.md`'s mode table still describes `migrate` as
+   only "A legacy `.h5` output tree converted to OME-Zarr stores, in place".
+   Out of scope for a reference refresh.
+
+### Verification
+
+- **Docs build**, Slurm job 32698522 on `short`, detached worktree
+  `gate-worktrees/docs-cliref-aa8313f7f`, `-D nbsphinx_execute=never`:
+  `sphinx rc=0`, **722** warnings. The normalised warning list (worktree
+  prefix and line numbers stripped, sorted) is identical to `72ed8bae7`'s:
+  **delta 0**, none on `cli_reference.rst`. Log and HTML under
+  `/bigdata/exfab/anguy344/gate-results/guiplan/docs-cliref/`.
+- **Rendered HTML** (`html-aa8313f7f/api_reference/cli_reference.html`), read
+  as text: every new and corrected entry renders as a definition-list item;
+  the `--layer` bullets and the `--embed-stage` bullets render as lists; the
+  new **Migrate Options** heading is present; the links to `zarr_storage`,
+  `migrate_ome_zarr` and `embeddings` resolve to existing pages. Reading it
+  is what found the `--random-seed` placement fixed in `4bade6859`.
+- **Doc-pinning tests**, job 32698523 at `aa8313f7f`:
+  `tests/unit/test_docs_preflight_codes.py`, `test_docs_staged_cli.py`,
+  `test_docs_foundation.py`, `tests/unit/ci/test_doc_links_resolve.py`,
+  `tests/unit/docs/`: **54 passed in 26.47s**.
+- `4bade6859` was not rebuilt: it moves two whole entries, and the sorted
+  line sets of the two commits are identical.
