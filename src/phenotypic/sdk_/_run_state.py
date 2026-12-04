@@ -2088,7 +2088,6 @@ def resolve_run_state(
     output_dir: Path,
     *,
     depth: Depth = "deep",
-    quiescent_scheduler_generation: str | None = None,
 ) -> RunState:
     """Resolve one run's completion state (spec §4.3, §9).
 
@@ -2119,10 +2118,6 @@ def resolve_run_state(
         depth: ``"deep"`` re-verifies every declared artifact's content and
             repopulates the cache. ``"shallow"`` re-stats instead. See spec
             §9's caller/depth table.
-        quiescent_scheduler_generation: An exact scheduler generation the
-            caller independently verified has ended. Disregard only that
-            generation's active flag when judging the underlying run. The
-            caller must revalidate its fence and ledger before acting.
 
     Returns:
         A :class:`RunState`. **Never raises** for an unreadable or absent
@@ -2130,6 +2125,20 @@ def resolve_run_state(
         (INV-VERDICT's degrade half). ``RunState.depth`` reports the depth
         actually performed, which for a cold ``"shallow"`` call is
         ``"deep"``.
+    """
+    return _resolve_run_state(output_dir, depth=depth)
+
+
+def _resolve_run_state(
+    output_dir: Path,
+    *,
+    depth: Depth,
+    quiescent_scheduler_generation: str | None = None,
+) -> RunState:
+    """Resolve state with an optional, independently verified scheduler exception.
+
+    A caller supplying a generation must revalidate its fence and ledger
+    before acting on the verdict.
     """
     output_dir = Path(output_dir)
     config = _read_state_config(output_dir)

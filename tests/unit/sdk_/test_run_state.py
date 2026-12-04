@@ -1823,13 +1823,13 @@ def test_a_terminal_owner_status_is_not_a_live_authority(incomplete_run):
 def test_quiescent_generation_excludes_only_that_scheduler_fence(incomplete_run):
     import os
 
-    from phenotypic.sdk_ import resolve_run_state
+    from phenotypic.sdk_._run_state import _resolve_run_state
 
     _mark_slurm_lifecycle_active(incomplete_run)
 
     def completion(generation):
-        return resolve_run_state(
-            incomplete_run, quiescent_scheduler_generation=generation
+        return _resolve_run_state(
+            incomplete_run, depth="deep", quiescent_scheduler_generation=generation
         ).completion
 
     assert completion("a-different-generation") == "active"

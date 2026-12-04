@@ -72,6 +72,7 @@ from phenotypic.sdk_ import (
     run_finished_with_failures,
 )
 from phenotypic.sdk_._file_locking import exclusive_path_lock
+from phenotypic.sdk_._run_state import _resolve_run_state
 
 from phenotypic._gui.shell._classifier import classify
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -1988,7 +1989,7 @@ class RunRegistry:
                 with quiescent_scheduler_fence(output_dir) as generation:
                     if generation is not None and mode not in {"local", "slurm"}:
                         return "output has a non-GUI run in flight"
-                    state = resolve_run_state(
+                    state = _resolve_run_state(
                         output_dir,
                         depth="shallow",
                         quiescent_scheduler_generation=generation,
