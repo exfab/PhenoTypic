@@ -177,6 +177,9 @@ Execution Options
    Process only N random images per dataset (for testing). Rejected by
    ``--mode measure`` and with ``--image-manifest``.
 
+``--random-seed SEED``
+   Random seed for ``--sample`` reproducibility.
+
 ``--durable-writes / --no-durable-writes``
    Whether each image store is ``fsync``-ed before it is promoted to its final
    path. Unset, it is auto-detected: on when the process runs inside a SLURM
@@ -192,9 +195,6 @@ Execution Options
    Do not keep a copy of the decoded source pixels in the image stores of a
    forward run. Accepted only with ``--mode full``. A continuation must use
    the same setting as the run it continues.
-
-``--random-seed SEED``
-   Random seed for ``--sample`` reproducibility.
 
 Continuation and Recovery
 -------------------------
