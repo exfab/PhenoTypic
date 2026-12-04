@@ -898,3 +898,141 @@ def test_dispatch_cleanup_cannot_resolve_absent_job_from_accounting_alone(tmp_pa
     assert not result.quiescent
     assert result.unresolved_tokens == ("chunk-1",)
     assert read_lifecycle_ledger(tmp_path)[-1]["status"] == "blocked"
+
+
+def test_recovery_after_absence_or_terminal_deduplicates_per_token(tmp_path):
+    generation = "reconciliation"
+    _metadata_skeleton(tmp_path)
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    context = dict(
+        generation=generation,
+        token="chunk-1",
+        role="chunk",
+        round_index=1,
+        dependencies=("700",),
+        dependency_kind="afterok",
+    )
+    append_lifecycle_entry(tmp_path, **context, status="blocked")
+    lifecycle.mark_generation_failed(tmp_path, generation, "submit failed", closed_by="dispatcher")
+    lifecycle.reconcile_observed_intents(tmp_path, generation, {"chunk-1": ()})
+    lifecycle.reconcile_observed_intents(tmp_path, generation, {"chunk-1": ("701",)})
+    append_lifecycle_entry(
+        tmp_path,
+        generation=generation,
+        token="chunk-1",
+        role="unknown",
+        status="terminal",
+        job_id="701",
+    )
+    for _ in range(2):
+        lifecycle.reconcile_observed_intents(
+            tmp_path, generation, {"chunk-1": ("701", "702", "702")}
+        )
+    rows = read_lifecycle_ledger(tmp_path)
+    assert [row["status"] for row in rows] == [
+        "blocked",
+        "reconciled-no-job",
+        "recovered",
+        "terminal",
+        "recovered",
+    ]
+    assert [
+        (row["job_id"], row["role"], row["dependencies"], row["dependency_kind"], row["round"])
+        for row in rows
+        if row["status"] == "recovered"
+    ] == [
+        ("701", "chunk", ["700"], "afterok", 1),
+        ("702", "chunk", ["700"], "afterok", 1),
+    ]
+    assert lifecycle.unterminated_ledger_job_ids(rows) == {"702"}
+    assert json.loads(job_metadata_path(tmp_path).read_text())["chunk_job_ids"]["1"] == "702"
+
+
+def test_final_live_rescan_records_and_signals_job_before_return(tmp_path):
+    generation = "cancel-final-scan"
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    append_lifecycle_entry(
+        tmp_path, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    scheduler = FakeScheduler()
+    scheduler.jobs[f"phenotypic:{generation}:chunk-1"] = "703"
+    live_calls = 0
+
+    def delayed_job(command, **kwargs):
+        nonlocal live_calls
+        if command[0] == "squeue":
+            live_calls += 1
+            if live_calls == 1:
+                return subprocess.CompletedProcess(command, 1, "", "unavailable")
+        if command[0] == "sacct":
+            return subprocess.CompletedProcess(command, 0, "", "")
+        return scheduler(command, **kwargs)
+
+    result = cancel_generation(tmp_path, generation, run_command=delayed_job, max_rescans=1)
+    assert scheduler.cancelled == {"703"}
+    assert (result.job_ids, result.unresolved_tokens, result.quiescent) == (("703",), (), False)
+    assert read_lifecycle_ledger(tmp_path)[-1]["job_id"] == "703"
+    retry = cancel_generation(tmp_path, generation, run_command=delayed_job, max_rescans=1)
+    assert retry.quiescent
+    assert retry.unresolved_tokens == ()
+
+
+def test_generation_replaced_during_cancel_rescan_preserves_successor(tmp_path):
+    _metadata_skeleton(tmp_path)
+    initialize_slurm_lifecycle(tmp_path, generation="old", mode="ordinary")
+    append_lifecycle_entry(
+        tmp_path, generation="old", token="chunk-1", role="chunk", status="blocked"
+    )
+    live_calls = 0
+    snapshot = {}
+    paths = [
+        job_metadata_path(tmp_path),
+        lifecycle.lifecycle_ledger_path(tmp_path),
+        lifecycle.lifecycle_state_path(tmp_path),
+    ]
+
+    def replace_during_rescan(command, **kwargs):
+        nonlocal live_calls
+        if command[0] == "squeue":
+            live_calls += 1
+            if live_calls == 2:
+                initialize_slurm_lifecycle(tmp_path, generation="new", mode="ordinary")
+                mirror_job_to_metadata(
+                    tmp_path, generation="new", token="chunk-1", role="chunk", job_id="901"
+                )
+                snapshot.update({path: path.read_bytes() for path in paths})
+                return subprocess.CompletedProcess(command, 0, "703|phenotypic:old:chunk-1", "")
+            return subprocess.CompletedProcess(command, 1, "", "unavailable")
+        assert command[0] == "sacct"
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    result = cancel_generation(tmp_path, "old", run_command=replace_during_rescan)
+    lifecycle.reconcile_observed_intents(tmp_path, "old", {"chunk-1": ("703",)})
+    assert not result.quiescent and result.job_ids == ()
+    assert {path: path.read_bytes() for path in paths} == snapshot
+
+
+def test_cancel_recovers_metadata_and_generation_prefix_only_jobs(tmp_path):
+    generation = "cancel-metadata-and-prefix"
+    _metadata_skeleton(tmp_path)
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    append_lifecycle_entry(
+        tmp_path, generation=generation, token="chunk-1", role="chunk", status="intent"
+    )
+    mirror_job_to_metadata(
+        tmp_path, generation=generation, token="chunk-1", role="chunk", job_id="702"
+    )
+    scheduler = FakeScheduler()
+    scheduler.jobs[f"phenotypic:{generation}:no-ledger-row"] = "703"
+    cleanup = cancel_generation(tmp_path, generation, run_command=scheduler)
+    assert scheduler.cancelled == {"702", "703"}
+    assert cleanup.job_ids == ("702", "703")
+    assert cleanup.quiescent
+    assert [
+        (row["token"], row["job_id"])
+        for row in read_lifecycle_ledger(tmp_path)
+        if row.get("job_id")
+    ] == [
+        ("chunk-1", "702"),
+        ("no-ledger-row", "703"),
+    ]

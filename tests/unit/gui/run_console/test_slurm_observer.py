@@ -2293,8 +2293,9 @@ def test_dispatch_cleanup_recovers_blocked_token_after_queue_outage(tmp_path, la
     assert (finished.status, finished.status_detail) == ("failed", "sbatch failed")
 
 
-def test_preclose_comment_query_cannot_clear_an_intent(tmp_path, monkeypatch):
-    from phenotypic._cli._cli_slurm_lifecycle import mark_generation_failed
+@pytest.mark.parametrize("close", ["dispatcher", "cancel"])
+def test_preclose_comment_query_cannot_clear_an_intent(tmp_path, monkeypatch, close):
+    from phenotypic._cli._cli_slurm_lifecycle import deactivate_generation, mark_generation_failed
 
     registry, record = _registered_slurm_run(tmp_path)
     generation = record.generation.hex
@@ -2304,8 +2305,15 @@ def test_preclose_comment_query_cannot_clear_an_intent(tmp_path, monkeypatch):
     )
     scheduler = FakeScheduler({"701": "CANCELLED", "702": "RUNNING"})
 
+    if close == "cancel":
+        registry.compare_and_set(record.run_id, record.generation, status="cancelling")
+    draining_status = "cancelling" if close == "cancel" else "reconciling"
+
     def close_during_lookup(epoch, tokens):
-        closed = mark_generation_failed(record.output_dir, epoch, "dispatch failed", closed_by="dispatcher")
+        if close == "cancel":
+            closed = deactivate_generation(record.output_dir, epoch)
+        else:
+            closed = mark_generation_failed(record.output_dir, epoch, "dispatch failed", closed_by="dispatcher")
         return SchedulerCommentQueryResult(
             matches={} if closed else {"chunk-1": ("702",)}, live_queue_answered=True
         )
@@ -2313,11 +2321,389 @@ def test_preclose_comment_query_cannot_clear_an_intent(tmp_path, monkeypatch):
     monkeypatch.setattr(scheduler, "find_by_comments", close_during_lookup)
     observer = _bound_observer(registry, record, scheduler)
     observer.observe_once()
-    assert registry.get(record.run_id).status == "reconciling"
+    assert registry.get(record.run_id).status == draining_status
     assert read_lifecycle_ledger(record.output_dir)[-1]["status"] == "intent"
     observer.observe_once()
-    assert registry.get(record.run_id).status == "reconciling"
+    assert registry.get(record.run_id).status == draining_status
     assert read_lifecycle_ledger(record.output_dir)[-1]["job_id"] == "702"
     scheduler.states["702"] = "CANCELLED"
     observer.observe_once()
+    assert registry.get(record.run_id).status == ("cancelled" if close == "cancel" else "failed")
+
+
+def test_overlapping_comment_lookups_keep_every_live_job(tmp_path, monkeypatch):
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        mark_generation_failed,
+        reconcile_observed_intents,
+    )
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    _write_jobs(record, {"chunk-0": ("701", "chunk")})
+    append_lifecycle_entry(
+        record.output_dir, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    reason = "sbatch refused the continuation"
+    mark_generation_failed(record.output_dir, generation, reason, closed_by="dispatcher")
+    scheduler = FakeScheduler({"701": "CANCELLED", "702": "CANCELLED", "703": "RUNNING"})
+
+    def overlapping_lookup(epoch, tokens):
+        reconcile_observed_intents(record.output_dir, epoch, {"chunk-1": ("702",)})
+        return SchedulerCommentQueryResult({"chunk-1": ("702", "703")}, live_queue_answered=True)
+
+    monkeypatch.setattr(scheduler, "find_by_comments", overlapping_lookup)
+    monkeypatch.setattr(
+        orchestration, "scheduler_job_is_active", lambda job: scheduler.states[job] == "RUNNING"
+    )
+    observer = _bound_observer(registry, record, scheduler)
+    claim = dict(
+        mode="local",
+        cli_mode="measure",
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="measure",
+    )
+    observer.observe_once()
+    draining = registry.get(record.run_id)
+    assert (draining.status, set(draining.scheduler_ids)) == ("reconciling", {"701", "702", "703"})
+    assert reason in draining.status_detail
+    with pytest.raises(RuntimeError, match="nonterminal"):
+        registry.allocate(**claim)
+    assert RunRegistry._foreign_run_conflict(record.output_dir, mode="local", cli_mode="measure")
+    scheduler.states["703"] = "CANCELLED"
+    observer.observe_once()
+    finished = registry.get(record.run_id)
+    assert (finished.status, finished.status_detail) == ("failed", reason)
+    assert registry.allocate(**claim).generation != record.generation
+
+
+@pytest.mark.parametrize("recover_in_cleanup", [True, False])
+def test_cancel_recovers_empty_postclose_queue_and_releases_owner(tmp_path, recover_in_cleanup):
+    import subprocess
+
+    from phenotypic._cli._cli_slurm_lifecycle import cancel_generation
+    from phenotypic._gui.run_console._slurm_observer import SlurmCommandScheduler
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    _write_jobs(record, {"chunk-0": ("701", "chunk")})
+    append_lifecycle_entry(
+        record.output_dir, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    calls = 0
+    recovered = False
+
+    def command(args, **kwargs):
+        nonlocal calls
+        if args[0] == "squeue" and "--jobs" not in args:
+            calls += 1
+            if not recovered and (calls == 1 or not recover_in_cleanup):
+                return subprocess.CompletedProcess(args, 1, "", "queue unavailable")
+        output = "701|CANCELLED\n" if args[0] == "sacct" and "--jobs" in args else ""
+        return subprocess.CompletedProcess(args, 0, output, "")
+
+    registry.compare_and_set(record.run_id, record.generation, status="cancelling")
+    cleanup = cancel_generation(record.output_dir, generation, run_command=command)
+    assert cleanup.quiescent == recover_in_cleanup
+    assert cleanup.unresolved_tokens == (() if recover_in_cleanup else ("chunk-1",))
+    observer = _bound_observer(registry, record, SlurmCommandScheduler(run_command=command))
+    claim = dict(
+        mode="slurm",
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="retry",
+    )
+    if not recover_in_cleanup:
+        observer.observe_once()
+        assert registry.get(record.run_id).status == "cancelling"
+        with pytest.raises(RuntimeError, match="nonterminal"):
+            registry.allocate(**claim)
+    recovered = True
+    observer.observe_once()
+    observer.observe_once()
+    assert [row["status"] for row in read_lifecycle_ledger(record.output_dir)].count(
+        "reconciled-no-job"
+    ) == 1
+    assert registry.get(record.run_id).status == "cancelled"
+    assert registry.allocate(**claim).generation != record.generation
+
+
+@pytest.mark.parametrize("close", ["cancel", "dispatcher"])
+@pytest.mark.parametrize("append_during", ["by_id_query", "owner_cas"])
+def test_terminal_owner_rechecks_same_generation_job_evidence(
+    tmp_path, monkeypatch, close, append_during
+):
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        deactivate_generation,
+        lifecycle_lock_path,
+        mark_generation_failed,
+        reconcile_observed_intents,
+    )
+    from phenotypic.sdk_._file_locking import ArtifactLockTimeout, exclusive_path_lock
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    _write_jobs(record, {"chunk-0": ("701", "chunk")})
+    if close == "cancel":
+        registry.compare_and_set(record.run_id, record.generation, status="cancelling")
+        deactivate_generation(record.output_dir, generation)
+    else:
+        mark_generation_failed(record.output_dir, generation, "submit failed", closed_by=close)
+    scheduler = FakeScheduler({"701": "CANCELLED", "702": "RUNNING"})
+    # Probe the real interprocess lock at the two ends of the decision.
+    lifecycle_lock = lifecycle_lock_path(record.output_dir)
+    query = scheduler.query
+    persist = registry._persist_record_locked
+
+    def query_without_lock(job_ids):
+        with exclusive_path_lock(lifecycle_lock, timeout=0):
+            pass
+        return query(job_ids)
+
+    def persist_with_lock(candidate):
+        if candidate.terminal_at is not None:
+            with pytest.raises(ArtifactLockTimeout), exclusive_path_lock(lifecycle_lock, timeout=0):
+                pass
+        persist(candidate)
+
+    monkeypatch.setattr(scheduler, "query", query_without_lock)
+    monkeypatch.setattr(registry, "_persist_record_locked", persist_with_lock)
+    observer = _bound_observer(registry, record, scheduler)
+    target, method = (
+        (scheduler, "query")
+        if append_during == "by_id_query"
+        else (registry, "_persist_candidate_if_current_locked")
+    )
+    original = getattr(target, method)
+
+    def late_append(*args, **kwargs):
+        reconcile_observed_intents(record.output_dir, generation, {"chunk-0": ("702",)})
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(target, method, late_append)
+    observer.observe_once()
+    assert observer.tracked_generation_counts[0] == 1
+    claim = dict(
+        mode="slurm",
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="retry",
+    )
+    with pytest.raises(RuntimeError, match="nonterminal"):
+        RunRegistry().allocate(**claim)
+    observer.observe_once()
+    draining = registry.get(record.run_id)
+    assert draining.status == ("cancelling" if close == "cancel" else "reconciling")
+    assert set(draining.scheduler_ids) == {"701", "702"}
+    scheduler.states["702"] = "CANCELLED"
+    observer.observe_once()
+    assert registry.get(record.run_id).status == ("cancelled" if close == "cancel" else "failed")
+    assert RunRegistry().allocate(**claim).generation != record.generation
+
+
+@pytest.mark.parametrize(
+    "first_ids,terminal_id", [(("701",), "701"), (("701",), None), (("701", "702"), None)]
+)
+def test_terminal_row_is_interpreted_before_later_recovery(tmp_path, first_ids, terminal_id):
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        mark_generation_failed,
+        reconcile_observed_intents,
+    )
+    from phenotypic._cli._cli_staged_orchestration import ledgered_jobs_of_generation
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    args = dict(generation=generation, role="chunk", token="chunk-0")
+    for job_id in first_ids:
+        append_lifecycle_entry(record.output_dir, **args, status="recovered", job_id=job_id)
+    append_lifecycle_entry(record.output_dir, **args, status="terminal", job_id=terminal_id)
+    mark_generation_failed(
+        record.output_dir, generation, "dispatcher failed", closed_by="dispatcher"
+    )
+    reconcile_observed_intents(record.output_dir, generation, {"chunk-0": (*first_ids, "703")})
+    scheduler = FakeScheduler({"703": "RUNNING"})
+    observer = _bound_observer(registry, record, scheduler)
+    observer.observe_once()
+    assert registry.get(record.run_id).status == "reconciling"
+    scheduler.states["703"] = "CANCELLED"
+    observer.observe_once()
+    liveness = ledgered_jobs_of_generation(
+        record.output_dir, generation, is_active=lambda job: False if job == "703" else None
+    )
+    if len(first_ids) == 2:
+        assert registry.get(record.run_id).status == "reconciling"
+        assert set(liveness.unverified) == set(first_ids)
+        scheduler.states.update({job: "CANCELLED" for job in first_ids})
+        observer.observe_once()
+    else:
+        assert not liveness
     assert registry.get(record.run_id).status == "failed"
+
+
+@pytest.mark.parametrize("succeeded", [False, True])
+def test_finalizer_wins_after_cancel_request(tmp_path, succeeded):
+    from phenotypic._cli._cli_slurm_lifecycle import deactivate_generation, mark_generation_failed
+    from phenotypic.sdk_ import RunExitCode
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    registry.compare_and_set(record.run_id, record.generation, status="cancelling")
+    _write_jobs(record, {"finalizer": ("702", "finalizer")})
+    reason = "finalizer could not publish"
+    if succeeded:
+        deactivate_generation(record.output_dir, generation, closed_by="finalizer")
+    else:
+        mark_generation_failed(record.output_dir, generation, reason, closed_by="finalizer")
+    scheduler = FakeScheduler({"702": "RUNNING"})
+    observer = _bound_observer(registry, record, scheduler)
+    observer.observe_once()
+    assert registry.get(record.run_id).status == "reconciling"
+    if not succeeded:
+        # Earlier stage failure text cannot replace the finalizer's exact error.
+        atomic_write_json(
+            orchestration_state_path(record.output_dir), {"epoch": generation, "phase": "failed"}
+        )
+    observer.observe_once()
+    assert registry.get(record.run_id).status == "reconciling"
+    scheduler.states["702"] = "COMPLETED" if succeeded else "FAILED"
+    observer.observe_once()
+    finished = registry.get(record.run_id)
+    assert finished.status == ("complete" if succeeded else "failed")
+    assert _waiter_code(record) == (
+        RunExitCode.COMPLETE if succeeded else RunExitCode.ENDED_UNPUBLISHED
+    )
+    if not succeeded:
+        assert finished.status_detail == reason
+
+
+def test_bound_cancel_signals_job_found_in_later_poll(tmp_path):
+    import subprocess
+
+    from phenotypic._cli._cli_slurm_lifecycle import cancel_generation
+    from phenotypic._gui.run_console._slurm_observer import SlurmCommandScheduler
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    append_lifecycle_entry(
+        record.output_dir, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    visible = False
+    signals = []
+
+    def scheduler_command(command, **kwargs):
+        if command[0] == "scancel":
+            signals.extend(command[1:])
+            output = ""
+        elif "--jobs" in command:
+            state = "CANCELLED" if "703" in signals else "RUNNING"
+            output = f"703|{state}"
+        elif command[0] == "squeue":
+            if not visible:
+                return subprocess.CompletedProcess(command, 1, "", "outage")
+            output = f"703|phenotypic:{generation}:chunk-1" if not signals else ""
+        else:
+            output = ""
+        return subprocess.CompletedProcess(command, 0, output, "")
+
+    registry.compare_and_set(record.run_id, record.generation, status="cancelling")
+    cleanup = cancel_generation(record.output_dir, generation, run_command=scheduler_command)
+    assert cleanup.unresolved_tokens == ("chunk-1",) and not cleanup.quiescent
+    visible = True
+    observer = _bound_observer(
+        registry, record, SlurmCommandScheduler(run_command=scheduler_command)
+    )
+    observer.observe_once()
+    assert signals == ["703"]
+    assert registry.get(record.run_id).status == "cancelling"
+    assert read_lifecycle_ledger(record.output_dir)[-1]["job_id"] == "703"
+    claim = dict(
+        mode="slurm",
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="retry",
+    )
+    with pytest.raises(RuntimeError, match="nonterminal"):
+        RunRegistry().allocate(**claim)
+    observer.observe_once()
+    assert registry.get(record.run_id).status == "cancelled"
+    assert RunRegistry().allocate(**claim).generation != record.generation
+
+
+def test_published_run_retains_failure_of_finalizer_job_after_drain(tmp_path):
+    from phenotypic._cli._cli_slurm_lifecycle import deactivate_generation
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    _write_jobs(record, {"chunk-0": ("701", "chunk"), "finalizer": ("702", "finalizer")})
+    deactivate_generation(record.output_dir, record.generation.hex, closed_by="finalizer")
+    scheduler = FakeScheduler({"701": "RUNNING", "702": "FAILED"})
+    observer = _bound_observer(registry, record, scheduler)
+
+    observer.observe_once()
+    assert registry.get(record.run_id).status == "reconciling"
+    scheduler.states["701"] = "COMPLETED"
+    observer.observe_once()
+    finished = registry.get(record.run_id)
+    assert finished.status == "failed"
+    assert "702=FAILED" in finished.status_detail
+
+
+@pytest.mark.parametrize("mode", ["local", "validate"])
+def test_relaunch_checks_job_learned_after_terminal_owner(tmp_path, monkeypatch, mode):
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        lifecycle_lock_path,
+        mark_generation_failed,
+        reconcile_observed_intents,
+    )
+    from phenotypic.sdk_._file_locking import ArtifactLockTimeout, exclusive_path_lock
+
+    registry, record = _registered_complete_slurm_run(tmp_path)
+    generation = record.generation.hex
+    _write_jobs(record, {"chunk-0": ("701", "chunk")})
+    append_lifecycle_entry(
+        record.output_dir, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    mark_generation_failed(record.output_dir, generation, "submit failed", closed_by="dispatcher")
+    scheduler = FakeScheduler({"701": "COMPLETED"})
+    monkeypatch.setattr(
+        scheduler,
+        "find_by_comments",
+        lambda *_: SchedulerCommentQueryResult({}, live_queue_answered=True),
+    )
+    _bound_observer(registry, record, scheduler).observe_once()
+    terminal = registry.get(record.run_id)
+    assert terminal.status == "failed" and terminal.scheduler_ids == ("701",)
+    reconcile_observed_intents(record.output_dir, generation, {"chunk-1": ("702",)})
+    new_registry = RunRegistry()
+    claim = dict(
+        mode=mode,
+        output_dir=record.output_dir,
+        rel_path=record.rel_path,
+        command_digest="relaunch",
+    )
+    lock = lifecycle_lock_path(record.output_dir)
+    states = {"702": True, "703": False}
+
+    def active(job):
+        with exclusive_path_lock(lock, timeout=0):
+            pass
+        if not states[job] and job == "702":
+            reconcile_observed_intents(record.output_dir, generation, {"chunk-1": ("703",)})
+        return states[job]
+
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", active)
+    with pytest.raises(RuntimeError, match="SLURM"):
+        new_registry.allocate(**claim)
+    states["702"] = False
+    with pytest.raises(RuntimeError, match="changed"):
+        new_registry.allocate(**claim)
+    persist = new_registry._persist_record_locked
+
+    def persist_under_lifecycle_lock(candidate):
+        with pytest.raises(ArtifactLockTimeout), exclusive_path_lock(lock, timeout=0):
+            pass
+        persist(candidate)
+
+    monkeypatch.setattr(new_registry, "_persist_record_locked", persist_under_lifecycle_lock)
+    assert new_registry.allocate(**claim).generation != record.generation

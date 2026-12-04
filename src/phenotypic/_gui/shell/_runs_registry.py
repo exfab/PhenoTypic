@@ -40,6 +40,7 @@ import logging
 import signal
 import threading
 import time
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -514,6 +515,51 @@ class RunRecord:
             self.lifecycle_epoch = str(self.generation)
 
 
+@contextmanager
+def _terminal_slurm_claim_guard(owner: RunRecord | None) -> Iterator[None]:
+    """Check jobs discovered after terminal observation and fence the new owner write."""
+    if owner is None or owner.mode != "slurm" or owner.lifecycle_epoch is None:
+        yield
+        return
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        lifecycle_lock_path,
+        load_slurm_lifecycle,
+        read_lifecycle_ledger,
+    )
+    from phenotypic._cli._cli_staged_orchestration import _ledger_liveness, scheduler_job_is_active
+
+    output = owner.output_dir
+    fence = load_slurm_lifecycle(output)
+    epochs = {owner.lifecycle_epoch}
+    try:
+        epoch_uuid = UUID(owner.lifecycle_epoch)
+    except ValueError:
+        pass
+    else:
+        epochs.update((epoch_uuid.hex, str(epoch_uuid)))
+    if fence is None or fence["generation"] not in epochs:
+        yield
+        return
+    generation = fence["generation"]
+    rows = read_lifecycle_ledger(output, generation=generation)
+    confirmed = set(owner.scheduler_ids)
+
+    def check_new_job(job_id: str) -> bool | None:
+        return False if job_id in confirmed else scheduler_job_is_active(job_id)
+
+    if _ledger_liveness(rows, check_new_job):
+        raise RuntimeError(
+            "Cannot confirm that the SLURM jobs discovered after this run ended are inactive"
+        )
+    with exclusive_path_lock(lifecycle_lock_path(output), timeout=60.0):
+        if (
+            load_slurm_lifecycle(output) != fence
+            or read_lifecycle_ledger(output, generation=generation) != rows
+        ):
+            raise RuntimeError("SLURM fence or ledger changed during the launch claim")
+        yield
+
+
 class RunRegistry:
     """Process-wide thread-safe registry of pipeline runs.
 
@@ -591,13 +637,14 @@ class RunRegistry:
             # state checks are deliberately repeated while it is held so two
             # registries cannot both pass preflight and overwrite ownership.
             with exclusive_path_lock(_owner_lock_path(output_dir)):
-                self._assert_output_claimable_locked(
+                owner = self._assert_output_claimable_locked(
                     output_dir=output_dir,
                     rel_path=rel_path,
                     mode=mode,
                     cli_mode=cli_mode,
                 )
-                self._persist_record_locked(record)
+                with _terminal_slurm_claim_guard(owner):
+                    self._persist_record_locked(record)
             self._records[record.run_id] = record
             self._bump_revision_locked(record)
         return record
@@ -702,6 +749,7 @@ class RunRegistry:
         failed_images: int | None | object = _UNSET,
         status_detail: str | None | object = _UNSET,
         lifecycle_epoch: str | None | object = _UNSET,
+        _evidence_guard: AbstractContextManager[bool] | None = None,
     ) -> bool:
         """Atomically mutate a record only when generation and guards match.
 
@@ -792,6 +840,7 @@ class RunRegistry:
             if not self._persist_candidate_if_current_locked(
                 current=record,
                 candidate=candidate,
+                evidence_guard=_evidence_guard,
             ):
                 return False
             self._records[run_id] = candidate
@@ -1720,8 +1769,8 @@ class RunRegistry:
         rel_path: str,
         mode: RunMode | None = None,
         cli_mode: CliMode = "full",
-    ) -> None:
-        """Reject conflicting durable state while ownership lock is held."""
+    ) -> RunRecord | None:
+        """Reject conflicts and return the prior owner while ownership is locked."""
         owner_path = _owner_record_path(output_dir)
         persisted = self._read_owner_record(output_dir, rel_path)
         if persisted is None and owner_path.exists():
@@ -1753,6 +1802,7 @@ class RunRegistry:
         )
         if foreign_conflict is not None:
             raise RuntimeError(foreign_conflict)
+        return persisted
 
     @staticmethod
     def _dead_owner_reason(record: RunRecord) -> str | None:
@@ -2093,6 +2143,7 @@ class RunRegistry:
         *,
         current: RunRecord,
         candidate: RunRecord,
+        evidence_guard: AbstractContextManager[bool] | None = None,
     ) -> bool:
         """Persist a CAS candidate only if durable generation is unchanged."""
         with exclusive_path_lock(_owner_lock_path(current.output_dir)):
@@ -2106,7 +2157,12 @@ class RunRegistry:
                 or persisted.record_revision != current.record_revision
             ):
                 return False
-            self._persist_record_locked(candidate)
+            # Take the lifecycle guard last, after the registry and durable owner locks.
+            # The scheduler was queried before any of these locks were acquired.
+            with (evidence_guard or nullcontext(True)) as current_evidence:
+                if not current_evidence:
+                    return False
+                self._persist_record_locked(candidate)
         return True
 
     def _commit_mutation_locked(self, record: RunRecord) -> None:

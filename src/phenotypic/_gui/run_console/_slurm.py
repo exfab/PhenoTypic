@@ -25,12 +25,12 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from phenotypic._cli._cli_slurm_lifecycle import (
     SchedulerQueryUnavailable,
-    append_lifecycle_entry,
     cancel_generation,
     load_slurm_lifecycle,
-    mirror_job_to_metadata,
     query_scheduler_comments,
     read_lifecycle_ledger,
+    reconcile_observed_intents,
+    unresolved_ledger_intents,
 )
 from phenotypic._gui.run_console._state import RunConsoleState, to_argv
 from phenotypic.sdk_ import JobMetadataKey, RunExitCode, job_metadata_path
@@ -691,15 +691,8 @@ def _exit_code_error(
     )
 
 
-def _generation_before_launch(output_dir: Path) -> UUID | None:
-    """Return the lifecycle fence's generation before a launch, if any.
-
-    Active or not. Every SLURM submission mints a new generation
-    (``new_slurm_generation``), so this one can never be the launch about to
-    start (#283 PA1 I-1). Only the fence is read: exit ``0``/``3`` reads no
-    job set (spec PA1), and :func:`read_submitted_job_set` resolves its
-    generation from the fence whenever one exists.
-    """
+def _current_scheduler_generation(output_dir: Path) -> UUID | None:
+    """Read just the fence identity, before launch or after a scheduler lookup."""
     state = load_slurm_lifecycle(output_dir)
     return _uuid_from_generation(state.get("generation") if state else None)
 
@@ -724,7 +717,7 @@ def _reconcile_submission(
             unresolved tokens, raise :class:`SlurmSubmitPending` for it, and
             let the caller bind the GUI record to it (#283 spec N2).
         before_launch: The fence generation
-            :func:`_generation_before_launch` found before the submitter was
+            :func:`_current_scheduler_generation` found before the submitter was
             spawned. A fence still naming it is another run's, never this
             launch's: it returns "no jobs" at once, is never cancelled, and
             its ledger and scheduler comments are never read, **whether that
@@ -732,12 +725,11 @@ def _reconcile_submission(
             refusal exits ``1`` beside an active fence; without this, that
             run's job set was returned and bound as this launch's.
     """
-    jobs = read_submitted_job_set(output_dir)
     state = load_slurm_lifecycle(output_dir)
     generation_raw = state.get("generation") if state else None
     generation = _uuid_from_generation(generation_raw)
     if generation is None:
-        return _SubmissionReconciliation(jobs, None, (), False)
+        return _SubmissionReconciliation(read_submitted_job_set(output_dir), None, (), False)
     if before_launch is not None and generation == before_launch:
         return _SubmissionReconciliation(None, generation, (), True)
     if state is not None and state.get("active") is False:
@@ -747,93 +739,31 @@ def _reconcile_submission(
         return _SubmissionReconciliation(
             None, generation, (), True, cancelled=True
         )
-    rows = read_lifecycle_ledger(
-        output_dir, generation=str(generation_raw)
-    )
-    latest: dict[str, Mapping[str, object]] = {}
-    for row in rows:
-        token = str(row.get("token", ""))
-        if token:
-            latest[token] = row
-    unresolved = {
-        token: row
-        for token, row in latest.items()
-        if row.get("status") in {"intent", "blocked"}
-    }
-    if not unresolved:
-        return _SubmissionReconciliation(jobs, generation, (), True)
-    prefix = f"phenotypic:{generation_raw}:"
-    try:
-        matches = query_scheduler_comments(prefix=prefix)
-    except SchedulerQueryUnavailable:
-        return _SubmissionReconciliation(
-            jobs,
-            generation,
-            tuple(sorted(unresolved)),
-            False,
-        )
-    for comment, ids in matches.items():
-        if not comment.startswith(prefix):
-            continue
-        token = comment.removeprefix(prefix)
-        intent = unresolved.get(token)
-        if intent is None:
-            continue
-        role = str(intent.get("role", "unknown"))
-        dependencies_raw = intent.get("dependencies", ())
-        dependencies = (
-            tuple(str(item) for item in dependencies_raw)
-            if isinstance(dependencies_raw, (list, tuple))
-            else ()
-        )
-        round_raw = intent.get("round", 0)
-        round_index = (
-            round_raw
-            if isinstance(round_raw, int) and not isinstance(round_raw, bool)
-            else 0
-        )
-        for job_id in sorted(ids, key=int):
-            append_lifecycle_entry(
-                output_dir,
-                generation=str(generation_raw),
-                token=token,
-                role=role,
-                status="recovered",
-                job_id=job_id,
-                dependencies=dependencies,
-                round_index=round_index,
-                comment=comment,
+    epoch = str(generation_raw)
+    unresolved = unresolved_ledger_intents(read_lifecycle_ledger(output_dir, generation=epoch))
+    scheduler_available = True
+    if unresolved:
+        prefix = f"phenotypic:{epoch}:"
+        try:
+            matches = query_scheduler_comments(prefix=prefix)
+        except SchedulerQueryUnavailable:
+            scheduler_available = False
+        else:
+            reconcile_observed_intents(
+                output_dir, epoch,
+                {
+                    token: sorted(matches[prefix + token], key=int)
+                    for token in unresolved if matches.get(prefix + token)
+                },
             )
-            mirror_job_to_metadata(
-                output_dir,
-                generation=str(generation_raw),
-                token=token,
-                role=role,
-                job_id=job_id,
-            )
-    rows = read_lifecycle_ledger(
-        output_dir, generation=str(generation_raw)
-    )
-    latest = {
-        str(row.get("token", "")): row
-        for row in rows
-        if str(row.get("token", ""))
-    }
-    remaining = tuple(
-        sorted(
-            token
-            for token, row in latest.items()
-            if row.get("status") in {"intent", "blocked"}
+        unresolved = unresolved_ledger_intents(read_lifecycle_ledger(output_dir, generation=epoch))
+    jobs = read_submitted_job_set(output_dir, expected_generation=generation)
+    current = _current_scheduler_generation(output_dir)
+    if current is not None and current != generation:
+        raise SlurmSubmitError(
+            f"SLURM submission generation {generation} was superseded by {current} during reconciliation."
         )
-    )
-    return _SubmissionReconciliation(
-        read_submitted_job_set(
-            output_dir, expected_generation=generation
-        ),
-        generation,
-        remaining,
-        True,
-    )
+    return _SubmissionReconciliation(jobs, generation, tuple(sorted(unresolved)), scheduler_available)
 
 
 def submit_slurm(
@@ -866,7 +796,7 @@ def submit_slurm(
       reconciled result is returned instead of orphaning that work. Only a
       generation this launch created is reconciled: the fence generation
       already on disk before the submitter was spawned (snapshotted by
-      :func:`_generation_before_launch`) is never bound, cancelled or
+      :func:`_current_scheduler_generation`) is never bound, cancelled or
       reconciled, active or not (#283 PA1 I-1). The CLI exits ``1`` when it
       refuses beside another run's live fence.
 
@@ -903,7 +833,7 @@ def submit_slurm(
     if record_generation is not None:
         env["PHENOTYPIC_GUI_RECORD_GENERATION"] = str(record_generation)
     log_generation = record_generation or uuid4()
-    before_launch = _generation_before_launch(output_dir)
+    before_launch = _current_scheduler_generation(output_dir)
     try:
         completed = _run_submitter_streamed(
             argv,

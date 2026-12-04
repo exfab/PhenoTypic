@@ -498,6 +498,13 @@ uses `finished_run_outcome`. The finalizer and dispatcher paths are pinned by
 `test_finalizer_closed_fence_reconciles_until_the_scheduler_job_exits` and
 `test_dispatch_failure_drains_before_relaunch`.
 
+The observer rechecks the scheduler fence and ledger through the durable
+terminal owner write. A concurrent reconciliation that adds a job causes the
+observer to retry on a later poll. A Cancel request stays `cancelling` until
+the matching cancellation fence is closed and its jobs drain. The observer
+signals jobs discovered after a queue outage. A finalizer or dispatcher that
+closed first keeps its own outcome.
+
 A **new** `_cli` import that answers "is this run finished?" is a regression;
 one that submits, cancels or polls a scheduler job is not.
 

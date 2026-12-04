@@ -1261,6 +1261,14 @@ then writes a `submitted` row, all into the one lifecycle ledger
 reference-metadata change did, and concluded wrongly that ordinary arrays were
 invisible to the guard.
 
+A scheduler comment can identify several jobs for one submission token.
+Reconciliation adds new IDs to the generation's ledger under the lifecycle
+lock. Repeated sightings preserve the jobs' existing terminal evidence. An
+empty response resolves a pending submission only after a successful
+live-queue lookup that began after the fence closed. Cancellation signals
+jobs recovered during rescans, including the last permitted scan. Later
+Run Console polls can signal work discovered after an earlier queue outage.
+
 How `live_slurm_job_ids` answers, and when it asks the scheduler. It returns
 a `LiveSlurmJobs(live, unverified, unresolved)`, falsy only when all three are
 empty:

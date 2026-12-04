@@ -1280,3 +1280,50 @@ def test_wait_for_job_id_returns_none_on_timeout(tmp_path: Path) -> None:
     out.mkdir()  # no manifest
     job = wait_for_job_id(out, timeout=0.2, poll_interval=0.05)
     assert job is None
+
+
+@pytest.mark.parametrize("available", [True, False])
+def test_submission_lookup_cannot_bind_or_append_to_replacement_generation(tmp_path, available):
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        SchedulerQueryUnavailable,
+        deactivate_generation,
+        lifecycle_ledger_path,
+        mirror_job_to_metadata,
+    )
+
+    generation = uuid4()
+
+    def launch():
+        _seed_lifecycle(tmp_path, generation=generation, active=True)
+        _ledger_row(tmp_path, generation, status="blocked")
+        _write_manifest(tmp_path, {})
+
+    observed = {}
+    paths = (
+        lifecycle_state_path(tmp_path),
+        lifecycle_ledger_path(tmp_path),
+        job_metadata_path(tmp_path),
+    )
+
+    def replace_before_answer(*, prefix):
+        assert deactivate_generation(tmp_path, generation.hex)
+        successor = _seed_lifecycle(tmp_path, active=True)
+        mirror_job_to_metadata(
+            tmp_path, generation=successor.hex, token="chunk-0", role="chunk", job_id="900"
+        )
+        observed.update({path: path.read_bytes() for path in paths})
+        if not available:
+            raise SchedulerQueryUnavailable("scheduler unavailable")
+        return {prefix + "chunk-0": {"703"}}
+
+    with (
+        mock.patch(
+            _STREAM_TARGET,
+            side_effect=_launching(_streamed(returncode=-1, timed_out=True), launch),
+        ),
+        mock.patch(_COMMENTS_TARGET, side_effect=replace_before_answer),
+        pytest.raises(SlurmSubmitError, match="superseded") as caught,
+    ):
+        submit_slurm(_state_for(tmp_path), sandbox_root=tmp_path)
+    assert type(caught.value) is SlurmSubmitError
+    assert {path: path.read_bytes() for path in paths} == observed
