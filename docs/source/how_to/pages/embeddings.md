@@ -295,6 +295,11 @@ phenotypic-wait --output /out/ -- python -m phenotypic --mode measure \
 
 ## Exit codes
 
+What each code means in a run with Stage 4. Every code, by mode, and every line
+`phenotypic-wait` prints when it exits `5`, is in the
+{ref}`CLI reference <cli-exit-codes>`; to act on these codes from a DVC stage,
+see [Track a Run with DVC](dvc.md).
+
 | Code | With Stage 4 |
 |---|---|
 | `0` | every image published (a measure pass: every image re-measured and re-embedded) |

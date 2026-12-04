@@ -883,7 +883,7 @@ PB0.T1 (cut; orchestrator)
 <p>Recorded here for the orchestrator.</p>
 <ol type="1">
 <li><strong>D14 and <code>--accept-failures</code>.</strong> Settled by <strong>D15</strong>: it stays strict, and the exit-5 line names the excluded stores (PA1 T2).</li>
-<li><strong>Local measure N (PB5).</strong> Settled in revision 5: there is no per-pass count on disk (a local measure pass journals under the forward run's <code>processing_generation</code>), so a local exit <code>3</code> shows the CLI's own last line with no N. PB3 T2 Step 1 records it; it is no longer a stop.</li>
+<li><strong>Local measure N (PB5).</strong> Settled in revision 5: there is no per-pass count on disk (a local measure pass journals under the forward run's <code>processing_generation</code>), so a local exit <code>3</code> shows the CLI's own last line with no N. PB3 T2 Step 1 records it; it is no longer a stop. <em>Amended in execution (PB1–PB3 deep review I2): that line is "Results saved to: <output>", so exit <code>3</code> shows the fixed "measure pass complete with failures; see the log".</em></li>
 <li><strong>The re-run test needs a Refresh</strong> (re-review C4 note, already in spec PA10). PA5 T1 writes it that way.</li>
 </ol>
 <h2 id="d0-revision-2-plan-review">Revision 2 (plan review)</h2>
@@ -1182,7 +1182,7 @@ PB0.T1 (cut; orchestrator)
 </tr>
 <tr class="even">
 <td><strong>The local exit detail</strong> (altitude A5)</td>
-<td>PB3 T2: <code>observe_local_exit(..., detail=)</code>, the CLI's last line, for every non-zero exit</td>
+<td>PB3 T2: <code>observe_local_exit(..., detail=)</code>, the CLI's last line, for every non-zero exit (<em>narrowed in execution to error exits, not <code>3</code>: deep review I2</em>)</td>
 </tr>
 <tr class="odd">
 <td><strong>The registry's measure mapping</strong> (reuse 10)</td>
@@ -1364,6 +1364,41 @@ PB0.T1 (cut; orchestrator)
 <td>The <code>active</code> claim path admits an unfinished run beneath a dead fence</td>
 <td>Merge review I1, <strong>user decision (2026-12-03): keep it</strong></td>
 <td>An <code>active</code> verdict under a dead, retirable, ledgered fence is claimable whatever the tree beneath reads, <code>incomplete</code> and unconfirmed <code>failed</code> included; the relaunch continues the run, as the CLI's "re-run the same command" does. A live or unverifiable run is never admitted. Spec §2.2, PA11 (<code>active</code>, <code>incomplete</code> rows), D10 and §12. Mutation-pinned (M5, M7, M8): <code>reports/2026-11-24-gui-dvc-followups/review-merge-main-282-fixes.md</code></td>
+</tr>
+<tr class="even">
+<td>A measure launch refuses a full-only control left set; it never drops it</td>
+<td>PR B PB1–PB3 deep review I1, the lead's call (2026-12-03)</td>
+<td><code>_launch_state</code> refuses a measure state with Dry-run, Retry terminal failures or Sample set (<code>full_only_control_in_measure</code>, <code>_state.py</code>), naming the control; the values stay in state. <code>to_argv</code> still never sends them. <code>test_gui_measure_argv.py</code>'s <code>every_flag</code> form no longer sets them, since no console launch carries them. Spec PB5</td>
+</tr>
+<tr class="odd">
+<td>The CLI's last line is the detail of an error exit only</td>
+<td>PR B PB1–PB3 deep review I2, the lead's call</td>
+<td><code>observe_local_exit</code> ignores the line on exit <code>0</code> and <code>3</code> (<code>_error_exit_line</code>); <code>_measure_exit_outcome</code> gives exit <code>3</code> the fixed wording. The real last line of exit <code>3</code> is "Results saved to: <output>". Pinned by a real-CLI test. Spec PB1, PB5</td>
+</tr>
+<tr class="even">
+<td>Review Minors fixed in place, and the owed PR B docs</td>
+<td>PR B PB1–PB3 deep review I3, M1–M7</td>
+<td><code>tracked_state.md</code>'s observer rows and <code>_gui/CLAUDE.md</code>'s readers table; measure's metadata preflight (M2), hidden fields (M3), the launch-plan staleness note (M4), the facts' broad <code>try</code> (M5), the cache test and two comments (M7). Record: <code>reports/2026-11-24-gui-dvc-followups/review-prb-pb1-pb3-fixes.md</code></td>
+</tr>
+<tr class="odd">
+<td>A signal-killed local run names the signal, never its last line</td>
+<td>PR B final review Important 1, the lead's call (2026-12-03)</td>
+<td><code>_error_exit_line</code> returns <code>None</code> for <code>returncode &lt;= 0</code>; a negative exit records <code>_signal_exit_detail</code> (<code>shell/_runs_registry.py</code>): "local process was killed by signal N (<NAME>)", "; often out of memory" after <code>SIGKILL</code>, "unknown signal" for an unnamed number, in <code>observe_local_exit</code> and <code>_measure_exit_outcome</code> alike. Pinned by a real <code>LocalRunner</code> child that SIGKILLs itself; the guard and wording mutants are killed. Spec PB1, §12</td>
+</tr>
+<tr class="even">
+<td>A measure launch's digest leaves out the hidden input folder</td>
+<td>PR B final review M5, the lead's call (the condition held)</td>
+<td><code>_launch_state</code> replaces a measure state's <code>input_dir</code> with <code>None</code> before the digest, as the hidden GPU tokens; a full state passes untouched, so <code>PRE_PR_B_DIGEST</code> still pins every full-mode digest. Spec §12</td>
+</tr>
+<tr class="odd">
+<td>The I1 refusal stays at click time</td>
+<td>PR B final review M7, the lead's call</td>
+<td>No change: the seam refuses before <code>registry.allocate</code>, so it is safe. Recorded in spec §12</td>
+</tr>
+<tr class="even">
+<td>Final-review Minors fixed in place</td>
+<td>PR B final review M1–M4, M6</td>
+<td><code>FEATURES.md</code>, both run tutorials, the module guides and the capture script's wait. Record: <code>reports/2026-11-24-gui-dvc-followups/pr-b-final-review-fixes.md</code></td>
 </tr>
 </tbody>
 </table></div>

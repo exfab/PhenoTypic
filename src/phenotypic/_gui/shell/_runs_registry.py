@@ -37,8 +37,10 @@ from __future__ import annotations
 
 import json
 import logging
+import signal
 import threading
 import time
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -71,6 +73,7 @@ from phenotypic.sdk_ import (
     run_finished_with_failures,
 )
 from phenotypic.sdk_._file_locking import exclusive_path_lock
+from phenotypic.sdk_._run_state import _resolve_run_state
 
 from phenotypic._gui.shell._classifier import classify
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -79,6 +82,7 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "FINISHED_WITHOUT_SUBMISSION_DETAIL",
+    "CliMode",
     "RunMode",
     "RunStatus",
     "RunRecord",
@@ -91,6 +95,10 @@ __all__ = [
 # supersets (via Literal) so the records survive ``json.dumps`` for any
 # future persistence step while gaining static narrowability.
 RunMode = Literal["local", "slurm", "validate", "unknown"]
+#: The CLI mode a launch ran (#282 PB5): ``python -m phenotypic --mode
+#: full`` or ``--mode measure``. Independent of :data:`RunMode`, which is the
+#: execution mode: a measure pass runs locally or on SLURM like a full run.
+CliMode = Literal["full", "measure"]
 #: ``incomplete`` is the O-4 addition, and it is deliberately the same word
 #: :data:`~phenotypic.sdk_.Completion` uses. A synonym here would be a second
 #: vocabulary for one state, and a translation layer between two vocabularies
@@ -129,6 +137,7 @@ RunStatus = Literal[
 _RUN_MODES: frozenset[str] = frozenset(
     {"local", "slurm", "validate", "unknown"}
 )
+_CLI_MODES: frozenset[str] = frozenset({"full", "measure"})
 _RUN_STATUSES: frozenset[str] = frozenset(
     {
         "queued",
@@ -159,6 +168,14 @@ FINISHED_WITHOUT_SUBMISSION_DETAIL = (
 #: ``cancelled``.
 _FINISHED_WITHOUT_SUBMISSION_FROM: frozenset[str] = frozenset(
     {"submitting", "reconciling", "unknown", "cancelling"}
+)
+#: Status details of a ``--mode measure`` exit (#282 PB5). Exit ``0`` and
+#: ``3`` always use them: the CLI's last line there is its completion tail,
+#: "Results saved to: <output>", not a summary (review-prb-pb1-pb3 I2), and
+#: no per-pass failure count exists on disk.
+MEASURE_PASS_COMPLETE_DETAIL = "measure pass complete"
+MEASURE_PASS_FAILURES_DETAIL = (
+    "measure pass complete with failures; see the log"
 )
 _UNSET = object()
 _BACKUP_NAME_SUFFIXES = ("-backup", "_backup", ".backup")
@@ -197,6 +214,97 @@ def status_label(status: RunStatus, failed_images: int | None) -> str:
             return "complete · some images failed"
         return f"complete · {failed_images} failed"
     return status
+
+
+def _measure_exit_outcome(
+    returncode: int, line: str | None
+) -> tuple[RunStatus, str]:
+    """Map a ``--mode measure`` exit to its status and detail, by code alone.
+
+    The one mapping both terminal observers share (spec PB5, review Minor
+    5). A measure pass's success is a question only its exit code answers:
+    U16 made exit ``0`` mean every image was re-measured, and the forward
+    run's marker and verdict describe the forward run, not this pass. So
+    ``0`` is ``complete``, ``3`` ``complete_with_failures`` (with no N: a
+    pass keeps no per-pass count on disk), and anything else ``failed``.
+
+    Args:
+        returncode: The process's exit code.
+        line: The CLI's last output line, or ``None`` when none reached the
+            caller.
+
+    Returns:
+        ``(status, detail)``; the detail is *line* for an error exit when
+        given, else, for a negative exit, the signal
+        (:func:`_signal_exit_detail`), else a fixed wording. Exit ``3``
+        always gets :data:`MEASURE_PASS_FAILURES_DETAIL`: its last line is
+        the CLI's completion tail (review-prb-pb1-pb3 I2). The caller passes
+        no line for a negative exit (:func:`_error_exit_line`).
+    """
+    if returncode == RunExitCode.COMPLETE:
+        return "complete", MEASURE_PASS_COMPLETE_DETAIL
+    if returncode == RunExitCode.COMPLETE_WITH_FAILURES:
+        return "complete_with_failures", MEASURE_PASS_FAILURES_DETAIL
+    return "failed", (
+        line
+        or _signal_exit_detail(returncode)
+        or f"measure pass exited with status {returncode}"
+    )
+
+
+def _signal_exit_detail(returncode: int) -> str | None:
+    """Name the signal that killed a local process, from its return code.
+
+    ``LocalRunner`` starts the CLI with no shell, so a process killed by a
+    signal (the kernel's OOM killer, a ``SIGSEGV`` in a native extension, a
+    ``kill`` from outside the GUI) exits with the negative signal number. It
+    never printed a reason, so this is the detail, never its last line
+    (pr-b-final-review Important 1).
+
+    Example:
+        >>> _signal_exit_detail(-9)
+        'local process was killed by signal 9 (SIGKILL; often out of memory)'
+        >>> _signal_exit_detail(-200)
+        'local process was killed by signal 200 (unknown signal)'
+        >>> _signal_exit_detail(1) is None
+        True
+
+    Returns:
+        The detail for a negative *returncode*, else ``None``.
+    """
+    if returncode >= 0:
+        return None
+    number = -returncode
+    try:
+        name = signal.Signals(number).name
+    except ValueError:
+        name = "unknown signal"
+    if name == "SIGKILL":
+        name = "SIGKILL; often out of memory"
+    return f"local process was killed by signal {number} ({name})"
+
+
+def _error_exit_line(returncode: int, detail: str | None) -> str | None:
+    """The CLI's last line, as a status detail of an error exit only.
+
+    An error exit (positive, not ``3``) ends with the reason, such as a
+    ``ClickException``'s ``Error: ...`` (altitude A5). Exit ``0`` and ``3``
+    end with the completion tail, ``Results saved to: <output>``
+    (``phenotypicCLI.py``), which states no outcome: recorded as the detail
+    of a run with failures it reads as success (review-prb-pb1-pb3 I2). A
+    negative exit is a signal: the process never printed a reason, and its
+    last line is whatever it was doing, such as a progress line
+    (pr-b-final-review Important 1); :func:`_signal_exit_detail` names it.
+
+    Returns:
+        *detail* stripped for an error exit, else ``None``; ``None`` too
+        when it carries no text.
+    """
+    if returncode <= 0 or returncode == RunExitCode.COMPLETE_WITH_FAILURES:
+        return None
+    if detail is None:
+        return None
+    return detail.strip() or None
 
 
 def run_status_is_nonterminal(status: object) -> bool:
@@ -347,6 +455,11 @@ class RunRecord:
         slurm_job_id: Backward-compatible alias storage for
             ``primary_scheduler_id``.
         log_path: Backward-compatible alias storage for the first log path.
+        cli_mode: The CLI mode the launch ran, :data:`CliMode` (#282 PB5).
+            ``"measure"`` makes the exit code the authority for the
+            outcome. Persisted, and read tolerantly: a record written before
+            the field existed, or carrying an unknown value, reads
+            ``"full"``.
     """
 
     run_id: str
@@ -372,6 +485,10 @@ class RunRecord:
     # the plural/generalized scheduler and log contracts.
     slurm_job_id: str | None = None
     log_path: Path | None = None
+    cli_mode: CliMode = "full"
+    # An in-memory startup snapshot has no local exit observer. At the next
+    # claim the locked durable owner decides whether this snapshot still blocks.
+    _detached_measure: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Normalize compatibility aliases without inventing identity."""
@@ -396,6 +513,51 @@ class RunRecord:
             self.log_path = self.log_paths[0]
         if self.lifecycle_epoch is None and self.generation is not None:
             self.lifecycle_epoch = str(self.generation)
+
+
+@contextmanager
+def _terminal_slurm_claim_guard(owner: RunRecord | None) -> Iterator[None]:
+    """Check jobs discovered after terminal observation and fence the new owner write."""
+    if owner is None or owner.mode != "slurm" or owner.lifecycle_epoch is None:
+        yield
+        return
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        lifecycle_lock_path,
+        load_slurm_lifecycle,
+        read_lifecycle_ledger,
+    )
+    from phenotypic._cli._cli_staged_orchestration import _ledger_liveness, scheduler_job_is_active
+
+    output = owner.output_dir
+    fence = load_slurm_lifecycle(output)
+    epochs = {owner.lifecycle_epoch}
+    try:
+        epoch_uuid = UUID(owner.lifecycle_epoch)
+    except ValueError:
+        pass
+    else:
+        epochs.update((epoch_uuid.hex, str(epoch_uuid)))
+    if fence is None or fence["generation"] not in epochs:
+        yield
+        return
+    generation = fence["generation"]
+    rows = read_lifecycle_ledger(output, generation=generation)
+    confirmed = set(owner.scheduler_ids)
+
+    def check_new_job(job_id: str) -> bool | None:
+        return False if job_id in confirmed else scheduler_job_is_active(job_id)
+
+    if _ledger_liveness(rows, check_new_job):
+        raise RuntimeError(
+            "Cannot confirm that the SLURM jobs discovered after this run ended are inactive"
+        )
+    with exclusive_path_lock(lifecycle_lock_path(output), timeout=60.0):
+        if (
+            load_slurm_lifecycle(output) != fence
+            or read_lifecycle_ledger(output, generation=generation) != rows
+        ):
+            raise RuntimeError("SLURM fence or ledger changed during the launch claim")
+        yield
 
 
 class RunRegistry:
@@ -447,12 +609,16 @@ class RunRegistry:
         status: RunStatus = "submitting",
         run_id: str | None = None,
         lifecycle_epoch: str | None = None,
+        cli_mode: CliMode = "full",
     ) -> RunRecord:
         """Allocate, persist, and register a new launch generation.
 
         The owner record is atomically durable before this method returns.
         Existing nonterminal generations for the same resolved output are
         rejected.
+
+        *cli_mode* is the CLI mode the launch runs (``"full"`` or
+        ``"measure"``, #282 PB5), recorded on :attr:`RunRecord.cli_mode`.
         """
         generation = uuid4()
         record = RunRecord(
@@ -464,28 +630,21 @@ class RunRegistry:
             status=status,
             command_digest=command_digest,
             lifecycle_epoch=lifecycle_epoch or str(generation),
+            cli_mode=cli_mode,
         )
         with self._lock:
-            target = output_dir.resolve(strict=False)
-            for existing in self._records.values():
-                if (
-                    existing.output_dir.resolve(strict=False) == target
-                    and existing.status not in _TERMINAL_STATUSES
-                ):
-                    raise RuntimeError(
-                        "output already has a nonterminal launch generation: "
-                        f"{existing.run_id}"
-                    )
             # The file lock serializes independent GUI processes. All durable
             # state checks are deliberately repeated while it is held so two
             # registries cannot both pass preflight and overwrite ownership.
             with exclusive_path_lock(_owner_lock_path(output_dir)):
-                self._assert_output_claimable_locked(
+                owner = self._assert_output_claimable_locked(
                     output_dir=output_dir,
                     rel_path=rel_path,
                     mode=mode,
+                    cli_mode=cli_mode,
                 )
-                self._persist_record_locked(record)
+                with _terminal_slurm_claim_guard(owner):
+                    self._persist_record_locked(record)
             self._records[record.run_id] = record
             self._bump_revision_locked(record)
         return record
@@ -590,6 +749,7 @@ class RunRegistry:
         failed_images: int | None | object = _UNSET,
         status_detail: str | None | object = _UNSET,
         lifecycle_epoch: str | None | object = _UNSET,
+        _evidence_guard: AbstractContextManager[bool] | None = None,
     ) -> bool:
         """Atomically mutate a record only when generation and guards match.
 
@@ -680,6 +840,7 @@ class RunRegistry:
             if not self._persist_candidate_if_current_locked(
                 current=record,
                 candidate=candidate,
+                evidence_guard=_evidence_guard,
             ):
                 return False
             self._records[run_id] = candidate
@@ -726,6 +887,8 @@ class RunRegistry:
         run_id: str,
         generation: UUID,
         returncode: int,
+        *,
+        detail: str | None = None,
     ) -> bool:
         """Record generation-matched local terminal evidence.
 
@@ -745,17 +908,51 @@ class RunRegistry:
         it says what the process believed, not what the tree still proves.
         Unconfirmed, it is ``failed`` exactly as before. ``failed_images`` is
         the verdict's N there and ``None`` on every other outcome.
+
+        **A ``--mode measure`` record** (:attr:`RunRecord.cli_mode`, #282
+        PB5) is mapped by its exit code alone, after the cancel arm and
+        before every evidence arm: :func:`_measure_exit_outcome`, the mapping
+        :meth:`observe_finished_without_submission` shares. Neither
+        :meth:`_local_completion_evidence_conflict` nor
+        :meth:`_confirmed_failed_images` is asked.
+
+        Args:
+            run_id: Stable registry identity.
+            generation: Exact launch generation the process ran for.
+            returncode: The process's exit code.
+            detail: The CLI's last output line (altitude A5). It is the status
+                detail of every **error** exit (positive, not ``3``), full
+                mode too, so a local ``--embed-stage gpu`` on a host with no
+                CUDA shows the CLI's own line. Without it (or blank) a failed
+                exit keeps "local process exited with status N". Exit ``0``
+                and ``3`` never show it: their last line is the completion
+                tail, "Results saved to: <output>" (review-prb-pb1-pb3 I2),
+                so an unconfirmed full-mode exit ``3`` keeps PR A's "local
+                process exited with status 3". A negative exit (a signal)
+                never shows it either: the detail names the signal, "local
+                process was killed by signal 9 (SIGKILL; often out of
+                memory)" (:func:`_signal_exit_detail`, pr-b-final-review
+                Important 1).
+
+        Returns:
+            ``False`` for a missing record or a stale generation, or when the
+            persisted record moved on; ``True`` once the outcome is recorded.
         """
+        line = _error_exit_line(returncode, detail)
         with self._lock:
             record = self._records.get(run_id)
             if record is None or record.generation != generation:
                 return False
             status: RunStatus
-            detail: str | None
+            outcome_detail: str | None
             failed_images: int | None = None
             if record.status in {"cancelling", "cancelled"}:
                 status = "cancelled"
-                detail = None
+                outcome_detail = None
+            elif record.cli_mode == "measure":
+                status, outcome_detail = _measure_exit_outcome(
+                    returncode, line
+                )
             elif (
                 returncode == RunExitCode.COMPLETE_WITH_FAILURES
                 and record.mode == "local"
@@ -767,19 +964,25 @@ class RunRegistry:
                 is not None
             ):
                 status = "complete_with_failures"
-                detail = None
+                outcome_detail = None
             elif returncode != 0:
                 status = "failed"
-                detail = f"local process exited with status {returncode}"
+                outcome_detail = (
+                    line
+                    or _signal_exit_detail(returncode)
+                    or f"local process exited with status {returncode}"
+                )
             elif record.mode == "validate":
                 status = "complete"
-                detail = None
+                outcome_detail = None
             elif record.mode == "local":
-                detail = self._local_completion_evidence_conflict(record)
-                status = "failed" if detail is not None else "complete"
+                outcome_detail = self._local_completion_evidence_conflict(
+                    record
+                )
+                status = "failed" if outcome_detail is not None else "complete"
             else:
                 status = "failed"
-                detail = (
+                outcome_detail = (
                     "local exit observer received unsupported run mode "
                     f"{record.mode!r}"
                 )
@@ -789,7 +992,7 @@ class RunRegistry:
                 status=status,
                 returncode=returncode,
                 failed_images=failed_images,
-                detail=detail,
+                detail=outcome_detail,
             )
 
     def observe_finished_without_submission(
@@ -814,6 +1017,10 @@ class RunRegistry:
           :func:`~phenotypic.sdk_.run_finished_with_failures` confirms it
           over one shallow state, carrying its N;
         * anything else is ``failed``.
+
+        A ``--mode measure`` record skips both evidence rules: after the
+        cancel arm, :func:`_measure_exit_outcome` maps the exit by code
+        alone, as :meth:`observe_local_exit` does (#282 PB5).
 
         Every outcome's detail starts with
         :data:`FINISHED_WITHOUT_SUBMISSION_DETAIL`.
@@ -841,6 +1048,11 @@ class RunRegistry:
             failed_images: int | None = None
             if record.status == "cancelling":
                 status = "cancelled"
+            elif record.cli_mode == "measure":
+                status, measure_detail = _measure_exit_outcome(
+                    returncode, None
+                )
+                detail = f"{detail}; {measure_detail}"
             elif returncode == RunExitCode.COMPLETE:
                 conflict = self._local_completion_evidence_conflict(record)
                 status = "failed" if conflict is not None else "complete"
@@ -1110,6 +1322,14 @@ class RunRegistry:
                 # process survived the GUI. Preserve identity but downgrade
                 # the unsupported liveness claim.
                 if (
+                    record.mode == "local" and record.cli_mode == "measure"
+                    and record.status not in _TERMINAL_STATUSES
+                ):
+                    record = self._recover_local_measure(
+                        record, dead_reason=self._dead_owner_reason(record)
+                    )
+                    record._detached_measure = True
+                elif (
                     record.mode in {"local", "validate"}
                     and record.status not in _TERMINAL_STATUSES
                 ):
@@ -1456,6 +1676,15 @@ class RunRegistry:
             stored_rel_path = str(payload["rel_path"])
             mode_value = str(payload["mode"])
             status_value = str(payload["status"])
+            # Read tolerantly (#282 PB5): a record written before PR B has
+            # no key, and an unknown value is not a reason to drop the run.
+            raw_cli_mode = payload.get("cli_mode")
+            cli_mode_value = cast(
+                CliMode,
+                raw_cli_mode
+                if isinstance(raw_cli_mode, str) and raw_cli_mode in _CLI_MODES
+                else "full",
+            )
             if run_id != stored_rel_path or stored_rel_path != rel_path:
                 logger.warning(
                     "Ignoring GUI owner with mismatched output identity: %s",
@@ -1521,6 +1750,7 @@ class RunRegistry:
                     or 0,
                 ),
                 started_at=started_at,
+                cli_mode=cli_mode_value,
             )
         except (
             KeyError,
@@ -1538,27 +1768,41 @@ class RunRegistry:
         output_dir: Path,
         rel_path: str,
         mode: RunMode | None = None,
-    ) -> None:
-        """Reject conflicting durable state while ownership lock is held."""
+        cli_mode: CliMode = "full",
+    ) -> RunRecord | None:
+        """Reject conflicts and return the prior owner while ownership is locked."""
         owner_path = _owner_record_path(output_dir)
-        if owner_path.exists():
-            persisted = self._read_owner_record(output_dir, rel_path)
-            if persisted is None:
+        persisted = self._read_owner_record(output_dir, rel_path)
+        if persisted is None and owner_path.exists():
+            raise RuntimeError(
+                f"output has an invalid generation owner: {owner_path}"
+            )
+        target = output_dir.resolve(strict=False)
+        for existing in self._records.values():
+            if (
+                existing.status not in _TERMINAL_STATUSES
+                and existing.output_dir.resolve(strict=False) == target
+                and not (existing._detached_measure and persisted is not None)
+            ):
                 raise RuntimeError(
-                    f"output has an invalid generation owner: {owner_path}"
+                    "output already has a nonterminal launch generation: "
+                    f"{existing.run_id}"
                 )
-            if persisted.status not in _TERMINAL_STATUSES:
-                dead = self._dead_owner_reason(persisted)
-                if dead is None:
-                    raise RuntimeError(
-                        "output already has a durable nonterminal launch "
-                        f"generation: {persisted.generation}"
-                    )
-                self._release_dead_owner_locked(persisted, reason=dead)
+        if persisted is not None and persisted.status not in _TERMINAL_STATUSES:
+            dead = self._dead_owner_reason(persisted)
+            if dead is None:
+                raise RuntimeError(
+                    "output already has a durable nonterminal launch "
+                    f"generation: {persisted.generation}"
+                )
+            self._release_dead_owner_locked(persisted, reason=dead)
 
-        foreign_conflict = self._foreign_run_conflict(output_dir, mode=mode)
+        foreign_conflict = self._foreign_run_conflict(
+            output_dir, mode=mode, cli_mode=cli_mode
+        )
         if foreign_conflict is not None:
             raise RuntimeError(foreign_conflict)
+        return persisted
 
     @staticmethod
     def _dead_owner_reason(record: RunRecord) -> str | None:
@@ -1615,6 +1859,30 @@ class RunRegistry:
             return None
         return f"its owning process {pid} is no longer running"
 
+    @staticmethod
+    def _recover_local_measure(record: RunRecord, *, dead_reason: str | None) -> RunRecord:
+        """Recover this pass from its own exit and the owner's liveness."""
+        status: RunStatus
+        detail: str | None
+        if record.returncode is not None:
+            if record.status == "cancelling":
+                status, detail = "cancelled", None
+            else:
+                status, detail = _measure_exit_outcome(record.returncode, None)
+        elif dead_reason is not None:
+            status = "failed"
+            detail = (
+                f"Measure outcome could not be verified because {dead_reason} "
+                "and no exit was recorded"
+            )
+        else:
+            status = "unknown"
+            detail = "GUI restarted before the Measure exit was observed"
+        return replace(
+            record, status=status, status_detail=detail, failed_images=None,
+            pid=record.pid if dead_reason is None else None,
+        )
+
     def _release_dead_owner_locked(
         self,
         record: RunRecord,
@@ -1623,7 +1891,8 @@ class RunRegistry:
     ) -> None:
         """Persist a terminal downgrade for an owner whose process is gone.
 
-        **The replacement status is read off the tree, not asserted.** A GUI
+        A local Measure pass uses its own exit evidence. For a forward run,
+        the replacement status is read off the tree. A GUI
         killed after its CLI child finished owns a run that is *complete*,
         and writing ``failed`` over it would put a second wrong answer where
         the first one was. :meth:`_rehydrated_status` is this file's one
@@ -1641,36 +1910,42 @@ class RunRegistry:
         The caller holds ``exclusive_path_lock`` on the owner record, so this
         write cannot race another GUI's claim.
         """
-        status, detail, failed_images = self._rehydrated_status(
-            record.output_dir
-        )
-        if status not in _TERMINAL_STATUSES:
-            status = "failed"
-            detail = "no terminal publication evidence survives it"
-            failed_images = None
-        repaired = replace(
-            record,
-            status=status,
-            failed_images=failed_images,
-            pid=None,
-            terminal_at=datetime.now(timezone.utc),
-            status_detail=(
-                f"released a dead GUI launch generation ({reason}); {detail}"
-            ),
-            record_revision=record.record_revision + 1,
-        )
+        if record.mode == "local" and record.cli_mode == "measure":
+            repaired = self._recover_local_measure(record, dead_reason=reason)
+        else:
+            status, detail, failed_images = self._rehydrated_status(record.output_dir)
+            if status not in _TERMINAL_STATUSES:
+                status = "failed"
+                detail = "no terminal publication evidence survives it"
+                failed_images = None
+            repaired = replace(
+                record, status=status, failed_images=failed_images, pid=None,
+                status_detail=f"released a dead GUI launch generation ({reason}); {detail}",
+            )
+        repaired.terminal_at = datetime.now(timezone.utc)
+        repaired.record_revision += 1
         self._persist_record_locked(repaired)
+        # This repair stands even if the forward tree subsequently refuses
+        # the new launch. Refresh the matching Recent Runs row immediately.
+        cached = self._records.get(repaired.run_id)
+        if (
+            cached is not None
+            and cached._detached_measure
+            and cached.generation == repaired.generation
+        ):
+            self._records[repaired.run_id] = repaired
+            self._bump_revision_locked(repaired)
         logger.warning(
             "Released a dead GUI launch generation for %s (%s); "
             "its evidence reads %s.",
             record.output_dir,
             reason,
-            status,
+            repaired.status,
         )
 
     @staticmethod
     def _foreign_run_conflict(
-        output_dir: Path, *, mode: RunMode | None = None
+        output_dir: Path, *, mode: RunMode | None = None, cli_mode: CliMode = "full"
     ) -> str | None:
         """Return why a non-GUI run already here forbids claiming this output.
 
@@ -1710,8 +1985,10 @@ class RunRegistry:
 
         Returns ``None`` for a finished run -- ``complete``, or a ``failed``
         run the verdict confirms (``complete_with_failures``, #283 PA11 /
-        D10), claimable for Run, ``--retry-failures``, Validate and Measure --
-        and for a directory holding no run at all. A local CLI process holds
+        D10), claimable for Run, ``--retry-failures``, Validate and Measure.
+        A directory holding no run at all is available for Full and Validate.
+        Measure also requires independent scheduler confirmation before a
+        finished run can be claimed under an active fence. A local CLI process holds
         no liveness authority, so a confirmed output it is re-running at this
         moment is claimable too (D17, documented rather than locked).
 
@@ -1746,10 +2023,35 @@ class RunRegistry:
                 may claim over a dead fence; ``unknown`` and ``None`` may not.
                 A Tune deploy allocates as ``local`` or ``slurm``, so this does
                 not tell tuning apart from a forward run.
+            cli_mode: Measure requires a finished forward run and scheduler
+                quiescence, even when the output has a valid completion proof.
 
         Returns:
             A refusal message, or ``None`` when the output is claimable.
         """
+        if cli_mode == "measure":
+            from phenotypic._cli._cli_staged_orchestration import (
+                SlurmClaimConflict,
+                quiescent_scheduler_fence,
+            )
+
+            try:
+                with quiescent_scheduler_fence(output_dir) as generation:
+                    if generation is not None and mode not in {"local", "slurm"}:
+                        return "output has a non-GUI run in flight"
+                    state = _resolve_run_state(
+                        output_dir,
+                        depth="shallow",
+                        quiescent_scheduler_generation=generation,
+                    )
+                    if state.completion == "complete" or (
+                        run_finished_with_failures(state, output_dir) is not None
+                    ):
+                        return None
+                    return "Measure requires a finished forward run"
+            except SlurmClaimConflict as exc:
+                return str(exc)
+
         if not _output_holds_a_run(output_dir):
             return None
 
@@ -1828,6 +2130,7 @@ class RunRegistry:
                 "command_digest": record.command_digest,
                 "lifecycle_epoch": record.lifecycle_epoch,
                 "record_revision": record.record_revision,
+                "cli_mode": record.cli_mode,
                 "started_at": record.started_at,
                 "created_at": datetime.fromtimestamp(
                     record.started_at, timezone.utc
@@ -1840,6 +2143,7 @@ class RunRegistry:
         *,
         current: RunRecord,
         candidate: RunRecord,
+        evidence_guard: AbstractContextManager[bool] | None = None,
     ) -> bool:
         """Persist a CAS candidate only if durable generation is unchanged."""
         with exclusive_path_lock(_owner_lock_path(current.output_dir)):
@@ -1853,7 +2157,12 @@ class RunRegistry:
                 or persisted.record_revision != current.record_revision
             ):
                 return False
-            self._persist_record_locked(candidate)
+            # Take the lifecycle guard last, after the registry and durable owner locks.
+            # The scheduler was queried before any of these locks were acquired.
+            with (evidence_guard or nullcontext(True)) as current_evidence:
+                if not current_evidence:
+                    return False
+                self._persist_record_locked(candidate)
         return True
 
     def _commit_mutation_locked(self, record: RunRecord) -> None:

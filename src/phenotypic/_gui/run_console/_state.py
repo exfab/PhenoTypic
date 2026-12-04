@@ -35,7 +35,7 @@ Examples:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, cast, get_args
 
 from phenotypic._gui.shell._metadata_context import resolve_metadata_csv
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -44,7 +44,12 @@ from phenotypic.sdk_.typing_ import ExecutionMode
 
 
 __all__ = [
+    "MEASURE_REFUSES_DRY_RUN",
+    "MEASURE_REFUSES_RETRY_FAILURES",
+    "MEASURE_REFUSES_SAMPLE",
     "RunConsoleState",
+    "full_only_control_in_measure",
+    "parse_gpu_slurm_lines",
     "run_state_to_json",
     "run_state_from_json",
     "state_from_controls",
@@ -58,6 +63,39 @@ __all__ = [
 _ADVANCED_KEYS: frozenset[str] = frozenset(
     {"sample", "nrows", "ncols", "image_type", "workers", "log_level"}
 )
+
+#: What the console's ``--embed-stage`` control asks for (spec PB1).
+EmbedStageChoice = Literal["auto", "gpu", "inline"]
+_EMBED_STAGES: frozenset[str] = frozenset(get_args(EmbedStageChoice))
+
+#: The CLI ``--mode`` the console launches (spec PB5, D6).
+CliMode = Literal["full", "measure"]
+_CLI_MODES: frozenset[str] = frozenset(get_args(CliMode))
+
+#: The launch seam's refusals of a Full-only control left set in Measure
+#: (review-prb-pb1-pb3 I1). Measure disables the three controls but keeps
+#: their values, so each names the way to clear one: the control is not
+#: editable in Measure.
+MEASURE_REFUSES_DRY_RUN = (
+    "Dry-run is still checked, but measure has no dry run (the CLI refuses "
+    "--dry-run with --mode measure), and a measure pass rewrites the output. "
+    "Switch to Full, uncheck Dry-run, then switch back to Measure"
+)
+MEASURE_REFUSES_RETRY_FAILURES = (
+    "Retry terminal failures is still checked, but measure does not retry "
+    "failed images (the CLI refuses --retry-failures with --mode measure). "
+    "Switch to Full, uncheck it, then switch back to Measure"
+)
+MEASURE_REFUSES_SAMPLE = (
+    "Sample is still set, but measure re-measures every image of the run "
+    "(the CLI refuses --sample with --mode measure). Switch to Full, clear "
+    "Sample, then switch back to Measure"
+)
+
+# Fields ``run_state_to_json`` leaves out at these values, so the command
+# digest and a saved preset of every launch that does not use them are the
+# bytes they were before the fields existed (spec PB1, amended in §12).
+_JSON_DEFAULTS: dict[str, object] = {"embed_stage": "auto", "cli_mode": "full"}
 
 # Recognised keys for ``RunConsoleState.slurm_args``. ``extra`` is the
 # free-form ``--slurm k=v`` pass-through bucket.
@@ -97,7 +135,18 @@ class RunConsoleState:
             ``dict[str, str]`` of free-form key/value pairs that are
             forwarded as additional ``--slurm k=v`` repeats.
         gpu_slurm_args: Ordered GPU-stage SLURM delta ``key=value`` tokens.
-        gpu_shards: Number of whole-GPU Stage-2 shard tasks.
+        gpu_shards: Number of whole-GPU shard tasks, each holding one
+            resident model, for the run's GPU stages: Stage 2 (a
+            ``GpuDetector``) and Stage 4 (embedding).
+        embed_stage: Where the run embeds, as ``--embed-stage`` asks:
+            ``"auto"`` (the CLI resolves it, and no flag is sent),
+            ``"gpu"`` (Stage 4) or ``"inline"``.
+        cli_mode: The CLI ``--mode``: ``"full"`` (a forward run) or
+            ``"measure"`` (re-measure the stores of an existing output).
+            Independent of ``mode``, the execution mode. Measure never
+            sends ``--input``, ``--dry-run``, ``--retry-failures`` or
+            ``--sample``; ``input_dir`` and the flags stay in state, so
+            switching back to Full sends them again.
     """
 
     pipeline_path: str | None = None
@@ -111,6 +160,8 @@ class RunConsoleState:
     slurm_args: dict[str, Any] = field(default_factory=dict)
     gpu_slurm_args: tuple[str, ...] = ()
     gpu_shards: int = 1
+    embed_stage: EmbedStageChoice = "auto"
+    cli_mode: CliMode = "full"
 
 
 # ---------------------------------------------------------------------------
@@ -129,11 +180,16 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
     Args:
         state: The state to serialize.
 
+    A field at its default in ``_JSON_DEFAULTS`` (``embed_stage="auto"``,
+    ``cli_mode="full"``) is left out, so a state that does not use it
+    serialises, and digests, exactly as it did before the field existed.
+
     Returns:
-        Dict with the same field names as :class:`RunConsoleState`.
+        Dict with the field names of :class:`RunConsoleState`, less those
+        at their omitted defaults.
     """
 
-    return {
+    payload: dict[str, Any] = {
         "pipeline_path": state.pipeline_path,
         "input_dir": state.input_dir,
         "output_dir": state.output_dir,
@@ -146,6 +202,11 @@ def run_state_to_json(state: RunConsoleState) -> dict[str, Any]:
         "gpu_slurm_args": list(state.gpu_slurm_args),
         "gpu_shards": state.gpu_shards,
     }
+    if state.embed_stage != _JSON_DEFAULTS["embed_stage"]:
+        payload["embed_stage"] = state.embed_stage
+    if state.cli_mode != _JSON_DEFAULTS["cli_mode"]:
+        payload["cli_mode"] = state.cli_mode
+    return payload
 
 
 def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
@@ -180,6 +241,14 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         payload.get("gpu_slurm_args", ())
     )
     gpu_shards = _positive_int_or_default(payload.get("gpu_shards"), default=1)
+    embed_stage = cast(
+        "EmbedStageChoice",
+        _choice_or_default(payload.get("embed_stage"), _EMBED_STAGES, "auto"),
+    )
+    cli_mode = cast(
+        "CliMode",
+        _choice_or_default(payload.get("cli_mode"), _CLI_MODES, "full"),
+    )
 
     return RunConsoleState(
         pipeline_path=_coerce_optional_str(payload.get("pipeline_path")),
@@ -193,7 +262,20 @@ def run_state_from_json(payload: dict[str, Any]) -> RunConsoleState:
         slurm_args=slurm_args,
         gpu_slurm_args=gpu_slurm_args,
         gpu_shards=gpu_shards,
+        embed_stage=embed_stage,
+        cli_mode=cli_mode,
     )
+
+
+def _choice_or_default(
+    value: object, choices: frozenset[str], default: str
+) -> str:
+    """Return ``value`` when it is one of ``choices``, else ``default``.
+
+    Tolerant preset loading: an unknown or malformed value (a typo, a
+    non-string from a hand-edited preset) reads as the field's default.
+    """
+    return value if isinstance(value, str) and value in choices else default
 
 
 def _coerce_optional_str(value: Any) -> str | None:
@@ -315,6 +397,48 @@ def _resolve_control_path(
         raise ValueError(f"{field_name} is outside the GUI sandbox") from exc
 
 
+def _hidden_input_dir(value: object, *, sandbox: SandboxRoot) -> str | None:
+    """The input folder of a measure state, which is never sent.
+
+    Measure hides the slot and ``to_argv`` never sends it, so a value that
+    does not resolve inside the sandbox is dropped rather than refusing the
+    launch (review-prb-pb1-pb3 M3). A valid one is kept, so switching back to
+    Full restores it.
+    """
+    try:
+        return _resolve_control_path(value, field_name="input_dir", sandbox=sandbox)
+    except ValueError:
+        return None
+
+
+def full_only_control_in_measure(state: RunConsoleState) -> str | None:
+    """Why a measure launch must not start: a Full-only control is still set.
+
+    Measure refuses ``--dry-run``, ``--retry-failures`` and ``--sample``, and
+    :func:`to_argv` never sends them; but a control ticked in Full keeps its
+    value in Measure (disabled, not cleared). Dropping it silently would
+    launch something else than the form shows, and for Dry-run the opposite
+    of what was asked: a pass that rewrites every store. So the launch seam
+    refuses instead (review-prb-pb1-pb3 I1). The values stay in state.
+
+    Args:
+        state: The click's state.
+
+    Returns:
+        The refusal for the first control still set, in form order, or
+        ``None`` for a full state or a measure state with none set.
+    """
+    if state.cli_mode != "measure":
+        return None
+    if state.dry_run:
+        return MEASURE_REFUSES_DRY_RUN
+    if state.retry_failures:
+        return MEASURE_REFUSES_RETRY_FAILURES
+    if (state.advanced_args or {}).get("sample") is not None:
+        return MEASURE_REFUSES_SAMPLE
+    return None
+
+
 def _normalize_image_type(value: object) -> str | None:
     """Normalize the optional CLI image class selected by the form."""
     text = _coerce_optional_str(value)
@@ -361,6 +485,19 @@ def _parse_key_value_lines(
     return tuple(tokens)
 
 
+def parse_gpu_slurm_lines(value: object) -> tuple[str, ...]:
+    """The GPU section's ``key=value`` lines, parsed as the launch seam parses them.
+
+    The one spelling of the GPU section's parse, shared by
+    :func:`state_from_controls`, the form sync and the launch plan, so a line
+    the seam refuses is refused everywhere with the same field name.
+
+    Raises:
+        ValueError: A line that is not nonempty ``key=value``.
+    """
+    return _parse_key_value_lines(value, field_name="GPU-stage SLURM")
+
+
 def state_from_controls(  # noqa: PLR0913
     *,
     pipeline_path: object,
@@ -384,6 +521,8 @@ def state_from_controls(  # noqa: PLR0913
     sandbox: SandboxRoot,
     gpu_slurm: object = None,
     gpu_shards: object = 1,
+    embed_stage: object = "auto",
+    cli_mode: object = "full",
 ) -> RunConsoleState:
     """Build authoritative run state directly from raw Dash controls.
 
@@ -408,7 +547,17 @@ def state_from_controls(  # noqa: PLR0913
         metadata_payload: Shared metadata-context payload.
         sandbox: Frozen GUI sandbox used to resolve every path.
         gpu_slurm: Optional GPU-stage delta ``key=value`` lines.
-        gpu_shards: Positive number of whole-GPU Stage-2 shards.
+        gpu_shards: Positive number of whole-GPU shards for the GPU stages
+            (Stage 2 and Stage 4).
+        embed_stage: The ``--embed-stage`` radio: ``"auto"``, ``"gpu"`` or
+            ``"inline"``. ``None`` reads as ``"auto"``.
+        cli_mode: The Full / Measure radio: ``"full"`` or ``"measure"``.
+            In measure mode the hidden input folder never refuses (one that
+            does not resolve in the sandbox reads as ``None``), and a
+            malformed Sample raises :data:`MEASURE_REFUSES_SAMPLE`
+            (review-prb-pb1-pb3 M3).
+            ``None`` reads as ``"full"``. The input folder and the
+            full-only flags are kept in state either way.
 
     Returns:
         A validated :class:`RunConsoleState` reflecting the controls supplied
@@ -421,6 +570,14 @@ def state_from_controls(  # noqa: PLR0913
     if mode not in {"local", "slurm"}:
         raise ValueError("mode must be 'local' or 'slurm'")
     execution_mode: ExecutionMode = "slurm" if mode == "slurm" else "local"
+    if embed_stage is None:
+        embed_stage = "auto"
+    if not isinstance(embed_stage, str) or embed_stage not in _EMBED_STAGES:
+        raise ValueError("embed_stage must be 'auto', 'gpu' or 'inline'")
+    if cli_mode is None:
+        cli_mode = "full"
+    if not isinstance(cli_mode, str) or cli_mode not in _CLI_MODES:
+        raise ValueError("cli_mode must be 'full' or 'measure'")
 
     flag_values = (
         {
@@ -432,10 +589,18 @@ def state_from_controls(  # noqa: PLR0913
         else set()
     )
 
-    advanced_candidates: dict[str, object] = {
-        "sample": _coerce_optional_int(
+    measure = cli_mode == "measure"
+    try:
+        sample_value = _coerce_optional_int(
             sample, field_name="sample", minimum=1
-        ),
+        )
+    except ValueError:
+        if not measure:
+            raise
+        # Review M3: Sample is disabled in Measure, so name how to clear it.
+        raise ValueError(MEASURE_REFUSES_SAMPLE) from None
+    advanced_candidates: dict[str, object] = {
+        "sample": sample_value,
         "nrows": _coerce_optional_int(
             nrows, field_name="nrows", minimum=1
         ),
@@ -483,7 +648,9 @@ def state_from_controls(  # noqa: PLR0913
         pipeline_path=_resolve_control_path(
             pipeline_path, field_name="pipeline_path", sandbox=sandbox
         ),
-        input_dir=_resolve_control_path(
+        input_dir=_hidden_input_dir(input_dir, sandbox=sandbox)
+        if measure
+        else _resolve_control_path(
             input_dir, field_name="input_dir", sandbox=sandbox
         ),
         output_dir=_resolve_control_path(
@@ -495,15 +662,15 @@ def state_from_controls(  # noqa: PLR0913
         retry_failures="retry_failures" in flag_values,
         advanced_args=advanced_args,
         slurm_args=slurm_args,
-        gpu_slurm_args=_parse_key_value_lines(
-            gpu_slurm, field_name="GPU-stage SLURM"
-        ),
+        gpu_slurm_args=parse_gpu_slurm_lines(gpu_slurm),
         gpu_shards=(
             _coerce_optional_int(
                 gpu_shards, field_name="GPU shards", minimum=1
             )
             or 1
         ),
+        embed_stage=cast("EmbedStageChoice", embed_stage),
+        cli_mode=cast("CliMode", cli_mode),
     )
 
 
@@ -520,9 +687,17 @@ def to_argv(state: RunConsoleState) -> list[str]:
     equivalent shell incantation). ``--slurm k=v`` pairs are not added here;
     SLURM-specific argv extension is the SLURM runner's responsibility.
 
+    A ``measure`` state sends only what the CLI accepts with ``--mode
+    measure`` (spec §3.4, PB5): ``--pipeline``, ``--output``,
+    ``--metadata``, ``--nrows``, ``--ncols``, ``--image-type``, ``--njobs``
+    and ``--embed-stage``. It never sends ``--input``, ``--dry-run``,
+    ``--retry-failures`` or ``--sample``, whatever the state holds, rather
+    than relying on the CLI to refuse them.
+
     Args:
         state: The form state to translate. Must have non-``None``
-            ``pipeline_path``, ``input_dir``, and ``output_dir``.
+            ``pipeline_path`` and ``output_dir``, and ``input_dir`` unless
+            ``cli_mode`` is ``"measure"``.
 
     Returns:
         List of argv tokens, e.g.
@@ -530,16 +705,17 @@ def to_argv(state: RunConsoleState) -> list[str]:
         "--output", "/out", "--dry-run"]``.
 
     Raises:
-        ValueError: If any of ``pipeline_path``, ``input_dir``, or
-            ``output_dir`` is missing. The caller is responsible for
+        ValueError: If ``pipeline_path`` or ``output_dir`` is missing, or
+            ``input_dir`` is in full mode. The caller is responsible for
             filesystem-existence checks; this function only enforces that
             the slots are populated.
     """
 
+    measure = state.cli_mode == "measure"
     missing: list[str] = []
     if not state.pipeline_path:
         missing.append("pipeline_path")
-    if not state.input_dir:
+    if not measure and not state.input_dir:
         missing.append("input_dir")
     if not state.output_dir:
         missing.append("output_dir")
@@ -549,34 +725,30 @@ def to_argv(state: RunConsoleState) -> list[str]:
             + ", ".join(missing)
         )
 
-    # Narrowing: the three slots are non-None past the guard above.
-    pipeline_path = str(state.pipeline_path)
-    input_dir = str(state.input_dir)
-    output_dir = str(state.output_dir)
-
+    # Narrowing: the required slots are non-None past the guard above.
     argv: list[str] = [
         "--mode",
-        "full",
+        state.cli_mode,
         "--pipeline",
-        pipeline_path,
-        "--input",
-        input_dir,
-        "--output",
-        output_dir,
+        str(state.pipeline_path),
     ]
+    if not measure:
+        argv.extend(["--input", str(state.input_dir)])
+    argv.extend(["--output", str(state.output_dir)])
 
     if state.metadata_csv:
         argv.extend(["--metadata", str(state.metadata_csv)])
 
-    if state.dry_run:
-        argv.append("--dry-run")
-    if state.retry_failures:
-        argv.append("--retry-failures")
-
+    # The full-only options: measure refuses each (spec §3.4).
     advanced = state.advanced_args or {}
-    sample = advanced.get("sample")
-    if sample is not None:
-        argv.extend(["--sample", str(sample)])
+    if not measure:
+        if state.dry_run:
+            argv.append("--dry-run")
+        if state.retry_failures:
+            argv.append("--retry-failures")
+        sample = advanced.get("sample")
+        if sample is not None:
+            argv.extend(["--sample", str(sample)])
 
     nrows = advanced.get("nrows")
     if nrows is not None:
@@ -593,6 +765,11 @@ def to_argv(state: RunConsoleState) -> list[str]:
     workers = advanced.get("workers")
     if workers is not None:
         argv.extend(["--njobs", str(workers)])
+
+    # ``auto`` is the CLI's default: sending nothing keeps every argv that
+    # does not choose a stage the bytes it was before the control existed.
+    if state.embed_stage != "auto":
+        argv.extend(["--embed-stage", state.embed_stage])
 
     # ``log_level`` is intentionally not forwarded: the CLI does not expose
     # a ``--log-level`` flag. We keep the field in state so future CLI work

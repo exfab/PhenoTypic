@@ -21,8 +21,14 @@ Wired effects (per ``GUI_SPEC_V1.md`` section 5):
       submitter writes ``dashboard.html`` up-front).
     * Validate (dry-run) — runs the same Local path with ``--dry-run``;
       log only. In SLURM mode it also carries Run's ``--slurm``,
-      ``--gpu-slurm`` and ``--gpu-shards`` options, so the CLI's run
-      preflight checks the profile Run would submit; nothing is submitted.
+      ``--gpu-slurm`` and ``--gpu-shards`` options (the GPU ones only while
+      the GPU section is shown), so the CLI's run preflight checks the
+      profile Run would submit; nothing is submitted. Disabled in measure
+      mode, which has no dry run.
+    * Launch plan — one callback writes the GPU section, the refusal alert,
+      the embed-stage hint and control, and Validate's state from
+      :func:`~phenotypic._gui.run_console._launch_plan.launch_plan`; the
+      launch seam asks the same function before it allocates.
     * Cancel — :class:`LocalRunner.stop`; updates registry status.
     * Save preset — writes ``<root>/.phenotypic-gui/presets/<name>.json``.
     * Load preset — populates the form from a preset file.
@@ -34,7 +40,7 @@ Wired effects (per ``GUI_SPEC_V1.md`` section 5):
 
 from __future__ import annotations
 
-import functools
+import dataclasses
 import hashlib
 import json
 import logging
@@ -68,10 +74,17 @@ from phenotypic._gui.run_console._directory_picker import (
     render_output_dir_tree,
 )
 from phenotypic._gui.run_console._form import (
+    embed_stage_options,
+    flag_options,
     render_input_tree,
     render_pipeline_tree,
 )
-from phenotypic._gui.run_console._layout import render_recents_table
+from phenotypic._gui.run_console._launch_plan import (
+    LaunchPlan,
+    launch_plan,
+    pipeline_facts,
+)
+from phenotypic._gui.run_console._layout import mode_label, render_recents_table
 from phenotypic._gui.run_console._recent_runs import scan_recent_runs
 from phenotypic._gui.run_console._request_safety import (
     MetadataPreflight,
@@ -183,10 +196,66 @@ def _fingerprint_label(value: str | None) -> str:
     return value if len(value) <= 24 else f"{value[:20]}…"
 
 
-def _metadata_preflight_children(report: MetadataPreflight) -> Any:
-    """Render the exact ambient descriptor and source compatibility."""
+#: The measure preflight's status line: no source is checked in measure mode
+#: (review-prb-pb1-pb3 M2).
+MEASURE_PREFLIGHT_STATUS: Final = (
+    "not checked here; measure joins the table against the output's stores "
+    "at run time"
+)
+
+
+def _metadata_descriptor_lines(
+    report: MetadataPreflight, *, measure: bool
+) -> list[Any]:
+    """The descriptor line of a picked table, and in full mode its join result.
+
+    Measure checks no source, so its descriptor names no join keys and it has
+    no compatibility line (review-prb-pb1-pb3 M2).
+    """
+    if measure:
+        return [
+            html.Div(
+                [
+                    html.Strong("Metadata descriptor: "),
+                    f"{report.metadata_row_count} row(s), ",
+                    _fingerprint_label(report.metadata_fingerprint),
+                ]
+            )
+        ]
+    return [
+        html.Div(
+            [
+                html.Strong("Metadata descriptor: "),
+                f"{report.metadata_row_count} row(s), preflight join "
+                "keys ",
+                ", ".join(report.join_columns) or "none",
+                ", ",
+                _fingerprint_label(report.metadata_fingerprint),
+            ]
+        ),
+        html.Div(
+            [
+                html.Strong("Compatibility: "),
+                f"{report.matched_source_count}/"
+                f"{report.source_image_count} input image(s) matched; "
+                f"{report.metadata_only_count} metadata-only row(s); "
+                f"{report.duplicate_key_count} duplicate key row(s).",
+            ]
+        ),
+    ]
+
+
+def _metadata_preflight_children(
+    report: MetadataPreflight, *, measure: bool = False
+) -> Any:
+    """Render the exact ambient descriptor and source compatibility.
+
+    In measure mode there is no source to check: the status says the table
+    is joined against the output's stores at run time, and the source and
+    compatibility lines, which would read "(unset)" and "0/0 matched", are
+    left out (review-prb-pb1-pb3 M2).
+    """
     metadata_label = report.metadata_path or f"({report.metadata_state})"
-    source_label = report.source_path or f"({report.source_state})"
     color = {
         "compatible": "success",
         "warning": "warning",
@@ -194,47 +263,27 @@ def _metadata_preflight_children(report: MetadataPreflight) -> Any:
         "pending": "secondary",
         "absent": "secondary",
     }[report.compatibility]
-    details: list[Any] = [
-        html.Div(
-            [
-                html.Strong("Status: "),
-                report.compatibility,
-            ]
-        ),
-        html.Div([html.Strong("Source: "), source_label]),
-        html.Div(
-            [
-                html.Strong("Source inventory: "),
-                f"{report.source_image_count} image(s), ",
-                _fingerprint_label(report.source_fingerprint),
-            ]
-        ),
-        html.Div([html.Strong("Ambient metadata: "), metadata_label]),
-    ]
-    if report.metadata_path is not None:
+    status: str = report.compatibility
+    if measure and status == "pending":
+        status = MEASURE_PREFLIGHT_STATUS
+    details: list[Any] = [html.Div([html.Strong("Status: "), status])]
+    if not measure:
+        source_label = report.source_path or f"({report.source_state})"
         details.extend(
             [
+                html.Div([html.Strong("Source: "), source_label]),
                 html.Div(
                     [
-                        html.Strong("Metadata descriptor: "),
-                        f"{report.metadata_row_count} row(s), preflight join "
-                        "keys ",
-                        ", ".join(report.join_columns) or "none",
-                        ", ",
-                        _fingerprint_label(report.metadata_fingerprint),
-                    ]
-                ),
-                html.Div(
-                    [
-                        html.Strong("Compatibility: "),
-                        f"{report.matched_source_count}/"
-                        f"{report.source_image_count} input image(s) matched; "
-                        f"{report.metadata_only_count} metadata-only row(s); "
-                        f"{report.duplicate_key_count} duplicate key row(s).",
+                        html.Strong("Source inventory: "),
+                        f"{report.source_image_count} image(s), ",
+                        _fingerprint_label(report.source_fingerprint),
                     ]
                 ),
             ]
         )
+    details.append(html.Div([html.Strong("Ambient metadata: "), metadata_label]))
+    if report.metadata_path is not None:
+        details.extend(_metadata_descriptor_lines(report, measure=measure))
     if report.warnings:
         details.append(
             html.Ul([html.Li(message) for message in report.warnings])
@@ -258,40 +307,37 @@ def _looks_like_pipeline_json(path: Path) -> bool:
     return b'"operations"' in head
 
 
-def _staged_gpu_capability(path_value: object) -> tuple[bool, str | None]:
-    """Return ``(uses_staged_gpu, refusal)`` for the selected pipeline.
+def _pipeline_reference_columns(path_value: object) -> dict[str, tuple[str, ...]]:
+    """``reference_columns()`` of the pipeline file, from its cached launch-plan facts.
 
-    ``refusal`` is the staged engine's message when it cannot run the
-    pipeline at all. An unreadable file is ``(False, None)``: that is for the
-    CLI's pipeline validation to report, not a refusal.
+    One pipeline load per file version serves the launch plan and this
+    alert (:func:`~phenotypic._gui.run_console._launch_plan.pipeline_facts`).
+    An unreadable file has none: the CLI's pipeline validation reports it.
     """
-    if not isinstance(path_value, str) or not path_value:
-        return False, None
-    from phenotypic._cli._cli_validation import (
-        UnstageableGpuDetectorError,
-        pipeline_requires_gpu,
-    )
-
-    try:
-        return pipeline_requires_gpu(Path(path_value)), None
-    # Order matters: the refusal IS a ValueError, so the generic handler
-    # below would swallow it and report "not a GPU pipeline".
-    except UnstageableGpuDetectorError as exc:
-        return False, str(exc)
-    # AttributeError/ImportError: ``from_json`` on an op class it cannot
-    # resolve (``UnknownOperationClassError`` is an AttributeError).
-    except (OSError, ValueError, TypeError, AttributeError, ImportError):
-        return False, None
+    facts = pipeline_facts(path_value)
+    return {} if facts is None else dict(facts.reference_columns)
 
 
-@functools.lru_cache(maxsize=8)
-def _pipeline_reference_columns(
-    path: str, mtime_ns: int, size: int
-) -> dict[str, tuple[str, ...]]:
-    """``reference_columns()`` of the pipeline file, cached per (path, mtime, size)."""
-    from phenotypic import ImagePipeline
+#: Validate's tooltip, and the seam's refusal of a stale Validate, in measure
+#: mode (spec PB5, approach a).
+MEASURE_HAS_NO_DRY_RUN: Final = (
+    "Measure has no dry run (the CLI refuses --dry-run with --mode measure)"
+)
 
-    return ImagePipeline.from_json(Path(path)).reference_columns()
+#: The disabled embed control's help (spec PB1; #282's O5 note's meaning).
+NO_EMBEDDER_HELP: Final = "This pipeline has no embedder; nothing runs in Stage 4"
+
+
+def _embed_stage_hint(plan: LaunchPlan, pipeline_path: object) -> str:
+    """The line under the embed control: the plan's hint, or why it is disabled.
+
+    The help names a pipeline with no embedder, so it is shown only for a
+    pipeline that loads; with no pipeline, or an unreadable one, the line is
+    the plan's (empty) hint.
+    """
+    if not plan.embed_control_enabled and pipeline_facts(pipeline_path) is not None:
+        return NO_EMBEDDER_HELP
+    return plan.hint
 
 
 def _sandboxed_output_dir(sandbox: SandboxRoot, value: object) -> Path | None:
@@ -315,41 +361,75 @@ BOTH_METADATA_SNAPSHOTS_MESSAGE: Final = (
     "table, or pick a metadata table."
 )
 
+#: The two-snapshot refusal in measure mode. It drops the full text's "or
+#: pick a metadata table": ``--mode measure`` refuses two snapshots whatever
+#: ``--metadata`` says, so a picked table is no remedy.
+BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE: Final = (
+    "This output folder holds both deliverables/metadata.csv and "
+    "deliverables/metadata.tsv. The run console does not start a measure "
+    "pass from it while both exist: remove the one that is not this run's "
+    "metadata table."
+)
+
+
+def _holds_both_metadata_snapshots(output_dir: Path) -> bool:
+    """Whether *output_dir* holds both ``metadata.csv`` and ``metadata.tsv``."""
+    try:
+        resolve_metadata_snapshot_path(output_dir)
+    except ValueError:
+        # Both snapshot suffixes exist (the resolver's only ValueError).
+        return True
+    return False
+
 
 def reference_metadata_requirement(
-    pipeline_path: object, metadata_csv: object, output_dir: Path | None = None
+    pipeline_path: object,
+    metadata_csv: object,
+    output_dir: Path | None = None,
+    *,
+    cli_mode: str = "full",
 ) -> str | None:
     """Why Run must wait for a metadata table, or ``None`` when it need not.
 
-    An output that already holds a full run's ``deliverables/metadata.csv``
-    or ``metadata.tsv`` meets the requirement: the console launches ``--mode full``, which falls
-    back to that snapshot when no ``--metadata`` is given. Its existence is
-    checked on every call, never cached. An unreadable pipeline is not
-    reported here: the CLI's pipeline validation owns that message.
+    **Full mode.** An output that already holds a full run's
+    ``deliverables/metadata.csv`` or ``metadata.tsv`` meets the requirement:
+    ``--mode full`` falls back to that snapshot when no ``--metadata`` is
+    given. Its existence is checked on every call, never cached. An
+    unreadable pipeline is not reported here: the CLI's pipeline validation
+    owns that message.
 
-    **Both snapshots at once is a GUI refusal, deliberately wider than the
-    CLI's** (review-pa4-pa5 M-1). While ``metadata.csv`` and
+    **Measure mode** (#282 PB5, as amended in §12). Only the two-snapshot
+    check runs, and it runs **even when a table is picked**, because ``--mode
+    measure`` refuses two snapshots whatever ``--metadata`` says
+    (``phenotypicCLI._refuse_ambiguous_metadata_snapshot``). Its text,
+    :data:`BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE`, therefore names no
+    picked-table remedy. The reference-columns half is skipped: ``--mode
+    measure`` refuses a reference-metadata pipeline outright, which is a
+    launch-plan blocker with the CLI's own text, not this alert.
+
+    **Both snapshots at once in full mode is a GUI refusal, deliberately
+    wider than the CLI's** (review-pa4-pa5 M-1). While ``metadata.csv`` and
     ``metadata.tsv`` both exist and no table is picked, this returns
     :data:`BOTH_METADATA_SNAPSHOTS_MESSAGE` before it reads the pipeline, so
-    it refuses every pipeline, in every mode, with or without
-    ``--overwrite``. The CLI refuses that state only where it would read the
-    snapshot: ``--mode full`` without ``--metadata``, or ``--mode measure``,
-    for any pipeline, and never under ``--overwrite``
-    (``phenotypicCLI._refuse_ambiguous_metadata_snapshot``). In the other
-    direction, a picked table returns ``None`` here, and a ``--mode measure``
-    launch over the two snapshots then fails at the CLI, never silently. The
-    state is rare (an interrupted suffix switch) and removing one file ends
-    it, so the console does not reproduce the CLI's mode and flag
-    conditions. The text therefore says that the console refuses, never that
-    the run would fail.
+    it refuses every pipeline, with or without ``--overwrite``. The CLI
+    refuses that state in full mode only where it would read the snapshot:
+    without ``--metadata``, and never under ``--overwrite``. The state is
+    rare (an interrupted suffix switch) and removing one file ends it, so the
+    console does not reproduce the CLI's flag conditions. The text therefore
+    says that the console refuses, never that the run would fail.
 
     Args:
         pipeline_path: The selected pipeline file.
         metadata_csv: The metadata table the run will pass, if any.
         output_dir: The run's output directory, already resolved inside the
             sandbox, or ``None`` when there is none to check.
+        cli_mode: ``"full"`` or ``"measure"``; anything else reads as full.
     """
     if not isinstance(pipeline_path, str) or not pipeline_path:
+        return None
+    if cli_mode == "measure":
+        if output_dir is not None and _holds_both_metadata_snapshots(output_dir):
+            return BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE
         return None
     if isinstance(metadata_csv, str) and metadata_csv:
         return None
@@ -360,13 +440,7 @@ def reference_metadata_requirement(
         except ValueError:
             # Both snapshot suffixes exist (the resolver's only ValueError).
             return BOTH_METADATA_SNAPSHOTS_MESSAGE
-    try:
-        stat = Path(pipeline_path).stat()
-        needs = _pipeline_reference_columns(
-            pipeline_path, stat.st_mtime_ns, stat.st_size
-        )
-    except (OSError, ValueError, TypeError, AttributeError, ImportError):
-        return None
+    needs = _pipeline_reference_columns(pipeline_path)
     if not needs:
         return None
     reads = "; ".join(
@@ -393,6 +467,8 @@ from phenotypic._gui.run_console._slurm import (  # noqa: E402
 )
 from phenotypic._gui.run_console._state import (  # noqa: E402
     RunConsoleState,
+    full_only_control_in_measure,
+    parse_gpu_slurm_lines,
     run_state_from_json,
     run_state_to_json,
     state_from_controls,
@@ -472,6 +548,8 @@ def _action_control_states() -> tuple[State, ...]:
         State(ids.RC_METADATA_ACKNOWLEDGEMENT, "value"),
         State(ids.RC_STORE_METADATA_PREFLIGHT, "data"),
         State(ids.RC_STORE_OUTPUT_CONFIRMATION, "data"),
+        State(ids.RC_RADIO_EMBED_STAGE, "value"),
+        State(ids.RC_RADIO_CLI_MODE, "value"),
     )
 
 
@@ -504,7 +582,13 @@ def _action_control_outputs() -> tuple[Output, ...]:
             "data",
             allow_duplicate=True,
         ),
+        Output(ids.RC_RADIO_EMBED_STAGE, "value", allow_duplicate=True),
+        Output(ids.RC_RADIO_CLI_MODE, "value", allow_duplicate=True),
     )
+
+
+#: How many raw controls :func:`_action_control_states` passes.
+_ACTION_CONTROL_COUNT: Final = 26
 
 
 def _state_from_action_controls(
@@ -512,10 +596,18 @@ def _state_from_action_controls(
     *,
     sandbox: SandboxRoot,
 ) -> RunConsoleState:
-    """Build authoritative state from one action callback's raw controls."""
-    if len(values) != 24:
+    """Build authoritative state from one action callback's raw controls.
+
+    In measure mode the metadata re-check is built in measure mode, without
+    the hidden input folder, as :func:`refresh_metadata_preflight` builds the
+    displayed one, so a stale or missing input never refuses a measure launch
+    (spec PB5, amended in §12). Nor does the text of a hidden GPU section
+    that does not parse: it is never sent (review-prb-pb1-pb3 M3).
+    """
+    if len(values) != _ACTION_CONTROL_COUNT:
         raise ValueError(
-            f"expected 24 raw run controls, received {len(values)}"
+            f"expected {_ACTION_CONTROL_COUNT} raw run controls, "
+            f"received {len(values)}"
         )
     output_dir = validate_output_confirmation(
         sandbox,
@@ -529,6 +621,7 @@ def _state_from_action_controls(
         choice=values[20],
         acknowledgement=values[21],
         preflight_payload=values[22],
+        measure=values[25] == "measure",
     )
     state = state_from_controls(
         pipeline_path=values[0],
@@ -548,13 +641,41 @@ def _state_from_action_controls(
         slurm_cpus=values[14],
         slurm_gpus=values[15],
         slurm_extra=values[16],
-        gpu_slurm=values[17],
+        gpu_slurm=_gpu_text_to_parse(values, output_dir),
         gpu_shards=values[18],
         metadata_payload=None,
         sandbox=sandbox,
+        embed_stage=values[24],
+        cli_mode=values[25],
     )
     state.metadata_csv = str(metadata_csv) if metadata_csv is not None else None
     return state
+
+
+def _gpu_text_to_parse(values: tuple[Any, ...], output_dir: Path) -> object:
+    """The GPU section's text, or ``None`` when it is hidden and does not parse.
+
+    A hidden section's tokens are never sent (:func:`_launch_state` drops
+    them), so text the user cannot see must not refuse the launch with "GPU-
+    stage SLURM entries must use ..." (review-prb-pb1-pb3 M3). The launch
+    plan is asked only for text that does not parse; a shown section keeps
+    it, and ``state_from_controls`` reports it.
+    """
+    text = values[17]
+    try:
+        parse_gpu_slurm_lines(text)
+    except ValueError:
+        plan = launch_plan(
+            pipeline_path=values[0],
+            cli_mode=values[25],
+            exec_mode=values[3],
+            embed_stage=values[24],
+            gpu_slurm_text=text,
+            output_dir=output_dir,
+        )
+        if not plan.gpu_section_visible:
+            return None
+    return text
 
 
 def _state_from_preset_controls(
@@ -563,9 +684,10 @@ def _state_from_preset_controls(
     sandbox: SandboxRoot,
 ) -> RunConsoleState:
     """Build serializable form state without requiring launch confirmation."""
-    if len(values) != 24:
+    if len(values) != _ACTION_CONTROL_COUNT:
         raise ValueError(
-            f"expected 24 raw run controls, received {len(values)}"
+            f"expected {_ACTION_CONTROL_COUNT} raw run controls, "
+            f"received {len(values)}"
         )
     return state_from_controls(
         pipeline_path=values[0],
@@ -589,6 +711,8 @@ def _state_from_preset_controls(
         gpu_shards=values[18],
         metadata_payload=None,
         sandbox=sandbox,
+        embed_stage=values[24],
+        cli_mode=values[25],
     )
 
 
@@ -638,7 +762,80 @@ def _controls_from_run_state(
         "omit",
         None,
         None,
+        state.embed_stage,
+        state.cli_mode,
     )
+
+
+def _launch_state(
+    state: RunConsoleState, output_dir: Path, *, action: str
+) -> RunConsoleState:
+    """Refuse what the launch plan refuses, and drop what it hides.
+
+    The seam's half of the launch plan (spec PB2, PB3, PB5, as amended in
+    §12), asked once with the click's own state:
+
+    - a stale Validate in measure mode raises the tooltip's text;
+    - a measure state with Dry-run, Retry terminal failures or Sample still
+      set from Full raises :func:`full_only_control_in_measure`'s refusal:
+      measure refuses those flags, and silently dropping them would launch
+      something else than the form shows (review-prb-pb1-pb3 I1);
+    - the first blocker raises, as the alert shows it;
+    - while the GPU section is hidden its tokens are neither sent nor
+      digested: the returned state has ``gpu_slurm_args=()`` and
+      ``gpu_shards=1``, before :func:`_command_digest` reads it (I10);
+    - for the same reason a measure state's hidden input folder, which
+      ``to_argv`` never sends, is dropped (``input_dir=None``): the command
+      digest describes what was sent (pr-b-final-review M5). A full state
+      passes through untouched, so every full-mode digest keeps its bytes.
+
+    Raises:
+        ValueError: A refusal, as one display line.
+    """
+    plan = launch_plan(
+        pipeline_path=state.pipeline_path,
+        cli_mode=state.cli_mode,
+        exec_mode=state.mode,
+        embed_stage=state.embed_stage,
+        gpu_slurm_text=state.gpu_slurm_args,
+        output_dir=output_dir,
+    )
+    if action == "validate" and not plan.validate_allowed:
+        raise ValueError(MEASURE_HAS_NO_DRY_RUN)
+    refusal = full_only_control_in_measure(state)
+    if refusal is not None:
+        raise ValueError(refusal)
+    if plan.blockers:
+        raise ValueError(plan.blockers[0])
+    if not plan.gpu_section_visible:
+        state = dataclasses.replace(state, gpu_slurm_args=(), gpu_shards=1)
+    if state.cli_mode == "measure":
+        state = dataclasses.replace(state, input_dir=None)
+    return state
+
+
+def _exit_detail(
+    runner: LocalRunner, run_id: str, generation: UUID, returncode: int
+) -> str | None:
+    """The CLI's last output line for a non-zero exit, else ``None`` (altitude A5).
+
+    The registry records it only for an error exit (positive, not ``3``):
+    exit ``3``'s last line is the completion tail, "Results saved to:
+    <output>" (review-prb-pb1-pb3 I2), and a negative exit is a signal whose
+    last line is whatever the process was doing, so the registry names the
+    signal instead (pr-b-final-review Important 1;
+    ``_runs_registry._error_exit_line``).
+
+    Read from the runner's in-memory buffer, the one the log tail shows
+    (stderr is merged into stdout). The exit observer joins the tee thread
+    before it calls back, so the buffer holds the process's final lines.
+    """
+    if returncode == 0:
+        return None
+    for line in reversed(runner.snapshot_log(run_id, generation=generation, tail=50)):
+        if line.strip():
+            return line.strip()
+    return None
 
 
 def _command_digest(state: RunConsoleState) -> str:
@@ -1877,17 +2074,24 @@ def register_callbacks(
         Output(f"{ids.RC_METADATA_ACKNOWLEDGEMENT}-wrapper", "style"),
         Input(ids.RC_STORE_INPUT_DIR, "data"),
         Input(SHELL_METADATA_CSV_STORE, "data"),
+        Input(ids.RC_RADIO_CLI_MODE, "value"),
         prevent_initial_call="initial_duplicate",
     )
     def refresh_metadata_preflight(
         input_dir: object,
         metadata_payload: object,
+        cli_mode: object = "full",
     ) -> tuple[Any, ...]:
-        """Publish a current snapshot and reset request authority to Omit."""
+        """Publish a current snapshot and reset request authority to Omit.
+
+        In measure mode it is built in measure mode, without the hidden
+        input folder, as the launch seam's re-check is. A mode switch
+        therefore always resets the choice to Omit: the preflight's source
+        changed (the measure help says so; review-prb-pb1-pb3 M1).
+        """
+        measure = cli_mode == "measure"
         report = build_metadata_preflight(
-            sandbox,
-            input_dir,
-            metadata_payload,
+            sandbox, input_dir, metadata_payload, measure=measure
         )
         acknowledgement_style = {
             "display": "block"
@@ -1895,7 +2099,7 @@ def register_callbacks(
             else "none"
         }
         return (
-            _metadata_preflight_children(report),
+            _metadata_preflight_children(report, measure=measure),
             report.to_json(),
             "omit",
             [],
@@ -1930,27 +2134,80 @@ def register_callbacks(
         Output(ids.RC_STAGED_GPU_SECTION, "style"),
         Output(ids.RC_STAGED_GPU_REFUSAL, "children"),
         Output(ids.RC_STAGED_GPU_REFUSAL, "is_open"),
+        Output(ids.RC_EMBED_STAGE_HINT, "children"),
+        Output(ids.RC_RADIO_EMBED_STAGE, "options"),
+        Output(ids.RC_BTN_VALIDATE, "disabled"),
+        Output(ids.RC_BTN_VALIDATE, "title"),
         Input(ids.RC_STORE_PIPELINE_PATH, "data"),
         Input(ids.RC_RADIO_MODE, "value"),
+        Input(ids.RC_RADIO_EMBED_STAGE, "value"),
+        Input(ids.RC_RADIO_CLI_MODE, "value"),
+        Input(ids.RC_STORE_OUTPUT_DIR, "data"),
+        Input(ids.RC_INPUT_GPU_SLURM, "value"),
     )
-    def show_staged_gpu_controls(
+    def show_launch_plan(
         pipeline_path: object,
-        mode: object,
-    ) -> tuple[dict[str, str], str, bool]:
-        """Show GPU-stage resources for a SLURM GPU pipeline, or the refusal.
+        exec_mode: object,
+        embed_stage: object,
+        cli_mode: object,
+        output_dir: object,
+        gpu_slurm_text: object,
+    ) -> tuple[Any, ...]:
+        """Write every field of one launch plan into the form (spec PB2, PB3, PB5).
 
-        The refusal is shown in either mode: the CLI refuses the pipeline on
-        the Local path as well.
+        The GPU section, the refusal alert (the first blocker, as the CLI
+        stops at the first), the Auto hint, the embed control and Validate,
+        all from one :func:`launch_plan`. The output directory is resolved
+        inside the sandbox first: the form store is client-writable.
+
+        **It fires on form inputs only**, by design: no filesystem work on a
+        timer. So a blocker that reads the disk (measure's "re-measures an
+        existing output", R3's recorded stage) stays as shown until a form
+        value changes, even after a run of that output finishes writing its
+        state; changing any field, or re-picking the output, refreshes it.
+        The launch seam asks the same plan at click time, so a stale alert
+        never lets a refused launch through (review-prb-pb1-pb3 M4).
         """
-        uses_gpu, refusal = _staged_gpu_capability(pipeline_path)
-        visible = mode == "slurm" and uses_gpu
-        message = (
-            f"This pipeline cannot be run: {refusal}" if refusal else ""
+        plan = launch_plan(
+            pipeline_path=pipeline_path,
+            cli_mode=cli_mode,
+            exec_mode=exec_mode,
+            embed_stage=embed_stage,
+            gpu_slurm_text=gpu_slurm_text,
+            output_dir=_sandboxed_output_dir(sandbox, output_dir),
         )
+        refusal = plan.blockers[0] if plan.blockers else ""
         return (
-            {"display": "block" if visible else "none"},
-            message,
-            refusal is not None,
+            {"display": "block" if plan.gpu_section_visible else "none"},
+            refusal,
+            bool(plan.blockers),
+            _embed_stage_hint(plan, pipeline_path),
+            embed_stage_options(disabled=not plan.embed_control_enabled),
+            not plan.validate_allowed,
+            None if plan.validate_allowed else MEASURE_HAS_NO_DRY_RUN,
+        )
+
+    @app.callback(
+        Output(ids.RC_INPUT_PICKER_SECTION, "style"),
+        Output(ids.RC_CHECKS_FLAGS, "options"),
+        Output(ids.RC_INPUT_SAMPLE, "disabled"),
+        Output(ids.RC_METADATA_MEASURE_HELP, "style"),
+        Input(ids.RC_RADIO_CLI_MODE, "value"),
+    )
+    def apply_measure_slot_rules(cli_mode: object) -> tuple[Any, ...]:
+        """Hide and disable the slots ``--mode measure`` refuses (spec PB5).
+
+        The input folder is hidden, and Dry-run, Retry and Sample are
+        disabled; their values stay in the form, so switching back to Full
+        restores them (Review Focus 5). In measure mode the metadata help
+        says the table is joined but not snapshotted.
+        """
+        measure = cli_mode == "measure"
+        return (
+            {"display": "none"} if measure else {},
+            flag_options(measure=measure),
+            measure,
+            {"display": "block" if measure else "none"},
         )
 
     @app.callback(
@@ -1958,20 +2215,23 @@ def register_callbacks(
         Output(ids.RC_REFERENCE_METADATA_REQUIRED, "is_open"),
         Input(ids.RC_STORE_PIPELINE_PATH, "data"),
         Input(ids.RC_STORE_FORM_STATE, "data"),
+        Input(ids.RC_RADIO_CLI_MODE, "value"),
     )
     def show_reference_metadata_requirement(
-        pipeline_path: object, form_state: object
+        pipeline_path: object, form_state: object, cli_mode: object = "full"
     ) -> tuple[str, bool]:
         """Explain, and gate Run, when a reference pipeline has no metadata table.
 
         An output holding a previous full run's metadata snapshot needs no
-        table, and the alert stays closed.
+        table, and the alert stays closed. In measure mode only the
+        two-snapshot refusal opens it (:func:`reference_metadata_requirement`).
         """
         form = form_state if isinstance(form_state, dict) else {}
         message = reference_metadata_requirement(
             pipeline_path,
             form.get("metadata_csv"),
             _sandboxed_output_dir(sandbox, form.get("output_dir")),
+            cli_mode="measure" if cli_mode == "measure" else "full",
         )
         return message or "", message is not None
 
@@ -2002,6 +2262,8 @@ def register_callbacks(
         Input(ids.RC_INPUT_GPU_SHARDS, "value"),
         Input(SHELL_METADATA_CSV_STORE, "data"),
         Input(ids.RC_METADATA_CHOICE, "value"),
+        Input(ids.RC_RADIO_EMBED_STAGE, "value"),
+        Input(ids.RC_RADIO_CLI_MODE, "value"),
     )
     def sync_form_state(  # noqa: PLR0913
         pipeline_path: Optional[str],
@@ -2025,8 +2287,15 @@ def register_callbacks(
         gpu_shards: Optional[Any],
         metadata_payload: object,
         metadata_choice: object,
+        embed_stage: object = "auto",
+        cli_mode: object = "full",
     ) -> dict[str, Any]:
-        """Bundle all form fields into the run-state store on any change."""
+        """Bundle all form fields into the run-state store on any change.
+
+        The GPU-stage lines are parsed as the launch seam parses them
+        (:func:`parse_gpu_slurm_lines`); on a malformed line the stripped lines
+        are kept, and the seam's ``state_from_controls`` reports the error.
+        """
         payload = _form_inputs_to_state(
             pipeline_path,
             input_dir,
@@ -2049,12 +2318,18 @@ def register_callbacks(
             metadata_choice=metadata_choice,
             sandbox=sandbox,
         )
-        payload["gpu_slurm_args"] = [
-            line.strip()
-            for line in (gpu_slurm or "").splitlines()
-            if line.strip()
-        ]
+        try:
+            gpu_tokens = list(parse_gpu_slurm_lines(gpu_slurm))
+        except ValueError:
+            gpu_tokens = [
+                line.strip()
+                for line in str(gpu_slurm or "").splitlines()
+                if line.strip()
+            ]
+        payload["gpu_slurm_args"] = gpu_tokens
         payload["gpu_shards"] = gpu_shards or 1
+        payload["embed_stage"] = embed_stage or "auto"
+        payload["cli_mode"] = cli_mode or "full"
         return payload
 
     # ----------------------------------------------------------------------
@@ -2122,13 +2397,15 @@ def register_callbacks(
             output_dir, rel_path = _resolved_output_identity(
                 state, sandbox=sandbox
             )
-            # The disabled Run button is browser-side only; a click racing a
-            # pipeline change still arrives here, so refuse before allocating.
-            _, refusal = _staged_gpu_capability(state.pipeline_path)
-            if refusal is not None:
-                raise ValueError(f"This pipeline cannot be run: {refusal}")
+            # The disabled buttons are browser-side only; a click racing a
+            # form change still arrives here, so the seam asks the same launch
+            # plan and refuses before allocating.
+            state = _launch_state(state, output_dir, action=action)
             missing = reference_metadata_requirement(
-                state.pipeline_path, state.metadata_csv, output_dir
+                state.pipeline_path,
+                state.metadata_csv,
+                output_dir,
+                cli_mode=state.cli_mode,
             )
             if missing is not None:
                 raise ValueError(missing)
@@ -2159,6 +2436,7 @@ def register_callbacks(
                     rel_path=rel_path,
                     command_digest=_command_digest(state),
                     status="queued",
+                    cli_mode=state.cli_mode,
                 )
                 generation = record.generation
                 if generation is None:  # pragma: no cover
@@ -2175,6 +2453,9 @@ def register_callbacks(
                         validation_run_id,
                         generation,
                         returncode,
+                        detail=_exit_detail(
+                            runner, validation_run_id, generation, returncode
+                        ),
                     )
 
                 handle = runner.start(
@@ -2271,6 +2552,7 @@ def register_callbacks(
                     rel_path=rel_path,
                     command_digest=_command_digest(state),
                     status="queued",
+                    cli_mode=state.cli_mode,
                 )
                 local_generation = record.generation
                 if local_generation is None:  # pragma: no cover
@@ -2282,6 +2564,9 @@ def register_callbacks(
                         run_id,
                         local_generation,
                         returncode,
+                        detail=_exit_detail(
+                            runner, run_id, local_generation, returncode
+                        ),
                     )
 
                 handle = runner.start(
@@ -2365,6 +2650,7 @@ def register_callbacks(
                 rel_path=rel_path,
                 command_digest=_command_digest(state),
                 status="submitting",
+                cli_mode=state.cli_mode,
             )
             slurm_generation = record.generation
             if slurm_generation is None:  # pragma: no cover
@@ -2685,7 +2971,8 @@ def register_callbacks(
         if record.mode == "slurm":
             text = slurm_log_cache.read(record)
             banner = (
-                f"slurm | {record.rel_path} | "
+                f"{mode_label(record.mode, record.cli_mode)} | "
+                f"{record.rel_path} | "
                 f"generation={generation_label} | "
                 f"status={status_label(record.status, record.failed_images)}"
             )
@@ -2708,7 +2995,7 @@ def register_callbacks(
             else status_label(record.status, record.failed_images)
         )
         banner = (
-            f"{record.mode} | {record.rel_path} | "
+            f"{mode_label(record.mode, record.cli_mode)} | {record.rel_path} | "
             f"generation={generation_label} | status={status}"
         )
         if record.status_detail:
@@ -2919,7 +3206,7 @@ def register_callbacks(
     def click_load_preset(preset_path: Optional[str]) -> Tuple[Any, ...]:
         """Restore every authoritative visible control from a preset file."""
         if not preset_path:
-            return (no_update,) * 26
+            return (no_update,) * (len(_action_control_outputs()) + 4)
         try:
             payload = json.loads(Path(preset_path).read_text(encoding="utf-8"))
             state = run_state_from_json(payload)
@@ -2930,7 +3217,7 @@ def register_callbacks(
         except Exception as exc:  # noqa: BLE001
             logger.exception("Load preset failed")
             return (
-                *((no_update,) * 22),
+                *((no_update,) * len(_action_control_outputs())),
                 *_toast(_format_exception(exc), ok=False),
             )
 
@@ -2953,10 +3240,14 @@ def register_callbacks(
         pipeline_refused: Optional[bool],
         reference_missing: Optional[bool],
     ) -> bool:
-        """Disable Run for a refused pipeline or a missing reference table.
+        """Disable Run while either alert is open, or a Local run is active.
 
-        Otherwise Run is disabled only while a Local run is active; SLURM
-        runs are unconstrained.
+        The refusal alert carries the launch plan's first blocker (a refused
+        pipeline or embed stage, or a measure output that holds no run), and
+        the reference alert a missing metadata table or two snapshots. This
+        reads only their ``is_open`` on its one-second tick, never the
+        filesystem. Otherwise Run is disabled only while a Local run is
+        active; SLURM runs are unconstrained.
         """
         if pipeline_refused or reference_missing:
             return True

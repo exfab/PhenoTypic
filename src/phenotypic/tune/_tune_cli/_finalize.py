@@ -16,6 +16,9 @@ from phenotypic._cli._cli_slurm_lifecycle import (
     lifecycle_lock_path,
     load_slurm_lifecycle,
     mark_generation_failed,
+    read_lifecycle_ledger,
+    unresolved_ledger_intents,
+    unterminated_ledger_job_ids,
 )
 from phenotypic.sdk_ import _io_constants as io
 from phenotypic.sdk_._file_locking import exclusive_path_lock
@@ -346,6 +349,7 @@ def finalize_distributed_study(
     if marker_generation is not None:
         _require_generation_authority(output, marker_generation)
     cancelled_generation: Optional[str] = None
+    cancellation = None
     if force:
         cancelled_generation = _recorded_generation(
             output, marker_generation=marker_generation
@@ -375,19 +379,19 @@ def finalize_distributed_study(
                 "manual finalization refuses active Slurm generation "
                 f"{state['generation']!r}"
             )
-        if (
-            force
-            and cancelled_generation is not None
-            and (
-                state is None
-                or str(state.get("generation")) != cancelled_generation
-            )
-        ):
-            successor = None if state is None else state.get("generation")
-            raise RuntimeError(
-                "a new Slurm generation became owner after cancellation: "
-                f"{successor!r}"
-            )
+        if cancellation is not None:
+            if state is None or str(state.get("generation")) != cancelled_generation:
+                successor = None if state is None else state.get("generation")
+                raise RuntimeError(
+                    "a new Slurm generation became owner after cancellation: "
+                    f"{successor!r}"
+                )
+            rows = read_lifecycle_ledger(output, generation=cancelled_generation)
+            unconfirmed = unterminated_ledger_job_ids(rows).difference(cancellation.job_ids)
+            if unconfirmed or unresolved_ledger_intents(rows):
+                raise RuntimeError(
+                    "scheduler job evidence changed after cancellation; retry forced finalization"
+                )
         if marker_generation is None:
             return _publish_distributed_study(output)
         return _publish_distributed_study(

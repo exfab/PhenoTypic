@@ -7,21 +7,26 @@ import logging
 import subprocess
 import threading
 import time
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import AbstractContextManager, contextmanager
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol
 from uuid import UUID
 
 from phenotypic._cli._cli_slurm_lifecycle import (
+    FENCE_CLOSED_BY_DISPATCHER,
     FENCE_CLOSED_BY_FINALIZER,
     SchedulerQueryUnavailable,
-    append_lifecycle_entry,
+    lifecycle_lock_path,
     load_slurm_lifecycle,
-    mirror_job_to_metadata,
-    query_scheduler_comments,
+    query_scheduler_comment_evidence,
     read_lifecycle_ledger,
+    reconcile_observed_intents,
+    signal_cancelled_generation_jobs,
+    unresolved_ledger_intents,
+    unterminated_ledger_job_ids,
 )
 from phenotypic._cli._cli_staged_orchestration import (
     load_orchestration_state,
@@ -46,6 +51,8 @@ from phenotypic.sdk_ import (
     run_completion_marker_path,
     source_image_stem,
 )
+
+from phenotypic.sdk_._file_locking import exclusive_path_lock
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +122,7 @@ class SchedulerCommentQueryResult:
     matches: Mapping[str, tuple[str, ...]]
     available: bool = True
     detail: str | None = None
+    live_queue_answered: bool = False
 
 
 @dataclass(frozen=True)
@@ -215,6 +223,12 @@ class SlurmCommandScheduler:
             )
         return SchedulerQueryResult(states=states)
 
+    def signal_cancelled_jobs(self, output_dir: Path, generation: str, job_ids: Sequence[str]) -> None:
+        """Send one generation-fenced cancellation batch through this scheduler."""
+        signal_cancelled_generation_jobs(
+            output_dir, generation, job_ids, run_command=self._run_command,
+        )
+
     def find_by_comments(
         self,
         scheduler_epoch: str,
@@ -223,7 +237,7 @@ class SlurmCommandScheduler:
         """Query exact generation-scoped comments for unresolved intents."""
         prefix = f"phenotypic:{scheduler_epoch}:"
         try:
-            raw_matches = query_scheduler_comments(
+            raw_matches, live_queue_answered = query_scheduler_comment_evidence(
                 prefix=prefix,
                 run_command=self._run_command,
             )
@@ -253,7 +267,9 @@ class SlurmCommandScheduler:
             )
             if ids:
                 matches[token] = ids
-        return SchedulerCommentQueryResult(matches=matches)
+        return SchedulerCommentQueryResult(
+            matches=matches, live_queue_answered=live_queue_answered
+        )
 
 
 @dataclass(frozen=True)
@@ -325,7 +341,7 @@ class _LifecycleInventory:
     unresolved_tokens: tuple[str, ...]
     terminal_job_ids: frozenset[str]
     roles: Mapping[str, tuple[str, ...]]
-    unresolved_rows: Mapping[str, Mapping[str, object]]
+    ledger_rows: tuple[Mapping[str, object], ...]
 
 
 @dataclass(frozen=True)
@@ -339,6 +355,7 @@ class _Observation:
     detail: str | None
     terminal: bool = False
     failed_images: int | None = None
+    evidence_guard: AbstractContextManager[bool] | None = None
 
 
 @dataclass
@@ -525,8 +542,8 @@ class SlurmLifecycleObserver:
                 )
             if self._apply(record, observation):
                 changed += 1
-            if observation.terminal:
-                self._evict_generation(record)
+                if observation.terminal:
+                    self._evict_generation(record)
         return changed
 
     def _observe_loop(self) -> None:
@@ -565,16 +582,15 @@ class SlurmLifecycleObserver:
                 "scheduler lifecycle generation is not explicitly bound",
             )
         lifecycle = load_slurm_lifecycle(record.output_dir)
-        if _parse_generation(
-            lifecycle.get("generation") if lifecycle else None
-        ) != binding.scheduler_generation:
-            return _Observation(
-                "unknown",
-                record.scheduler_ids,
-                record.primary_scheduler_id,
-                logs,
-                "bound scheduler lifecycle generation is no longer durable",
-            )
+        stale_binding = _Observation(
+            "unknown",
+            record.scheduler_ids,
+            record.primary_scheduler_id,
+            logs,
+            "bound scheduler lifecycle generation is no longer durable",
+        )
+        if lifecycle is None or lifecycle.get("generation") != binding.scheduler_epoch:
+            return stale_binding
         jobs = read_submitted_job_set(
             record.output_dir,
             expected_generation=binding.scheduler_generation,
@@ -582,42 +598,126 @@ class SlurmLifecycleObserver:
         inventory = _lifecycle_inventory(record, binding, jobs)
         comment_result: SchedulerCommentQueryResult | None = None
         if inventory.unresolved_tokens:
-            comment_result = _reconcile_unresolved_intents(
-                record,
-                binding,
-                inventory,
-                self.scheduler,
+            comment_result = _query_scheduler_comments(
+                self.scheduler, binding.scheduler_epoch, inventory.unresolved_tokens
             )
-            if comment_result.matches:
+            # An empty queue query begun while submissions were still possible
+            # cannot resolve a token, even if its fence has closed by now.
+            can_resolve_absence = (
+                lifecycle.get("active") is False
+                and (
+                    lifecycle.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER
+                    or (record.status == "cancelling" and lifecycle.get("closed_by") is None)
+                )
+                and comment_result.live_queue_answered
+            )
+            if comment_result.available and (comment_result.matches or can_resolve_absence):
+                resolutions = {
+                    token: comment_result.matches.get(token, ())
+                    for token in inventory.unresolved_tokens
+                    if comment_result.matches.get(token) or can_resolve_absence
+                }
+                reconcile_observed_intents(
+                    record.output_dir, binding.scheduler_epoch, resolutions,
+                    cancelling=record.status == "cancelling",
+                )
                 jobs = read_submitted_job_set(
                     record.output_dir,
                     expected_generation=binding.scheduler_generation,
                 )
                 inventory = _lifecycle_inventory(record, binding, jobs)
+        scheduler_result = _query_scheduler(self.scheduler, inventory.job_ids)
+        # The close (or replacement) may race the scheduler query. Include any
+        # jobs added between the inventory read and that close before deciding.
+        queried_inventory = inventory
+        lifecycle = load_slurm_lifecycle(record.output_dir)
+        if lifecycle is None or lifecycle.get("generation") != binding.scheduler_epoch:
+            return stale_binding
+        inactive = lifecycle.get("active") is False
+        closed_by = lifecycle.get("closed_by") if inactive else None
+        if inactive:
+            jobs = read_submitted_job_set(
+                record.output_dir, expected_generation=binding.scheduler_generation
+            )
+            inventory = _lifecycle_inventory(record, binding, jobs)
         job_ids = inventory.job_ids
         primary = jobs.primary_id if jobs is not None else None
-        scheduler_result = _query_scheduler(self.scheduler, job_ids)
         normalized_states = {
             job_id: _normalize_scheduler_state(state)
             for job_id, state in scheduler_result.states.items()
         }
-        fence_matches = bool(
-            lifecycle
-            and _parse_generation(lifecycle.get("generation"))
-            == binding.scheduler_generation
-        )
-        inactive = bool(
-            fence_matches and lifecycle and lifecycle.get("active") is False
-        )
         all_confirmed_inactive = (
-            not inventory.unresolved_tokens
+            inventory == queried_inventory
+            and not inventory.unresolved_tokens
             and all(
                 job_id in inventory.terminal_job_ids
-                or normalized_states.get(job_id)
-                in _TERMINAL_SCHEDULER_STATES
+                or normalized_states.get(job_id) in _TERMINAL_SCHEDULER_STATES
                 for job_id in job_ids
             )
         )
+
+        def guarded_terminal(observation: _Observation) -> _Observation:
+            return replace(
+                observation,
+                evidence_guard=_unchanged_lifecycle(record, binding, lifecycle, inventory),
+            )
+
+        if closed_by in {FENCE_CLOSED_BY_DISPATCHER, FENCE_CLOSED_BY_FINALIZER}:
+            if not all_confirmed_inactive:
+                if closed_by == FENCE_CLOSED_BY_DISPATCHER:
+                    reason = lifecycle.get("terminal_error") or "dispatcher submission failed"
+                else:
+                    reason = "finalizer closed the lifecycle"
+                return _Observation(
+                    "reconciling",
+                    job_ids,
+                    primary,
+                    logs,
+                    f"{reason}; awaiting scheduler quiescence",
+                )
+            # A recorded close error supplies the exact failure reason. A
+            # finalizer without one can still have failed after publication.
+            if closed_by == FENCE_CLOSED_BY_DISPATCHER or lifecycle.get("terminal_error"):
+                return guarded_terminal(
+                    _finished_without_marker_observation(
+                        record, binding.scheduler_epoch, job_ids, primary, logs
+                    )
+                )
+        if record.status == "cancelling" and closed_by != FENCE_CLOSED_BY_FINALIZER:
+            if inactive and lifecycle.get("closed_by") is None:
+                if all_confirmed_inactive:
+                    return guarded_terminal(
+                        _Observation(
+                            "cancelled",
+                            job_ids,
+                            primary,
+                            logs,
+                            "cancellation fence is inactive and all jobs are inactive",
+                            terminal=True,
+                        )
+                    )
+                discovered = (
+                    {job_id for ids in comment_result.matches.values() for job_id in ids}
+                    if comment_result is not None
+                    else set()
+                )
+                pending = tuple(
+                    job_id
+                    for job_id in job_ids
+                    if job_id not in inventory.terminal_job_ids
+                    and normalized_states.get(job_id) not in _TERMINAL_SCHEDULER_STATES
+                    and (job_id in discovered or job_id in normalized_states)
+                )
+                signal_jobs = getattr(self.scheduler, "signal_cancelled_jobs", None)
+                if pending and signal_jobs is not None:
+                    signal_jobs(record.output_dir, binding.scheduler_epoch, pending)
+            return _Observation(
+                "cancelling",
+                job_ids,
+                primary,
+                logs,
+                "cancellation requested; awaiting inactive fence and scheduler quiescence",
+            )
         staged = _staged_terminal_observation(
             record, binding.scheduler_generation, inventory, normalized_states
         )
@@ -627,32 +727,30 @@ class SlurmLifecycleObserver:
             inventory,
             normalized_states,
         )
-        if record.status == "cancelling":
-            if inactive and all_confirmed_inactive:
-                return _Observation(
-                    "cancelled",
-                    job_ids,
-                    primary,
-                    logs,
-                    "cancellation fence is inactive and all jobs are inactive",
-                    terminal=True,
-                )
-            return _Observation(
-                "cancelling",
-                job_ids,
-                primary,
-                logs,
-                "cancellation requested; awaiting inactive fence and "
-                "scheduler quiescence",
-            )
         for terminal_evidence in (staged, marker):
             if (
                 terminal_evidence is not None
                 and terminal_evidence.status == "failed"
             ):
-                return _with_identity(
-                    terminal_evidence, job_ids, primary, logs
+                failure = _with_identity(terminal_evidence, job_ids, primary, logs)
+                return guarded_terminal(failure) if inactive else failure
+        # #282 PB5, blocker 2: once the fence is inactive and every ledgered
+        # job has ended, the waiter's own decision answers for EVERY run,
+        # staged or not -- below only the cancel arm and explicit `failed`
+        # evidence. Staged and marker evidence drive `reconciling` only while
+        # jobs drain: a `--mode measure` pass keeps the forward run's
+        # staged-completion marker and writes none of its own, so that
+        # evidence never matches its epoch, and returning it here made a
+        # finished pass terminal `failed` once the grace ran out.
+        # So the publication grace below now covers only an active fence or
+        # jobs still draining; an inactive fence with every job ended never
+        # reaches it.
+        if inactive and all_confirmed_inactive:
+            return guarded_terminal(
+                _finished_without_marker_observation(
+                    record, binding.scheduler_epoch, job_ids, primary, logs
                 )
+            )
         if staged is not None and staged.status in {"complete", "reconciling"}:
             if staged.status == "reconciling" and not all_confirmed_inactive:
                 self._clear_grace(record)
@@ -666,21 +764,6 @@ class SlurmLifecycleObserver:
                 marker = self._apply_publication_grace(record, marker)
             return _with_identity(marker, job_ids, primary, logs)
         if inactive:
-            if all_confirmed_inactive:
-                return _finished_without_marker_observation(
-                    record, binding.scheduler_generation, job_ids, primary, logs
-                )
-            if (
-                lifecycle is not None
-                and lifecycle.get("closed_by") == FENCE_CLOSED_BY_FINALIZER
-            ):
-                return _Observation(
-                    "reconciling",
-                    job_ids,
-                    primary,
-                    logs,
-                    "finalizer closed the lifecycle; awaiting scheduler quiescence",
-                )
             return _Observation(
                 "cancelling",
                 job_ids,
@@ -900,6 +983,7 @@ class SlurmLifecycleObserver:
             record.run_id,
             record.generation,
             expected_record_revision=record.record_revision,
+            _evidence_guard=observation.evidence_guard,
             status=observation.status,
             scheduler_ids=observation.scheduler_ids,
             primary_scheduler_id=observation.primary_scheduler_id,
@@ -1029,91 +1113,45 @@ def _lifecycle_inventory(
     binding: SchedulerGenerationBinding,
     jobs: SubmittedJobSet | None,
 ) -> _LifecycleInventory:
-    """Reduce the append-only ledger to latest token state."""
-    latest: dict[str, dict[str, object]] = {}
-    for row in read_lifecycle_ledger(record.output_dir):
-        if (
-            _parse_generation(row.get("generation"))
-            != binding.scheduler_generation
-        ):
-            continue
-        token = str(row.get("token", ""))
-        if token:
-            latest[token] = row
-    job_ids = list(jobs.all_ids if jobs is not None else ())
-    terminal: set[str] = set()
-    unresolved: list[str] = []
-    unresolved_rows: dict[str, Mapping[str, object]] = {}
-    for token, row in latest.items():
-        status = str(row.get("status", ""))
-        job_id = _master_job_id(str(row.get("job_id", "")))
-        if job_id is not None:
-            job_ids.append(job_id)
-            if status == "terminal":
-                terminal.add(job_id)
-        if status in {"intent", "blocked"}:
-            unresolved.append(token)
-            unresolved_rows[token] = row
+    """Reduce token status and preserve each job's chronological terminal evidence."""
+    rows = tuple(
+        row
+        for row in read_lifecycle_ledger(record.output_dir)
+        if _parse_generation(row.get("generation")) == binding.scheduler_generation
+    )
+    job_ids = jobs.all_ids if jobs is not None else ()
+    ledger_ids = {
+        job_id
+        for row in rows
+        if row.get("status") in {"submitted", "recovered", "terminal"}
+        if (job_id := _master_job_id(str(row.get("job_id", "")))) is not None
+    }
+    pending = {_master_job_id(job_id) for job_id in unterminated_ledger_job_ids(rows)}
     return _LifecycleInventory(
-        job_ids=tuple(dict.fromkeys(job_ids)),
-        unresolved_tokens=tuple(sorted(unresolved)),
-        terminal_job_ids=frozenset(terminal),
+        job_ids=tuple(dict.fromkeys([*job_ids, *sorted(ledger_ids)])),
+        unresolved_tokens=tuple(sorted(unresolved_ledger_intents(rows))),
+        terminal_job_ids=frozenset(ledger_ids - pending),
         roles=jobs.roles if jobs is not None else {},
-        unresolved_rows=unresolved_rows,
+        ledger_rows=rows,
     )
 
 
-def _reconcile_unresolved_intents(
+@contextmanager
+def _unchanged_lifecycle(
     record: RunRecord,
     binding: SchedulerGenerationBinding,
+    fence: Mapping[str, object],
     inventory: _LifecycleInventory,
-        scheduler: SchedulerClient,
-) -> SchedulerCommentQueryResult:
-    """Recover exact-comment matches without terminalizing ambiguity."""
-    result = _query_scheduler_comments(
-        scheduler,
-        binding.scheduler_epoch,
-        inventory.unresolved_tokens,
-    )
-    if not result.available:
-        return result
-    generation = binding.scheduler_epoch
-    for token in inventory.unresolved_tokens:
-        row = inventory.unresolved_rows[token]
-        role = str(row.get("role", "unknown"))
-        dependencies_raw = row.get("dependencies", ())
-        dependencies = (
-            tuple(str(item) for item in dependencies_raw)
-            if isinstance(dependencies_raw, (list, tuple))
-            else ()
+) -> Iterator[bool]:
+    """Keep the checked fence and inventory current through the durable owner write."""
+    with exclusive_path_lock(lifecycle_lock_path(record.output_dir), timeout=60.0):
+        if load_slurm_lifecycle(record.output_dir) != fence:
+            yield False
+            return
+        jobs = read_submitted_job_set(
+            record.output_dir, expected_generation=binding.scheduler_generation
         )
-        round_raw = row.get("round", 0)
-        round_index = (
-            round_raw
-            if isinstance(round_raw, int) and not isinstance(round_raw, bool)
-            else 0
-        )
-        comment = f"phenotypic:{generation}:{token}"
-        for job_id in result.matches.get(token, ()):
-            append_lifecycle_entry(
-                record.output_dir,
-                generation=generation,
-                token=token,
-                role=role,
-                status="recovered",
-                job_id=job_id,
-                dependencies=dependencies,
-                round_index=round_index,
-                comment=comment,
-            )
-            mirror_job_to_metadata(
-                record.output_dir,
-                generation=generation,
-                token=token,
-                role=role,
-                job_id=job_id,
-            )
-    return result
+        yield _lifecycle_inventory(record, binding, jobs) == inventory
 
 
 def _query_scheduler_comments(
@@ -1359,21 +1397,63 @@ def _run_marker_observation(
     )
 
 
+def measure_failure_detail(
+    generation_failures: int, forward_failed: int | None
+) -> tuple[int | None, str]:
+    """Return N and the detail of a SLURM measure pass that exited ``3``.
+
+    Spec PB5's two wordings (review I3), by which count applies. A positive
+    count of this pass's own journalled failures is N, and those images keep
+    their previous measurements and embeddings (U8). Otherwise N is the
+    forward run's failed count: the pass itself was clean, and a measure pass
+    never retries the forward run's failures, so the detail must not read
+    "0 images failed". With neither, N is unknown and the detail says "some".
+
+    Args:
+        generation_failures: :attr:`FinishedRunOutcome.generation_failures`.
+        forward_failed: :attr:`FinishedRunOutcome.failed_images`, the forward
+            run's N when the verdict confirms it.
+
+    Returns:
+        ``(N, detail)``; N is ``None`` when neither count applies.
+
+    Example:
+        >>> measure_failure_detail(2, 5)[1]
+        '2 images failed to re-measure; their previous measurements and embeddings are kept'
+        >>> measure_failure_detail(0, 5)
+        (5, 'measure pass complete; the run still has 5 failed images, which a measure pass does not retry')
+    """
+    if generation_failures > 0:
+        return generation_failures, (
+            f"{generation_failures} images failed to re-measure; their "
+            "previous measurements and embeddings are kept"
+        )
+    if forward_failed is not None:
+        return forward_failed, (
+            f"measure pass complete; the run still has {forward_failed} "
+            "failed images, which a measure pass does not retry"
+        )
+    return None, (
+        "some images failed to re-measure; their previous measurements and "
+        "embeddings are kept"
+    )
+
+
 def _finished_without_marker_observation(
     record: RunRecord,
-    generation: UUID,
+    generation: str,
     job_ids: tuple[str, ...],
     primary: str | None,
     logs: tuple[Path, ...],
 ) -> _Observation:
-    """Classify an inactive fence whose jobs are all inactive, with no marker.
+    """Classify an inactive fence whose jobs have all ended.
 
-    A run with any terminal failure never gets a run proof, so a SLURM run
-    that finished with failures arrives here -- a staged one because its
-    finalizer closes the orchestration ``"terminal_incomplete"``, a phase
-    outside :data:`_STAGED_FAILURE_PHASES` (#283 PA4, Minor 16). The answer is
-    ``phenotypic-wait``'s own, :func:`finished_run_outcome` bound to this
-    generation, so the GUI and the waiter cannot disagree about the run:
+    Every finished SLURM run arrives here once its fence is inactive and
+    every ledgered job has ended, staged or not, unless it was being
+    cancelled or carries explicit ``failed`` evidence (#282 PB5, blocker 2).
+    The answer is ``phenotypic-wait``'s own, :func:`finished_run_outcome`
+    bound to this generation, so the GUI and the waiter cannot disagree about
+    the run. **Status** (unchanged from #283 PA4):
 
     * ``COMPLETE_WITH_FAILURES`` gives ``complete_with_failures`` with N.
       N is ``None`` when the waiter's code carries no run-level count: a
@@ -1382,27 +1462,46 @@ def _finished_without_marker_observation(
       keeps ``failed_images=None`` and the detail says "some images failed"
       (#283 review-pa1 I-3);
     * ``COMPLETE`` gives ``complete``;
-    * anything else, ``ENDED_UNPUBLISHED`` included, keeps today's ``failed``.
+    * anything else, ``ENDED_UNPUBLISHED`` included, is ``failed``, terminal
+      (D13: a U16 leftover is never the non-terminal ``incomplete``).
 
     A cancelled run with failures therefore reads ``failed`` here, even when
     every image failed, while a GUI restart's bare verdict reads it
     ``complete_with_failures``: accepted and pinned (plan re-review R2-M4).
+
+    **Detail**, from the same outcome (altitude A4):
+
+    * the fence's ``terminal_error`` whenever this generation's fence carries
+      one, for any run and mode: a U16 measure pass that ended unfinished,
+      whose reason already ends "re-run the same command", a forward fence
+      closed failed by a chunk-submission failure, or a process run the
+      waiter still reads ``3`` (its rule 4 needs no publication). Never with
+      ``COMPLETE``, which such a fence rules out;
+    * else, for an unpublished run whose fence was cancelled, "cancelled
+      before it published";
+    * else, for a ``--mode measure`` record, "measure pass complete" or
+      :func:`measure_failure_detail`'s wording, whose N it also records;
+    * else #283 PA4's text.
     """
-    outcome = finished_run_outcome(record.output_dir, generation.hex)
+    outcome = finished_run_outcome(record.output_dir, generation)
+    measure = record.cli_mode == "measure"
     if outcome.code is RunExitCode.COMPLETE_WITH_FAILURES:
-        failed = (
-            "some"
-            if outcome.failed_images is None
-            else str(outcome.failed_images)
-        )
+        failed_images = outcome.failed_images
+        if measure:
+            failed_images, detail = measure_failure_detail(
+                outcome.generation_failures, outcome.failed_images
+            )
+        else:
+            failed = "some" if failed_images is None else str(failed_images)
+            detail = f"SLURM run finished; {failed} images failed"
         return _Observation(
             "complete_with_failures",
             job_ids,
             primary,
             logs,
-            f"SLURM run finished; {failed} images failed",
+            outcome.terminal_error or detail,
             terminal=True,
-            failed_images=outcome.failed_images,
+            failed_images=failed_images,
         )
     if outcome.code is RunExitCode.COMPLETE:
         return _Observation(
@@ -1410,16 +1509,26 @@ def _finished_without_marker_observation(
             job_ids,
             primary,
             logs,
-            "SLURM run finished",
+            # No `terminal_error` here: a fence carrying one never published
+            # (`_published`), and COMPLETE needs this generation's publication.
+            "measure pass complete" if measure else "SLURM run finished",
             terminal=True,
+        )
+    if outcome.terminal_error:
+        detail = outcome.terminal_error
+    elif outcome.cancelled:
+        detail = "cancelled before it published"
+    else:
+        detail = (
+            "lifecycle ended terminal-incomplete without a current "
+            "run-completion marker"
         )
     return _Observation(
         "failed",
         job_ids,
         primary,
         logs,
-        "lifecycle ended terminal-incomplete without a current "
-        "run-completion marker",
+        detail,
         terminal=True,
     )
 

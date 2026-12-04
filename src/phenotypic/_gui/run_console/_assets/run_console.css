@@ -108,12 +108,26 @@
 
 /* ----- Mode + flags ----------------------------------------------------- */
 
-.run-console-mode-row,
 .run-console-flags-row {
   display: flex;
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
+}
+
+/* Two labelled rows, "Mode" then "CLI mode": each label in the first column,
+   its radios in the second, so a radio group never wraps away from its
+   label. */
+.run-console-mode-row {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.25rem;
+}
+
+.run-console-mode-row > .run-console-form-label {
+  margin-bottom: 0;
 }
 
 .run-console-collapse-toggle {

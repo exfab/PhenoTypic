@@ -327,11 +327,12 @@ table as an argument; they read a run-level plan.
     in every CLI mode (the `--metadata` Click callback refuses any other
     suffix with exit 2), although a notebook `ReferenceContext` also reads
     `.parquet`.
-  - `_refuse_measuring_reference_pipeline`: `--mode measure` over a pipeline
-    whose measurers read reference metadata. Measure mode plans nothing, never
-    touches the manifest and carries no reference digest in its work-ids, so
-    re-measuring such a pipeline is not supported (user decision, 2026-10-06);
-    the message points at `--mode full`.
+  - `refuse_measuring_reference_pipeline` (`_cli_reference.py`, raised by the
+    CLI and shown by the run console's launch plan): `--mode measure` over a
+    pipeline whose measurers read reference metadata. Measure mode plans
+    nothing, never touches the manifest and carries no reference digest in its
+    work-ids, so re-measuring such a pipeline is not supported (user decision,
+    2026-10-06); the message points at `--mode full`.
 - **Startup publishes the plan before any work-id.** `publish_reference_inputs`
   runs in `_prepare_incremental_startup` and writes
   `.phenotypic/reference_manifest.json` (table path and sha, reader kwargs,
@@ -687,21 +688,22 @@ provenance (`measure/CLAUDE.md`).
   `--mode process --layer rgb|gray` **is** refused although those layers come
   from pre-detector ops — `pipeline_requires_gpu` raises before the layer is
   consulted. The second predates this change and is unresolved.
-- **GUI: the message, in either mode, and no Run.**
-  `_gui/run_console/_callbacks.py:_staged_gpu_capability(path)` returns
-  `(uses_gpu, refusal | None)` and catches `UnstageableGpuDetectorError`
-  *before* its generic
-  `(OSError, ValueError, TypeError, AttributeError, ImportError)` clause — the
-  refusal **is** a `ValueError`, so clause order is the whole fix. The generic
-  clause also takes `AttributeError` and `ImportError` so that an unknown
-  operation class (`UnknownOperationClassError`, an `AttributeError`) reaches
-  the CLI's own message instead of surfacing here. The
-  `rc-staged-gpu-refusal` alert sits outside the staged-GPU section, so it
-  shows in Local mode too; `update_run_disabled`, the sole owner of Run's
-  `disabled`, takes the alert's `is_open`; and `click_action` refuses Validate
-  and Run before `registry.allocate`, covering a click that races the
-  pipeline-change repaint. An unreadable pipeline returns `(False, None)` — no
-  alert; the CLI's validation reports it.
+- **GUI: the message, in full mode, and no Run** (#283 PR B: the launch plan).
+  `_gui/run_console/_launch_plan.py:_load_pipeline_facts` loads the pipeline
+  once per file version (`load_pipeline_or_none`, which returns `None` for an
+  unreadable file or an unknown operation class, so the CLI's own message
+  reports those), then asks `find_gpu_detectors` inside the same broad
+  `try`, catching `UnstageableGpuDetectorError` first and keeping its text as
+  `PipelineFacts.gpu_detector_refusal` (any other walk error means no facts,
+  as an unloadable pipeline). `launch_plan` makes it the first
+  full-mode blocker; it is never a measure blocker, because
+  `uses_staged_gpu_strategy` returns `False` for measure. The
+  `rc-staged-gpu-refusal` alert shows the first blocker and sits outside the
+  GPU section, so it shows in Local mode too; `update_run_disabled`, the sole
+  owner of Run's `disabled`, takes the alert's `is_open`; and `click_action`
+  asks the same `launch_plan` and refuses Validate and Run before
+  `registry.allocate`, covering a click that races the repaint. An unreadable
+  pipeline gives no blocker.
 - **The previous text here was wrong about the mechanism.** It said the GUI
   swallowing the refusal routed a refused run to CPU; in fact the old
   `_pipeline_uses_staged_gpu` had one consumer, which only toggled the GPU form
@@ -834,7 +836,13 @@ trio.
 
 The CLI's exit code is a contract (#281 spec C10): an orchestrator such as a
 DVC stage acts on it without parsing logs. Use the enum member at every exit
-site, never a bare literal.
+site, never a bare literal. **The user-facing reference is the "Exit Codes"
+section of `docs/source/api_reference/cli_reference.rst`** (label
+`cli-exit-codes`): the codes by mode, the waiter's codes, and every
+`phenotypic-wait` exit-5 line verbatim, in the order
+`_ended_unpublished_explanation` and `_unpublished_line` check them. The
+DVC, embeddings, batch-tutorial and SLURM pages summarise and link to it. A new exit site, a changed code or a reworded exit-5 line updates
+that section in the same change.
 
 | Code | Name | Meaning |
 |---|---|---|
@@ -860,6 +868,9 @@ site, never a bare literal.
   that exited `3` exits `3` again on a plain re-run, whether that re-run is a
   "nothing left" no-op or a re-finalization. The same count gates
   `publish_local_gui_completion`, which raises on a run with failed images.
+- Local `--mode measure` exits `1` if required finalization fails. That code
+  takes precedence over the image failure count, and the last line identifies
+  the deliverable that could not be published.
 - **A recompile exits `3` over a run that carries a terminal failure**, local
   or through either of `_handle_recompile_slurm`'s local fallbacks (user
   decision 2026-11-13, P2 review I2/F4). A recompile re-publishes the
@@ -931,7 +942,9 @@ site, never a bare literal.
   finalizer is the only writer of both fields. It passes `execution_epoch=`
   through `aggregate_measurements`/`finalize_run` to
   `publish_aggregate_snapshot`, and `closed_by=` to the fence close. A cancel
-  leaves `closed_by` unset. **Matching digests are not enough:** a
+  leaves `closed_by` unset. A failed chunk submission closes with
+  `closed_by: "dispatcher"` and its terminal error before reconciling jobs.
+  The waiter reports the dispatcher error when the generation ends. **Matching digests are not enough:** a
   `--mode measure` resubmission keeps no run state, so the earlier run's
   proofs still match after its finalizer dies. **`3` also needs every
   accepted image resolved** (`RunSnapshot.unresolved == 0`, i.e.
@@ -1247,6 +1260,14 @@ then writes a `submitted` row, all into the one lifecycle ledger
 `append_lifecycle_entry(` callers misses this; the Phase 2 review of the
 reference-metadata change did, and concluded wrongly that ordinary arrays were
 invisible to the guard.
+
+A scheduler comment can identify several jobs for one submission token.
+Reconciliation adds new IDs to the generation's ledger under the lifecycle
+lock. Repeated sightings preserve the jobs' existing terminal evidence. An
+empty response resolves a pending submission only after a successful
+live-queue lookup that began after the fence closed. Cancellation signals
+jobs recovered during rescans, including the last permitted scan. Later
+Run Console polls can signal work discovered after an earlier queue outage.
 
 How `live_slurm_job_ids` answers, and when it asks the scheduler. It returns
 a `LiveSlurmJobs(live, unverified, unresolved)`, falsy only when all three are

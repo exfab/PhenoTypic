@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -137,6 +138,97 @@ def test_a_journalled_image_and_a_republished_one_exit_3(tmp_path, finished_tiny
     tree.republish(1)
     code, lines = _finalize_and_wait(tree, monkeypatch)
     assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
+
+
+@pytest.mark.parametrize("pass_kind", ["inline", "image_failure", "stage4"])
+def test_local_measure_master_write_failure_exits_error(
+    finished_tiny_run: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    pass_kind: str,
+) -> None:
+    """Required publication takes precedence over the image failure count."""
+    from phenotypic import sdk_
+    from phenotypic.sdk_ import (
+        aggregate_publication_marker_path,
+        master_measurements_parquet_path,
+    )
+    from tests._tiny_run import (
+        break_store_for_measure,
+        run_cli,
+        with_stage4_dino_objects,
+    )
+
+    out = finished_tiny_run
+    master = master_measurements_parquet_path(out)
+    proof = aggregate_publication_marker_path(out)
+    original = master.read_bytes(), proof.read_bytes()
+    pipeline = None
+    extra: tuple[str, ...] = ()
+    if pass_kind == "stage4":
+        request.getfixturevalue("stage4_cpu")
+        pipeline = with_stage4_dino_objects(out.parent)
+        extra = ("--embed-stage", "gpu")
+    elif pass_kind == "image_failure":
+        break_store_for_measure(out)
+
+    write = sdk_.atomic_write_with_writer
+
+    def refuse_master(target, writer, *args, **kwargs):
+        if target == master:
+            raise PermissionError("master is read-only")
+        return write(target, writer, *args, **kwargs)
+
+    monkeypatch.setattr(sdk_, "atomic_write_with_writer", refuse_master)
+    result = run_cli(None, out, mode="measure", pipeline=pipeline, extra=extra)
+
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert result.output.rstrip().splitlines()[-1] == (
+        "Error: Measure finalization failed. Could not publish master measurements."
+    )
+    assert "PROCESSING COMPLETE" not in result.output
+    assert (master.read_bytes(), proof.read_bytes()) == original
+
+
+@pytest.mark.parametrize("mirror_suffix", ["tsv", "parquet"])
+def test_local_measure_mirror_write_failure_cannot_publish_a_proof(
+    finished_tiny_run: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mirror_suffix: str,
+) -> None:
+    """A prior mirror's bytes cannot stand in for this pass's deliverable."""
+    from phenotypic._cli import _cli_output_manager
+    from phenotypic.sdk_ import aggregate_publication_marker_path, deliverables_dir
+    from tests._tiny_run import run_cli
+
+    out = finished_tiny_run
+    mirror = deliverables_dir(out) / f"measurements.{mirror_suffix}"
+    proof = aggregate_publication_marker_path(out)
+    original_mirror = mirror.read_bytes()
+    original_proof_time = proof.stat().st_mtime_ns
+    if mirror_suffix == "tsv":
+        def fail_tsv(_frame, _path):
+            raise PermissionError("mirror is read-only")
+
+        monkeypatch.setattr(_cli_output_manager, "write_tsv", fail_tsv)
+    else:
+        write_parquet = _cli_output_manager.atomic_write_with_writer
+
+        def fail_parquet(target, writer, *args, **kwargs):
+            if target == mirror:
+                raise PermissionError("mirror is read-only")
+            return write_parquet(target, writer, *args, **kwargs)
+
+        monkeypatch.setattr(_cli_output_manager, "atomic_write_with_writer", fail_parquet)
+
+    result = run_cli(None, out, mode="measure")
+
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert result.output.rstrip().splitlines()[-1] == (
+        f"Error: Measure finalization failed. Could not publish {mirror.name}."
+    )
+    assert mirror.read_bytes() == original_mirror
+    assert proof.stat().st_mtime_ns == original_proof_time
 
 
 @pytest.mark.parametrize("slurm", [False, True], ids=["local", "scheduled"])
@@ -329,3 +421,133 @@ def test_interruption_between_failure_journal_and_fallback_record(
         assert _classify_stage4(tree.config, tree.entries) == ([], [])
     code, lines = _finalize_and_wait(tree, monkeypatch)
     assert code == (RunExitCode.COMPLETE_WITH_FAILURES if failure_state == "repaired" else RunExitCode.ENDED_UNPUBLISHED), lines
+
+
+# ---------------------------------------------------------------------------
+# #282 PB5 / PB3 T3, blocker 2: the GUI reads a finished staged measure pass
+# as the waiter does.
+#
+# The measure controller keeps the forward run's staged-completion marker and
+# the measure finalizer writes none of its own, so the observer's staged
+# evidence stayed `reconciling`, was returned before the inactive-fence
+# branch, and turned terminal `failed` when the publication grace expired:
+# `finished_run_outcome` was never asked. These trees are the waiter's own,
+# finalized by the real `_run_finalize`; only the scheduler is faked.
+# ---------------------------------------------------------------------------
+
+#: The observer's publication grace in these tests, and a clock well past it.
+_GRACE_SECONDS = 5.0
+
+
+class _AllEnded:
+    """A scheduler that reports every ledgered job ``COMPLETED``."""
+
+    def query(self, job_ids):
+        from phenotypic._gui.run_console._slurm_observer import SchedulerQueryResult
+
+        return SchedulerQueryResult(states=dict.fromkeys(job_ids, "COMPLETED"))
+
+    def find_by_comments(self, generation, tokens):
+        from phenotypic._gui.run_console._slurm_observer import SchedulerCommentQueryResult
+
+        return SchedulerCommentQueryResult(matches={})
+
+
+def _gui_measure_pass(tmp_path, out, monkeypatch, **tree_kwargs):
+    """Claim *out* for a GUI SLURM measure launch, then build its pass's tree.
+
+    The real order: the GUI claims the finished forward run, then the
+    submitter writes the pass's manifest, controller config and fence. The
+    pass's epoch is a UUID, as ``new_orchestration_epoch`` mints one, since
+    the observer binds the record to it.
+    """
+    from uuid import uuid4
+
+    import tests._tiny_run as tiny_run
+    from phenotypic._gui.shell._runs_registry import RunRegistry
+
+    monkeypatch.setattr(tiny_run, "MEASURE_EPOCH", uuid4().hex)
+    registry = RunRegistry()
+    record = registry.allocate(
+        mode="slurm", output_dir=out, rel_path=out.name, command_digest="measure",
+        status="submitting", cli_mode="measure",
+    )
+    tree = build_measure_epoch_tree(tmp_path, out, **tree_kwargs)
+    return registry, record, tree
+
+
+def _observe_bound_gui_record(registry, record, tree, *, past_grace):
+    """Bind the record to the pass's fence, ledger its ended jobs, and observe.
+
+    One observation at t=10 s and, with *past_grace*, one more after the
+    grace has run out, as the GUI's poll does.
+    """
+    from uuid import UUID
+
+    from phenotypic._cli._cli_slurm_lifecycle import append_lifecycle_entry
+    from phenotypic._gui.run_console._slurm_observer import SlurmLifecycleObserver
+
+    for token, job_id, role in (("stage3-0", "7101", "stage3"), ("finalizer", "7102", "finalizer")):
+        append_lifecycle_entry(tree.out, generation=tree.epoch, token=token, role=role,
+                               status="submitted", job_id=job_id)
+    now = [10.0]
+    observer = SlurmLifecycleObserver(
+        registry, _AllEnded(), reconciliation_grace_seconds=_GRACE_SECONDS,
+        monotonic=lambda: now[0],
+    )
+    observer.bind_generation(run_id=record.run_id, record_generation=record.generation,
+                             scheduler_generation=UUID(tree.epoch))
+    observer.observe_once()
+    if past_grace:
+        now[0] += 10 * _GRACE_SECONDS
+        observer.observe_once()
+    return registry.get(record.run_id)
+
+
+@pytest.mark.parametrize("same_pipeline", [True, False], ids=["same-pipeline", "differing-pipeline"])
+def test_the_gui_reads_a_clean_staged_measure_pass_complete(tmp_path, finished_tiny_run, monkeypatch,
+                                                            same_pipeline):
+    kwargs = {"prior_pass": True, "pipeline": _forward_pipeline(finished_tiny_run)} if same_pipeline else {}
+    registry, record, tree = _gui_measure_pass(tmp_path, finished_tiny_run, monkeypatch, **kwargs)
+    for index in range(len(tree.entries)):          # as test_every_image_republished_exits_0
+        tree.republish(index)
+    code, lines = _finalize_and_wait(tree, monkeypatch)
+    assert code is RunExitCode.COMPLETE, lines
+
+    got = _observe_bound_gui_record(registry, record, tree, past_grace=True)
+
+    assert (got.status, got.failed_images) == ("complete", None)   # `failed` before the fix
+    assert got.status_detail == "measure pass complete"
+
+
+def test_the_gui_reads_a_staged_pass_with_journalled_failures_with_the_pass_wording(
+    tmp_path, finished_tiny_run, monkeypatch
+):
+    registry, record, tree = _gui_measure_pass(tmp_path, finished_tiny_run, monkeypatch)
+    tree.republish(0)                                # as test_a_journalled_image_and_a_republished_one_exit_3
+    journal_measure_failure(tree, image=1)
+    tree.republish(1)
+    code, lines = _finalize_and_wait(tree, monkeypatch)
+    assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
+
+    got = _observe_bound_gui_record(registry, record, tree, past_grace=True)
+
+    assert (got.status, got.failed_images) == ("complete_with_failures", 1)
+    assert got.status_detail.startswith("1 images failed to re-measure")
+
+
+def test_the_gui_reads_an_unfinished_staged_pass_failed_with_its_reason(
+    tmp_path, finished_tiny_run, monkeypatch
+):
+    """U16 on a real staged tree: `failed`, terminal, the finalizer's own line (D13)."""
+    from phenotypic._cli._cli_staged_controller import unfinished_measure_line
+
+    registry, record, tree = _gui_measure_pass(tmp_path, finished_tiny_run, monkeypatch)
+    tree.republish(0)                                # as test_a_differing_pipeline_stall_exits_5
+    code, lines = _finalize_and_wait(tree, monkeypatch)
+    assert code is RunExitCode.ENDED_UNPUBLISHED, lines
+
+    got = _observe_bound_gui_record(registry, record, tree, past_grace=False)
+
+    assert got.status == "failed" and got.terminal_at is not None
+    assert got.status_detail == fence_of(tree.out)["terminal_error"] == unfinished_measure_line(1)

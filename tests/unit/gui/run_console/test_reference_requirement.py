@@ -7,9 +7,11 @@ from typing import Any
 from phenotypic import ImagePipeline
 from phenotypic._gui.run_console._app import create_app
 from phenotypic._gui.run_console._callbacks import (
-    _staged_gpu_capability,
+    BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE,
+    BOTH_METADATA_SNAPSHOTS_MESSAGE,
     reference_metadata_requirement,
 )
+from phenotypic._gui.run_console._launch_plan import pipeline_facts
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic.detect import OtsuDetector
 from phenotypic.enhance import SubtractBlank
@@ -108,6 +110,7 @@ def test_the_alert_and_the_run_gate_are_wired(tmp_path):
     assert show["inputs"] == [
         {"id": ids.RC_STORE_PIPELINE_PATH, "property": "data"},
         {"id": ids.RC_STORE_FORM_STATE, "property": "data"},
+        {"id": ids.RC_RADIO_CLI_MODE, "property": "value"},
     ]
     assert f"{ids.RC_REFERENCE_METADATA_REQUIRED}.children" in key
     assert f"{ids.RC_REFERENCE_METADATA_REQUIRED}.is_open" in key
@@ -128,7 +131,7 @@ def test_unknown_class_pipeline_is_not_blocked(tmp_path):
     """``from_json`` raises ``UnknownOperationClassError`` (an AttributeError)."""
     path = _unknown_class_pipeline(tmp_path)
     assert reference_metadata_requirement(path, None) is None
-    assert _staged_gpu_capability(path) == (False, None)
+    assert pipeline_facts(path) is None
 
 
 def test_switching_to_an_unknown_class_pipeline_closes_the_alert(tmp_path):
@@ -256,3 +259,61 @@ def test_a_snapshot_outside_the_sandbox_does_not_count(tmp_path, tmp_path_factor
     _, is_open = show(pipeline, {"metadata_csv": None, "output_dir": str(elsewhere)})
 
     assert is_open is True
+
+
+# ---------------------------------------------------------------------------
+# Measure mode (#282 PB5, amended in §12): two snapshots refuse even with a
+# picked table; the reference-columns half is the launch plan's, not this
+# alert's.
+# ---------------------------------------------------------------------------
+
+
+def _both_snapshots(tmp_path) -> Path:
+    from phenotypic.sdk_ import metadata_snapshot_path
+
+    output = _output_with_snapshot(tmp_path, snapshot=True)
+    metadata_snapshot_path(output, ".tsv").write_text(
+        "ImageName\tBlankImage\nt01\tt00\n", encoding="utf-8"
+    )
+    return output
+
+
+def test_measure_with_both_snapshots_is_refused_even_with_a_picked_table(tmp_path):
+    pipe = _write(tmp_path, {"d": OtsuDetector()})
+    output = _both_snapshots(tmp_path)
+
+    message = reference_metadata_requirement(
+        pipe, "/t.tsv", output, cli_mode="measure"
+    )
+
+    assert message == BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE
+    assert "pick a metadata table" not in message
+    assert "remove the one" in message
+    # Full mode keeps PA4-PA5's rule: a picked table lifts it.
+    assert reference_metadata_requirement(pipe, "/t.tsv", output) is None
+    assert reference_metadata_requirement(pipe, None, output) == (
+        BOTH_METADATA_SNAPSHOTS_MESSAGE
+    )
+
+
+def test_the_reference_alert_stays_closed_for_a_reference_pipeline_in_measure(
+    tmp_path,
+):
+    """Measure refuses the pipeline outright, as a launch-plan blocker."""
+    pipe = _write(tmp_path, {"sb": SubtractBlank()})
+    output = _output_with_snapshot(tmp_path, snapshot=False)
+
+    assert reference_metadata_requirement(pipe, None, output, cli_mode="measure") is None
+    assert reference_metadata_requirement(pipe, None, None, cli_mode="measure") is None
+    # Control: the same form in full mode opens it.
+    assert "Metadata_BlankImage" in reference_metadata_requirement(pipe, None, output)
+
+
+def test_the_callback_passes_the_cli_mode(tmp_path):
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    show = _callback_by_name(app, "show_reference_metadata_requirement")
+    pipe = _write(tmp_path, {"d": OtsuDetector()})
+    form = {"metadata_csv": "/t.tsv", "output_dir": str(_both_snapshots(tmp_path))}
+
+    assert show(pipe, form, "measure") == (BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE, True)
+    assert show(pipe, form, "full") == ("", False)

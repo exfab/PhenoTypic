@@ -66,6 +66,30 @@ python -m phenotypic --mode full --pipeline pipeline.json --input /plates/ --out
 `--sample` draws N images from *each* dataset (each first-level subdirectory of
 `--input`). Pass `--random-seed` to draw the same subset every time.
 
+## Exit Codes
+
+A script can act on the exit code instead of reading the log:
+
+| Code | Meaning |
+|---|---|
+| `0` | finished, no image failed |
+| `1` | an error stopped the run; the message says what to do |
+| `2` | a refused option, before anything was written |
+| `3` | finished, but some images failed and are left out of the outputs |
+| `4` | submitted to SLURM (`--slurm`); not finished yet |
+
+With `--slurm` the command returns `4` as soon as the jobs are queued. To wait
+for the run and get its own code (`0`, `3`, or `5` when it ended without
+finishing), run `phenotypic-wait --output /path/to/output/`. Every code, by mode,
+and every message `phenotypic-wait` prints, is in the
+{ref}`exit-code reference <cli-exit-codes>`.
+
+## Track Runs with DVC
+
+To version the inputs, the pipeline parameters and the outputs together, and
+re-run only what changed, make the command a DVC stage: see
+[Track a Run with DVC](../../how_to/pages/dvc.md).
+
 ## Embedding on GPUs
 
 A pipeline's `MeasureDinoEmbedding` steps can run on GPUs, in a **Stage 4**

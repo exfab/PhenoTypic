@@ -1009,3 +1009,51 @@ def test_run_marker_records_fixed_grid_for_fresh_process_generalization(
     marker = json.loads(io.tune_cache_run_marker_path(tmp_path).read_text())
     assert marker["nrows"] == 8
     assert marker["ncols"] == 12
+
+
+@pytest.mark.parametrize("late_evidence", ["recovered", "intent", "terminal"])
+def test_forced_finalize_revalidates_ledger_after_quiescent_cancel(
+    tmp_path, monkeypatch, late_evidence
+):
+    import subprocess
+    from unittest.mock import Mock
+
+    from phenotypic._cli import _cli_slurm_lifecycle as lifecycle
+    from phenotypic.sdk_._file_locking import exclusive_path_lock
+    from phenotypic.tune._tune_cli import _finalize
+
+    output = tmp_path / "out"
+    generation = "owned"
+    lifecycle.initialize_slurm_lifecycle(output, generation=generation, mode="tune")
+    _write_manual_marker(output, generation=generation)
+    row = dict(generation=generation, token="worker", role="worker")
+    lifecycle.append_lifecycle_entry(output, **row, status="blocked")
+
+    def empty_queue(command, **kwargs):
+        # Scheduler lookups finish outside the publication critical section.
+        assert command[0] in {"squeue", "sacct"}
+        with exclusive_path_lock(lifecycle.lifecycle_lock_path(output), timeout=0):
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+    def cancel_then_append(target, epoch):
+        result = lifecycle.cancel_generation(target, epoch, run_command=empty_queue)
+        assert result == CancellationResult((), (), True)
+        assert lifecycle.read_lifecycle_ledger(output)[-1]["status"] == "reconciled-no-job"
+        if late_evidence == "intent":
+            lifecycle.append_lifecycle_entry(output, **row, status="intent")
+        else:
+            lifecycle.reconcile_observed_intents(output, epoch, {"worker": ("702",)})
+            if late_evidence == "terminal":
+                lifecycle.append_lifecycle_entry(output, **row, status="terminal", job_id="702")
+        return result
+
+    publish = Mock()
+    monkeypatch.setattr(_finalize, "cancel_generation", cancel_then_append)
+    monkeypatch.setattr(_finalize, "_publish_distributed_study", publish)
+    if late_evidence == "terminal":
+        _finalize.finalize_distributed_study(output, force=True)
+        publish.assert_called_once_with(output, expected_generation=generation)
+    else:
+        with pytest.raises(RuntimeError, match="changed after cancellation"):
+            _finalize.finalize_distributed_study(output, force=True)
+        publish.assert_not_called()

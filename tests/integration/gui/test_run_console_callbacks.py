@@ -20,6 +20,7 @@ coverage for the post-review fixes.
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from concurrent.futures import Future
@@ -151,13 +152,20 @@ def _guard_action_controls(
     *,
     metadata_choice: str = "omit",
     acknowledgement: list[str] | None = None,
+    embed_stage: str = "auto",
+    cli_mode: str = "full",
 ) -> tuple[Any, ...]:
-    """Add current output and metadata receipts to the legacy control prefix."""
+    """Add current output and metadata receipts to the legacy control prefix.
+
+    The preflight is built as the form builds it: without the input folder
+    in measure mode (``refresh_metadata_preflight``).
+    """
     assert len(controls) == 20
     preflight = build_metadata_preflight(
         sandbox,
         controls[1],
         controls[19],
+        measure=cli_mode == "measure",
     )
     confirmation = confirm_output_target(sandbox, controls[2])
     return (
@@ -166,6 +174,8 @@ def _guard_action_controls(
         acknowledgement or [],
         preflight.to_json(),
         confirmation.to_json(),
+        embed_stage,
+        cli_mode,
     )
 
 
@@ -1007,24 +1017,6 @@ def test_run_app_owns_one_startable_observer_lifecycle(
     assert observer.stops == 1
 
 
-def test_staged_gpu_controls_follow_pipeline_capability(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """The GPU-stage profile is visible only for SLURM GPU pipelines."""
-    app = create_app(SandboxRoot.from_path(tmp_path))
-    monkeypatch.setattr(
-        callbacks_module,
-        "_staged_gpu_capability",
-        lambda path: (path == "/gpu.json", None),
-    )
-    callback = _callback_by_name(app, "show_staged_gpu_controls")
-
-    assert callback("/gpu.json", "slurm")[0] == {"display": "block"}
-    assert callback("/cpu.json", "slurm")[0] == {"display": "none"}
-    assert callback("/gpu.json", "local")[0] == {"display": "none"}
-
-
 # ---------------------------------------------------------------------------
 # A pipeline the staged engine refuses is explained, and cannot be launched
 # ---------------------------------------------------------------------------
@@ -1081,9 +1073,9 @@ def _run_disabled_after_selecting(
     Chains the two callbacks the way Dash does, so the Run assertion is about
     what the selection produced -- not about a value the test made up.
     """
-    section, message, is_open = _callback_by_name(
-        app, "show_staged_gpu_controls"
-    )(str(pipeline), mode)
+    section, message, is_open, *_rest = _callback_by_name(
+        app, "show_launch_plan"
+    )(str(pipeline), mode, "auto", "full", None, None)
     run_disabled = _callback_by_name(app, "update_run_disabled")(
         0, None, mode, is_open, False
     )
@@ -1683,6 +1675,7 @@ def test_action_callbacks_capture_raw_controls_not_aggregate_store(
 
 def test_preset_round_trip_restores_all_controls_for_raw_run(
     tmp_path: Path,
+    gpu_pipelines: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Save and Load preserve every control consumed by the Run callback."""
@@ -1698,7 +1691,9 @@ def test_preset_round_trip_restores_all_controls_for_raw_run(
     images = tmp_path / "images"
     output = tmp_path / "output"
     metadata = tmp_path / "metadata.csv"
-    pipeline.write_text('{"operations": []}', encoding="utf-8")
+    # A GpuDetector pipeline, so the GPU section shows and its tokens are
+    # sent (a hidden section's tokens never are).
+    pipeline = gpu_pipelines["valid"]
     images.mkdir()
     (images / "plate_a.tif").write_bytes(b"one-image")
     output.mkdir()
@@ -1733,6 +1728,7 @@ def test_preset_round_trip_restores_all_controls_for_raw_run(
         sandbox,
         control_prefix,
         metadata_choice="include",
+        embed_stage="inline",
     )
 
     save_callback = next(
@@ -1753,11 +1749,12 @@ def test_preset_round_trip_restores_all_controls_for_raw_run(
 
     preset = tmp_path / ".phenotypic-gui" / "presets" / "full-slurm.json"
     load_response = load_callback(str(preset))
-    loaded_controls = tuple(load_response[:22])
+    loaded_controls = tuple(load_response[:24])
 
     assert loaded_controls[:19] == control_prefix[:19]
     assert loaded_controls[19] == "omit"
-    assert loaded_controls[20:] == (None, None)
+    assert loaded_controls[20:22] == (None, None)
+    assert loaded_controls[22:] == ("inline", "full")
 
     captured_states = []
 
@@ -1785,6 +1782,8 @@ def test_preset_round_trip_restores_all_controls_for_raw_run(
         sandbox,
         (*loaded_controls[:19], metadata_payload),
         metadata_choice="include",
+        embed_stage=loaded_controls[22],
+        cli_mode=loaded_controls[23],
     )
     run_response = run_callback(0, 1, *reauthorized, 0)
 
@@ -1813,6 +1812,7 @@ def test_preset_round_trip_restores_all_controls_for_raw_run(
     )
     assert raw_run_state.gpu_shards == 4
     assert raw_run_state.metadata_csv == str(metadata)
+    assert raw_run_state.embed_stage == "inline"
 
 
 def test_load_legacy_preset_uses_visible_control_defaults(
@@ -1837,7 +1837,8 @@ def test_load_legacy_preset_uses_visible_control_defaults(
     assert response[18] == 1
     assert response[19] == "omit"
     assert response[20:22] == (None, None)
-    assert response[23] == "Loaded preset legacy"
+    assert response[22:24] == ("auto", "full")
+    assert response[25] == "Loaded preset legacy"
 
 
 def test_raw_mode_at_action_time_is_authoritative(tmp_path: Path) -> None:
@@ -2286,19 +2287,23 @@ def _cluster_tokens(argv: list[str]) -> list[tuple[str, str]]:
 
 def test_slurm_validate_forwards_the_run_cluster_options(
     tmp_path: Path,
+    gpu_pipelines: dict[str, Path],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Validate dry-runs the same --slurm/--gpu-slurm/--gpu-shards as Run."""
+    """Validate dry-runs the same --slurm/--gpu-slurm/--gpu-shards as Run.
+
+    A GpuDetector pipeline, so the GPU section shows and its options are
+    sent at all (a hidden section's never are).
+    """
     from phenotypic._gui.run_console._slurm import _build_subprocess_argv
 
     sandbox = SandboxRoot.from_path(tmp_path)
     registry = RunRegistry()
     runner = LocalRunner()
     app = create_app(sandbox, registry=registry, runner=runner)
-    pipeline = tmp_path / "pipeline.json"
+    pipeline = gpu_pipelines["valid"]
     images = tmp_path / "images"
     output = tmp_path / "output"
-    pipeline.write_text('{"operations": []}', encoding="utf-8")
     images.mkdir()
     output.mkdir()
     values: list[Any] = ["" for _ in range(20)]
@@ -2327,6 +2332,7 @@ def test_slurm_validate_forwards_the_run_cluster_options(
     assert _cluster_tokens(argv) == _cluster_tokens(run_argv)
     assert ("--slurm", "partition=gpu-short") in _cluster_tokens(argv)
     assert ("--gpu-shards", "2") in _cluster_tokens(argv)
+    assert ("--gpu-slurm", "partition=gpu") in _cluster_tokens(argv)
 
 
 def test_local_validate_carries_no_cluster_options(
@@ -2392,3 +2398,905 @@ def test_slurm_validate_with_an_empty_slurm_form_is_refused_like_run(
     assert started == []
     assert "SLURM mode requires a nonempty CPU SLURM profile" in response[1]
     assert registry.list() == []
+
+
+# ---------------------------------------------------------------------------
+# #283 PR B, PB3 T4: the launch plan, measure mode and the exit detail, wired
+# ---------------------------------------------------------------------------
+
+
+def _save_pipeline(root: Path, name: str, pipeline: Any) -> Path:
+    path = root / f"{name}.pht-pipe.json"
+    path.write_text(pipeline.to_json(), encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def plan_pipelines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> dict[str, Path]:
+    """A DINO pipeline, a plain one, and a GpuDetector-only one, as a user saves them."""
+    import phenotypic
+    from phenotypic import ImagePipeline
+    from phenotypic.detect import OtsuDetector
+    from phenotypic.measure import MeasureDinoEmbedding, MeasureSize
+    from tests._fakes.fake_gpu_detector import FakeGpuDetector
+
+    monkeypatch.setattr(
+        phenotypic, "FakeGpuDetector", FakeGpuDetector, raising=False
+    )
+    root = tmp_path / "plan-pipelines"
+    root.mkdir()
+    return {
+        "dino": _save_pipeline(root, "dino", ImagePipeline(
+            ops={"det": OtsuDetector()},
+            meas={"size": MeasureSize(), "dino": MeasureDinoEmbedding()},
+        )),
+        "plain": _save_pipeline(root, "plain", ImagePipeline(
+            ops={"det": OtsuDetector()}, meas={"size": MeasureSize()},
+        )),
+        "detector": _save_pipeline(root, "detector", ImagePipeline(
+            ops=[FakeGpuDetector(threshold=0.3)], meas={"size": MeasureSize()},
+        )),
+    }
+
+
+@pytest.fixture()
+def finished_output(tmp_path: Path) -> Path:
+    """A forward run whose deep verdict is ``complete``, built by the real publishers."""
+    from tests._output_layout import build_complete_run
+
+    return build_complete_run(tmp_path / "finished")
+
+
+def _plan_controls(
+    sandbox: SandboxRoot,
+    pipeline: Path,
+    images: Path,
+    output: Path,
+    *,
+    exec_mode: str = "slurm",
+    cli_mode: str = "measure",
+    gpu_slurm: str | None = None,
+    gpu_shards: int = 1,
+    flags: list[str] | None = None,
+    sample: object = None,
+) -> tuple[Any, ...]:
+    images.mkdir(exist_ok=True)
+    values: list[Any] = [None] * 20
+    values[:5] = [str(pipeline), str(images), str(output), exec_mode, flags or []]
+    values[5] = sample
+    if exec_mode == "slurm":
+        values[11] = "compute"
+    values[17] = gpu_slurm
+    values[18] = gpu_shards
+    return _guard_action_controls(sandbox, tuple(values), cli_mode=cli_mode)
+
+
+def _spy_submitter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[RunConsoleState]:
+    """Capture the state the seam hands the submitter, then stop."""
+    submitted: list[RunConsoleState] = []
+
+    def _spy(*args: Any, **kwargs: Any) -> Any:
+        submitted.append(args[1])
+        raise RuntimeError("submit spy reached")
+
+    monkeypatch.setattr(callbacks_module._SLURM_EXECUTOR, "submit", _spy)
+    return submitted
+
+
+def test_one_callback_writes_the_whole_plan(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+) -> None:
+    """Section, alert, hint, embed control and Validate, from one launch plan."""
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    show = _callback_by_name(app, "show_launch_plan")
+
+    out = show(str(plan_pipelines["dino"]), "slurm", "auto", "measure",
+               str(finished_output), "")
+    assert out[0] == {"display": "block"}          # Stage 4 would run on a GPU
+    assert out[1:3] == ("", False)
+    assert out[3].startswith("Auto → ")
+    assert [option["disabled"] for option in out[4]] == [False, False, False]
+    assert out[5] is True
+    assert out[6] == callbacks_module.MEASURE_HAS_NO_DRY_RUN
+
+    # A GpuDetector alone in SLURM measure: no Stage 2, no embedder.
+    out = show(str(plan_pipelines["detector"]), "slurm", "auto", "measure",
+               str(finished_output), "")
+    assert out[0] == {"display": "none"}
+    assert out[3] == callbacks_module.NO_EMBEDDER_HELP
+    assert [option["disabled"] for option in out[4]] == [True, True, True]
+
+    # Full mode: Validate is back, with no tooltip; the detector shows Stage 2.
+    out = show(str(plan_pipelines["detector"]), "slurm", "auto", "full", None, "")
+    assert out[0] == {"display": "block"}
+    assert (out[5], out[6]) == (False, None)
+
+    # No pipeline: no "has no embedder" claim.
+    assert show(None, "local", "auto", "full", None, "")[3] == ""
+
+
+@pytest.mark.parametrize("output", ["missing", "empty"])
+def test_a_measure_output_without_a_run_disables_run_with_the_message(
+    tmp_path: Path, plan_pipelines: dict[str, Path], output: str
+) -> None:
+    from phenotypic._gui.run_console._launch_plan import MEASURE_NEEDS_A_RUN
+
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    target = tmp_path / "out"
+    if output == "empty":
+        target.mkdir()
+
+    _section, message, is_open, *_rest = _callback_by_name(
+        app, "show_launch_plan"
+    )(str(plan_pipelines["plain"]), "local", "auto", "measure", str(target), "")
+    run_disabled = _callback_by_name(app, "update_run_disabled")(
+        0, None, "local", is_open, False
+    )
+
+    assert (message, is_open) == (MEASURE_NEEDS_A_RUN, True)
+    assert run_disabled is True
+
+
+def test_the_launch_plan_callback_reads_only_its_named_inputs(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.run_console import _ids as ids
+
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    spec = next(
+        spec
+        for spec in app.callback_map.values()
+        if (callback := spec.get("callback")) is not None
+        and callback.__wrapped__.__name__ == "show_launch_plan"
+    )
+
+    assert spec["inputs"] == [
+        {"id": ids.RC_STORE_PIPELINE_PATH, "property": "data"},
+        {"id": ids.RC_RADIO_MODE, "property": "value"},
+        {"id": ids.RC_RADIO_EMBED_STAGE, "property": "value"},
+        {"id": ids.RC_RADIO_CLI_MODE, "property": "value"},
+        {"id": ids.RC_STORE_OUTPUT_DIR, "property": "data"},
+        {"id": ids.RC_INPUT_GPU_SLURM, "property": "value"},
+    ]
+    assert spec.get("state", []) == []
+
+
+def test_the_seam_refuses_a_racing_click_before_allocating(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A measure click over an output that holds no run, racing the alert."""
+    from phenotypic._gui.run_console._launch_plan import MEASURE_NEEDS_A_RUN
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry)
+    submitted = _spy_submitter(monkeypatch)
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", empty
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert MEASURE_NEEDS_A_RUN in response[1]
+    assert registry.list() == [] and submitted == []
+
+
+def test_the_seam_refuses_a_stale_validate_in_measure_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    monkeypatch.setattr(
+        runner, "start", lambda *a, **k: pytest.fail("Validate was started")
+    )
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode="local",
+    )
+    # The layout's Recent Runs scan registers the finished output as found.
+    before = [(r.run_id, r.generation, r.mode) for r in registry.list()]
+
+    response = _callback_by_name(app, "click_action")(1, 0, *controls, 0)
+
+    assert callbacks_module.MEASURE_HAS_NO_DRY_RUN in response[1]
+    assert [(r.run_id, r.generation, r.mode) for r in registry.list()] == before
+
+
+def test_hidden_gpu_tokens_are_never_sent_nor_digested(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """I10 at the seam: the hidden section's tokens leave neither argv nor digest."""
+    from phenotypic._gui.run_console._slurm import _build_subprocess_argv
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry)
+    submitted = _spy_submitter(monkeypatch)
+    output = tmp_path / "output"
+    output.mkdir()
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", output,
+        cli_mode="full", gpu_slurm="partition=gpu\ngres=gpu:1", gpu_shards=3,
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "submit spy reached" in response[1]
+    (sent,) = submitted
+    assert (sent.gpu_slurm_args, sent.gpu_shards) == ((), 1)
+    argv = _build_subprocess_argv(sent)
+    assert "--gpu-slurm" not in argv and "--gpu-shards" not in argv
+    (record,) = registry.list()
+    without_tokens = _state_from_action_controls(
+        _plan_controls(
+            sandbox, plan_pipelines["plain"], tmp_path / "images", output,
+            cli_mode="full",
+        ),
+        sandbox=sandbox,
+    )
+    assert record.command_digest == callbacks_module._command_digest(
+        without_tokens
+    )
+
+
+def test_the_input_slot_is_hidden_in_measure_and_its_value_kept(
+    tmp_path: Path, plan_pipelines: dict[str, Path], finished_output: Path
+) -> None:
+    from dataclasses import replace
+
+    from phenotypic._gui.run_console._state import to_argv
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox)
+    rules = _callback_by_name(app, "apply_measure_slot_rules")
+
+    style, options, sample_disabled, help_style = rules("measure")
+    assert style == {"display": "none"}
+    assert {o["value"]: o["disabled"] for o in options} == {
+        "dry_run": True,
+        "retry_failures": True,
+    }
+    assert sample_disabled is True
+    assert help_style == {"display": "block"}
+
+    style, options, sample_disabled, help_style = rules("full")
+    assert style == {} and not any(o["disabled"] for o in options)
+    assert sample_disabled is False and help_style == {"display": "none"}
+
+    images = tmp_path / "images"
+    state = _state_from_action_controls(
+        _plan_controls(sandbox, plan_pipelines["plain"], images, finished_output,
+                       exec_mode="local"),
+        sandbox=sandbox,
+    )
+    assert state.cli_mode == "measure" and state.input_dir == str(images)
+    assert "--input" not in to_argv(state)
+    assert "--input" in to_argv(replace(state, cli_mode="full"))
+
+
+def test_a_measure_launch_ignores_the_hidden_input_folder(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The displayed preflight and the seam's re-check both skip the hidden input."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    images = tmp_path / "images"
+    images.mkdir()
+    (images / "plate_a.tif").write_bytes(b"one image")
+    refresh = _callback_by_name(app, "refresh_metadata_preflight")
+    assert refresh(str(images), None, "measure")[1]["source_state"] == "unset"
+    assert refresh(str(images), None, "full")[1]["source_state"] == "resolved"
+
+    controls = {
+        mode: _plan_controls(sandbox, plan_pipelines["plain"], images,
+                             finished_output, cli_mode=mode)
+        for mode in ("measure", "full")
+    }
+    (images / "late.tif").write_bytes(b"an image added after the preflight")
+    _spy_submitter(monkeypatch)
+    click = _callback_by_name(app, "click_action")
+
+    assert "submit spy reached" in click(0, 1, *controls["measure"], 0)[1]
+    # Control: full mode does read the input, so the same change refuses.
+    assert "Source or metadata changed" in click(0, 1, *controls["full"], 0)[1]
+
+
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_a_measure_digest_leaves_out_the_hidden_input_folder(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Final review M5: the command digest describes what was sent.
+
+    Measure never sends the input folder, so it is neither sent nor digested,
+    as the hidden GPU tokens are not (I10). Full mode sends it, and its
+    digest is the one ``test_defaults_leave_the_json_and_the_digest_unchanged``
+    pins: the seam hands the full state through untouched.
+    """
+    from dataclasses import replace
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry)
+    submitted = _spy_submitter(monkeypatch)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        cli_mode=cli_mode,
+    )
+    form_state = _state_from_action_controls(controls, sandbox=sandbox)
+    assert form_state.input_dir is not None  # the slot holds a folder
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "submit spy reached" in response[1]
+    (sent,) = submitted
+    (record,) = registry.list()
+    with_input = callbacks_module._command_digest(form_state)
+    without_input = callbacks_module._command_digest(
+        replace(form_state, input_dir=None)
+    )
+    assert with_input != without_input
+    if cli_mode == "measure":
+        assert sent.input_dir is None
+        assert record.command_digest == without_input
+    else:
+        assert sent == form_state
+        assert record.command_digest == with_input
+
+
+@pytest.mark.parametrize("exec_mode", ["slurm", "local"])
+def test_a_measure_launch_records_cli_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    exec_mode: str,
+) -> None:
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    _spy_submitter(monkeypatch)
+
+    def _stop_after_allocate(*args: Any, **kwargs: Any) -> Any:
+        raise OSError("start spy reached")
+
+    monkeypatch.setattr(runner, "start", _stop_after_allocate)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode=exec_mode,
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "spy reached" in response[1]
+    record = registry.get(response[4])
+    assert record is not None and record.mode == exec_mode
+    assert record.cli_mode == "measure"
+
+
+def test_the_seam_refuses_two_snapshots_with_the_measure_text(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The seam passes ``cli_mode`` to the reference requirement."""
+    from phenotypic.sdk_ import metadata_snapshot_path
+
+    for suffix in (".csv", ".tsv"):
+        metadata_snapshot_path(finished_output, suffix).write_text(
+            "ImageName\n", encoding="utf-8"
+        )
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert callbacks_module.BOTH_METADATA_SNAPSHOTS_MEASURE_MESSAGE in response[1]
+    assert submitted == []
+
+
+@pytest.mark.parametrize("action", ["run", "validate"])
+def test_a_failed_local_run_records_the_clis_last_line(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
+) -> None:
+    """Altitude A5: the CLI's last line, not "local process exited with status 1"."""
+    script = (
+        "import sys; print('starting'); "
+        "print('Error: no CUDA device is visible', file=sys.stderr); "
+        "print('   '); sys.exit(1)"
+    )
+    argv = [sys.executable, "-u", "-c", script]
+    monkeypatch.setattr(callbacks_module, "_local_argv_for", lambda state: argv)
+    monkeypatch.setattr(callbacks_module, "_validate_argv_for", lambda state: argv)
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry, runner=LocalRunner())
+    output = tmp_path / "output"
+    output.mkdir()
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", output,
+        exec_mode="local", cli_mode="full",
+    )
+    clicks = (0, 1) if action == "run" else (1, 0)
+
+    run_id = _callback_by_name(app, "click_action")(*clicks, *controls, 0)[4]
+    deadline = time.monotonic() + 10.0
+    while time.monotonic() < deadline:
+        record = registry.get(run_id)
+        if record is not None and record.status == "failed":
+            break
+        time.sleep(0.02)
+    else:
+        pytest.fail("the local exit observer did not record the failure")
+
+    assert record.returncode == 1
+    assert record.status_detail == "Error: no CUDA device is visible"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals only")
+@pytest.mark.parametrize("cli_mode", ["full", "measure"])
+def test_a_signal_killed_local_run_never_records_its_progress_line(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Final review Important 1, the review's probe 1 driven through the seam.
+
+    A real ``LocalRunner`` child prints one progress line and then kills
+    itself with ``SIGKILL``, as the kernel's OOM killer would. The line is
+    not a reason; the detail names the signal.
+    """
+    script = (
+        "import os, signal, time; "
+        "print('Processing plate_03.jpg  [3/10]', flush=True); "
+        "time.sleep(0.5); os.kill(os.getpid(), signal.SIGKILL)"
+    )
+    argv = [sys.executable, "-u", "-c", script]
+    monkeypatch.setattr(callbacks_module, "_local_argv_for", lambda state: argv)
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode="local", cli_mode=cli_mode,
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+    run_id = response[4]
+    assert run_id, response[1]
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        record = registry.get(run_id)
+        if record is not None and record.status == "failed":
+            break
+        time.sleep(0.05)
+    else:
+        pytest.fail("the local exit observer did not record the failure")
+
+    assert record.cli_mode == cli_mode
+    assert record.returncode == -9
+    # The progress line did reach the log tail; it is just not the reason.
+    assert "Processing plate_03.jpg  [3/10]" in [
+        line.strip()
+        for line in runner.snapshot_log(run_id, generation=record.generation, tail=50)
+    ]
+    assert record.status_detail == (
+        "local process was killed by signal 9 (SIGKILL; often out of memory)"
+    )
+
+
+@pytest.mark.parametrize("mode", ["slurm", "local"])
+def test_the_banner_shows_measure_beside_the_execution_mode(
+    tmp_path: Path, mode: str
+) -> None:
+    from tests._output_layout import build_complete_run
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    output = build_complete_run(tmp_path / "out")
+    record = registry.allocate(
+        mode=mode,  # type: ignore[arg-type]
+        output_dir=output,
+        rel_path="out",
+        command_digest="digest",
+        status="submitting" if mode == "slurm" else "queued",
+        cli_mode="measure",
+    )
+    app = create_app(sandbox, registry=registry)
+
+    _text, banner = _callback_by_name(app, "update_log_tail")(
+        1, _run_receipt(record)
+    )
+
+    assert banner.startswith(f"{mode} · measure | out | ")
+
+
+def test_the_form_sync_parses_gpu_lines_as_the_seam_does(tmp_path: Path) -> None:
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    sync = _callback_by_name(app, "sync_form_state")
+    prefix = [None, None, None, "slurm", [], *([None] * 12)]
+
+    payload = sync(*prefix, " partition = gpu \n\n qos=x ", 2, None, "omit",
+                   "gpu", "measure")
+    assert payload["gpu_slurm_args"] == ["partition=gpu", "qos=x"]
+    assert (payload["embed_stage"], payload["cli_mode"]) == ("gpu", "measure")
+
+    # A malformed line: the stripped lines stay; the seam reports the error.
+    payload = sync(*prefix, "partition=gpu\n bad ", 2, None, "omit", "auto", "full")
+    assert payload["gpu_slurm_args"] == ["partition=gpu", "bad"]
+
+
+# ---------------------------------------------------------------------------
+# PB1-PB3 deep review fixes (review-prb-pb1-pb3.md): I1, I2, M1, M3
+# ---------------------------------------------------------------------------
+
+
+_FULL_ONLY_CONTROLS = {
+    "dry_run": {"flags": ["dry_run"]},
+    "retry_failures": {"flags": ["retry_failures"]},
+    "sample": {"sample": 2},
+}
+
+
+def _full_only_refusal(control: str) -> str:
+    from phenotypic._gui.run_console import _state as state_module
+
+    return {
+        "dry_run": state_module.MEASURE_REFUSES_DRY_RUN,
+        "retry_failures": state_module.MEASURE_REFUSES_RETRY_FAILURES,
+        "sample": state_module.MEASURE_REFUSES_SAMPLE,
+    }[control]
+
+
+@pytest.mark.parametrize("exec_mode", ["slurm", "local"])
+@pytest.mark.parametrize("control", sorted(_FULL_ONLY_CONTROLS))
+def test_the_seam_refuses_a_full_only_control_left_set_in_measure_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    control: str,
+    exec_mode: str,
+) -> None:
+    """Review I1: a box ticked in Full is refused in Measure, never dropped.
+
+    Dropping ``--dry-run`` would turn a no-writes request into a full
+    re-measure, so nothing measure cannot send is ever silently ignored.
+    No record is allocated and nothing is started or submitted.
+    """
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    submitted = _spy_submitter(monkeypatch)
+    monkeypatch.setattr(
+        runner, "start", lambda *a, **k: pytest.fail("a measure run was started")
+    )
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        exec_mode=exec_mode, **_FULL_ONLY_CONTROLS[control],  # type: ignore[arg-type]
+    )
+    before = [(r.run_id, r.generation, r.status) for r in registry.list()]
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert _full_only_refusal(control) in response[1]
+    assert [(r.run_id, r.generation, r.status) for r in registry.list()] == before
+    assert submitted == []
+    # The value stays in state (Review Focus 5): only the launch refuses it.
+    state = _state_from_action_controls(controls, sandbox=sandbox)
+    assert state.cli_mode == "measure"
+    assert (state.dry_run, state.retry_failures, state.advanced_args.get("sample")) == (
+        control == "dry_run",
+        control == "retry_failures",
+        2 if control == "sample" else None,
+    )
+
+
+@pytest.mark.parametrize("control", sorted(_FULL_ONLY_CONTROLS))
+def test_a_full_only_control_still_launches_in_full_mode(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    monkeypatch: pytest.MonkeyPatch,
+    control: str,
+) -> None:
+    """Control for I1: the refusal is measure's alone."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    output = tmp_path / "output"
+    output.mkdir()
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", output,
+        cli_mode="full", **_FULL_ONLY_CONTROLS[control],  # type: ignore[arg-type]
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "submit spy reached" in response[1]
+    assert len(submitted) == 1
+
+
+def test_a_measure_launch_ignores_a_hidden_input_outside_the_sandbox(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review M3: measure never sends the input folder, so it never refuses for it."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    outside = tmp_path.parent / f"{tmp_path.name}-not-in-the-sandbox"
+    click = _callback_by_name(app, "click_action")
+
+    def _controls(cli_mode: str) -> tuple[Any, ...]:
+        return _plan_controls(
+            sandbox, plan_pipelines["plain"], outside, finished_output,
+            cli_mode=cli_mode,
+        )
+
+    assert "submit spy reached" in click(0, 1, *_controls("measure"), 0)[1]
+    assert submitted[0].input_dir is None
+    # Control: full mode sends it, so the same value refuses.
+    assert "outside the GUI sandbox" in click(0, 1, *_controls("full"), 0)[1]
+
+
+def test_a_malformed_hidden_sample_names_the_measure_remedy(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Review M3: a disabled Sample the user cannot edit in Measure says how to clear it."""
+    from phenotypic._gui.run_console._state import MEASURE_REFUSES_SAMPLE
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    controls = _plan_controls(
+        sandbox, plan_pipelines["plain"], tmp_path / "images", finished_output,
+        sample="0",
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert MEASURE_REFUSES_SAMPLE in response[1]
+    assert submitted == []
+
+
+@pytest.mark.parametrize("cli_mode", ["measure", "full"])
+def test_a_malformed_hidden_gpu_section_never_refuses(
+    tmp_path: Path,
+    plan_pipelines: dict[str, Path],
+    finished_output: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    cli_mode: str,
+) -> None:
+    """Review M3: tokens of a hidden GPU section are never parsed into a refusal."""
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox, registry=RunRegistry())
+    submitted = _spy_submitter(monkeypatch)
+    output = finished_output if cli_mode == "measure" else tmp_path / "output"
+    output.mkdir(exist_ok=True)
+    click = _callback_by_name(app, "click_action")
+
+    def _controls(pipeline: str) -> tuple[Any, ...]:
+        return _plan_controls(
+            sandbox, plan_pipelines[pipeline], tmp_path / "images", output,
+            cli_mode=cli_mode, gpu_slurm="partition=gpu\nnot a token",
+        )
+
+    assert "submit spy reached" in click(0, 1, *_controls("plain"), 0)[1]
+    assert submitted[0].gpu_slurm_args == ()
+    # Control: where the section is shown, the same text is the user's to fix.
+    response = click(0, 1, *_controls("dino" if cli_mode == "measure" else "detector"), 0)
+    assert "GPU-stage SLURM entries must use" in response[1]
+
+
+def test_switching_the_cli_mode_resets_the_metadata_choice(tmp_path: Path) -> None:
+    """Review M1: the source changes with the mode, so Include is reset on purpose."""
+    from phenotypic._gui.run_console._form import MEASURE_METADATA_HELP
+
+    app = create_app(SandboxRoot.from_path(tmp_path))
+    refresh = _callback_by_name(app, "refresh_metadata_preflight")
+    images = tmp_path / "images"
+    images.mkdir()
+
+    for cli_mode in ("measure", "full"):
+        _children, _payload, choice, acknowledgement, _style = refresh(
+            str(images), None, cli_mode
+        )
+        assert (choice, acknowledgement) == ("omit", [])
+    assert "resets" in MEASURE_METADATA_HELP
+
+
+def test_a_measure_preflight_needs_no_source_acknowledgement(
+    tmp_path: Path,
+) -> None:
+    """Review M2: measure joins against the output's stores; no source warning."""
+    from phenotypic._gui.shell._metadata_context import metadata_payload_from_path
+
+    sandbox = SandboxRoot.from_path(tmp_path)
+    app = create_app(sandbox)
+    refresh = _callback_by_name(app, "refresh_metadata_preflight")
+    metadata = tmp_path / "layout.csv"
+    metadata.write_text("Metadata_ImageName,Strain\nplate_1,BY4741\n", encoding="utf-8")
+    payload = metadata_payload_from_path(sandbox, metadata)
+
+    children, report, *_rest, style = refresh(None, payload, "measure")
+    assert report["warnings"] == [] and style == {"display": "none"}
+    assert "Select a valid image source" not in str(children)
+    assert "run time" in str(children)
+    # Control: full mode with no source still asks for one.
+    _children, report, *_rest, style = refresh(None, payload, "full")
+    assert any("Select a valid image source" in w for w in report["warnings"])
+    assert style == {"display": "block"}
+
+
+def _wait_for_terminal(registry: RunRegistry, run_id: str, *, timeout: float) -> RunRecord:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        record = registry.get(run_id)
+        if record is not None and record.terminal_at is not None:
+            return record
+        time.sleep(0.1)
+    pytest.fail(f"run {run_id} did not reach a terminal status in {timeout} s")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="requires POSIX directory permissions")
+def test_a_local_measure_publication_failure_reports_failed(
+    tmp_path: Path, finished_tiny_run: Path, tiny_inputs: Path
+) -> None:
+    """The real local CLI and its GUI observer report the failed master write."""
+    from phenotypic.sdk_ import master_measurements_parquet_path
+
+    out = finished_tiny_run
+    master = master_measurements_parquet_path(out)
+    original = master.read_bytes()
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry, runner=LocalRunner())
+    controls = _plan_controls(
+        sandbox, tmp_path / "tiny_run.pht-pipe.json", tiny_inputs, out,
+        exec_mode="local",
+    )
+
+    deliverables = master.parent
+    original_mode = deliverables.stat().st_mode & 0o777
+    deliverables.chmod(0o555)
+    try:
+        if os.access(deliverables, os.W_OK):
+            pytest.skip("test process can bypass directory permissions")
+        response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+        run_id = response[4]
+        assert isinstance(run_id, str), response[1]
+        record = _wait_for_terminal(registry, run_id, timeout=300.0)
+    finally:
+        deliverables.chmod(original_mode)
+
+    assert (record.status, record.returncode) == ("failed", 1)
+    assert record.status_detail == (
+        "Error: Measure finalization failed. Could not publish master measurements."
+    )
+    assert master.read_bytes() == original
+
+
+def test_measure_click_refuses_partial_output_under_a_dead_slurm_fence(
+    tmp_path: Path,
+    finished_tiny_run: Path,
+    tiny_inputs: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The launch callback refuses Measure before starting a child or replacing the owner."""
+    from phenotypic._cli import _cli_staged_orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic.sdk_ import gui_launch_owner_path, image_record_path
+
+    out = finished_tiny_run
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    monkeypatch.setattr(runner, "start", lambda *a, **k: pytest.fail("Measure started"))
+    app = create_app(sandbox, registry=registry, runner=runner)
+
+    image_record_path(out, "ds", "plate_2").unlink()
+    generation = uuid4().hex
+    initialize_slurm_lifecycle(out, generation=generation, mode="ordinary")
+    append_lifecycle_entry(
+        out, generation=generation, token="array", role="array",
+        status="submitted", job_id="12345",
+    )
+    monkeypatch.setattr(_cli_staged_orchestration, "scheduler_job_is_active", lambda _: False)
+    controls = _plan_controls(
+        sandbox, tmp_path / "tiny_run.pht-pipe.json", tiny_inputs, out,
+        exec_mode="local",
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "Measure requires a finished forward run" in response[1]
+    assert not gui_launch_owner_path(out).exists()
+
+
+def test_a_real_local_measure_exit_3_never_records_the_results_saved_line(
+    tmp_path: Path,
+    tiny_inputs_one_bad: Path,
+) -> None:
+    """Review I2, measured: the real CLI's last line on exit 3 is not a detail.
+
+    A forward run with one truncated plate, then a GUI-launched local
+    ``--mode measure`` through the real ``python -m phenotypic``. The CLI
+    exits ``3`` and its last line is its completion tail, "Results saved to:
+    <output>" (``phenotypicCLI.py``), which states no failure. The record
+    carries the shared mapping's fixed wording instead.
+    """
+    from tests._tiny_run import run_cli
+
+    from phenotypic._gui.shell._runs_registry import MEASURE_PASS_FAILURES_DETAIL
+
+    out = tmp_path / "out"
+    forward = run_cli(tiny_inputs_one_bad, out)
+    assert forward.exit_code == 3, forward.output
+    pipeline = tmp_path / "tiny_run.pht-pipe.json"
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    app = create_app(sandbox, registry=registry, runner=runner)
+    controls = _plan_controls(
+        sandbox, pipeline, tiny_inputs_one_bad, out, exec_mode="local"
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+    run_id = response[4]
+    assert isinstance(run_id, str), response[1]
+    record = _wait_for_terminal(registry, run_id, timeout=300.0)
+    assert record.generation is not None
+    lines = [
+        line.strip()
+        for line in runner.snapshot_log(run_id, generation=record.generation, tail=50)
+        if line.strip()
+    ]
+
+    assert record.returncode == 3, lines
+    assert lines[-1] == f"Results saved to: {out}"     # the measured case
+    assert (record.cli_mode, record.status) == ("measure", "complete_with_failures")
+    assert record.status_detail == MEASURE_PASS_FAILURES_DETAIL

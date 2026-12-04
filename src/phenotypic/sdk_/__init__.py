@@ -453,7 +453,9 @@ from ._master_io import (  # noqa: E402
 )
 from ._pipeline_publication import pipeline_publication_lock  # noqa: E402
 from ._run_state import (  # noqa: E402
+    EMBED_STAGE_CONFIG_KEY,
     ImageState,
+    RecordedEmbedStage,
     RunDiagnostics,
     RunIdentity,
     RunState,
@@ -463,6 +465,7 @@ from ._run_state import (  # noqa: E402
     excluded_store_names,
     finalization_input_object,
     measurement_deliverable_exists,
+    recorded_embed_stage,
     resolve_run_state,
     run_finished_with_failures,
     run_identity,
@@ -661,6 +664,11 @@ __all__ = [
     # review-pa1 Minor 4: the all-failed existence check the verdict and the
     # GUI claim gate share.
     "measurement_deliverable_exists",
+    # #283 PB2: the recorded --embed-stage, read for the run console's launch
+    # plan without replaying the processing state; the key the CLI writes.
+    "EMBED_STAGE_CONFIG_KEY",
+    "RecordedEmbedStage",
+    "recorded_embed_stage",
     "resolve_run_state",
     "run_finished_with_failures",
     "run_identity",

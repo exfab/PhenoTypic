@@ -465,21 +465,45 @@ survive, and a reader needs to tell them from a regression:
 
 | Group | Symbols | Where | Why it survives |
 |---|---|---|---|
-| SLURM lifecycle | `FENCE_CLOSED_BY_FINALIZER`, `SchedulerQueryUnavailable`, `append_lifecycle_entry`, `cancel_generation`, `finished_run_outcome`, `load_slurm_lifecycle`, `mirror_job_to_metadata`, `query_scheduler_comments`, `read_lifecycle_ledger` | `run_console/_slurm.py:26`, `_slurm_observer.py:17`, `_callbacks.py:869,1149` | DEFERRED D-1 — scheduler polling and the lifecycle ledger stay CLI-side. `FENCE_CLOSED_BY_FINALIZER` is the observer's test of a fence the finalizer closed, which it reads as `reconciling` while the generation's jobs drain |
-| Staged orchestration | `load_orchestration_state`, `staged_completion_matches`, `stage3_completion_exists`, `orchestration_state_path`; `fence_is_retirable` | `run_console/_slurm_observer.py`, `shell/_runs_registry.py` (the last in `_foreign_run_conflict`, #282) | the staged GPU engine's state has no `sdk_` reader; the claim gate asks the forward CLI's own predicate (the one `retire_dead_lifecycle_fence` uses) before it lets a local, SLURM or Validate launch claim an output whose dead fence still says `active` (a `dvc checkout`, a finalizer killed outside PhenoTypic; #282). The tree beneath is then not consulted: an unfinished run is claimable and the relaunch continues it (user decision, 2026-12-03) |
+| SLURM lifecycle | `FENCE_CLOSED_BY_FINALIZER`, `FENCE_CLOSED_BY_DISPATCHER`, `SchedulerQueryUnavailable`, `append_lifecycle_entry`, `cancel_generation`, `finished_run_outcome`, `load_slurm_lifecycle`, `mirror_job_to_metadata`, `query_scheduler_comments`, `query_scheduler_comment_evidence`, `read_lifecycle_ledger`, `reconcile_observed_intents` | `run_console/_slurm.py`, `_slurm_observer.py`, `_callbacks.py` | Scheduler polling and the generation-bound lifecycle ledger stay CLI-side. The observer uses the close reason to reconcile while the generation's jobs drain. |
+| Staged orchestration | `load_orchestration_state`, `staged_completion_matches`, `stage3_completion_exists`, `orchestration_state_path`; `fence_is_retirable`, `quiescent_scheduler_fence` | `run_console/_slurm_observer.py`, `shell/_runs_registry.py` (`_foreign_run_conflict`) | Full and Validate may claim an unfinished output after the CLI confirms its active fence is dead. Measure additionally requires a finished forward verdict. Its claim revalidates the exact scheduler fence and ledger after checking the underlying output. |
 | Completion, post-split | `state_requires_success_markers`, `_all_accepted_images_succeeded`, `local_manifest_completion_problem` | `results_viewer/_output_root.py:154`, `shell/_runs_registry.py:620,52` | `core_readable` needs the CLI's half and INV-LAYER keeps `_cli` out of `sdk_`, so the join happens here; the third is the schema-2 manifest arm, which P7 removes with the rest of the legacy read path |
-| Single-purpose | `scan_directory_structure`, `prepare_metadata_join_keys`, `pipeline_requires_gpu`, `preload_custom_operation_modules`, `_emit_analysis_outputs` | `run_console/_request_safety.py:17,18`, `_callbacks.py:253`, `shell/_app.py:269`, `analysis/_callbacks.py:896` | launch-time work, not state reading |
+| Launch plan | `load_pipeline_or_none`, `embed_stage_facts`, `decide_embed_stage`, `find_gpu_detectors`, `UnstageableGpuDetectorError`, `reference_operation_paths`, `refuse_measuring_reference_pipeline`, `RunMode` | `run_console/_launch_plan.py`, each inside the function that uses it | the CLI's own pre-launch decisions (the `--embed-stage` resolution and its refusals R1–R3, the staged-GPU refusal, the measure reference refusal), asked so the console and the CLI cannot disagree (#283 PB1–PB3). Launch-time work over the pipeline file, not run-state reading |
+| Single-purpose | `scan_directory_structure`, `prepare_metadata_join_keys`, `preload_custom_operation_modules`, `_emit_analysis_outputs` | `run_console/_request_safety.py:17,18`, `shell/_app.py:279`, `analysis/_callbacks.py:904` | launch-time work, not state reading. `pipeline_requires_gpu` is gone from `_callbacks.py`: the launch plan asks `find_gpu_detectors` instead (#283 PB3 T4) |
 | Single-purpose (writer) | `upgrade_measurements_download` | `results_viewer/_curation_labels.py`, `_write_curated_mirror` (a lazy import, run before the legacy CSV is retired) | **a writer of a CLI deliverable**, not a reader or a submitter: curation retires a pre-#283 `measurements.csv`, so it points an older SLURM `dashboard.html`'s download at the TSV first, with the same function CLI finalize uses (`_seed_measurements`). One function, so the two writers cannot drift. The import loads the `_cli._dashboard` package on the first curated mark (about 0.6 s and no heavy module once the viewer is loaded; review m8) |
 
-**Two `sdk_` answers cover the run-state questions the GUI asks:**
+**Three `sdk_` answers cover the run-state questions the GUI asks:**
 `run_finished_with_failures(state, output_dir)` answers "did this run finish
 with failures, and how many images?" (`None` for anything it cannot confirm,
-and never `0`), and `measurement_deliverable_exists(output_dir)` answers "is a
-measurement table on disk?" for the verdict's no-proof arm and the claim gate.
-The one `_cli` wrapper over the waiter's decision, `finished_run_outcome`
-(`FinishedRunOutcome(code, failed_images)`), is called by the SLURM observer
-alone, because `phenotypic-wait` and the GUI must agree on a finished SLURM
-run. It is listed with the SLURM lifecycle readers above.
+and never `0`); `measurement_deliverable_exists(output_dir)` answers "is a
+measurement table on disk?" for the verdict's no-proof arm and the claim gate;
+and `recorded_embed_stage(output_dir)` answers "is this launch a continuation,
+and which `--embed-stage` did the run record?" for the launch plan (a plain
+read of the state's `config` block, never `load_processing_state`, cached on
+the state file's stat; #283 PB2).
+The one `_cli` wrapper over the waiter's decision, `finished_run_outcome`,
+is called by the SLURM observer alone, because `phenotypic-wait` and the GUI
+must agree on a finished SLURM run. It is listed with the SLURM lifecycle
+readers above. Its `FinishedRunOutcome` carries `code` and `failed_images`,
+plus `generation_failures` (a measure pass's own journalled failures),
+`cancelled` and the fence's `terminal_error`, all from one snapshot and one
+fence read (#282 PB5, altitude A4). **It decides every finished SLURM run:**
+once the fence is inactive and every ledgered job has ended, the observer asks
+it for staged and ordinary runs. Explicit cancellation and terminal evidence
+still participate in the decision. The observer shows `reconciling` while
+jobs drain after a finalizer or dispatcher closes the fence. A dispatcher
+close carries the submission error, including when an earlier poll left the
+record `cancelling`. Once the scheduler confirms every job ended, the observer
+uses `finished_run_outcome`. The finalizer and dispatcher paths are pinned by
+`test_finalizer_closed_fence_reconciles_until_the_scheduler_job_exits` and
+`test_dispatch_failure_drains_before_relaunch`.
+
+The observer rechecks the scheduler fence and ledger through the durable
+terminal owner write. A concurrent reconciliation that adds a job causes the
+observer to retry on a later poll. A Cancel request stays `cancelling` until
+the matching cancellation fence is closed and its jobs drain. The observer
+signals jobs discovered after a queue outage. A finalizer or dispatcher that
+closed first keeps its own outcome.
 
 A **new** `_cli` import that answers "is this run finished?" is a regression;
 one that submits, cancels or polls a scheduler job is not.

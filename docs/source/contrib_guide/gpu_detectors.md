@@ -382,10 +382,11 @@ The GUI run console asks the same question when a pipeline is selected. A
 refused pipeline shows the message in a red alert, in Local and SLURM mode
 alike, and Run is disabled; Validate and Run are also refused server-side
 before any run is registered. If you ever edit the probe
-(`_gui/run_console/_callbacks.py:_staged_gpu_capability`), keep its
-`except UnstageableGpuDetectorError` clause **above** the generic
-`except (OSError, ValueError, TypeError)`: the refusal is a `ValueError`, so
-the other order silently treats it as "not a GPU pipeline".
+(`_gui/run_console/_launch_plan.py:_load_pipeline_facts`), keep the
+pipeline load separate from the `find_gpu_detectors` call, and catch only
+`UnstageableGpuDetectorError` around the latter: the refusal is a
+`ValueError`, so a broader handler there would silently treat it as "not a
+GPU pipeline".
 
 ### What Stage 3 actually runs: `ReplayDetector`
 
