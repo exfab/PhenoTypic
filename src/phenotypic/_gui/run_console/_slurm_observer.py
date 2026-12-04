@@ -15,13 +15,13 @@ from typing import Protocol
 from uuid import UUID
 
 from phenotypic._cli._cli_slurm_lifecycle import (
+    FENCE_CLOSED_BY_DISPATCHER,
     FENCE_CLOSED_BY_FINALIZER,
     SchedulerQueryUnavailable,
-    append_lifecycle_entry,
     load_slurm_lifecycle,
-    mirror_job_to_metadata,
-    query_scheduler_comments,
+    query_scheduler_comment_evidence,
     read_lifecycle_ledger,
+    reconcile_observed_intents,
 )
 from phenotypic._cli._cli_staged_orchestration import (
     load_orchestration_state,
@@ -115,6 +115,7 @@ class SchedulerCommentQueryResult:
     matches: Mapping[str, tuple[str, ...]]
     available: bool = True
     detail: str | None = None
+    live_queue_answered: bool = False
 
 
 @dataclass(frozen=True)
@@ -223,7 +224,7 @@ class SlurmCommandScheduler:
         """Query exact generation-scoped comments for unresolved intents."""
         prefix = f"phenotypic:{scheduler_epoch}:"
         try:
-            raw_matches = query_scheduler_comments(
+            raw_matches, live_queue_answered = query_scheduler_comment_evidence(
                 prefix=prefix,
                 run_command=self._run_command,
             )
@@ -253,7 +254,9 @@ class SlurmCommandScheduler:
             )
             if ids:
                 matches[token] = ids
-        return SchedulerCommentQueryResult(matches=matches)
+        return SchedulerCommentQueryResult(
+            matches=matches, live_queue_answered=live_queue_answered
+        )
 
 
 @dataclass(frozen=True)
@@ -325,7 +328,6 @@ class _LifecycleInventory:
     unresolved_tokens: tuple[str, ...]
     terminal_job_ids: frozenset[str]
     roles: Mapping[str, tuple[str, ...]]
-    unresolved_rows: Mapping[str, Mapping[str, object]]
 
 
 @dataclass(frozen=True)
@@ -565,16 +567,15 @@ class SlurmLifecycleObserver:
                 "scheduler lifecycle generation is not explicitly bound",
             )
         lifecycle = load_slurm_lifecycle(record.output_dir)
-        if _parse_generation(
-            lifecycle.get("generation") if lifecycle else None
-        ) != binding.scheduler_generation:
-            return _Observation(
-                "unknown",
-                record.scheduler_ids,
-                record.primary_scheduler_id,
-                logs,
-                "bound scheduler lifecycle generation is no longer durable",
-            )
+        stale_binding = _Observation(
+            "unknown",
+            record.scheduler_ids,
+            record.primary_scheduler_id,
+            logs,
+            "bound scheduler lifecycle generation is no longer durable",
+        )
+        if lifecycle is None or lifecycle.get("generation") != binding.scheduler_epoch:
+            return stale_binding
         jobs = read_submitted_job_set(
             record.output_dir,
             expected_generation=binding.scheduler_generation,
@@ -582,33 +583,52 @@ class SlurmLifecycleObserver:
         inventory = _lifecycle_inventory(record, binding, jobs)
         comment_result: SchedulerCommentQueryResult | None = None
         if inventory.unresolved_tokens:
-            comment_result = _reconcile_unresolved_intents(
-                record,
-                binding,
-                inventory,
-                self.scheduler,
+            comment_result = _query_scheduler_comments(
+                self.scheduler, binding.scheduler_epoch, inventory.unresolved_tokens
             )
-            if comment_result.matches:
+            # An empty queue query begun while submissions were still possible
+            # cannot resolve a token, even if its fence has closed by now.
+            can_resolve_absence = (
+                lifecycle.get("active") is False
+                and lifecycle.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER
+                and comment_result.live_queue_answered
+            )
+            if comment_result.available and (comment_result.matches or can_resolve_absence):
+                resolutions = {
+                    token: comment_result.matches.get(token, ())
+                    for token in inventory.unresolved_tokens
+                    if comment_result.matches.get(token) or can_resolve_absence
+                }
+                reconcile_observed_intents(
+                    record.output_dir, binding.scheduler_epoch, resolutions
+                )
                 jobs = read_submitted_job_set(
                     record.output_dir,
                     expected_generation=binding.scheduler_generation,
                 )
                 inventory = _lifecycle_inventory(record, binding, jobs)
+        scheduler_result = _query_scheduler(self.scheduler, inventory.job_ids)
+        # The close (or replacement) may race the scheduler query. Include any
+        # jobs added between the inventory read and that close before deciding.
+        was_active = lifecycle.get("active") is True
+        lifecycle = load_slurm_lifecycle(record.output_dir)
+        if lifecycle is None or lifecycle.get("generation") != binding.scheduler_epoch:
+            return stale_binding
+        inactive = lifecycle.get("active") is False
+        dispatcher_failed = (
+            inactive and lifecycle.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER
+        )
+        if inactive and (was_active or dispatcher_failed):
+            jobs = read_submitted_job_set(
+                record.output_dir, expected_generation=binding.scheduler_generation
+            )
+            inventory = _lifecycle_inventory(record, binding, jobs)
         job_ids = inventory.job_ids
         primary = jobs.primary_id if jobs is not None else None
-        scheduler_result = _query_scheduler(self.scheduler, job_ids)
         normalized_states = {
             job_id: _normalize_scheduler_state(state)
             for job_id, state in scheduler_result.states.items()
         }
-        fence_matches = bool(
-            lifecycle
-            and _parse_generation(lifecycle.get("generation"))
-            == binding.scheduler_generation
-        )
-        inactive = bool(
-            fence_matches and lifecycle and lifecycle.get("active") is False
-        )
         all_confirmed_inactive = (
             not inventory.unresolved_tokens
             and all(
@@ -618,6 +638,16 @@ class SlurmLifecycleObserver:
                 for job_id in job_ids
             )
         )
+        if dispatcher_failed:
+            if all_confirmed_inactive:
+                return _finished_without_marker_observation(
+                    record, binding.scheduler_epoch, job_ids, primary, logs
+                )
+            reason = lifecycle.get("terminal_error") or "dispatcher submission failed"
+            return _Observation(
+                "reconciling", job_ids, primary, logs,
+                f"{reason}; awaiting scheduler quiescence",
+            )
         staged = _staged_terminal_observation(
             record, binding.scheduler_generation, inventory, normalized_states
         )
@@ -666,7 +696,7 @@ class SlurmLifecycleObserver:
         # reaches it.
         if inactive and all_confirmed_inactive:
             return _finished_without_marker_observation(
-                record, binding.scheduler_generation, job_ids, primary, logs
+                record, binding.scheduler_epoch, job_ids, primary, logs
             )
         if staged is not None and staged.status in {"complete", "reconciling"}:
             if staged.status == "reconciling" and not all_confirmed_inactive:
@@ -1059,7 +1089,6 @@ def _lifecycle_inventory(
     job_ids = list(jobs.all_ids if jobs is not None else ())
     terminal: set[str] = set()
     unresolved: list[str] = []
-    unresolved_rows: dict[str, Mapping[str, object]] = {}
     for token, row in latest.items():
         status = str(row.get("status", ""))
         job_id = _master_job_id(str(row.get("job_id", "")))
@@ -1069,67 +1098,12 @@ def _lifecycle_inventory(
                 terminal.add(job_id)
         if status in {"intent", "blocked"}:
             unresolved.append(token)
-            unresolved_rows[token] = row
     return _LifecycleInventory(
         job_ids=tuple(dict.fromkeys(job_ids)),
         unresolved_tokens=tuple(sorted(unresolved)),
         terminal_job_ids=frozenset(terminal),
         roles=jobs.roles if jobs is not None else {},
-        unresolved_rows=unresolved_rows,
     )
-
-
-def _reconcile_unresolved_intents(
-    record: RunRecord,
-    binding: SchedulerGenerationBinding,
-    inventory: _LifecycleInventory,
-        scheduler: SchedulerClient,
-) -> SchedulerCommentQueryResult:
-    """Recover exact-comment matches without terminalizing ambiguity."""
-    result = _query_scheduler_comments(
-        scheduler,
-        binding.scheduler_epoch,
-        inventory.unresolved_tokens,
-    )
-    if not result.available:
-        return result
-    generation = binding.scheduler_epoch
-    for token in inventory.unresolved_tokens:
-        row = inventory.unresolved_rows[token]
-        role = str(row.get("role", "unknown"))
-        dependencies_raw = row.get("dependencies", ())
-        dependencies = (
-            tuple(str(item) for item in dependencies_raw)
-            if isinstance(dependencies_raw, (list, tuple))
-            else ()
-        )
-        round_raw = row.get("round", 0)
-        round_index = (
-            round_raw
-            if isinstance(round_raw, int) and not isinstance(round_raw, bool)
-            else 0
-        )
-        comment = f"phenotypic:{generation}:{token}"
-        for job_id in result.matches.get(token, ()):
-            append_lifecycle_entry(
-                record.output_dir,
-                generation=generation,
-                token=token,
-                role=role,
-                status="recovered",
-                job_id=job_id,
-                dependencies=dependencies,
-                round_index=round_index,
-                comment=comment,
-            )
-            mirror_job_to_metadata(
-                record.output_dir,
-                generation=generation,
-                token=token,
-                role=role,
-                job_id=job_id,
-            )
-    return result
 
 
 def _query_scheduler_comments(
@@ -1419,7 +1393,7 @@ def measure_failure_detail(
 
 def _finished_without_marker_observation(
     record: RunRecord,
-    generation: UUID,
+    generation: str,
     job_ids: tuple[str, ...],
     primary: str | None,
     logs: tuple[Path, ...],
@@ -1461,7 +1435,7 @@ def _finished_without_marker_observation(
       :func:`measure_failure_detail`'s wording, whose N it also records;
     * else #283 PA4's text.
     """
-    outcome = finished_run_outcome(record.output_dir, generation.hex)
+    outcome = finished_run_outcome(record.output_dir, generation)
     measure = record.cli_mode == "measure"
     if outcome.code is RunExitCode.COMPLETE_WITH_FAILURES:
         failed_images = outcome.failed_images

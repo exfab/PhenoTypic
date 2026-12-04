@@ -957,6 +957,9 @@ def finalize_run(
                 no_qc=no_qc,
                 study_config=study_config,
                 commit_guard=commit_guard,
+                # Only a local Measure invocation supplies its own failure
+                # count. Certify both mirrors only after this pass wrote them.
+                require_mirrors=measure_failed is not None,
             )
 
         # Staged above, published here: after the mirror and splits, before the

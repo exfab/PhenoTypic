@@ -470,8 +470,8 @@ codes mean for their own workflows.
        same ``--output`` still live; a local staged run whose outputs were not
        fully published (``STAGED FINALIZATION FAILED``); a local Stage 4 with
        no usable CUDA device, stopped on node or model state, or with images
-       still pending; a failed local ``--mode migrate``. Each such message
-       says what to do; most say to run the same command again.
+       still pending; a local ``--mode measure`` whose required deliverables
+       could not be published; a failed local ``--mode migrate``.
    * - ``2``
      - (Click usage error)
      - A refused option or combination, reported as one usage-error line

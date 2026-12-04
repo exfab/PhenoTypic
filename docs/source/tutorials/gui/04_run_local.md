@@ -163,6 +163,10 @@ A finished local measure pass reads by its exit code alone: `0` is `complete`
 ("measure pass complete"), `3` is `complete · some images failed` ("measure pass
 complete with failures; see the log"), and an error exit is `failed`. Recent
 Runs and the status banner show `measure` beside the mode (`local · measure`).
+If Measure cannot publish the master table, a measurement mirror, or the run
+README, the status reads `failed` and names the deliverable. After a GUI restart, a Measure process
+that is known to be gone without a recorded exit reads `failed` with the
+detail that its outcome could not be verified.
 
 ## What a failed run says
 

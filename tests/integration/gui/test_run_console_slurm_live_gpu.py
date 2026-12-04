@@ -64,12 +64,9 @@ def _gpu_state(
     output_dir: Path,
     partition: str,
     gpu_tokens: tuple[str, ...],
+    cpu_account: str | None,
 ) -> RunConsoleState:
     """The form state the GUI builds for a bounded CPU + GPU-stage run."""
-    extra: dict[str, str] = {}
-    account = os.environ.get(ACCOUNT_ENV, "").strip()
-    if account:
-        extra["slurm_account"] = account
     return RunConsoleState(
         pipeline_path=str(pipeline_path),
         input_dir=str(input_dir),
@@ -81,7 +78,7 @@ def _gpu_state(
             "time": GPU_WALLTIME,
             "mem": GPU_MEM,
             "cpus_per_task": GPU_CPUS,
-            "extra": extra,
+            "extra": {"slurm_account": cpu_account} if cpu_account else {},
         },
         gpu_slurm_args=gpu_tokens,
         gpu_shards=1,
@@ -94,7 +91,8 @@ def test_a_gui_launched_stage4_run_completes(monkeypatch) -> None:
     dino_hf_cache_snapshot()
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.setenv("HF_HUB_DISABLE_IMPLICIT_TOKEN", "1")
-    profile = choose_gpu_profile(predicted_gpu_starts())
+    cpu_account = os.environ.get(ACCOUNT_ENV, "").strip() or None
+    profile = choose_gpu_profile(predicted_gpu_starts(cpu_account=cpu_account))
     assert profile.partition != "preempt"
     with prepared_case(root, forbidden) as (
         case_root,
@@ -111,6 +109,7 @@ def test_a_gui_launched_stage4_run_completes(monkeypatch) -> None:
                 output_dir=output_dir,
                 partition=partition,
                 gpu_tokens=profile.gpu_slurm_tokens,
+                cpu_account=cpu_account,
             )
             registry, record, result, observer = _submit_from_gui(
                 state, sandbox_root=root

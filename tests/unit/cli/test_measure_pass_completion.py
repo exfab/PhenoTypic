@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 
 import pytest
 
@@ -137,6 +138,97 @@ def test_a_journalled_image_and_a_republished_one_exit_3(tmp_path, finished_tiny
     tree.republish(1)
     code, lines = _finalize_and_wait(tree, monkeypatch)
     assert code is RunExitCode.COMPLETE_WITH_FAILURES, lines
+
+
+@pytest.mark.parametrize("pass_kind", ["inline", "image_failure", "stage4"])
+def test_local_measure_master_write_failure_exits_error(
+    finished_tiny_run: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    pass_kind: str,
+) -> None:
+    """Required publication takes precedence over the image failure count."""
+    from phenotypic import sdk_
+    from phenotypic.sdk_ import (
+        aggregate_publication_marker_path,
+        master_measurements_parquet_path,
+    )
+    from tests._tiny_run import (
+        break_store_for_measure,
+        run_cli,
+        with_stage4_dino_objects,
+    )
+
+    out = finished_tiny_run
+    master = master_measurements_parquet_path(out)
+    proof = aggregate_publication_marker_path(out)
+    original = master.read_bytes(), proof.read_bytes()
+    pipeline = None
+    extra: tuple[str, ...] = ()
+    if pass_kind == "stage4":
+        request.getfixturevalue("stage4_cpu")
+        pipeline = with_stage4_dino_objects(out.parent)
+        extra = ("--embed-stage", "gpu")
+    elif pass_kind == "image_failure":
+        break_store_for_measure(out)
+
+    write = sdk_.atomic_write_with_writer
+
+    def refuse_master(target, writer, *args, **kwargs):
+        if target == master:
+            raise PermissionError("master is read-only")
+        return write(target, writer, *args, **kwargs)
+
+    monkeypatch.setattr(sdk_, "atomic_write_with_writer", refuse_master)
+    result = run_cli(None, out, mode="measure", pipeline=pipeline, extra=extra)
+
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert result.output.rstrip().splitlines()[-1] == (
+        "Error: Measure finalization failed. Could not publish master measurements."
+    )
+    assert "PROCESSING COMPLETE" not in result.output
+    assert (master.read_bytes(), proof.read_bytes()) == original
+
+
+@pytest.mark.parametrize("mirror_suffix", ["tsv", "parquet"])
+def test_local_measure_mirror_write_failure_cannot_publish_a_proof(
+    finished_tiny_run: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mirror_suffix: str,
+) -> None:
+    """A prior mirror's bytes cannot stand in for this pass's deliverable."""
+    from phenotypic._cli import _cli_output_manager
+    from phenotypic.sdk_ import aggregate_publication_marker_path, deliverables_dir
+    from tests._tiny_run import run_cli
+
+    out = finished_tiny_run
+    mirror = deliverables_dir(out) / f"measurements.{mirror_suffix}"
+    proof = aggregate_publication_marker_path(out)
+    original_mirror = mirror.read_bytes()
+    original_proof_time = proof.stat().st_mtime_ns
+    if mirror_suffix == "tsv":
+        def fail_tsv(_frame, _path):
+            raise PermissionError("mirror is read-only")
+
+        monkeypatch.setattr(_cli_output_manager, "write_tsv", fail_tsv)
+    else:
+        write_parquet = _cli_output_manager.atomic_write_with_writer
+
+        def fail_parquet(target, writer, *args, **kwargs):
+            if target == mirror:
+                raise PermissionError("mirror is read-only")
+            return write_parquet(target, writer, *args, **kwargs)
+
+        monkeypatch.setattr(_cli_output_manager, "atomic_write_with_writer", fail_parquet)
+
+    result = run_cli(None, out, mode="measure")
+
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert result.output.rstrip().splitlines()[-1] == (
+        f"Error: Measure finalization failed. Could not publish {mirror.name}."
+    )
+    assert mirror.read_bytes() == original_mirror
+    assert proof.stat().st_mtime_ns == original_proof_time
 
 
 @pytest.mark.parametrize("slurm", [False, True], ids=["local", "scheduled"])

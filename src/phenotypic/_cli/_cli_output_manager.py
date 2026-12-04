@@ -29,6 +29,7 @@ from typing import (
 
 import pandas as pd
 import polars as pl
+from click import ClickException
 
 if TYPE_CHECKING:
     from phenotypic._core._image import Image
@@ -970,14 +971,16 @@ def _seed_measurements(
     master_df: "pl.DataFrame",
     *,
     commit_guard: "CommitGuard | None" = None,
+    require_mirrors: bool = False,
 ) -> None:
     """Atomically write ``measurements.{tsv,parquet}`` as a fresh master copy.
 
     The GUI's results viewer mutates the mirror in place when users curate
     colonies; re-runs of the CLI (forward, measure mode, recompile mode,
     full-run migrate) intentionally reset it by calling this helper after the
-    master is written. Failures of either write are logged at WARNING and do
-    not raise -- the master output is preserved as the authoritative source.
+    master is written. Failures are logged and the master remains readable.
+    With ``require_mirrors``, both writes must succeed before finalization can
+    publish an aggregate proof.
 
     **No ``measurements.csv``** (spec PA8, D1). An older run's CSV is retired
     by :func:`~phenotypic.sdk_.remove_stale_csv_sibling`, only once *this*
@@ -997,9 +1000,17 @@ def _seed_measurements(
     template, which the upgrade leaves unchanged.
     """
     tsv_path = measurements_tsv_path(output_dir)
+    parquet_path = measurements_parquet_path(output_dir)
 
     def write_mirror_tsv() -> bool:
         write_tsv(master_df, tsv_path)
+        return True
+
+    def write_mirror_parquet() -> bool:
+        atomic_write_with_writer(
+            parquet_path,
+            lambda p: master_df.write_parquet(p, **PARQUET_WRITE_OPTIONS),
+        )
         return True
 
     tsv_published = _guarded_terminal_best_effort(
@@ -1008,14 +1019,16 @@ def _seed_measurements(
         warning="Failed to seed measurements.tsv (master was saved)",
         default=False,
     )
-    _guarded_terminal_best_effort(
+    if require_mirrors and not tsv_published:
+        raise ClickException(f"Measure finalization failed. Could not publish {tsv_path.name}.")
+    parquet_published = _guarded_terminal_best_effort(
         commit_guard,
-        lambda: atomic_write_with_writer(
-            measurements_parquet_path(output_dir),
-            lambda p: master_df.write_parquet(p, **PARQUET_WRITE_OPTIONS),
-        ),
+        write_mirror_parquet,
         warning="Failed to seed measurements.parquet (master was saved)",
+        default=False,
     )
+    if require_mirrors and not parquet_published:
+        raise ClickException(f"Measure finalization failed. Could not publish {parquet_path.name}.")
     if not tsv_published:
         return
 
@@ -1116,6 +1129,8 @@ def finalize_post_master_outputs(
     no_qc: bool = False,
     study_config: Optional[dict] = None,
     commit_guard: "CommitGuard | None" = None,
+    *,
+    require_mirrors: bool = False,
 ) -> "pl.DataFrame":
     """Run every CLI side effect that follows a freshly written master file.
 
@@ -1199,6 +1214,7 @@ def finalize_post_master_outputs(
             they override constant ``Metadata_*`` study columns folded into
             ``deliverables/rembi.yaml``. ``None`` (the default) emits the
             manifest with only the study columns the mirror carries.
+        require_mirrors: Whether both mirror files must be freshly written.
 
     Returns:
         The post-applied frame (with external metadata joined when
@@ -1252,7 +1268,9 @@ def finalize_post_master_outputs(
     from phenotypic.sdk_ import order_measurement_columns
 
     post_df = post_df.select(order_measurement_columns(post_df.columns))
-    _seed_measurements(output_dir, post_df, commit_guard=commit_guard)
+    _seed_measurements(
+        output_dir, post_df, commit_guard=commit_guard, require_mirrors=require_mirrors
+    )
 
     # Always emit the REMBI run manifest (deliverables/rembi.yaml) from the
     # post-applied MIRROR — never the clean master — folding its per-colony rows

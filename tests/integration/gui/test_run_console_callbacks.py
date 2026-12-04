@@ -20,6 +20,7 @@ coverage for the post-review fixes.
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from concurrent.futures import Future
@@ -2923,10 +2924,11 @@ def test_a_signal_killed_local_run_never_records_its_progress_line(
 def test_the_banner_shows_measure_beside_the_execution_mode(
     tmp_path: Path, mode: str
 ) -> None:
+    from tests._output_layout import build_complete_run
+
     sandbox = SandboxRoot.from_path(tmp_path)
     registry = RunRegistry()
-    output = tmp_path / "out"
-    output.mkdir()
+    output = build_complete_run(tmp_path / "out")
     record = registry.allocate(
         mode=mode,  # type: ignore[arg-type]
         output_dir=output,
@@ -3175,6 +3177,84 @@ def _wait_for_terminal(registry: RunRegistry, run_id: str, *, timeout: float) ->
             return record
         time.sleep(0.1)
     pytest.fail(f"run {run_id} did not reach a terminal status in {timeout} s")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="requires POSIX directory permissions")
+def test_a_local_measure_publication_failure_reports_failed(
+    tmp_path: Path, finished_tiny_run: Path, tiny_inputs: Path
+) -> None:
+    """The real local CLI and its GUI observer report the failed master write."""
+    from phenotypic.sdk_ import master_measurements_parquet_path
+
+    out = finished_tiny_run
+    master = master_measurements_parquet_path(out)
+    original = master.read_bytes()
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    app = create_app(sandbox, registry=registry, runner=LocalRunner())
+    controls = _plan_controls(
+        sandbox, tmp_path / "tiny_run.pht-pipe.json", tiny_inputs, out,
+        exec_mode="local",
+    )
+
+    deliverables = master.parent
+    original_mode = deliverables.stat().st_mode & 0o777
+    deliverables.chmod(0o555)
+    try:
+        if os.access(deliverables, os.W_OK):
+            pytest.skip("test process can bypass directory permissions")
+        response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+        run_id = response[4]
+        assert isinstance(run_id, str), response[1]
+        record = _wait_for_terminal(registry, run_id, timeout=300.0)
+    finally:
+        deliverables.chmod(original_mode)
+
+    assert (record.status, record.returncode) == ("failed", 1)
+    assert record.status_detail == (
+        "Error: Measure finalization failed. Could not publish master measurements."
+    )
+    assert master.read_bytes() == original
+
+
+def test_measure_click_refuses_partial_output_under_a_dead_slurm_fence(
+    tmp_path: Path,
+    finished_tiny_run: Path,
+    tiny_inputs: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The launch callback refuses Measure before starting a child or replacing the owner."""
+    from phenotypic._cli import _cli_staged_orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic.sdk_ import gui_launch_owner_path, image_record_path
+
+    out = finished_tiny_run
+    sandbox = SandboxRoot.from_path(tmp_path)
+    registry = RunRegistry()
+    runner = LocalRunner()
+    monkeypatch.setattr(runner, "start", lambda *a, **k: pytest.fail("Measure started"))
+    app = create_app(sandbox, registry=registry, runner=runner)
+
+    image_record_path(out, "ds", "plate_2").unlink()
+    generation = uuid4().hex
+    initialize_slurm_lifecycle(out, generation=generation, mode="ordinary")
+    append_lifecycle_entry(
+        out, generation=generation, token="array", role="array",
+        status="submitted", job_id="12345",
+    )
+    monkeypatch.setattr(_cli_staged_orchestration, "scheduler_job_is_active", lambda _: False)
+    controls = _plan_controls(
+        sandbox, tmp_path / "tiny_run.pht-pipe.json", tiny_inputs, out,
+        exec_mode="local",
+    )
+
+    response = _callback_by_name(app, "click_action")(0, 1, *controls, 0)
+
+    assert "Measure requires a finished forward run" in response[1]
+    assert not gui_launch_owner_path(out).exists()
 
 
 def test_a_real_local_measure_exit_3_never_records_the_results_saved_line(

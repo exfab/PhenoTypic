@@ -568,6 +568,45 @@ def test_cancel_fences_before_scancel_and_rejects_continuation(
         )
 
 
+@pytest.mark.parametrize(
+    ("terminal_jobs", "expected_cancelled"),
+    [
+        ((), {"701", "702"}),
+        ((None,), {"701", "702"}),
+        (("701",), {"702"}),
+        (("702",), {"701"}),
+        (("701", None), set()),
+    ],
+)
+def test_cancel_keeps_each_recovered_job_during_queue_outage(
+    tmp_path, terminal_jobs, expected_cancelled
+) -> None:
+    generation = "multiple-jobs"
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    for job_id in ("701", "702"):
+        append_lifecycle_entry(
+            tmp_path, generation=generation, token="chunk-0", role="chunk",
+            status="recovered", job_id=job_id,
+        )
+    for job_id in terminal_jobs:
+        append_lifecycle_entry(
+            tmp_path, generation=generation, token="chunk-0", role="chunk",
+            status="terminal", job_id=job_id,
+        )
+    scheduler = FakeScheduler()
+
+    def queue_unavailable(command, **kwargs):
+        if command[0] in {"squeue", "sacct"}:
+            raise FileNotFoundError(command[0])
+        return scheduler(command, **kwargs)
+
+    result = cancel_generation(tmp_path, generation, run_command=queue_unavailable)
+
+    assert scheduler.cancelled == expected_cancelled
+    assert set(result.job_ids) == expected_cancelled
+    assert not result.quiescent
+
+
 def test_cancel_resolves_intent_when_scheduler_proves_no_job(tmp_path) -> None:
     generation = "generation-no-job"
     initialize_slurm_lifecycle(
@@ -637,8 +676,19 @@ def test_later_continuation_failure_fences_submitted_chunk(
         return "701"
 
     cancellations: list[tuple[Path, str]] = []
+    fence_at_cleanup = []
+    writes = []
+    write = lifecycle.atomic_write_json
+
+    def track_write(path, state):
+        if path == lifecycle.lifecycle_state_path(tmp_path):
+            writes.append(dict(state))
+        write(path, state)
+
+    monkeypatch.setattr(lifecycle, "atomic_write_json", track_write)
 
     def fake_cancel(output_dir: Path, found_generation: str) -> object:
+        fence_at_cleanup.append(load_slurm_lifecycle(output_dir))
         cancellations.append((output_dir, found_generation))
         lifecycle.deactivate_generation(output_dir, found_generation)
         return lifecycle.CancellationResult(("701",), (), True)
@@ -657,6 +707,12 @@ def test_later_continuation_failure_fences_submitted_chunk(
 
     assert submissions == ["chunk-2", "dispatcher-3"]
     assert cancellations == [(tmp_path, generation)]
+    first_close = next(state for state in writes if not state["active"])
+    for state in (first_close, *fence_at_cleanup):
+        assert state["active"] is False
+        assert state["closed_by"] == "dispatcher"
+        assert state["terminal_status"] == "failed"
+        assert "scheduler adapter failed unexpectedly" in state["terminal_error"]
     state = load_slurm_lifecycle(tmp_path)
     assert state["active"] is False
     assert state["terminal_status"] == "failed"
@@ -734,3 +790,111 @@ def test_continuation_cancel_failure_still_deactivates_generation(
     assert state["active"] is False
     assert state["terminal_status"] == "failed"
     assert "reconciliation failed" in state["terminal_error"]
+    assert "scheduler transport failed" in state["terminal_error"]
+
+
+@pytest.mark.parametrize("replace_generation", [False, True])
+def test_late_dispatch_failure_respects_the_winning_close(
+    tmp_path, monkeypatch, replace_generation
+):
+    generation = "cancel-wins"
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    scheduler = FakeScheduler()
+
+    def cancel_before_failure(*args, **kwargs):
+        cancel_generation(tmp_path, generation, run_command=scheduler)
+        if replace_generation:
+            initialize_slurm_lifecycle(tmp_path, generation="next", mode="ordinary")
+        raise OSError("submission interrupted")
+
+    monkeypatch.setattr(lifecycle, "submit_with_lifecycle", cancel_before_failure)
+    monkeypatch.setattr(lifecycle.subprocess, "run", scheduler)
+    with pytest.raises(RuntimeError, match="submission interrupted"):
+        lifecycle.dispatch_continuation(
+            tmp_path, generation=generation, chunk_index=2, chunk_script=tmp_path / "chunk"
+        )
+
+    assert not lifecycle.mark_generation_failed(
+        tmp_path, generation, "late finalizer", closed_by=lifecycle.FENCE_CLOSED_BY_FINALIZER
+    )
+    state = load_slurm_lifecycle(tmp_path)
+    assert state["generation"] == ("next" if replace_generation else generation)
+    assert state["active"] is replace_generation
+    assert "closed_by" not in state
+    assert "terminal_status" not in state
+
+
+def test_dispatch_cleanup_does_not_amend_a_replacement_generation(tmp_path, monkeypatch):
+    old = "earlier-dispatcher"
+    initialize_slurm_lifecycle(tmp_path, generation=old, mode="ordinary")
+
+    def fail_submission(*args, **kwargs):
+        raise OSError("old submission failed")
+
+    def replace_during_cleanup(output_dir, generation):
+        initialize_slurm_lifecycle(output_dir, generation="replacement", mode="ordinary")
+        lifecycle.mark_generation_failed(
+            output_dir, "replacement", "new submission failed", closed_by="dispatcher"
+        )
+        raise OSError("old cleanup failed")
+
+    monkeypatch.setattr(lifecycle, "submit_with_lifecycle", fail_submission)
+    monkeypatch.setattr(lifecycle, "cancel_generation", replace_during_cleanup)
+    with pytest.raises(RuntimeError, match="old submission failed.*old cleanup failed"):
+        lifecycle.dispatch_continuation(
+            tmp_path, generation=old, chunk_index=2, chunk_script=tmp_path / "chunk"
+        )
+    replacement = load_slurm_lifecycle(tmp_path)
+    assert replacement["generation"] == "replacement"
+    assert replacement["terminal_error"] == "new submission failed"
+
+
+def test_late_cleanup_cannot_cancel_jobs_or_replace_current_metadata(tmp_path, monkeypatch):
+    old = "earlier"
+    initialize_slurm_lifecycle(tmp_path, generation=old, mode="ordinary")
+    _metadata_skeleton(tmp_path)
+    scheduler = FakeScheduler()
+    submit_with_lifecycle(
+        tmp_path, generation=old, token="chunk-0", role="chunk",
+        script_path=tmp_path / "chunk", run_command=scheduler,
+    )
+    real_cancel = lifecycle.cancel_generation
+
+    def replace_before_cleanup(output_dir, generation):
+        initialize_slurm_lifecycle(output_dir, generation="new", mode="ordinary")
+        mirror_job_to_metadata(
+            output_dir, generation="new", token="chunk-0", role="chunk", job_id="902"
+        )
+        return real_cancel(output_dir, generation, run_command=scheduler)
+
+    def fail_submission(*args, **kwargs):
+        raise OSError("old submission failed")
+
+    monkeypatch.setattr(lifecycle, "submit_with_lifecycle", fail_submission)
+    monkeypatch.setattr(lifecycle, "cancel_generation", replace_before_cleanup)
+    with pytest.raises(RuntimeError, match="old submission failed"):
+        lifecycle.dispatch_continuation(
+            tmp_path, generation=old, chunk_index=1, chunk_script=tmp_path / "chunk"
+        )
+    metadata = json.loads(job_metadata_path(tmp_path).read_text())
+    assert metadata["slurm_generation"] == "new"
+    assert metadata[JobMetadataKey.CHUNK_JOB_IDS]["0"] == "902"
+    assert not scheduler.cancelled
+
+
+def test_dispatch_cleanup_cannot_resolve_absent_job_from_accounting_alone(tmp_path):
+    generation = "outage"
+    initialize_slurm_lifecycle(tmp_path, generation=generation, mode="ordinary")
+    lifecycle.append_lifecycle_entry(
+        tmp_path, generation=generation, token="chunk-1", role="chunk", status="blocked"
+    )
+    lifecycle.mark_generation_failed(tmp_path, generation, "sbatch failed", closed_by="dispatcher")
+
+    def accounting_only(command, **kwargs):
+        return subprocess.CompletedProcess(command, int(command[0] == "squeue"), "", "")
+
+    result = cancel_generation(tmp_path, generation, run_command=accounting_only)
+
+    assert not result.quiescent
+    assert result.unresolved_tokens == ("chunk-1",)
+    assert read_lifecycle_ledger(tmp_path)[-1]["status"] == "blocked"

@@ -1124,7 +1124,9 @@ def _terminal_failures(output_dir: Path) -> dict[str, str]:
 
 
 def _live_authority(
-    output_dir: Path, identity: RunIdentity
+    output_dir: Path,
+    identity: RunIdentity,
+    quiescent_scheduler_generation: str | None,
 ) -> str | None:
     """Return a liveness authority that reports work in flight, or ``None``.
 
@@ -1180,6 +1182,11 @@ def _live_authority(
         lifecycle is not None
         and lifecycle.get("active") is True
         and _record_restart_epoch(lifecycle) >= identity.restart_epoch
+        and (
+            quiescent_scheduler_generation is None
+            or lifecycle.get("generation", lifecycle.get("epoch"))
+            != quiescent_scheduler_generation
+        )
     ):
         return slurm_lifecycle_path(output_dir).name
     owner = _read_json_object(gui_launch_owner_path(output_dir))
@@ -2078,7 +2085,10 @@ def _resolve_images(
 
 
 def resolve_run_state(
-    output_dir: Path, *, depth: Depth = "deep"
+    output_dir: Path,
+    *,
+    depth: Depth = "deep",
+    quiescent_scheduler_generation: str | None = None,
 ) -> RunState:
     """Resolve one run's completion state (spec §4.3, §9).
 
@@ -2109,6 +2119,10 @@ def resolve_run_state(
         depth: ``"deep"`` re-verifies every declared artifact's content and
             repopulates the cache. ``"shallow"`` re-stats instead. See spec
             §9's caller/depth table.
+        quiescent_scheduler_generation: An exact scheduler generation the
+            caller independently verified has ended. Disregard only that
+            generation's active flag when judging the underlying run. The
+            caller must revalidate its fence and ledger before acting.
 
     Returns:
         A :class:`RunState`. **Never raises** for an unreadable or absent
@@ -2158,7 +2172,7 @@ def resolve_run_state(
         inventory_present=inventory_present,
     ):
         completion: Completion = "complete"
-    elif _live_authority(output_dir, identity) is not None:
+    elif _live_authority(output_dir, identity, quiescent_scheduler_generation) is not None:
         completion = "active"
     elif any(image.verdict == "failed" for image in images.values()):
         completion = "failed"

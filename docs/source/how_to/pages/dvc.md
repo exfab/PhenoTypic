@@ -485,14 +485,64 @@ ERROR: failed to reproduce 'run': failed to run: uv run python -m phenotypic -i 
 edits the file and then runs the same command, so it fails the same way once
 the output holds a run.
 
-Start the new run yourself, with the stage's command plus `--restart`, then
-record it:
+Run the stage's command with `--restart`. Keep other writers out of `out/`
+until the restart, verification, and DVC commit finish. `dvc commit -f` records
+the files currently in the workspace, so verify that they came from the new
+run before calling it.
+
+Define these shell helpers. The first reads the restart epoch, processing
+generation, and SLURM generation from the output. The second commits only
+after the waiter confirms the same run and the aggregate proof is current.
 
 ```bash
-uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16 --restart
-uv run dvc commit -f
-git add dvc.lock pipeline.pht-pipe.json
-git commit -m "Detect with ignore_zeros"
+run_identity_token() {
+  uv run python -c '
+from pathlib import Path
+from sys import argv
+
+from phenotypic.sdk_ import run_identity
+
+identity = run_identity(Path(argv[1]))
+if identity is None or not identity.processing_generation:
+    raise SystemExit("No readable processing generation")
+scheduler_epoch = identity.scheduler_epoch or "-"
+print(f"{identity.restart_epoch}:{identity.processing_generation}:{scheduler_epoch}")
+' "$1"
+}
+
+commit_verified_restart() {
+  local expected=$1
+  shift
+  test "$(run_identity_token out)" = "$expected" &&
+    uv run phenotypic-wait --output out "$@" &&
+    test "$(run_identity_token out)" = "$expected" &&
+    uv run python -c '
+from pathlib import Path
+
+from phenotypic.sdk_ import aggregate_proof_is_current
+
+if not aggregate_proof_is_current(Path("out")):
+    raise SystemExit("No current aggregate publication for the restart")
+' &&
+    uv run dvc commit -f run &&
+    git add dvc.lock pipeline.pht-pipe.json &&
+    git commit -m "Detect with ignore_zeros"
+}
+```
+
+For a local stage, use the stage's local options. The waiter checks current
+publication after the command exits. Each check must pass before DVC records
+the new parameters and outputs.
+
+```bash
+(
+  set -e
+  before=$(run_identity_token out)
+  uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16 --restart
+  after=$(run_identity_token out)
+  test "${after%%:*}" -gt "${before%%:*}"
+  commit_verified_restart "$after"
+)
 ```
 
 - `--restart` clears the machine state under `out/.phenotypic/` and processes
@@ -502,10 +552,53 @@ git commit -m "Detect with ignore_zeros"
   (`unable to commit changed stage: 'run'. Use -f|--force to force.`). Afterwards `dvc status` reports the stage up to date, and
   `dvc params diff` and `dvc metrics diff` compare the new run with the last
   commit.
-- For a SLURM stage, run the stage's whole `phenotypic-wait ... --` command
-  with `--restart` added to the submit, inside a Slurm job as in
-  {ref}`dvc-repro-in-slurm`, and run `dvc commit -f` once it exits `0` (or `3`,
-  if you accept the failed images).
+
+For a SLURM stage, wait separately for any earlier run to drain before starting
+the restart. Use the stage's SLURM options and submit directly inside a SLURM
+job as in {ref}`dvc-repro-in-slurm`. The `phenotypic-wait ... -- <command>`
+form can attach to an earlier live run and skip the new command. After the
+direct submission returns `4`, save its new identity in a receipt under the
+Git metadata directory. This keeps it available if the wrapper job times out.
+
+```bash
+(
+  set -e
+  receipt=$(git rev-parse --git-path phenotypic-dvc-restart)
+  if test -e "$receipt"; then
+    printf 'A restart receipt already exists at %s. Resume that wait first.\n' "$receipt" >&2
+    exit 1
+  fi
+  before=$(run_identity_token out)
+  submit_status=0
+  uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --restart \
+    --slurm slurm_partition=intel --slurm mem_gb=16 --slurm time=240 || submit_status=$?
+  test "$submit_status" -eq 4
+  after=$(run_identity_token out)
+  test "${after%%:*}" -gt "${before%%:*}"
+  test "${after##*:}" != '-'
+  test "${after##*:}" != "${before##*:}"
+  (set -C; printf '%s\n' "$after" > "$receipt")
+)
+```
+
+Then run this wait-and-commit block. If the wait times out, rerun only this
+block. The receipt remains until verification and commit succeed.
+
+```bash
+(
+  set -e
+  receipt=$(git rev-parse --git-path phenotypic-dvc-restart)
+  expected=$(cat "$receipt")
+  commit_verified_restart "$expected"
+  rm -- "$receipt"
+)
+```
+
+The examples require exit `0`. To accept a finished run with terminal image
+failures, explicitly allow exit `3` from the local restart and use
+`--accept-failures` as the second argument to `commit_verified_restart`.
+The identity and aggregate checks still apply. A run with no published
+aggregate cannot be committed through this recipe.
 
 Do not put `--restart` in the stage's `cmd`. DVC re-runs the stage for any
 changed dependency, and with `--restart` every such run processes every image

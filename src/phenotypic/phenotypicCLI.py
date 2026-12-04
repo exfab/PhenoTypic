@@ -4499,7 +4499,7 @@ def phenotypic_cli(
         # Load pipeline once for the finalizer — reused by both the
         # per-feature split in aggregate_master_csv and the README generator.
         finalizer_pipeline: Optional[ImagePipeline] = None
-        finalization_succeeded = True
+        finalization_error: str | None = None
         try:
             finalizer_pipeline = config.staged_pipeline or ImagePipeline.from_json(
                 config.pipeline_json
@@ -4591,7 +4591,7 @@ def phenotypic_cli(
                         exc_info=True,
                     )
             else:
-                finalization_succeeded = False
+                finalization_error = "Could not publish master measurements."
                 click.echo(
                     "⚠ Warning: Could not aggregate master measurements "
                     "(check logs for details)",
@@ -4601,7 +4601,11 @@ def phenotypic_cli(
         if not _write_readme(
             config, finalizer_pipeline, output_dir, finalization_datasets
         ):
-            finalization_succeeded = False
+            finalization_error = finalization_error or "Could not publish the run README."
+
+        if measure_only and finalization_error is not None:
+            click.echo(f"Error: Measure finalization failed. {finalization_error}", err=True)
+            sys.exit(RunExitCode.ERROR)
 
         staged_complete = False
         staged_terminal_incomplete = False
@@ -4625,7 +4629,7 @@ def phenotypic_cli(
                 )
             )
             staged_complete = (
-                finalization_succeeded
+                finalization_error is None
                 and results.total_failed == 0
                 and not unfinished
             )
@@ -4636,7 +4640,7 @@ def phenotypic_cli(
             # staged-complete, and a re-run, which skips those images,
             # re-finalizes and ends here again.
             staged_terminal_incomplete = (
-                finalization_succeeded
+                finalization_error is None
                 and bool(unfinished)
                 and _all_current_terminal_failures(
                     output_dir, unfinished, run_snapshot
@@ -4666,7 +4670,7 @@ def phenotypic_cli(
         # that skipped a recorded failure has not completed every image, and
         # publishing the GUI completion would raise on it.
         run_failed = _run_failure_count(output_dir, results.total_failed)
-        if finalization_succeeded and run_failed == 0:
+        if finalization_error is None and run_failed == 0:
             from phenotypic._cli._cli_gui_lifecycle import (
                 publish_local_gui_completion,
             )

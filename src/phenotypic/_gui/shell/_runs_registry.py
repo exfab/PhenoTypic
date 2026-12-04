@@ -484,6 +484,9 @@ class RunRecord:
     slurm_job_id: str | None = None
     log_path: Path | None = None
     cli_mode: CliMode = "full"
+    # An in-memory startup snapshot has no local exit observer. At the next
+    # claim the locked durable owner decides whether this snapshot still blocks.
+    _detached_measure: bool = field(default=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Normalize compatibility aliases without inventing identity."""
@@ -583,16 +586,6 @@ class RunRegistry:
             cli_mode=cli_mode,
         )
         with self._lock:
-            target = output_dir.resolve(strict=False)
-            for existing in self._records.values():
-                if (
-                    existing.output_dir.resolve(strict=False) == target
-                    and existing.status not in _TERMINAL_STATUSES
-                ):
-                    raise RuntimeError(
-                        "output already has a nonterminal launch generation: "
-                        f"{existing.run_id}"
-                    )
             # The file lock serializes independent GUI processes. All durable
             # state checks are deliberately repeated while it is held so two
             # registries cannot both pass preflight and overwrite ownership.
@@ -601,6 +594,7 @@ class RunRegistry:
                     output_dir=output_dir,
                     rel_path=rel_path,
                     mode=mode,
+                    cli_mode=cli_mode,
                 )
                 self._persist_record_locked(record)
             self._records[record.run_id] = record
@@ -1278,6 +1272,14 @@ class RunRegistry:
                 # process survived the GUI. Preserve identity but downgrade
                 # the unsupported liveness claim.
                 if (
+                    record.mode == "local" and record.cli_mode == "measure"
+                    and record.status not in _TERMINAL_STATUSES
+                ):
+                    record = self._recover_local_measure(
+                        record, dead_reason=self._dead_owner_reason(record)
+                    )
+                    record._detached_measure = True
+                elif (
                     record.mode in {"local", "validate"}
                     and record.status not in _TERMINAL_STATUSES
                 ):
@@ -1628,7 +1630,10 @@ class RunRegistry:
             # no key, and an unknown value is not a reason to drop the run.
             raw_cli_mode = payload.get("cli_mode")
             cli_mode_value = cast(
-                CliMode, raw_cli_mode if raw_cli_mode in _CLI_MODES else "full"
+                CliMode,
+                raw_cli_mode
+                if isinstance(raw_cli_mode, str) and raw_cli_mode in _CLI_MODES
+                else "full",
             )
             if run_id != stored_rel_path or stored_rel_path != rel_path:
                 logger.warning(
@@ -1713,25 +1718,38 @@ class RunRegistry:
         output_dir: Path,
         rel_path: str,
         mode: RunMode | None = None,
+        cli_mode: CliMode = "full",
     ) -> None:
         """Reject conflicting durable state while ownership lock is held."""
         owner_path = _owner_record_path(output_dir)
-        if owner_path.exists():
-            persisted = self._read_owner_record(output_dir, rel_path)
-            if persisted is None:
+        persisted = self._read_owner_record(output_dir, rel_path)
+        if persisted is None and owner_path.exists():
+            raise RuntimeError(
+                f"output has an invalid generation owner: {owner_path}"
+            )
+        target = output_dir.resolve(strict=False)
+        for existing in self._records.values():
+            if (
+                existing.status not in _TERMINAL_STATUSES
+                and existing.output_dir.resolve(strict=False) == target
+                and not (existing._detached_measure and persisted is not None)
+            ):
                 raise RuntimeError(
-                    f"output has an invalid generation owner: {owner_path}"
+                    "output already has a nonterminal launch generation: "
+                    f"{existing.run_id}"
                 )
-            if persisted.status not in _TERMINAL_STATUSES:
-                dead = self._dead_owner_reason(persisted)
-                if dead is None:
-                    raise RuntimeError(
-                        "output already has a durable nonterminal launch "
-                        f"generation: {persisted.generation}"
-                    )
-                self._release_dead_owner_locked(persisted, reason=dead)
+        if persisted is not None and persisted.status not in _TERMINAL_STATUSES:
+            dead = self._dead_owner_reason(persisted)
+            if dead is None:
+                raise RuntimeError(
+                    "output already has a durable nonterminal launch "
+                    f"generation: {persisted.generation}"
+                )
+            self._release_dead_owner_locked(persisted, reason=dead)
 
-        foreign_conflict = self._foreign_run_conflict(output_dir, mode=mode)
+        foreign_conflict = self._foreign_run_conflict(
+            output_dir, mode=mode, cli_mode=cli_mode
+        )
         if foreign_conflict is not None:
             raise RuntimeError(foreign_conflict)
 
@@ -1790,6 +1808,30 @@ class RunRegistry:
             return None
         return f"its owning process {pid} is no longer running"
 
+    @staticmethod
+    def _recover_local_measure(record: RunRecord, *, dead_reason: str | None) -> RunRecord:
+        """Recover this pass from its own exit and the owner's liveness."""
+        status: RunStatus
+        detail: str | None
+        if record.returncode is not None:
+            if record.status == "cancelling":
+                status, detail = "cancelled", None
+            else:
+                status, detail = _measure_exit_outcome(record.returncode, None)
+        elif dead_reason is not None:
+            status = "failed"
+            detail = (
+                f"Measure outcome could not be verified because {dead_reason} "
+                "and no exit was recorded"
+            )
+        else:
+            status = "unknown"
+            detail = "GUI restarted before the Measure exit was observed"
+        return replace(
+            record, status=status, status_detail=detail, failed_images=None,
+            pid=record.pid if dead_reason is None else None,
+        )
+
     def _release_dead_owner_locked(
         self,
         record: RunRecord,
@@ -1798,7 +1840,8 @@ class RunRegistry:
     ) -> None:
         """Persist a terminal downgrade for an owner whose process is gone.
 
-        **The replacement status is read off the tree, not asserted.** A GUI
+        A local Measure pass uses its own exit evidence. For a forward run,
+        the replacement status is read off the tree. A GUI
         killed after its CLI child finished owns a run that is *complete*,
         and writing ``failed`` over it would put a second wrong answer where
         the first one was. :meth:`_rehydrated_status` is this file's one
@@ -1816,36 +1859,42 @@ class RunRegistry:
         The caller holds ``exclusive_path_lock`` on the owner record, so this
         write cannot race another GUI's claim.
         """
-        status, detail, failed_images = self._rehydrated_status(
-            record.output_dir
-        )
-        if status not in _TERMINAL_STATUSES:
-            status = "failed"
-            detail = "no terminal publication evidence survives it"
-            failed_images = None
-        repaired = replace(
-            record,
-            status=status,
-            failed_images=failed_images,
-            pid=None,
-            terminal_at=datetime.now(timezone.utc),
-            status_detail=(
-                f"released a dead GUI launch generation ({reason}); {detail}"
-            ),
-            record_revision=record.record_revision + 1,
-        )
+        if record.mode == "local" and record.cli_mode == "measure":
+            repaired = self._recover_local_measure(record, dead_reason=reason)
+        else:
+            status, detail, failed_images = self._rehydrated_status(record.output_dir)
+            if status not in _TERMINAL_STATUSES:
+                status = "failed"
+                detail = "no terminal publication evidence survives it"
+                failed_images = None
+            repaired = replace(
+                record, status=status, failed_images=failed_images, pid=None,
+                status_detail=f"released a dead GUI launch generation ({reason}); {detail}",
+            )
+        repaired.terminal_at = datetime.now(timezone.utc)
+        repaired.record_revision += 1
         self._persist_record_locked(repaired)
+        # This repair stands even if the forward tree subsequently refuses
+        # the new launch. Refresh the matching Recent Runs row immediately.
+        cached = self._records.get(repaired.run_id)
+        if (
+            cached is not None
+            and cached._detached_measure
+            and cached.generation == repaired.generation
+        ):
+            self._records[repaired.run_id] = repaired
+            self._bump_revision_locked(repaired)
         logger.warning(
             "Released a dead GUI launch generation for %s (%s); "
             "its evidence reads %s.",
             record.output_dir,
             reason,
-            status,
+            repaired.status,
         )
 
     @staticmethod
     def _foreign_run_conflict(
-        output_dir: Path, *, mode: RunMode | None = None
+        output_dir: Path, *, mode: RunMode | None = None, cli_mode: CliMode = "full"
     ) -> str | None:
         """Return why a non-GUI run already here forbids claiming this output.
 
@@ -1885,8 +1934,10 @@ class RunRegistry:
 
         Returns ``None`` for a finished run -- ``complete``, or a ``failed``
         run the verdict confirms (``complete_with_failures``, #283 PA11 /
-        D10), claimable for Run, ``--retry-failures``, Validate and Measure --
-        and for a directory holding no run at all. A local CLI process holds
+        D10), claimable for Run, ``--retry-failures``, Validate and Measure.
+        A directory holding no run at all is available for Full and Validate.
+        Measure also requires independent scheduler confirmation before a
+        finished run can be claimed under an active fence. A local CLI process holds
         no liveness authority, so a confirmed output it is re-running at this
         moment is claimable too (D17, documented rather than locked).
 
@@ -1921,10 +1972,35 @@ class RunRegistry:
                 may claim over a dead fence; ``unknown`` and ``None`` may not.
                 A Tune deploy allocates as ``local`` or ``slurm``, so this does
                 not tell tuning apart from a forward run.
+            cli_mode: Measure requires a finished forward run and scheduler
+                quiescence, even when the output has a valid completion proof.
 
         Returns:
             A refusal message, or ``None`` when the output is claimable.
         """
+        if cli_mode == "measure":
+            from phenotypic._cli._cli_staged_orchestration import (
+                SlurmClaimConflict,
+                quiescent_scheduler_fence,
+            )
+
+            try:
+                with quiescent_scheduler_fence(output_dir) as generation:
+                    if generation is not None and mode not in {"local", "slurm"}:
+                        return "output has a non-GUI run in flight"
+                    state = resolve_run_state(
+                        output_dir,
+                        depth="shallow",
+                        quiescent_scheduler_generation=generation,
+                    )
+                    if state.completion == "complete" or (
+                        run_finished_with_failures(state, output_dir) is not None
+                    ):
+                        return None
+                    return "Measure requires a finished forward run"
+            except SlurmClaimConflict as exc:
+                return str(exc)
+
         if not _output_holds_a_run(output_dir):
             return None
 

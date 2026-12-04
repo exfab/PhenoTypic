@@ -333,23 +333,27 @@ def _cancelled(
     *,
     lifecycle: Mapping[str, Any] | None | _FenceUnread = _UNREAD,
 ) -> bool:
-    """Return whether *generation*'s fence was closed other than by its finalizer.
+    """Return whether *generation*'s fence has a cancellation-style close.
 
     That is a cancel (``cancel_generation``, ``deactivate_orchestration``), a
-    failure teardown, or a retirement by a later run: each closes the fence
+    legacy failure teardown, or a retirement by a later run: each closes the fence
     and leaves ``closed_by`` unset. ``False`` with no generation and while the
     fence is still active. *lifecycle* is as for :func:`_published`.
     """
     if generation is None:
         return False
-    from ._cli_slurm_lifecycle import FENCE_CLOSED_BY_FINALIZER
+    from ._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_DISPATCHER,
+        FENCE_CLOSED_BY_FINALIZER,
+    )
 
     lifecycle = _read_fence(output_dir, lifecycle)
     return (
         lifecycle is not None
         and lifecycle.get("generation") == generation
         and lifecycle.get("active") is False
-        and lifecycle.get("closed_by") != FENCE_CLOSED_BY_FINALIZER
+        and lifecycle.get("closed_by")
+        not in (FENCE_CLOSED_BY_FINALIZER, FENCE_CLOSED_BY_DISPATCHER)
     )
 
 
@@ -527,8 +531,8 @@ def decide_wait_outcome(
             failure record (:attr:`RunSnapshot.unresolved`).
         generation_failures: Images journalled as terminal failures under
             this submission's generation (see ``_generation_failures``).
-        cancelled: Whether this submission's fence was closed by anything
-            other than its finalizer (see ``_cancelled``).
+        cancelled: Whether this submission has a cancellation-style fence close
+            (see ``_cancelled``).
         finished_with_failures: ``run_finished_with_failures`` over the poll's
             run state (:attr:`RunSnapshot.finished_with_failures`), taken as
             a value so this function stays pure.
@@ -595,6 +599,7 @@ def _unpublished_line(
     excluded_stores: tuple[str, ...] = (),
     measure_refused: bool | None = False,
     stale_failed: int | None = None,
+    lifecycle: Mapping[str, Any] | None | _FenceUnread = _UNREAD,
 ) -> str:
     """Why an ``ENDED_UNPUBLISHED`` run with every image resolved ended.
 
@@ -634,20 +639,12 @@ def _unpublished_line(
     """
     from phenotypic.sdk_ import slurm_logs_dir
 
-    from ._cli_slurm_lifecycle import load_slurm_lifecycle
-
-    lifecycle = load_slurm_lifecycle(output_dir) or {}
-    if (
-        not cancelled
-        and generation is not None
-        and lifecycle.get("generation") == generation
-        and lifecycle.get("terminal_status")
-        and lifecycle.get("terminal_error")
-    ):
+    error = _terminal_error(_read_fence(output_dir, lifecycle), generation)
+    if error and not cancelled:
         # A finalizer that ended its own pass unfinished says why (U16).
         return (
             f"phenotypic-wait: this submission ended unfinished: "
-            f"{lifecycle['terminal_error']} The finalizer log under "
+            f"{error} The finalizer log under "
             f"{slurm_logs_dir(output_dir)} names each image."
         )
     if published_proof is not None:
@@ -719,6 +716,13 @@ def _ended_unpublished_explanation(
     check, the measure refusal and the fence -- is read in the same pass as
     the outcome, never after the U15 drain (merge review m2).
     """
+    from ._cli_slurm_lifecycle import FENCE_CLOSED_BY_DISPATCHER
+
+    lifecycle = _read_fence(output_dir, _UNREAD)
+    if lifecycle and lifecycle.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER:
+        error = _terminal_error(lifecycle, generation)
+        if error:
+            return f"phenotypic-wait: this submission ended unfinished: {error}"
     if snapshot.unresolved > 0:
         return (
             f"phenotypic-wait: {snapshot.unresolved} accepted image(s) have "
@@ -735,6 +739,7 @@ def _ended_unpublished_explanation(
         excluded_stores=snapshot.excluded_stores,
         measure_refused=names_stores and _measure_refused(output_dir),
         stale_failed=_stale_all_failed(output_dir, snapshot),
+        lifecycle=lifecycle,
     )
 
 

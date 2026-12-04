@@ -38,16 +38,16 @@ could use a GPU for this pipeline:
   would be refused: the section appears with the refusal so you can enter the
   profile, and entering one clears it.
 
-A pipeline whose embedder is pinned to the CPU, a pipeline with no embedder, and
-a local run never show it. In Measure mode a `GpuDetector` alone never shows it,
-because only `--gpu-slurm` counts as a GPU profile there.
+In Full mode, a `GpuDetector` exposes the section for Stage 2 even when the
+pipeline has no embedder or its embedder is pinned to the CPU. In Measure mode,
+the detector is skipped and `--gpu-slurm` supplies the Stage 4 profile.
 
 - `GPU-stage delta profile` takes `key=value` lines that change the `--slurm`
   profile for the GPU jobs (`partition`, `account`, `time`, …) and sends them
-  as `--gpu-slurm`. Giving a profile is what makes `Embed stage` Auto resolve to
-  `gpu` on SLURM; the hint then reads `Auto → gpu`. In Full mode a `GpuDetector`
-  in the pipeline counts as a GPU profile too, so Auto resolves to `gpu` there
-  with no profile entered.
+  as `--gpu-slurm`. For a new run on SLURM, `Embed stage` Auto resolves to `gpu`
+  when the pipeline's embedders are eligible for Stage 4 and a GPU profile is
+  available. In Full mode a `GpuDetector` also supplies that profile. Measure
+  mode requires `--gpu-slurm` for Auto to resolve to `gpu`.
 - `GPU shards` sets `--gpu-shards`: how many whole GPUs share the work, with one
   resident model per GPU shard, for Stage 2 and Stage 4 alike.
 

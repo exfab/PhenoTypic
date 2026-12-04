@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import subprocess
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -47,6 +48,7 @@ from ._cli_slurm_lifecycle import (
     read_lifecycle_ledger,
     scheduler_comment,
     submit_with_lifecycle,
+    unterminated_ledger_job_ids,
 )
 
 if TYPE_CHECKING:
@@ -979,25 +981,11 @@ def scheduler_job_is_active(job_id: str) -> bool | None:
     return any(line.strip() for line in result.stdout.splitlines())
 
 
-def _unterminated_ledger_job_ids(rows: Iterable[Mapping[str, Any]]) -> set[str]:
-    """Return each token's latest submitted job ID without a terminal row."""
-    latest: dict[tuple[str, str], str] = {}
-    for row in rows:
-        key = (str(row.get("epoch")), str(row.get("token")))
-        if row.get("status") in {"submitted", "recovered"} and row.get(
-            "job_id"
-        ):
-            latest[key] = str(row.get("job_id"))
-        elif row.get("status") == "terminal":
-            latest.pop(key, None)
-    return set(latest.values())
-
-
 def active_ledger_job_ids(output_dir: Path) -> list[str]:
     """Return all ledgered job IDs still visible in SLURM's active queue."""
     return sorted(
         job_id
-        for job_id in _unterminated_ledger_job_ids(read_job_ledger(output_dir))
+        for job_id in unterminated_ledger_job_ids(read_job_ledger(output_dir))
         if scheduler_job_is_active(job_id) is not False
     )
 
@@ -1085,7 +1073,7 @@ def _ledger_liveness(
     query = scheduler_job_is_active if is_active is None else is_active
     live: set[str] = set()
     unverified: set[str] = set()
-    for job_id in _unterminated_ledger_job_ids(rows):
+    for job_id in unterminated_ledger_job_ids(rows):
         state = query(job_id)
         if state is None:
             unverified.add(job_id)
@@ -1216,6 +1204,43 @@ def fence_is_retirable(output_dir: Path) -> bool:
 
 class SlurmFenceChangedError(RuntimeError):
     """The checked lifecycle fence or its ledger changed before retirement."""
+
+
+class SlurmClaimConflict(RuntimeError):
+    """The scheduler has not released the output for a Measure pass."""
+
+
+@contextmanager
+def quiescent_scheduler_fence(output_dir: Path) -> Iterator[str | None]:
+    """Yield the active generation a read-only Measure claim may discount.
+
+    Jobs can still be draining after their fence closes. Check its generation's
+    ledger, or all rows for a legacy tree with no fence. Recheck
+    the fence and the evidence after the caller reads the forward verdict
+    so a replacement generation or a new submission intent refuses the claim.
+
+    Raises:
+        SlurmClaimConflict: Scheduler ownership is live, unverified, or changed.
+    """
+    fence = load_slurm_lifecycle(output_dir)
+    generation = fence["generation"] if fence is not None else None
+    quiescent_active_generation = None
+    if fence is not None and fence.get("active") is not False:
+        candidate = _fence_retirement_candidate(output_dir)
+        if candidate is None or candidate[0] != generation:
+            raise SlurmClaimConflict("Cannot confirm that the SLURM generation has ended")
+        quiescent_active_generation, checked_rows = candidate
+    else:
+        checked_rows = read_job_ledger(output_dir, epoch=generation)
+        if _ledger_liveness(checked_rows, None):
+            raise SlurmClaimConflict("Cannot confirm that the SLURM jobs have ended")
+
+    yield quiescent_active_generation
+
+    if load_slurm_lifecycle(output_dir) != fence or (
+        read_job_ledger(output_dir, epoch=generation) != checked_rows
+    ):
+        raise SlurmClaimConflict("SLURM fence or ledger changed during the Measure claim")
 
 
 def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:

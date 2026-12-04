@@ -2240,6 +2240,29 @@ def test_the_u16_line_is_not_shadowed_by_the_published_proof_variant(
     assert not [line for line in lines if "no longer cover" in line]
 
 
+def test_waiter_reports_dispatch_failure_during_scheduler_query(
+    finished_tiny_run, monkeypatch
+):
+    out = finished_tiny_run
+    generation = "g-dispatch"
+    _resubmit(out, generation)
+
+    def scheduler_ends_job(job_id):
+        mark_generation_failed(
+            out, generation, "sbatch refused chunk", closed_by="dispatcher"
+        )
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", scheduler_ends_job
+    )
+    code, lines = _wait_quietly(out)
+
+    assert code is RunExitCode.ENDED_UNPUBLISHED
+    assert any("sbatch refused chunk" in line for line in lines)
+    assert not any("cancelled" in line or "finalizer log" in line for line in lines)
+
+
 def test_a_cancel_keeps_its_line_over_a_later_terminal_error(
     finished_tiny_run, ledgered_jobs_ended
 ):  # merge review I2, mutant M5

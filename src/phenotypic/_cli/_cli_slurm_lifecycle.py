@@ -8,7 +8,7 @@ import os
 import socket
 import subprocess
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
@@ -45,6 +45,8 @@ SlurmDependencyKind = Literal["afterany", "afterok"]
 #: finalized submission from a cancelled one. An older fence has no field and
 #: reads as "not closed by a finalizer".
 FENCE_CLOSED_BY_FINALIZER = "finalizer"
+#: The dispatcher closed the fence after a chunk or continuation submission failed.
+FENCE_CLOSED_BY_DISPATCHER = "dispatcher"
 
 
 class SchedulerQueryUnavailable(RuntimeError):
@@ -302,6 +304,24 @@ def read_lifecycle_ledger(
     return rows
 
 
+def unterminated_ledger_job_ids(rows: Iterable[Mapping[str, Any]]) -> set[str]:
+    """Return every submitted or recovered job without a matching terminal row."""
+    pending: dict[tuple[str, str], set[str]] = {}
+    for row in rows:
+        key = (str(row.get("epoch")), str(row.get("token")))
+        job_id = row.get("job_id")
+        if row.get("status") in {"submitted", "recovered"} and job_id:
+            pending.setdefault(key, set()).add(str(job_id))
+        elif row.get("status") == "terminal" and key in pending:
+            jobs = pending[key]
+            if job_id:
+                jobs.discard(str(job_id))
+            elif len(jobs) == 1:
+                # Without an ID the token identifies only a single pending job.
+                jobs.clear()
+    return {job for jobs in pending.values() for job in jobs}
+
+
 def ledger_job_for_token(
     output_dir: Path, generation: str, token: str
 ) -> str | None:
@@ -331,6 +351,21 @@ def query_scheduler_comments(
     run_command: Callable[..., subprocess.CompletedProcess[str]] | None = None,
 ) -> dict[str, set[str]]:
     """Return scheduler jobs whose comments match *exact* or *prefix*."""
+    matches, _ = query_scheduler_comment_evidence(
+        exact=exact, prefix=prefix, include_accounting=include_accounting,
+        run_command=run_command,
+    )
+    return matches
+
+
+def query_scheduler_comment_evidence(
+    *,
+    exact: str | None = None,
+    prefix: str | None = None,
+    include_accounting: bool = True,
+    run_command: Callable[..., subprocess.CompletedProcess[str]] | None = None,
+) -> tuple[dict[str, set[str]], bool]:
+    """Return matching queue/accounting jobs and whether the live queue answered."""
     runner = run_command or subprocess.run
     commands = [["squeue", "--noheader", "--format=%i|%k"]]
     if include_accounting:
@@ -345,6 +380,7 @@ def query_scheduler_comments(
         )
     matches: dict[str, set[str]] = {}
     successful_queries = 0
+    live_queue_answered = False
     for command in commands:
         try:
             result = runner(
@@ -361,6 +397,8 @@ def query_scheduler_comments(
         if result.returncode != 0:
             continue
         successful_queries += 1
+        if command[0] == "squeue":
+            live_queue_answered = True
         for raw_line in result.stdout.splitlines():
             parts = raw_line.split("|", 1)
             if len(parts) != 2:
@@ -378,7 +416,7 @@ def query_scheduler_comments(
         raise SchedulerQueryUnavailable(
             "Could not query squeue or sacct for scheduler comments"
         )
-    return matches
+    return matches, live_queue_answered
 
 
 def query_scheduler_job_states(
@@ -727,12 +765,8 @@ def mark_generation_failed(
     The generation comparison prevents a late dispatcher from changing the
     lifecycle state of a newer launch that now owns the output directory.
 
-    *closed_by* is :data:`FENCE_CLOSED_BY_FINALIZER` only when a finalizer
-    ends its own generation unfinished (a ``--mode measure`` pass that left
-    images neither republished nor journalled, #282 U16): one write records
-    both, so ``phenotypic-wait`` never sees the close without the status.
-    A fence a finalizer closed with a ``terminal_status`` never counts as
-    published.
+    A finalizer or dispatcher supplies *closed_by* to claim an active fence
+    and publish the failure in the same write. A prior close wins.
     """
     with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
         state = load_slurm_lifecycle(output_dir)
@@ -761,26 +795,23 @@ def cancel_generation(
 ) -> CancellationResult:
     """Fence, reconcile, cancel, and rescan until the generation is quiescent."""
     runner = run_command or subprocess.run
-    known_ids: set[str] = set()
-    unresolved: set[str] = set()
     with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
+        state = load_slurm_lifecycle(output_dir)
+        if state is None or state.get("generation") != generation:
+            return CancellationResult((), (), False)
         _deactivate_generation_locked(output_dir, generation)
         rows = read_lifecycle_ledger(output_dir, generation=generation)
+        known_ids = unterminated_ledger_job_ids(rows)
         submitted_tokens: set[str] = set()
-        latest_active: dict[str, str] = {}
         intent_rows: dict[str, dict[str, Any]] = {}
         for row in rows:
             token = str(row.get("token", ""))
             if row.get("status") in {"submitted", "recovered"} and row.get(
                 "job_id"
             ):
-                latest_active[token] = str(row["job_id"])
                 submitted_tokens.add(token)
-            elif row.get("status") == "terminal":
-                latest_active.pop(token, None)
             elif row.get("status") in {"intent", "blocked"}:
                 intent_rows[token] = row
-        known_ids.update(latest_active.values())
         unresolved = set(intent_rows) - submitted_tokens
         for token in tuple(unresolved):
             metadata_id = _metadata_job_for_token(
@@ -788,76 +819,52 @@ def cancel_generation(
             )
             if metadata_id is None:
                 continue
-            row = intent_rows[token]
             known_ids.add(metadata_id)
-            _record_submission(
-                output_dir,
-                generation=generation,
-                token=token,
-                role=str(row.get("role", "unknown")),
-                job_id=metadata_id,
-                dependencies=tuple(row.get("dependencies", [])),
-                dependency_kind=_dependency_kind_from_row(row),
-                round_index=int(row.get("round", 0)),
-                status="submitted",
+            _record_reconciled_intent(
+                output_dir, generation, token, intent_rows[token],
+                job_id=metadata_id, status="submitted",
             )
             unresolved.discard(token)
         try:
-            found = query_scheduler_comments(
+            found, live_queue_answered = query_scheduler_comment_evidence(
                 prefix=f"phenotypic:{generation}:",
                 run_command=runner,
             )
         except SchedulerQueryUnavailable:
             found = {}
-            scheduler_reconciled = False
-        else:
-            scheduler_reconciled = True
-        found_tokens: set[str] = set()
+            live_queue_answered = False
         for comment, ids in found.items():
             token = comment.rsplit(":", 1)[-1]
-            found_tokens.add(token)
             known_ids.update(ids)
+            row = intent_rows.get(token, {})
             for job_id in sorted(ids):
-                row = intent_rows.get(token, {})
-                _record_submission(
-                    output_dir,
-                    generation=generation,
-                    token=token,
-                    role=str(row.get("role", "unknown")),
-                    job_id=job_id,
-                    dependencies=tuple(row.get("dependencies", [])),
-                    dependency_kind=_dependency_kind_from_row(row),
-                    round_index=int(row.get("round", 0)),
-                    status="submitted",
+                _record_reconciled_intent(
+                    output_dir, generation, token, row, job_id=job_id, status="submitted",
                 )
             unresolved.discard(token)
-        if scheduler_reconciled:
-            for token in sorted(unresolved - found_tokens):
-                row = intent_rows[token]
-                append_lifecycle_entry(
-                    output_dir,
-                    generation=generation,
-                    token=token,
-                    role=str(row.get("role", "unknown")),
-                    status="reconciled-no-job",
-                    dependencies=tuple(row.get("dependencies", [])),
-                    dependency_kind=_dependency_kind_from_row(row),
-                    round_index=int(row.get("round", 0)),
+        if live_queue_answered:
+            for token in sorted(unresolved):
+                _record_reconciled_intent(
+                    output_dir, generation, token, intent_rows[token], status="reconciled-no-job"
                 )
-                unresolved.discard(token)
+            unresolved.clear()
 
     for _ in range(max(1, max_rescans)):
         if known_ids:
-            try:
-                runner(
-                    ["scancel", *sorted(known_ids)],
-                    check=False,
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                )
-            except (FileNotFoundError, subprocess.TimeoutExpired):
-                pass
+            with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
+                state = load_slurm_lifecycle(output_dir)
+                if state is None or state.get("generation") != generation:
+                    break
+                try:
+                    runner(
+                        ["scancel", *sorted(known_ids)],
+                        check=False,
+                        capture_output=True,
+                        text=True,
+                        timeout=30,
+                    )
+                except (FileNotFoundError, subprocess.TimeoutExpired):
+                    pass
         try:
             found = query_scheduler_comments(
                 prefix=f"phenotypic:{generation}:",
@@ -877,6 +884,63 @@ def cancel_generation(
     return CancellationResult(
         tuple(sorted(known_ids)), tuple(sorted(unresolved)), False
     )
+
+
+def _record_reconciled_intent(
+    output_dir: Path, generation: str, token: str, row: Mapping[str, Any],
+    *, status: str, job_id: str | None = None,
+) -> None:
+    """Persist a resolved job or a confirmed absence under the lifecycle lock."""
+    role = str(row.get("role", "unknown"))
+    dependencies = row.get("dependencies")
+    round_index = row.get("round")
+    append_lifecycle_entry(
+        output_dir, generation=generation, token=token, role=role,
+        status=status, job_id=job_id,
+        dependencies=tuple(str(item) for item in dependencies)
+        if isinstance(dependencies, (tuple, list)) else (),
+        dependency_kind=_dependency_kind_from_row(row),
+        round_index=round_index if type(round_index) is int else 0,
+    )
+    if job_id is not None:
+        mirror_job_to_metadata(
+            output_dir, generation=generation, token=token, role=role, job_id=job_id,
+        )
+
+
+def reconcile_observed_intents(
+    output_dir: Path, generation: str, matches: Mapping[str, Sequence[str]]
+) -> None:
+    """Record observed job IDs or an authoritative post-dispatch absence.
+
+    An empty sequence denotes a successful live-queue lookup for that token
+    started after the dispatcher closed the fence. An unanswered token is
+    omitted. Recheck ownership and the latest ledger row under the same lock
+    as submissions before changing the ledger or its mutable metadata mirror.
+    """
+    with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
+        state = load_slurm_lifecycle(output_dir)
+        if state is None or state.get("generation") != generation:
+            return
+        latest = {
+            str(row.get("token")): row
+            for row in read_lifecycle_ledger(output_dir, generation=generation)
+        }
+        for token, job_ids in matches.items():
+            row = latest.get(token)
+            if row is None or row.get("status") not in ("intent", "blocked"):
+                continue
+            if (
+                not job_ids and state.get("active") is False
+                and state.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER
+            ):
+                _record_reconciled_intent(
+                    output_dir, generation, token, row, status="reconciled-no-job",
+                )
+            for job_id in job_ids:
+                _record_reconciled_intent(
+                    output_dir, generation, token, row, job_id=job_id, status="recovered",
+                )
 
 
 def dispatch_continuation(
@@ -922,16 +986,22 @@ def dispatch_continuation(
                 dependency_kind=validated_dependency_kind,
             )
     except Exception as exc:
+        failure_stage = (
+            "Next chunk submission failed"
+            if chunk_id is None
+            else "Continuation submission failed after the next chunk was submitted"
+        )
+        failure = f"{failure_stage}: {exc}"
+        if not mark_generation_failed(
+            output_dir, generation, failure, closed_by=FENCE_CLOSED_BY_DISPATCHER
+        ):
+            raise RuntimeError(failure) from exc
         try:
             cancellation = cancel_generation(output_dir, generation)
-        except Exception:
-            # Cancellation performs scheduler reconciliation, but the local
-            # fence is the load-bearing safety boundary. Preserve it even if
-            # the scheduler query/cancel path itself fails unexpectedly.
-            deactivate_generation(output_dir, generation)
+        except Exception as cleanup_error:
             detail = (
-                "the generation was fenced but scheduler reconciliation "
-                "failed"
+                "the generation was fenced but scheduler reconciliation failed: "
+                f"{cleanup_error}"
             )
         else:
             detail = (
@@ -942,17 +1012,36 @@ def dispatch_continuation(
                     "incomplete"
                 )
             )
-        failure_stage = (
-            "Next chunk submission failed"
-            if chunk_id is None
-            else "Continuation submission failed after the next chunk was submitted"
-        )
-        terminal_error = f"{failure_stage}; {detail}: {exc}"
-        mark_generation_failed(output_dir, generation, terminal_error)
+        terminal_error = f"{failure}; {detail}"
+        try:
+            _record_dispatch_cleanup(output_dir, generation, failure, terminal_error)
+        except OSError as write_error:
+            # The submission failure is already durable. Keep it in stderr
+            # even if the optional update times out or cannot be written.
+            terminal_error += f"; could not record cleanup detail: {write_error}"
         raise RuntimeError(terminal_error) from exc
     if chunk_id is None:  # pragma: no cover - guarded by the exception path
         raise RuntimeError("Dynamic chunk submission returned no job id")
     return chunk_id, continuation_id
+
+
+def _record_dispatch_cleanup(
+    output_dir: Path, generation: str, failure: str, detail: str
+) -> None:
+    """Amend only the dispatch failure whose jobs were just reconciled."""
+    with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
+        state = load_slurm_lifecycle(output_dir)
+        if (
+            state is not None
+            and state.get("generation") == generation
+            and state.get("active") is False
+            and state.get("closed_by") == FENCE_CLOSED_BY_DISPATCHER
+            and state.get("terminal_status") == "failed"
+            and state.get("terminal_error") == failure
+        ):
+            state["terminal_error"] = detail
+            state["updated_at"] = _timestamp()
+            atomic_write_json(lifecycle_state_path(output_dir), state)
 
 
 def _record_submission(
@@ -1091,6 +1180,7 @@ if __name__ == "__main__":
 
 
 __all__ = [
+    "FENCE_CLOSED_BY_DISPATCHER",
     "FENCE_CLOSED_BY_FINALIZER",
     "CancellationResult",
     "SchedulerQueryUnavailable",
@@ -1108,9 +1198,12 @@ __all__ = [
     "load_slurm_lifecycle",
     "mirror_job_to_metadata",
     "new_slurm_generation",
+    "query_scheduler_comment_evidence",
     "query_scheduler_comments",
     "query_scheduler_job_states",
     "read_lifecycle_ledger",
+    "reconcile_observed_intents",
     "scheduler_comment",
     "submit_with_lifecycle",
+    "unterminated_ledger_job_ids",
 ]

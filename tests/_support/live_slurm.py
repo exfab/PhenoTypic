@@ -18,12 +18,14 @@ import numpy as np
 import pytest
 
 from phenotypic import Image, ImagePipeline
+from phenotypic._cli._cli_preflight import render_test_script
 from phenotypic._cli._cli_slurm_lifecycle import (
     SchedulerQueryUnavailable,
     lifecycle_state_path,
     query_scheduler_comments,
     read_lifecycle_ledger,
 )
+from phenotypic._cli._cli_utils import parse_slurm_args
 from phenotypic.detect import OtsuDetector
 from phenotypic._gui.run_console._slurm_observer import (
     SchedulerQueryResult,
@@ -36,6 +38,7 @@ from phenotypic.sdk_ import (
     job_metadata_path,
     processing_state_path,
 )
+from phenotypic.sdk_.slurm import sbatch_submission_environment
 
 LIVE_ROOT_ENV = "PHENOTYPIC_LIVE_SLURM_ROOT"
 ACTIVE_OUTPUT_ENV = "PHENOTYPIC_LIVE_SLURM_ACTIVE_OUTPUT"
@@ -1503,25 +1506,9 @@ class GpuProfile:
         return tuple(tokens)
 
     @property
-    def test_only_argv(self) -> tuple[str, ...]:
-        """``sbatch --test-only`` argv for the real request shape."""
-        argv = [
-            "sbatch",
-            "--test-only",
-            f"--partition={self.partition}",
-            f"--gres=gpu:{GPU_COUNT}",
-            f"--cpus-per-task={GPU_CPUS}",
-            f"--mem={GPU_MEM}",
-            f"--time={GPU_WALLTIME}",
-        ]
-        if self.account:
-            argv.append(f"--account={self.account}")
-        if self.constraint:
-            argv.append(f"--constraint={self.constraint}")
-        if self.qos:
-            argv.append(f"--qos={self.qos}")
-        argv.append("--wrap=true")
-        return tuple(argv)
+    def test_only_script(self) -> str:
+        """Render the same GPU resource directives as the staged script."""
+        return render_test_script(parse_slurm_args(self.gpu_slurm_tokens))
 
 
 GPU_PROFILES: Mapping[str, GpuProfile] = {
@@ -1545,20 +1532,45 @@ def parse_predicted_start(output: str) -> str | None:
 
 def predicted_gpu_starts(
     runner=subprocess.run,
+    *,
+    cpu_account: str | None,
 ) -> dict[str, str | None]:
-    """Run ``sbatch --test-only`` per GPU partition; map name -> start.
+    """Run ``sbatch --test-only`` for each eligible GPU partition.
 
-    ``runner`` is injectable so the unit test submits nothing. ``--test-only``
-    validates and prices a request without queueing it.
+    The probe and GUI submitter inherit scheduler options from the caller, so
+    fail before probing if ``SBATCH_*`` could override the bounded profiles.
+
+    Args:
+        runner: Scheduler command runner, replaceable by a fake in unit tests.
+        cpu_account: Explicit account on the GUI form's CPU profile, if set.
+
+    Returns:
+        The predicted start or ``None`` for each eligible partition.
     """
+    environment = sbatch_submission_environment()
+    overrides = sorted(name for name in environment if name.startswith("SBATCH_"))
+    if overrides:
+        pytest.fail(
+            "Inherited sbatch options can override the live GPU profiles. "
+            f"Unset {', '.join(overrides)} before running the live GPU harness."
+        )
     starts: dict[str, str | None] = {}
     for name in GPU_PARTITIONS:
+        profile = GPU_PROFILES[name]
+        if cpu_account and profile.account is None:
+            print(
+                f"LIVE_SLURM_GPU excluding {name}: it requires an account-free "
+                f"request and would inherit the CPU account from {ACCOUNT_ENV}"
+            )
+            continue
         completed = runner(
-            GPU_PROFILES[name].test_only_argv,
+            ("sbatch", "--test-only"),
+            input=profile.test_only_script,
             capture_output=True,
             text=True,
             timeout=60,
             check=False,
+            env=environment,
         )
         starts[name] = parse_predicted_start(
             f"{completed.stdout}\n{completed.stderr}"

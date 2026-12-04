@@ -868,6 +868,9 @@ that section in the same change.
   that exited `3` exits `3` again on a plain re-run, whether that re-run is a
   "nothing left" no-op or a re-finalization. The same count gates
   `publish_local_gui_completion`, which raises on a run with failed images.
+- Local `--mode measure` exits `1` if required finalization fails. That code
+  takes precedence over the image failure count, and the last line identifies
+  the deliverable that could not be published.
 - **A recompile exits `3` over a run that carries a terminal failure**, local
   or through either of `_handle_recompile_slurm`'s local fallbacks (user
   decision 2026-11-13, P2 review I2/F4). A recompile re-publishes the
@@ -939,7 +942,9 @@ that section in the same change.
   finalizer is the only writer of both fields. It passes `execution_epoch=`
   through `aggregate_measurements`/`finalize_run` to
   `publish_aggregate_snapshot`, and `closed_by=` to the fence close. A cancel
-  leaves `closed_by` unset. **Matching digests are not enough:** a
+  leaves `closed_by` unset. A failed chunk submission closes with
+  `closed_by: "dispatcher"` and its terminal error before reconciling jobs.
+  The waiter reports the dispatcher error when the generation ends. **Matching digests are not enough:** a
   `--mode measure` resubmission keeps no run state, so the earlier run's
   proofs still match after its finalizer dies. **`3` also needs every
   accepted image resolved** (`RunSnapshot.unresolved == 0`, i.e.

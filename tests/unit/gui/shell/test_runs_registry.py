@@ -26,6 +26,7 @@ import phenotypic._gui.shell._runs_registry as runs_registry_module
 from phenotypic._cli._cli_update_state import append_event
 from phenotypic._gui._config import DELIVERABLES_DIRNAME
 from phenotypic._gui.shell._runs_registry import (
+    CliMode,
     RunRecord,
     RunRegistry,
 )
@@ -523,6 +524,246 @@ def test_a_staged_orchestration_record_alone_refuses_the_claim(
             rel_path="run",
             command_digest="digest",
         )
+
+
+def _measure_test_fence(output: Path, *, status: str | None = "submitted") -> None:
+    """Publish a scheduler fence with the requested evidence for one array."""
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+
+    initialize_slurm_lifecycle(output, generation="gen-1", mode="ordinary")
+    if status:
+        append_lifecycle_entry(
+            output, generation="gen-1", token="array", role="array",
+            status=status, job_id="12345" if status == "submitted" else None,
+        )
+
+
+def _claim_measure(output: Path) -> RunRecord:
+    return RunRegistry().allocate(
+        mode="local", output_dir=output, rel_path=output.name,
+        command_digest="measure", cli_mode="measure",
+    )
+
+
+def test_measure_refuses_partial_forward_output_under_a_dead_fence(
+    finished_tiny_run: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only a forward continuation may claim the one surviving store."""
+    import shutil
+
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic.sdk_ import (
+        gui_launch_owner_path,
+        image_record_path,
+        master_measurements_parquet_path,
+    )
+    from tests._tiny_run import tree_digest
+
+    output = finished_tiny_run
+    stores = output / "results" / "ds" / "zarr"
+    shutil.rmtree(stores / "plate_2.ome.zarr")
+    image_record_path(output, "ds", "plate_2").unlink()
+    _measure_test_fence(output)
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _: False)
+    surviving = stores / "plate_1.ome.zarr"
+    master = master_measurements_parquet_path(output)
+    before_store = tree_digest(surviving)
+    before_master = master.read_bytes()
+    before_fence = slurm_lifecycle_path(output).read_bytes()
+
+    with pytest.raises(RuntimeError, match="finished forward run"):
+        _claim_measure(output)
+
+    assert not gui_launch_owner_path(output).exists()
+    assert tree_digest(surviving) == before_store
+    assert master.read_bytes() == before_master
+    assert slurm_lifecycle_path(output).read_bytes() == before_fence
+    assert RunRegistry().allocate(
+        mode="local", output_dir=output, rel_path=output.name, command_digest="full",
+    ).generation
+
+
+@pytest.mark.parametrize("problem", [
+    "live", "unverified", "unresolved", "unledgered", "replacement", "new_intent",
+])
+def test_measure_refuses_unconfirmed_quiescence_despite_complete_proof(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, problem: str
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        SchedulerQueryUnavailable,
+        append_lifecycle_entry,
+        deactivate_generation,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic.sdk_ import gui_launch_owner_path, resolve_run_state
+
+    output = build_complete_run(tmp_path)
+    status = {"unresolved": "intent", "unledgered": None}.get(problem, "submitted")
+    _measure_test_fence(output, status=status)
+    assert resolve_run_state(output).completion == "complete"
+
+    def check_job(_job: str) -> bool | None:
+        if problem == "replacement":
+            deactivate_generation(output, "gen-1")
+            initialize_slurm_lifecycle(output, generation="gen-2", mode="ordinary")
+        elif problem == "new_intent":
+            append_lifecycle_entry(
+                output, generation="gen-1", token="finalize",
+                role="finalizer", status="intent",
+            )
+        return {"live": True, "unverified": None}.get(problem, False)
+
+    def unavailable(**kwargs: object) -> None:
+        raise SchedulerQueryUnavailable("unavailable")
+
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", check_job)
+    monkeypatch.setattr(orchestration, "query_scheduler_comments", unavailable)
+    with pytest.raises(RuntimeError, match="scheduler|SLURM|in flight"):
+        _claim_measure(output)
+    assert not gui_launch_owner_path(output).exists()
+
+
+@pytest.mark.parametrize("failed_image", [False, True])
+def test_measure_can_claim_finished_forward_run_under_dead_fence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failed_image: bool
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path) if failed_image else build_complete_run(tmp_path)
+    _measure_test_fence(output)
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _: False)
+    before = slurm_lifecycle_path(output).read_bytes()
+    assert _claim_measure(output).cli_mode == "measure"
+    assert slurm_lifecycle_path(output).read_bytes() == before
+
+
+def test_measure_requires_a_finished_forward_run_on_empty_output(tmp_path: Path) -> None:
+    with pytest.raises(RuntimeError, match="finished forward run"):
+        _claim_measure(tmp_path / "run")
+
+
+@pytest.mark.parametrize("close", ["dispatcher", "cancel", "finalizer"])
+def test_measure_waits_for_jobs_to_drain_after_the_fence_closes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, close: str
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_DISPATCHER,
+        FENCE_CLOSED_BY_FINALIZER,
+        append_lifecycle_entry,
+        deactivate_generation,
+        mark_generation_failed,
+    )
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    output = build_complete_run(tmp_path)
+    _measure_test_fence(output)
+    if close == "dispatcher":
+        assert mark_generation_failed(
+            output, "gen-1", "submission failed", closed_by=FENCE_CLOSED_BY_DISPATCHER
+        )
+    else:
+        reason = FENCE_CLOSED_BY_FINALIZER if close == "finalizer" else None
+        assert deactivate_generation(output, "gen-1", closed_by=reason)
+    append_lifecycle_entry(
+        output, generation="older", token="array", role="array",
+        status="submitted", job_id="67890",
+    )
+    before = slurm_lifecycle_path(output).read_bytes()
+    scheduler: dict[str, bool | None] = {"12345": True, "67890": True}
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", scheduler.__getitem__)
+    for active in (True, None):
+        scheduler["12345"] = active
+        with pytest.raises(RuntimeError, match="SLURM"):
+            _claim_measure(output)
+        assert not gui_launch_owner_path(output).exists()
+
+    scheduler["12345"] = False
+    assert _claim_measure(output).cli_mode == "measure"
+    assert slurm_lifecycle_path(output).read_bytes() == before
+
+
+def test_measure_rechecks_the_closed_generations_ledger_before_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        deactivate_generation,
+    )
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    output = build_complete_run(tmp_path)
+    _measure_test_fence(output)
+    assert deactivate_generation(output, "gen-1")
+
+    def scheduler(_job_id: str) -> bool:
+        append_lifecycle_entry(
+            output, generation="gen-1", token="dispatcher", role="dispatcher",
+            status="recovered", job_id="67890",
+        )
+        return False
+
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", scheduler)
+    with pytest.raises(RuntimeError, match="ledger changed"):
+        _claim_measure(output)
+    assert not gui_launch_owner_path(output).exists()
+
+
+def test_measure_waits_for_every_job_recovered_for_one_submission(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        deactivate_generation,
+        reconcile_observed_intents,
+    )
+
+    output = build_complete_run(tmp_path)
+    _measure_test_fence(output, status="intent")
+    assert deactivate_generation(output, "gen-1")
+    reconcile_observed_intents(output, "gen-1", {"array": ["12345", "67890"]})
+    append_lifecycle_entry(
+        output, generation="gen-1", token="array", role="array",
+        status="terminal", job_id="67890",
+    )
+
+    scheduler = {"12345": True}
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", scheduler.__getitem__)
+    with pytest.raises(RuntimeError, match="SLURM"):
+        _claim_measure(output)
+    scheduler["12345"] = False
+    assert _claim_measure(output).cli_mode == "measure"
+
+
+def test_measure_keeps_the_live_gui_owner_over_a_finished_forward_proof(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import os
+
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    output = build_complete_run(tmp_path)
+    original = RunRegistry()
+    record = original.allocate(
+        mode="local", output_dir=output, rel_path="run", command_digest="full",
+        status="running",
+    )
+    original.update_pid(record.run_id, os.getpid())
+    _measure_test_fence(output)
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _: False)
+    owner = gui_launch_owner_path(output)
+    before = owner.read_bytes()
+    with pytest.raises(RuntimeError, match="nonterminal launch generation"):
+        _claim_measure(output)
+    assert owner.read_bytes() == before
 
 
 def test_a_failed_event_in_the_log_does_not_gate_the_claim(
@@ -1948,6 +2189,7 @@ def _abandoned_owner(
     *,
     pid: int | None,
     mode: str = "local",
+    cli_mode: CliMode = "full",
 ) -> RunRegistry:
     """Leave a nonterminal owner record on disk, written by the real writer.
 
@@ -1963,11 +2205,179 @@ def _abandoned_owner(
         output_dir=output,
         rel_path=output.name,
         command_digest="first",
+        cli_mode=cli_mode,
     )
     if pid is not None:
         assert registry.update_pid(record.run_id, pid)
     assert registry.update_status(record.run_id, "running")
     return registry
+
+
+@pytest.mark.parametrize("recovery", ["startup", "release"])
+@pytest.mark.parametrize(
+    ("exit_code", "status", "detail"),
+    [
+        (None, "failed", "could not be verified"),
+        (0, "complete", "measure pass complete"),
+        (3, "complete_with_failures", "measure pass complete with failures"),
+        (1, "failed", "measure pass exited with status 1"),
+    ],
+)
+def test_local_measure_recovery_uses_only_its_own_exit(
+    tmp_path: Path, dead_owner_pid: int, recovery: str,
+    exit_code: int | None, status: str, detail: str,
+) -> None:
+    output = build_complete_run(tmp_path)
+    source = _abandoned_owner(output, pid=dead_owner_pid, cli_mode="measure")
+    original = source.list()[0]
+    assert original.generation is not None
+    if exit_code is not None:
+        assert source.compare_and_set(
+            original.run_id, original.generation, returncode=exit_code
+        )
+
+    restored = RunRegistry()
+    if recovery == "startup":
+        restored.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+        record = restored.get(original.run_id)
+    else:
+        with runs_registry_module.exclusive_path_lock(
+            runs_registry_module._owner_lock_path(output)
+        ):
+            restored._assert_output_claimable_locked(output_dir=output, rel_path=output.name)
+        record = restored._read_owner_record(output, output.name)
+    assert record is not None
+    assert record.generation == original.generation
+    assert (record.status, record.returncode, record.failed_images) == (status, exit_code, None)
+    assert detail in (record.status_detail or "")
+    assert record.pid is None
+
+
+@pytest.mark.parametrize("has_pid", [True, False], ids=["live", "unverifiable"])
+def test_recovered_measure_retains_ownership_until_its_process_is_gone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, has_pid: bool,
+) -> None:
+    import os
+
+    from phenotypic.sdk_ import _run_state, gui_launch_owner_path
+
+    output = build_complete_run(tmp_path)
+    pid = os.getpid() if has_pid else None
+    source = _abandoned_owner(output, pid=pid, cli_mode="measure")
+    original = source.list()[0]
+    owner = gui_launch_owner_path(output)
+    before = owner.read_bytes()
+    restored = RunRegistry()
+    restored.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+    record = restored.get(original.run_id)
+    assert record is not None
+    assert runs_registry_module.run_status_is_nonterminal(record.status)
+    assert record.pid == pid
+    for registry in (restored, RunRegistry()):
+        with pytest.raises(RuntimeError, match="nonterminal"):
+            registry.allocate(
+                mode="local", output_dir=output, rel_path=output.name,
+                command_digest="competitor", cli_mode="measure",
+            )
+    assert owner.read_bytes() == before
+    if has_pid:
+        monkeypatch.setattr(_run_state, "_process_is_alive", lambda _: False)
+        replacement = restored.allocate(
+            mode="local", output_dir=output, rel_path=output.name,
+            command_digest="next", cli_mode="measure",
+        )
+        assert replacement.generation != original.generation
+
+
+def test_rehydration_preserves_observed_terminal_measure_exit(tmp_path: Path) -> None:
+    original = _observe_measure(tmp_path, how="local_exit", rc=1, detail="publication failed")
+    restored = RunRegistry()
+    restored.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+    assert restored.get(original.run_id) == original
+
+
+@pytest.mark.parametrize("same_owner", [True, False], ids=["matching", "newer"])
+def test_refused_measure_relaunch_publishes_only_a_matching_owner_repair(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, same_owner: bool,
+) -> None:
+    import os
+
+    from phenotypic._gui.run_console._recent_runs import scan_recent_runs
+    from phenotypic.sdk_ import _run_state, image_record_path
+    from tests._output_layout import FIXTURE_DATASET, FIXTURE_STEMS
+
+    output = build_complete_run(tmp_path)
+    source = _abandoned_owner(output, pid=os.getpid(), cli_mode="measure")
+    original = source.list()[0]
+    sandbox = SandboxRoot.from_path(tmp_path)
+    restored = RunRegistry()
+    assert scan_recent_runs(sandbox, registry=restored)[0].status == "unknown"
+    revision = restored.revision
+    if not same_owner:
+        assert original.generation is not None
+        assert source.observe_local_exit(original.run_id, original.generation, 1)
+        _abandoned_owner(output, pid=os.getpid(), cli_mode="measure")
+    image_record_path(output, FIXTURE_DATASET, FIXTURE_STEMS[1]).unlink()
+    monkeypatch.setattr(_run_state, "_process_is_alive", lambda _: False)
+
+    with pytest.raises(RuntimeError, match="finished forward run"):
+        restored.allocate(
+            mode="local", output_dir=output, rel_path=output.name,
+            command_digest="next", cli_mode="measure",
+        )
+
+    durable = restored._read_owner_record(output, output.name)
+    cached = restored.get(original.run_id)
+    assert durable is not None and durable.status == "failed"
+    assert cached is not None and cached.generation == original.generation
+    if same_owner:
+        assert cached == durable
+        assert cached.pid is None
+        assert "could not be verified" in (cached.status_detail or "")
+        assert restored.revision > revision
+        assert scan_recent_runs(sandbox, registry=restored)[0].status == "failed"
+    else:
+        assert durable.generation != cached.generation
+        assert cached.status == "unknown"
+        assert restored.revision == revision
+
+
+def test_recovered_measure_claim_checks_the_current_durable_owner(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+
+    from phenotypic.sdk_ import _run_state, gui_launch_owner_path
+
+    output = build_complete_run(tmp_path)
+    pid = os.getpid()
+    source = _abandoned_owner(output, pid=pid, cli_mode="measure")
+    original = source.list()[0]
+    restored = RunRegistry()
+    restored.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+
+    monkeypatch.setattr(_run_state, "_process_is_alive", lambda _: False)
+    # The original GUI still owns its observer until it records the exit.
+    with pytest.raises(RuntimeError, match="nonterminal"):
+        source.allocate(
+            mode="local", output_dir=output, rel_path=output.name, command_digest="overlap"
+        )
+    assert original.generation is not None
+    assert source.observe_local_exit(original.run_id, original.generation, 1)
+    replacement = _abandoned_owner(output, pid=None, cli_mode="measure")
+    owner = gui_launch_owner_path(output)
+    before = owner.read_bytes()
+    with pytest.raises(RuntimeError, match="durable nonterminal"):
+        restored.allocate(
+            mode="local", output_dir=output, rel_path=output.name, command_digest="stale"
+        )
+    assert replacement.list()[0].generation != original.generation
+    assert owner.read_bytes() == before
+    owner.unlink()
+    with pytest.raises(RuntimeError, match="nonterminal"):
+        restored.allocate(
+            mode="local", output_dir=output, rel_path=output.name, command_digest="stale"
+        )
 
 
 def test_a_sigkilled_gui_does_not_lock_the_output_forever(
@@ -2976,17 +3386,16 @@ def _observe_measure(
     detail: str | None = None,
     status: str | None = None,
 ) -> RunRecord:
-    """Allocate a measure record into an empty output, then observe *rc*.
+    """Allocate a measure record into a finished output, then observe *rc*.
 
     *how* is ``"local_exit"`` (a local measure, :meth:`observe_local_exit`)
     or ``"finished_without_submission"`` (a SLURM measure whose submitter
-    finished in-process). The output holds no run at all, so any forward
-    evidence check would fail it: only the exit code can make it complete.
+    finished in-process). The forward proof belongs to the earlier run.
     """
     reg = RunRegistry()
     record = reg.allocate(
         mode="local" if how == "local_exit" else "slurm",
-        output_dir=tmp_path / "run",
+        output_dir=build_complete_run(tmp_path),
         rel_path="run",
         command_digest="digest",
         status="running" if how == "local_exit" else "submitting",
@@ -3014,7 +3423,7 @@ def test_a_measure_record_round_trips_cli_mode(tmp_path: Path) -> None:
     reg = RunRegistry()
     record = reg.allocate(
         mode="slurm",
-        output_dir=tmp_path / "run",
+        output_dir=build_complete_run(tmp_path),
         rel_path="run",
         command_digest="digest",
         cli_mode="measure",
@@ -3035,12 +3444,12 @@ def test_a_measure_record_round_trips_cli_mode(tmp_path: Path) -> None:
     assert RunRegistry._read_owner_record(tmp_path / "other", "other").cli_mode == "full"  # type: ignore[union-attr]
 
 
-@pytest.mark.parametrize("stored", ["<absent>", "bogus", None])
+@pytest.mark.parametrize("stored", ["<absent>", "bogus", None, False, ["measure"], {}])
 def test_an_old_owner_record_loads_as_full(tmp_path: Path, stored: object) -> None:
     """A record written before PR B has no ``cli_mode``; it reads as full."""
     from phenotypic.sdk_ import gui_launch_owner_path
 
-    output = tmp_path / "run"
+    output = build_complete_run(tmp_path)
     RunRegistry().allocate(
         mode="local",
         output_dir=output,
@@ -3206,7 +3615,7 @@ def test_a_signal_killed_local_run_names_the_signal_not_its_last_line(
     reg = RunRegistry()
     record = reg.allocate(
         mode="local",
-        output_dir=tmp_path / "run",
+        output_dir=build_complete_run(tmp_path) if cli_mode == "measure" else tmp_path / "run",
         rel_path="run",
         command_digest="digest",
         status="running",
@@ -3251,7 +3660,7 @@ def test_recent_runs_shows_measure_beside_the_execution_mode(tmp_path: Path) -> 
     reg = RunRegistry()
     reg.allocate(
         mode="local",
-        output_dir=tmp_path / "run",
+        output_dir=build_complete_run(tmp_path),
         rel_path="run",
         command_digest="digest",
         status="complete",
@@ -3279,7 +3688,7 @@ def test_an_exit_3_never_records_the_results_saved_line(
     reg = RunRegistry()
     record = reg.allocate(
         mode="local",
-        output_dir=tmp_path / "run",
+        output_dir=build_complete_run(tmp_path) if cli_mode == "measure" else tmp_path / "run",
         rel_path="run",
         command_digest="digest",
         status="running",
