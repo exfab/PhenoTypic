@@ -226,7 +226,7 @@ def test_staged_stage_step_hands_the_flag_to_its_output_manager(
     # split is irrelevant to durability, so stub it rather than ship a GPU
     # pipeline fixture into a transport test.
     monkeypatch.setattr(
-        worker.ImagePipeline, "from_json", staticmethod(lambda _p: None)
+        worker, "_load_forward_pipeline", lambda _path, _output, _epoch: None
     )
     monkeypatch.setattr(worker, "split_pipeline_at_gpu", lambda _p: object())
     entry = StagedManifestEntry(
