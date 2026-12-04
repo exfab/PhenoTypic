@@ -1015,19 +1015,44 @@ def _browse_source_payload() -> dict | None:
 #: loaded thumbnail, the viewer's loading overlay is hidden, and the
 #: OpenSeadragon viewport has a canvas.
 _BROWSE_SETTLED_JS = """
-() => {
+(diagnostic = false) => {
     const items = document.querySelectorAll(
         '#browse-filmstrip .browse-filmstrip-item');
     const thumbs = [...document.querySelectorAll(
         '#browse-filmstrip .browse-filmstrip-thumb')];
     const overlay = document.getElementById('browse-osd-loading');
+    const loaded = thumbs.filter(t => t.dataset.loaded === 'true').length;
+    const overlayVisible = Boolean(overlay?.classList.contains('is-visible'));
+    const canvas = Boolean(document.querySelector('#browse-osd-div canvas'));
+    if (diagnostic) {
+        return {
+            items: items.length, thumbnails: thumbs.length, loaded, canvas,
+            overlay: overlayVisible ? overlay.textContent.trim() : null,
+        };
+    }
     return items.length > 0
         && thumbs.length === items.length
-        && thumbs.every(t => t.dataset.loaded === 'true')
-        && !(overlay && overlay.classList.contains('is-visible'))
-        && !!document.querySelector('#browse-osd-div canvas');
+        && loaded === thumbs.length
+        && !overlayVisible
+        && canvas;
 }
 """
+
+
+def _wait_for_browse_ready(page) -> None:
+    """Wait for a fully rendered Browse frame and report why a wait timed out."""
+    from playwright.sync_api import Error, TimeoutError
+
+    try:
+        page.wait_for_function(_BROWSE_SETTLED_JS, timeout=180_000)
+    except TimeoutError:
+        try:
+            state = page.evaluate(_BROWSE_SETTLED_JS, True)
+        except Error as exc:
+            print(f"[shot]   browse: could not read readiness state ({exc})", flush=True)
+        else:
+            print(f"[shot]   browse readiness: {json.dumps(state, sort_keys=True)}", flush=True)
+        raise
 
 
 def _capture_browse(context, base_url: str) -> None:
@@ -1078,7 +1103,7 @@ def _capture_browse(context, base_url: str) -> None:
         # review I-2). One loaded thumbnail and a canvas element were not
         # enough -- the canvas exists before the first tile paints.
         page.wait_for_timeout(1500)
-        page.wait_for_function(_BROWSE_SETTLED_JS, timeout=180_000)
+        _wait_for_browse_ready(page)
         page.wait_for_timeout(1500)
         page.locator("#browse-meta-image-name").scroll_into_view_if_needed()
     _save(page, "browse", "02_viewer.png", full_page=True)

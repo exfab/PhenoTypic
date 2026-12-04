@@ -177,8 +177,21 @@ class BrowsePreparationManager:
         generation: int,
         revision: SourceRevision,
     ) -> PreparationHandle:
-        """Replace one tab's selected revision and schedule it first."""
+        """Share a tab's in-flight selection or schedule its replacement first."""
         with self._condition:
+            key = revision.cache_key
+            requester: tuple[str, PreparationScope] = (client_id, "selected")
+            record = self._records.get(key)
+            if (
+                self._generations.get(requester) == generation
+                and self._requesters.get(key, {}).get(requester) == generation
+                and record is not None
+                and not record.complete_event.is_set()
+            ):
+                # The preview and DZI routes can arrive together while this
+                # revision is queued. Replacing the scope would cancel the
+                # event the first route is waiting on and wake it too early.
+                return PreparationHandle(self, key)
             if not self._replace_scope(client_id, "selected", generation):
                 return self._stale_handle(revision)
             return self._request(

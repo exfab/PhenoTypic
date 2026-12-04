@@ -92,6 +92,29 @@ def test_the_capture_dataset_uses_the_canonical_pipeline_name() -> None:
     assert capture.PIPELINE_JSON.name == f"pipeline{CONFIG_SUFFIX_PIPELINE}"
 
 
+def test_browse_timeout_reports_readiness_without_suppressing_failure(capsys) -> None:
+    playwright = pytest.importorskip("playwright.sync_api")
+
+    class TimedOutPage:
+        def wait_for_function(self, script, *, timeout):
+            assert script == capture._BROWSE_SETTLED_JS
+            assert timeout == 180_000
+            raise playwright.TimeoutError("Browse never settled")
+
+        def evaluate(self, script, diagnostic):
+            assert script == capture._BROWSE_SETTLED_JS
+            assert diagnostic is True
+            return {"items": 3, "loaded": 2, "overlay": "Could not load plate"}
+
+    with pytest.raises(playwright.TimeoutError, match="Browse never settled"):
+        capture._wait_for_browse_ready(TimedOutPage())
+
+    output = capsys.readouterr().out
+    assert '"items": 3' in output
+    assert '"loaded": 2' in output
+    assert "Could not load plate" in output
+
+
 def test_a_reused_capture_dataset_drops_its_old_typed_pipeline(
     capture_dataset: Path,
 ) -> None:

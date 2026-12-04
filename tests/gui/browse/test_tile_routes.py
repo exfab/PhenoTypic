@@ -2,6 +2,9 @@ import tempfile
 
 import base64
 import os
+import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import dash
@@ -11,6 +14,12 @@ from PIL import Image as PILImage
 
 from phenotypic._gui.browse import _source_render as sr
 from phenotypic._gui.browse import _tile_routes
+from phenotypic._gui.browse._cache import BrowseCache, CacheLocation
+from phenotypic._gui.browse._preparation import (
+    BrowsePreparationManager,
+    PreparationHandle,
+)
+from phenotypic._gui.browse._preparation_routes import BrowsePreparationApi
 from phenotypic._gui.browse._source_probe import probe_source
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic.sdk_ import _identity_io
@@ -116,6 +125,76 @@ def test_revisioned_preview_manifest_and_tile_are_immutable(app_and_root):
     assert (
         tile.headers["Cache-Control"] == "private, max-age=31536000, immutable"
     )
+
+
+def test_concurrent_preview_and_manifest_share_queued_preparation(tmp_path, monkeypatch):
+    sandbox = SandboxRoot.from_path(tmp_path)
+    for filename in ("busy.png", "selected.png"):
+        PILImage.new("RGB", (16, 16)).save(tmp_path / filename)
+    busy = probe_source(tmp_path / "busy.png", sandbox_root=tmp_path)
+    selected = probe_source(tmp_path / "selected.png", sandbox_root=tmp_path)
+    cache = BrowseCache(CacheLocation(tmp_path / "cache", "temporary", False))
+    busy_started = threading.Event()
+    release_busy = threading.Event()
+    manifest_waiting = threading.Event()
+    preview_waiting = threading.Event()
+    manifest_events: list[threading.Event] = []
+
+    def normalize(source, destination):
+        if source == busy.source_path:
+            busy_started.set()
+            assert release_busy.wait(10)
+        shutil.copyfile(source, destination)
+        return destination
+
+    get_complete = PreparationHandle.complete.fget
+    get_preview_ready = PreparationHandle.preview_ready.fget
+    assert get_complete is not None and get_preview_ready is not None
+
+    def observe_manifest_wait(handle):
+        event = get_complete(handle)
+        manifest_events.append(event)
+        manifest_waiting.set()
+        return event
+
+    def observe_preview_wait(handle):
+        event = get_preview_ready(handle)
+        preview_waiting.set()
+        return event
+
+    monkeypatch.setattr(PreparationHandle, "complete", property(observe_manifest_wait))
+    monkeypatch.setattr(PreparationHandle, "preview_ready", property(observe_preview_wait))
+    manager = BrowsePreparationManager(cache, normalize=normalize)
+    try:
+        app = dash.Dash(__name__)
+        app.layout = dash.html.Div()
+        _tile_routes.register(app, BrowsePreparationApi(sandbox, cache, manager))
+        token = sr.encode_token(selected.relative_path)
+        prefix = f"/assets/{token}/{selected.cache_key}"
+        query = "?client_id=tab&generation=2"
+        manager.replace_selected("other-tab", 1, busy)
+        assert busy_started.wait(5)
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            try:
+                manifest = executor.submit(
+                    app.server.test_client().get, f"{prefix}/image.dzi{query}"
+                )
+                assert manifest_waiting.wait(5)
+                preview = executor.submit(
+                    app.server.test_client().get, f"{prefix}/preview.png{query}"
+                )
+                assert preview_waiting.wait(5)
+                assert not manifest_events[0].is_set()
+            finally:
+                release_busy.set()
+            response = manifest.result(timeout=10)
+            assert response.status_code == 200
+            assert b"<Image" in response.data
+            assert preview.result(timeout=10).status_code == 200
+    finally:
+        release_busy.set()
+        manager.close()
 
 
 def test_revisioned_asset_rejects_stale_revision(app_and_root):
