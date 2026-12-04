@@ -130,6 +130,68 @@ def write_dashboard(root: Path, *, execution_mode: str = "local") -> Path:
     return dashboard_html_path(root)
 
 
+#: The real pre-#283 SLURM dashboard (``tests/fixtures/legacy_dashboard``):
+#: its download tab names ``measurements.csv``.
+LEGACY_SLURM_DASHBOARD = (
+    Path(__file__).resolve().parent
+    / "fixtures"
+    / "legacy_dashboard"
+    / "slurm_dashboard_pre_tsv.html"
+)
+
+
+def write_legacy_slurm_dashboard(root: Path, *, mode: int = 0o640) -> Path:
+    """Copy the frozen pre-#283 SLURM dashboard to ``<root>/deliverables/``.
+
+    The page was produced by the generator as it stood before the download
+    tab named the TSV, not derived from the current template, so an upgrade
+    test against it does not invert its own replacements (review m10).
+
+    Args:
+        root: Output root.
+        mode: Permission bits to give the copy, so a test can check that the
+            upgrade keeps them.
+
+    Returns:
+        The written ``dashboard.html``.
+    """
+    from phenotypic.sdk_ import dashboard_html_path
+
+    _ensure_deliverables(root)
+    dashboard = dashboard_html_path(root)
+    dashboard.write_bytes(LEGACY_SLURM_DASHBOARD.read_bytes())
+    dashboard.chmod(mode)
+    return dashboard
+
+
+def assert_download_upgraded_to_tsv(dashboard: Path) -> None:
+    """Assert *dashboard* is the frozen legacy page with only its download moved.
+
+    Exactly the four download lines differ from the legacy page (the section
+    title, the command ``div``, its ``getElementById`` and its URL), and none
+    of them still names the CSV.
+
+    Args:
+        dashboard: An upgraded copy of :data:`LEGACY_SLURM_DASHBOARD`.
+    """
+    legacy = LEGACY_SLURM_DASHBOARD.read_text(encoding="utf-8").splitlines()
+    html = dashboard.read_text(encoding="utf-8")
+    upgraded = html.splitlines()
+    assert len(upgraded) == len(legacy)
+    changed = [new for old, new in zip(legacy, upgraded) if old != new]
+    assert len(changed) == 4, changed
+    assert "cmd-csv" not in html
+    assert "'deliverables/measurements.csv'" not in html
+    assert "Measurements (CSV)" not in html
+    for needle in (
+        "Measurements (TSV)",
+        'id="cmd-tsv"',
+        "getElementById('cmd-tsv')",
+        "'deliverables/measurements.tsv'",
+    ):
+        assert sum(needle in line for line in changed) == 1, (needle, changed)
+
+
 def write_complete_manifest(root: Path, *, total_images: int) -> Path:
     """Write a terminal ``manifest.json`` for a synthetic output.
 

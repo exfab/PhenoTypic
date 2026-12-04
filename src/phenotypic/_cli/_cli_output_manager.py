@@ -54,6 +54,7 @@ from phenotypic.sdk_ import (
     PARQUET_WRITE_OPTIONS,
     EnvVar,
     atomic_write_with_writer,
+    dashboard_html_path,
     dataset_overlays_dir,
     deliverables_dir,
     resolve_metadata_snapshot_path,
@@ -984,6 +985,16 @@ def _seed_measurements(
     (with ``None`` it runs unguarded, still after the TSV, like the analysis
     and split sweeps). A failed TSV write therefore keeps the CSV, the only
     text mirror such a tree has.
+
+    In the same guarded step, and before the unlink, an older SLURM
+    ``deliverables/dashboard.html`` whose download tab still names
+    ``measurements.csv`` is rewritten to name the TSV
+    (:func:`~phenotypic._cli._dashboard._generator.upgrade_measurements_download`).
+    Nothing else regenerates the dashboard on a full-run ``--mode migrate``,
+    so without it the command would 404 once the CSV is gone. Best-effort,
+    like the unlink: a failure is logged and never fails finalization. A
+    path that regenerates the dashboard afterwards writes the current
+    template, which the upgrade leaves unchanged.
     """
     tsv_path = measurements_tsv_path(output_dir)
 
@@ -1009,6 +1020,22 @@ def _seed_measurements(
         return
 
     def retire_stale_csv() -> None:
+        # Imported here: the dashboard package's __init__ loads the manifest
+        # builder, which a module-level import would pull into every
+        # importer of this module.
+        from ._dashboard._generator import upgrade_measurements_download
+
+        dashboard = dashboard_html_path(output_dir)
+        try:
+            upgrade_measurements_download(dashboard)
+        except (OSError, UnicodeError):
+            logger.warning(
+                "Could not update the measurements download in %s; it may "
+                "still name measurements.csv. Use %s directly.",
+                dashboard,
+                tsv_path,
+                exc_info=True,
+            )
         try:
             remove_stale_csv_sibling(tsv_path)
         except OSError:

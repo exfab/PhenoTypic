@@ -51,7 +51,28 @@ def generate_dashboard(output_dir: Path, *, execution_mode: ExecutionMode = "loc
 
 
 def upgrade_measurements_download(dashboard: Path) -> None:
-    """Atomically update the generated legacy SLURM measurements download."""
+    """Point an older SLURM dashboard's measurements download at the TSV.
+
+    A dashboard written before #283 offers ``wget …/deliverables/measurements.csv``
+    in its Download tab. Once that CSV is retired the command 404s, so each
+    writer that retires it (CLI finalize's ``_seed_measurements`` and GUI
+    curation) calls this first. The four generated spellings of the download
+    (section title, command ``id``, its ``getElementById`` and the URL) are
+    renamed to the TSV's, and the file is replaced atomically with its
+    permission bits kept.
+
+    A no-op when the file is missing or is not a legacy SLURM dashboard (a
+    local dashboard, or one already naming the TSV), so a current template is
+    never rewritten.
+
+    Args:
+        dashboard: The run's ``deliverables/dashboard.html``.
+
+    Raises:
+        OSError: The dashboard could not be read or replaced. Callers treat
+            this as best-effort and log it.
+        UnicodeError: The dashboard is not UTF-8 text.
+    """
     try:
         with dashboard.open(encoding="utf-8", newline="") as source:
             html = source.read()

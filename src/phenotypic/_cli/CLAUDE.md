@@ -1315,12 +1315,31 @@ begun (a SLURM recompile refused the same way in
 half, and the recompile attempt before its own check, call
 `retire_dead_lifecycle_fence` (`_cli_staged_orchestration.py`), which closes
 the fence on the guard's own evidence (`live_slurm_job_ids` empty) for the
-modes it owns, `ordinary`, `recompile` and `staged-*` (a staged fence through
-`deactivate_orchestration`). It leaves `closed_by` unset, so
-`phenotypic-wait` never reads the close as the old generation's publication.
-A `dvc checkout` that restores an old `.phenotypic/` (spec C13) is the same
-case. `migrate` (own lease and reconcile), `tune` and owned fences are never
-retired. Pinned by `tests/unit/cli/test_dvc_outs_at_submission.py`.
+modes it owns, `ordinary`, `recompile` and `staged-*`. It leaves `closed_by`
+unset, so `phenotypic-wait` never reads the close as the old generation's
+publication. A `dvc checkout` that restores an old `.phenotypic/` (spec C13)
+is the same case. `migrate` (own lease and reconcile), `tune` and owned
+fences are never retired. Pinned by
+`tests/unit/cli/test_dvc_outs_at_submission.py`.
+
+**The scheduler is asked outside the lifecycle lock, so the close re-checks
+under it.** `_fence_retirement_candidate` returns the generation and ledger
+rows the scheduler queries judged dead; under the lock,
+`retire_dead_lifecycle_fence` compares the fence's generation and the ledger
+with those, and only when both still match does it close the fence
+(`_deactivate_generation_locked`, the one write, after every read). For a
+`staged-*` fence it then journals a controller deactivation, but only when
+the controller state's `epoch` is the retired generation; a state naming
+another epoch is left alone. Any difference raises `SlurmFenceChangedError`,
+and `_retire_dead_fence` (`phenotypicCLI.py`) prints `Error: Cannot proceed
+with <output>. SLURM generation '<g>' changed during retirement. Retry the
+command.` and exits `1`, before the `--restart`/`--overwrite` reset, so a
+replacement generation is never closed and its run is never cleared. The
+GUI's claim gate asks the same read-only predicate, `fence_is_retirable`.
+This **narrows** the race and does not close it: `append_lifecycle_entry`
+takes no lifecycle lock, so a ledger row can land between the comparison and
+the fence write. Only a writer of a generation the scheduler just reported
+dead could append there, so the window is accepted.
 
 **A fence with no ledger row for its generation is never retired** (P2 review
 I4). `live_slurm_job_ids` answers empty for it, because there is nothing to
@@ -2081,7 +2100,12 @@ Parquets (`refuse_mixed_measurement_authority`).
 #283 PA8): `measurements.csv` is **retired** (finalize writes no CSV twin, and
 GUI curation writes `.tsv` and `.parquet`, so a curated edit reaches both);
 a pre-#283 tree's `measurements.csv` is unlinked after the `.tsv` is published
-(read-only legacy until then). `error_analysis.csv` is written by the GUI (D18); `metadata.<ext>` is the user's
+(read-only legacy until then). In the same guarded step, just before that
+unlink, `_seed_measurements` points an older SLURM `dashboard.html`'s
+download command at the TSV (`upgrade_measurements_download`,
+`_dashboard/_generator.py`), best-effort: nothing else regenerates the
+dashboard on a full-run `--mode migrate`, so the command would otherwise
+404. GUI curation does the same before its own retirement. `error_analysis.csv` is written by the GUI (D18); `metadata.<ext>` is the user's
 byte-exact snapshot. **Finalize's stale-CSV sweep** is
 `remove_stale_csv_sibling(tsv)` (`sdk_/_delimited.py`), called right after a
 `.tsv` is published: it deletes only that file's `.csv` twin (the splits in

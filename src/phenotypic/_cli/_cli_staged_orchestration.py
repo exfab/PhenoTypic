@@ -1167,7 +1167,23 @@ def unledgered_active_fence(output_dir: Path) -> str | None:
 def _fence_retirement_candidate(
     output_dir: Path,
 ) -> tuple[str, list[dict[str, Any]]] | None:
-    """Return the generation and ledger rows whose scheduler checks passed."""
+    """Return the generation and ledger rows whose scheduler checks passed.
+
+    Read-only, and outside the lifecycle lock: the scheduler queries are too
+    slow to hold it. :func:`retire_dead_lifecycle_fence` therefore compares
+    what it returns against the fence and ledger again under the lock.
+
+    Args:
+        output_dir: Run output root.
+
+    Returns:
+        ``(generation, rows)``: the ``active`` fence's generation, owned by
+        this module's modes (:func:`_retirable_active_fence`), and its ledger
+        rows, when those rows are non-empty and none of them may still own a
+        job (no ``live``, ``unverified`` or ``unresolved`` entry). ``None``
+        otherwise, including for a fence with no ledger row
+        (:func:`unledgered_active_fence`).
+    """
     lifecycle = _retirable_active_fence(output_dir)
     if lifecycle is None:
         return None
@@ -1179,10 +1195,21 @@ def _fence_retirement_candidate(
 
 
 def fence_is_retirable(output_dir: Path) -> bool:
-    """Check whether a forward run could retire the active fence.
+    """Whether the ``active`` fence is one :func:`retire_dead_lifecycle_fence` would close.
 
-    The GUI shares the CLI's read-only check. The CLI revalidates the
-    generation and ledger under the lifecycle lock before closing the fence.
+    All three hold: the fence is a forward or recompile one with no
+    ``owner_kind`` (:func:`_retirable_active_fence`), its generation has a
+    ledger row (:func:`unledgered_active_fence` is ``None``), and none of
+    those rows may still own a job. Read-only. The GUI's claim gate asks it,
+    so the GUI and the CLI judge a dead fence by one predicate; the CLI then
+    revalidates the generation and ledger under the lifecycle lock before it
+    closes the fence.
+
+    Args:
+        output_dir: Run output root.
+
+    Returns:
+        ``True`` when a forward run may retire the fence.
     """
     return _fence_retirement_candidate(output_dir) is not None
 
@@ -1213,6 +1240,15 @@ def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:
     (:func:`unledgered_active_fence`): the scheduler has nothing to say about
     it, because its submitter may still be preparing the first ``sbatch``.
 
+    The scheduler is queried outside the lifecycle lock, so under the lock the
+    fence's generation and its ledger rows are compared with the ones those
+    queries judged, and any difference raises rather than closes. That
+    **narrows** the race with a concurrent writer; it does not close it.
+    ``append_lifecycle_entry`` takes no lifecycle lock, so a row can still
+    land between the comparison and the fence write. Only a writer of a
+    generation the scheduler has just reported dead could append there, so
+    the window is accepted (review of ``64bc246ca``, m9).
+
     Never call it above the ``--dry-run`` exit: it writes.
 
     Args:
@@ -1233,15 +1269,19 @@ def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:
     generation, checked_rows = candidate
     with exclusive_path_lock(lifecycle_lock_path(output_dir), timeout=60.0):
         lifecycle = _retirable_active_fence(output_dir)
+        changed = SlurmFenceChangedError(
+            f"SLURM generation {generation!r} changed during retirement"
+        )
         if (
             lifecycle is None
             or lifecycle["generation"] != generation
             or read_job_ledger(output_dir, epoch=generation) != checked_rows
-            or not _deactivate_generation_locked(output_dir, generation)
         ):
-            raise SlurmFenceChangedError(
-                f"SLURM generation {generation!r} changed during retirement"
-            )
+            raise changed
+        # Every check above is a read; the close is the one write, so it
+        # comes only after all of them passed.
+        if not _deactivate_generation_locked(output_dir, generation):
+            raise changed
         if str(lifecycle.get("mode", "")).startswith("staged-"):
             state = _deactivatable_orchestration(output_dir)
             if state is not None and state.get("epoch") == generation:
@@ -1250,6 +1290,15 @@ def retire_dead_lifecycle_fence(output_dir: Path) -> str | None:
 
 
 def _deactivatable_orchestration(output_dir: Path) -> dict[str, Any] | None:
+    """Return the controller state when its run has not yet ended.
+
+    Args:
+        output_dir: Run output root.
+
+    Returns:
+        The staged controller state, or ``None`` when there is none or its
+        phase is already ``complete``, ``failed`` or ``cancelled``.
+    """
     state = load_orchestration_state(output_dir)
     if state is None or state.get("phase") in {"complete", "failed", "cancelled"}:
         return None

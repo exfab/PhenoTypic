@@ -330,3 +330,99 @@ def test_a_seed_with_a_failed_tsv_write_keeps_the_csv(tmp_path, monkeypatch):
     om._seed_measurements(out, _mirror_frame())
     assert csv.read_text(encoding="utf-8") == "old\n1\n"
     assert measurements_parquet_path(out).is_file()
+
+
+# ----------------------------------------------------------------------
+# Review of 64bc246ca, I1: the CLI's retirement also moves an older SLURM
+# dashboard's download command to the TSV, so it never names the retired CSV.
+# ----------------------------------------------------------------------
+
+
+def test_a_full_run_migrate_moves_a_legacy_dashboard_download_to_the_tsv(v1_tree):
+    """A pre-#283 SLURM tree, migrated: the dashboard follows the CSV's retirement.
+
+    Nothing on the migrate path regenerates the dashboard, so the download
+    command is fixed by the finalize step that retires the CSV, or not at all.
+    """
+    import stat
+
+    from tests._output_layout import (
+        assert_download_upgraded_to_tsv,
+        write_legacy_slurm_dashboard,
+    )
+
+    csv = measurements_csv_path(v1_tree)
+    assert csv.is_file()  # the premise: the tree still has the CSV
+    dashboard = write_legacy_slurm_dashboard(v1_tree, mode=0o640)
+
+    result = run_cli(None, v1_tree, mode="migrate")
+
+    assert result.exit_code == 0, result.output
+    assert not csv.exists()
+    assert measurements_tsv_path(v1_tree).is_file()
+    assert_download_upgraded_to_tsv(dashboard)
+    assert stat.S_IMODE(dashboard.stat().st_mode) == 0o640
+
+
+def test_the_dashboard_moves_inside_the_guard_before_the_csv_goes(
+    tmp_path, monkeypatch
+):
+    """The upgrade shares the retirement's guarded window and precedes the unlink."""
+    import phenotypic._cli._dashboard._generator as generator
+    from phenotypic._cli._cli_output_manager import _seed_measurements
+    from tests._output_layout import (
+        assert_download_upgraded_to_tsv,
+        write_legacy_slurm_dashboard,
+    )
+
+    out = tmp_path / "out"
+    csv = _old_mirror(out)
+    dashboard = write_legacy_slurm_dashboard(out)
+    order = _record_mirror_fs_order(monkeypatch)
+    real_upgrade = generator.upgrade_measurements_download
+
+    def upgrade(path):
+        order.append(("upgrade", Path(path).name))
+        real_upgrade(path)
+
+    monkeypatch.setattr(generator, "upgrade_measurements_download", upgrade)
+
+    @contextmanager
+    def guard():
+        order.append(("enter", "guard"))
+        yield
+        order.append(("exit", "guard"))
+
+    _seed_measurements(out, _mirror_frame(), commit_guard=guard)
+
+    assert not csv.exists()
+    assert_download_upgraded_to_tsv(dashboard)
+    at = order.index(("upgrade", "dashboard.html"))
+    assert order[at - 1] == ("enter", "guard"), order
+    assert order[at + 1 : at + 3] == [
+        ("unlink", "measurements.csv"),
+        ("exit", "guard"),
+    ], order
+
+
+def test_a_dashboard_update_error_never_fails_the_finalize(
+    tmp_path, monkeypatch, caplog
+):
+    """Best-effort like the unlink: the CSV still goes and the mirror is whole."""
+    import phenotypic._cli._dashboard._generator as generator
+    from phenotypic._cli._cli_output_manager import _seed_measurements
+
+    out = tmp_path / "out"
+    csv = _old_mirror(out)
+
+    def cannot_update(path):
+        raise PermissionError(path)
+
+    monkeypatch.setattr(generator, "upgrade_measurements_download", cannot_update)
+    with caplog.at_level("WARNING", logger=_OUTPUT_MANAGER):
+        _seed_measurements(out, _mirror_frame())
+
+    assert not csv.exists()
+    assert pl.read_csv(measurements_tsv_path(out), separator="\t").height == 2
+    assert pl.read_parquet(measurements_parquet_path(out)).height == 2
+    assert "Could not update the measurements download" in caplog.text
