@@ -263,7 +263,7 @@ class OutputRoot:
             around the complete discovery read.
         run_state: The run's completion state at bind time, or ``None``
             for a standalone deliverables bundle. Active, incomplete and
-            failed runs remain discoverable but read-only.
+            unconfirmed failed runs remain discoverable but read-only.
         processing_inventory: Verified path/type/size/mtime snapshot backing
             ``processing_fingerprint``.
         pipeline_summary: One-line label parsed from
@@ -296,6 +296,12 @@ class OutputRoot:
     #: bindings use these targeted tokens instead of revalidating every
     #: unrelated processing artifact for each pixel request.
     image_source_tokens: Mapping[tuple[str, str], str]
+    #: N when ``run_finished_with_failures`` confirmed :attr:`run_state` at
+    #: bind time, else ``None`` (a complete run, a bundle, or anything the
+    #: verdict does not confirm). Frozen with ``run_state``, so the mutation
+    #: guard compares the fresh verdict's N against the one this snapshot
+    #: was bound to (#283 PA10, spec §9 call 14).
+    run_failed_images: int | None = None
 
     @classmethod
     def discover(
@@ -430,11 +436,23 @@ class OutputRoot:
             raise OutputSnapshotChangedError(
                 "Output changed while the pre-read fingerprint was captured."
             ) from exc
+        # Imported here, not at module scope: `_mutation_guard` imports
+        # this module.
+        from phenotypic._gui.results_viewer._mutation_guard import (
+            judge_mutation,
+        )
+
+        # One verdict gives both N and the inventory's reuse rule, so the
+        # aggregate proof is hashed once here, not once per question.
+        inventory_reusable, run_failed_images = judge_mutation(
+            run_state, layout.output_root
+        )
         inventory = load_or_scan_processing_inventory(
             layout,
             source_root=source_root,
             cache_root=cache_root,
             run_state=run_state,
+            reusable=inventory_reusable,
             cancellation=cancellation,
             progress=progress_callback,
         )
@@ -628,6 +646,7 @@ class OutputRoot:
             pipeline_summary=pipeline_summary,
             overlay_index=overlay_index,
             image_source_tokens=image_source_tokens,
+            run_failed_images=run_failed_images,
         )
         report_discovery_progress(
             progress_callback,
@@ -684,15 +703,19 @@ class OutputRoot:
     # These three exist so the standalone-bundle case is decided ONCE. Every
     # consumer of the retired `consistency` report would otherwise need its
     # own `run_state is None` branch, and the answer a bundle needs is not
-    # the same in all three -- a bundle is *writable* (`run_is_complete`),
-    # has *no* advisories, and displays as `complete` but never actually
-    # displays, because the surfaces that show the token only show it when
-    # `run_is_complete` is False.
+    # the same in all three -- a bundle is *writable*
+    # (`run_permits_mutation`), has *no* advisories, and displays as
+    # `complete` but never actually displays, because the surfaces that show
+    # the token only show it when `run_permits_mutation` is False.
     # ------------------------------------------------------------------
 
     @property
-    def run_is_complete(self) -> bool:
-        """Return whether the run's state authorizes persistent writes.
+    def run_permits_mutation(self) -> bool:
+        """Return whether the run's bound state authorizes persistent writes.
+
+        The bound-state form of the mutation guard's
+        ``run_permits_mutation(state, output_dir)``, answered from the
+        verdict recorded at bind time (:attr:`run_failed_images`).
 
         ``True`` for a standalone deliverables bundle: it has no run
         directory, so there is no run to be unfinished. The retired
@@ -702,22 +725,29 @@ class OutputRoot:
         bundle curation flow that
         ``test_curation_writes_into_deliverables_qc_for_standalone`` pins.
 
-        **CAN-17:** this is ``completion == "complete"``, never
-        ``completion != "active"``. The latter would grant write access to
-        every incomplete output -- a widening with no spec authority, since
+        **CAN-17:** this is ``completion == "complete"`` **or** a run that
+        ``run_finished_with_failures`` confirmed (#283 PA10, D2): every
+        accepted image verified or failed terminally, and the aggregate
+        publication still covers the run. Never ``completion != "active"``,
+        which would grant write access to every incomplete output and every
+        unfinished ``failed`` one -- a widening with no spec authority, since
         §4.3 says only that ``incomplete`` is "safe to read, safe to resume",
         which is not "safe to write".
         """
         if self.run_state is None:
             return True
-        return self.run_state.completion == "complete"
+        return (
+            self.run_state.completion == "complete"
+            or self.run_failed_images is not None
+        )
 
     @property
     def run_completion(self) -> Completion:
         """Return the completion token for display.
 
         ``"complete"`` for a standalone bundle. That value is never rendered:
-        every caller reaches this only after ``run_is_complete`` is ``False``,
+        every caller reaches this only after ``run_permits_mutation`` is
+        ``False``,
         which a bundle cannot be.
         """
         if self.run_state is None:
@@ -785,13 +815,13 @@ class OutputRoot:
         writers retain their own mtime/fingerprint CAS guards.
 
         This is not a complete mutation authorization predicate. Wave O4 must
-        additionally require ``output_root.run_is_complete`` at every
+        additionally require ``output_root.run_permits_mutation`` at every
         mutation seam. Keeping the predicates separate lets O2 bind and
         display unfinished outputs without authorizing writes.
         """
         return (
             self.has_exhaustive_processing_inventory
-            and self.run_is_complete
+            and self.run_permits_mutation
             and not self.active_run_is_currently_running()
             and self.snapshot_is_current()
         )
@@ -1123,11 +1153,16 @@ def _consumed_state_snapshot_paths(layout: BundleLayout) -> tuple[Path, ...]:
     :meth:`OutputRoot.snapshot_is_current` (audit S2). They are fingerprinted
     before and after a single discovery so a concurrent writer produces a
     retry instead of a torn binding.
+
+    Both text mirrors are here (#283 review Minor 11): curation and finalize
+    write ``measurements.tsv``, and finalize retires an older run's
+    ``measurements.csv`` after it, so either changing mid-discovery is a
+    concurrent write.
     """
     return (
         layout.mirror_parquet,
-        layout.mirror_csv,
         layout.mirror_tsv,
+        layout.mirror_csv,
         layout.resolved_pipeline_config_path,
         layout.curation_labels_parquet,
         layout.custom_categories_json,

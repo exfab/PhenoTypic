@@ -97,8 +97,28 @@ def test_pipeline_path_requires_authored_tuning_spec_before_deploy():
 
 
 def test_tuning_spec_path_is_deployable():
-    assert spec_path_issue("tuning_spec.pht-tune.json") is None
     assert spec_path_issue("tuning_spec.json.pht-tune") is None
+
+
+def test_tuning_spec_typed_suffixes_derive_from_the_sdk_set():
+    """Canonical and legacy typed tune suffixes; never plain ``.json`` (plan PA4 T1)."""
+    from phenotypic._gui.tune._validation import TUNING_SPEC_TYPED_SUFFIXES
+    from phenotypic.sdk_ import LEGACY_JSON_SUFFIX, TUNING_CONFIG_SUFFIXES
+
+    assert TUNING_SPEC_TYPED_SUFFIXES == TUNING_CONFIG_SUFFIXES - {LEGACY_JSON_SUFFIX}
+    assert TUNING_SPEC_TYPED_SUFFIXES == {".pht-tune.json", ".json.pht-tune"}
+
+
+def test_canonical_tuning_spec_path_is_deployable():
+    assert spec_path_issue("tuning_spec.pht-tune.json") is None
+    assert spec_path_issue("TUNING_SPEC.PHT-TUNE.JSON") is None
+
+
+def test_the_deploy_message_names_the_canonical_suffix():
+    issue = spec_path_issue("plain.json")
+    assert issue is not None
+    assert ".pht-tune.json" in issue.message
+    assert ".json.pht-tune" not in issue.message
 
 
 def test_run_preflight_reads_authored_spec_and_blocks_grid_continuous_float(

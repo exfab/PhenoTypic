@@ -199,13 +199,14 @@ upgrade root provenance and have no legacy image source to reclaim.
   `deliverables/master_measurements.parquet` carries measurements and the
   image's intrinsic identity only — no user metadata — exactly like a run
   written by the current release. `master_measurements.csv` is deleted.
-- **Mirror.** `deliverables/measurements.{tsv,csv,parquet}` joins `metadata.csv`
+- **Mirror.** `deliverables/measurements.{tsv,parquet}` joins `metadata.csv`
   once, on the columns the master and the CSV share — for a plate run typically
   `Metadata_ImageName`, `Metadata_Dataset`, `Grid_RowNum` and `Grid_ColNum`.
   Metadata is the left side of that join: a metadata row with no measured object
   is kept with `QC_MetadataOnly=true`, and a measured object whose image or grid
   cell appears in no metadata row is **dropped**. A converted run can therefore
-  show fewer measured rows in the mirror than its old `measurements.csv` did.
+  show fewer measured rows in the mirror than its old `measurements.csv` did (that file is unlinked once the migrated
+  run finalizes its `measurements.tsv`).
   Those objects are still in the master; add them to `metadata.csv` if they
   belong to the experiment.
 - **Metadata snapshot.** `deliverables/metadata.csv` is never rewritten. A

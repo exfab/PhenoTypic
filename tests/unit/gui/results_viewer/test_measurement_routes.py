@@ -30,7 +30,7 @@ from phenotypic._gui.results_viewer._measurement_routes import (
 from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.schema import IMAGE, OBJECT
 from phenotypic.sdk_ import (
-    latest_measurement_run,
+    declared_measurement_table_path,
     PreparedImageTables,
     zarr_store_path,
 )
@@ -202,9 +202,9 @@ def test_an_undeclared_column_never_opens_the_parquet(
     ``OSError`` handler). Without this test a route that reads and then
     filters passes every other assertion in this module.
     """
-    run = latest_measurement_run(route.store(MEASURED_STEM))
-    assert run is not None
-    run.measurements_path().unlink()
+    payload = declared_measurement_table_path(route.store(MEASURED_STEM))
+    assert payload is not None
+    payload.unlink()
     assert route.get(column="Shape_NoSuchThing").status_code == 400
 
 

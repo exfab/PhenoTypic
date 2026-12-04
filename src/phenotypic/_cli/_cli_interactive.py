@@ -277,7 +277,6 @@ def _output_layout_entries(
         master_measurements_parquet_path,
         measurements_by_category_dir,
         measurements_by_feature_dir,
-        measurements_csv_path,
         measurements_parquet_path,
         measurements_tsv_path,
         metadata_snapshot_path,
@@ -297,8 +296,7 @@ def _output_layout_entries(
             measurements_tsv_path(output_dir),
             False,
             "the table to analyse: measurements, joined with --metadata when "
-            f"given (also {measurements_parquet_path(output_dir).name}, and "
-            f"{measurements_csv_path(output_dir).name} for the results viewer)",
+            f"given (also {measurements_parquet_path(output_dir).name})",
         ),
         (
             master_measurements_parquet_path(output_dir),

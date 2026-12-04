@@ -11,6 +11,8 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
+import stat
 from collections.abc import Collection, Mapping
 from pathlib import Path
 
@@ -20,6 +22,7 @@ from phenotypic.sdk_ import (
     DIR_PHENOTYPIC,
     DIR_PROGRESS,
     atomic_write_json,
+    atomic_write_with_writer,
     dashboard_html_path,
     manifest_json_path,
 )
@@ -45,6 +48,60 @@ def generate_dashboard(output_dir: Path, *, execution_mode: ExecutionMode = "loc
     dashboard_path.parent.mkdir(parents=True, exist_ok=True)
     dashboard_path.write_text(_build_html(execution_mode), encoding="utf-8")
     logger.info("Dashboard written to %s", dashboard_path)
+
+
+def upgrade_measurements_download(dashboard: Path) -> None:
+    """Point an older SLURM dashboard's measurements download at the TSV.
+
+    A dashboard written before #283 offers ``wget …/deliverables/measurements.csv``
+    in its Download tab. Once that CSV is retired the command 404s, so each
+    writer that retires it (CLI finalize's ``_seed_measurements`` and GUI
+    curation) calls this first. The four generated spellings of the download
+    (section title, command ``id``, its ``getElementById`` and the URL) are
+    renamed to the TSV's, and the file is replaced atomically with its
+    permission bits kept.
+
+    A no-op when the file is missing or is not a legacy SLURM dashboard (a
+    local dashboard, or one already naming the TSV), so a current template is
+    never rewritten.
+
+    Args:
+        dashboard: The run's ``deliverables/dashboard.html``.
+
+    Raises:
+        OSError: The dashboard could not be read or replaced. Callers treat
+            this as best-effort and log it.
+        UnicodeError: The dashboard is not UTF-8 text.
+    """
+    try:
+        with dashboard.open(encoding="utf-8", newline="") as source:
+            html = source.read()
+            mode = stat.S_IMODE(os.fstat(source.fileno()).st_mode)
+    except FileNotFoundError:
+        return
+    legacy_url = "'deliverables/measurements.csv'"
+    if 'id="cmd-csv"' not in html or legacy_url not in html:
+        return
+    updated = (
+        html.replace('id="cmd-csv"', 'id="cmd-tsv"')
+        .replace("getElementById('cmd-csv')", "getElementById('cmd-tsv')")
+        .replace("Measurements (CSV)", "Measurements (TSV)")
+        .replace(legacy_url, "'deliverables/measurements.tsv'")
+    )
+    temporary: Path | None = None
+
+    def write_dashboard(temporary_path: str) -> None:
+        nonlocal temporary
+        temporary = Path(temporary_path)
+        temporary.write_text(updated, encoding="utf-8", newline="")
+
+    def preserve_mode() -> None:
+        assert temporary is not None
+        temporary.chmod(mode)
+
+    atomic_write_with_writer(
+        dashboard, write_dashboard, pre_replace=preserve_mode
+    )
 
 
 def regenerate_dashboard_artifacts(
@@ -819,11 +876,11 @@ def _build_body(execution_mode: str, logo_data_uri: str = "") -> str:
 
         <input type="hidden" id="dl-cutdirs" value="N">
 
-        <p class="download-section-title">1. Measurements (CSV)</p>
+        <p class="download-section-title">1. Measurements (TSV)</p>
         <p style="font-size:var(--text-sm);color:var(--color-muted)">
           Post-applied measurements with external metadata joined,
           across all datasets:</p>
-        <div class="download-cmd" id="cmd-csv"></div>
+        <div class="download-cmd" id="cmd-tsv"></div>
 
         <p class="download-section-title">2. Overlay images only</p>
         <p style="font-size:var(--text-sm);color:var(--color-muted)">
@@ -1014,9 +1071,9 @@ def _build_js(
       let auth = '';
       if (user) auth = ' --user=' + user + (pass ? " --password='" + pass + "'" : '');
 
-      // base = output root; measurements.csv lives in deliverables/ now.
-      document.getElementById('cmd-csv').textContent =
-        'wget' + auth + ' ' + base + 'deliverables/measurements.csv';
+      // base = output root; the measurements mirror lives in deliverables/.
+      document.getElementById('cmd-tsv').textContent =
+        'wget' + auth + ' ' + base + 'deliverables/measurements.tsv';
       document.getElementById('cmd-png').textContent =
         'wget -r -np -nH -e robots=off --cut-dirs=' + cutDirs + ' -A "*.png"' + auth + ' ' + base + 'deliverables/overlays/';
       document.getElementById('cmd-full').textContent =

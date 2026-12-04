@@ -1211,6 +1211,9 @@ def _retire_dead_fence(output_dir: Path, *, submitting: bool) -> None:
     before anything else is written. A local run is not refused: it never
     publishes a fence, so it was never refused by one.
 
+    If retirement detects a concurrent change, every caller stops before
+    resetting or republishing the output.
+
     Args:
         output_dir: Run output root.
         submitting: Whether this invocation will publish a SLURM fence.
@@ -1218,6 +1221,7 @@ def _retire_dead_fence(output_dir: Path, *, submitting: bool) -> None:
     if not output_dir.exists():
         return
     from phenotypic._cli._cli_staged_orchestration import (
+        SlurmFenceChangedError,
         retire_dead_lifecycle_fence,
         unledgered_active_fence,
     )
@@ -1240,7 +1244,14 @@ def _retire_dead_fence(output_dir: Path, *, submitting: bool) -> None:
             )
             sys.exit(RunExitCode.ERROR)
         return
-    retired = retire_dead_lifecycle_fence(output_dir)
+    try:
+        retired = retire_dead_lifecycle_fence(output_dir)
+    except SlurmFenceChangedError as exc:
+        click.echo(
+            f"Error: Cannot proceed with {output_dir}. {exc}. Retry the command.",
+            err=True,
+        )
+        sys.exit(RunExitCode.ERROR)
     if retired is not None:
         click.echo(
             f"Note: closed SLURM generation {retired}, whose fence was still "

@@ -1396,3 +1396,430 @@ def test_log_discovery_fences_generation_scoped_submitter_logs(
     assert current_log in discovered
     assert legacy_log in discovered
     assert previous_log not in discovered
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 Task 5: the "inactive, no marker" branch asks the waiter's
+# ``finished_run_outcome`` (spec PA4). Every tree is built by the real
+# publishers (``build_run_with_failures``), and every fence is closed by the
+# real closer: the finalizer's own, or a cancel that leaves ``closed_by``
+# unset.
+# ---------------------------------------------------------------------------
+
+
+def _registered_slurm_run_with_failures(
+    tmp_path: Path,
+    *,
+    failed_stems: Sequence[str] = ("b",),
+) -> tuple[RunRegistry, RunRecord]:
+    """Register a SLURM record, fenced at its generation, over a failed run.
+
+    The tree is the one a run that ended with terminal failures leaves: no
+    run proof, and, when an image verified, an aggregate proof over it.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    output_dir = build_run_with_failures(tmp_path, failed_stems=failed_stems)
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    initialize_slurm_lifecycle(
+        output_dir,
+        generation=record.generation.hex,
+        mode="ordinary",
+    )
+    _write_jobs(
+        record,
+        {
+            "chunk-0": ("901", "chunk"),
+            "finalizer": ("902", "finalizer"),
+        },
+    )
+    return registry, record
+
+
+def _close_fence_as_the_finalizer(record: RunRecord) -> None:
+    """The ordinary finalizer over a run with failures: no run proof, and
+    the fence closed ``closed_by: "finalizer"``, terminal-incomplete."""
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        load_slurm_lifecycle,
+    )
+
+    assert record.generation is not None
+    assert (
+        _publish_run_completion_marker(
+            record.output_dir, record.generation.hex
+        )
+        is False
+    )
+    lifecycle = load_slurm_lifecycle(record.output_dir)
+    assert lifecycle is not None
+    assert lifecycle["active"] is False
+    assert lifecycle["closed_by"] == FENCE_CLOSED_BY_FINALIZER
+    assert not run_completion_marker_path(record.output_dir).exists()
+
+
+def test_a_finalizer_closed_fence_with_failures_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """Spec PA4: ``COMPLETE_WITH_FAILURES`` gives the new status and its N."""
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(record)
+    observer = _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    )
+
+    observer.observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+    # Terminal: the observer stops tracking the generation.
+    assert observer.tracked_generation_counts == (0, 0)
+
+
+def test_an_all_failed_finalizer_closed_fence_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """D16 on SLURM, seen live: N is every accepted image."""
+    registry, record = _registered_slurm_run_with_failures(
+        tmp_path, failed_stems=("a", "b")
+    )
+    _close_fence_as_the_finalizer(record)
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        2,
+    )
+
+
+def test_finalizer_closed_fence_reconciles_until_the_scheduler_job_exits(
+    tmp_path: Path,
+) -> None:
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(record)
+    scheduler = FakeScheduler({"901": "COMPLETED", "902": "RUNNING"})
+    observer = _bound_observer(registry, record, scheduler)
+
+    observer.observe_once()
+    draining = registry.get(record.run_id)
+    assert draining is not None and draining.status == "reconciling"
+    assert draining.terminal_at is None
+
+    scheduler.states["902"] = "COMPLETED"
+    observer.observe_once()
+    finished = registry.get(record.run_id)
+    assert finished is not None
+    assert (finished.status, finished.failed_images) == ("complete_with_failures", 1)
+
+
+def test_a_slurm_relaunch_that_submits_a_recompile_reads_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    """PR A final review Minor 9 and I-3, spec §3.1 (review C4).
+
+    Relaunching a finished SLURM run with failures and a verified image has
+    nothing left to process, so the CLI submits a recompile (exit ``4``),
+    whose fence is ``recompile``-mode. Its finalizer republishes the aggregate
+    proof under its own generation and closes the fence
+    ``closed_by: "finalizer"`` (``_cli_recompile_worker.py``); no run proof,
+    since an image failed. The relaunch's record must then read
+    ``complete_with_failures`` with the same N, as the first generation did.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        deactivate_generation,
+        load_slurm_lifecycle,
+    )
+
+    registry, first = _registered_slurm_run_with_failures(tmp_path)
+    _close_fence_as_the_finalizer(first)
+    _bound_observer(
+        registry,
+        first,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+    landed = registry.get(first.run_id)
+    assert landed is not None
+    assert (landed.status, landed.failed_images) == ("complete_with_failures", 1)
+
+    # The relaunch passes the claim gate (D10) on a new GUI generation.
+    relaunch = registry.allocate(
+        mode="slurm",
+        output_dir=first.output_dir,
+        rel_path=first.rel_path,
+        command_digest="relaunch",
+        status="submitting",
+    )
+    assert relaunch.generation is not None
+    assert relaunch.generation != first.generation
+    generation = relaunch.generation.hex
+    initialize_slurm_lifecycle(
+        relaunch.output_dir, generation=generation, mode="recompile"
+    )
+    _write_jobs(relaunch, {"finalizer": ("903", "finalizer")})
+    # The recompile finalizer: finalize_run republishes the proof under this
+    # generation, then the worker closes the fence as the finalizer.
+    publish_aggregate_snapshot(
+        relaunch.output_dir,
+        source_work_ids=["work-a"],
+        execution_epoch=generation,
+    )
+    deactivate_generation(
+        relaunch.output_dir, generation, closed_by=FENCE_CLOSED_BY_FINALIZER
+    )
+    lifecycle = load_slurm_lifecycle(relaunch.output_dir)
+    assert lifecycle is not None
+    assert (lifecycle["mode"], lifecycle["active"]) == ("recompile", False)
+    assert not run_completion_marker_path(relaunch.output_dir).exists()
+
+    _bound_observer(
+        registry, relaunch, FakeScheduler({"903": "COMPLETED"})
+    ).observe_once()
+
+    updated = registry.get(relaunch.run_id)
+    assert updated is not None
+    assert updated.generation == relaunch.generation
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+
+
+@pytest.mark.parametrize("failed_stems", [("b",), ("a", "b")])
+def test_a_cancelled_fence_with_failures_stays_failed(
+    tmp_path: Path,
+    failed_stems: tuple[str, ...],
+) -> None:
+    """R2-M4, pinned: the live reading reports the cancel.
+
+    A cancel closes the fence with ``closed_by`` unset, so this generation
+    did not publish and ``finished_run_outcome`` is ``ENDED_UNPUBLISHED``.
+    The all-failed row is the accepted disagreement: after a GUI restart the
+    bare verdict reads the same tree ``complete_with_failures``
+    (``test_rehydration_confirms_a_cancelled_all_failed_slurm_run``).
+    """
+    import subprocess
+
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        cancel_generation,
+        load_slurm_lifecycle,
+    )
+
+    registry, record = _registered_slurm_run_with_failures(
+        tmp_path, failed_stems=failed_stems
+    )
+    assert record.generation is not None
+    # The real closer (review Minor 5): a cancel deactivates the fence and
+    # leaves ``closed_by`` unset. ``run_command`` stands in for scancel and
+    # squeue, so nothing reaches the node's scheduler.
+    cancel_generation(
+        record.output_dir,
+        record.generation.hex,
+        run_command=lambda c, **k: subprocess.CompletedProcess(c, 0, "", ""),
+    )
+    lifecycle = load_slurm_lifecycle(record.output_dir)
+    assert lifecycle is not None
+    assert lifecycle["active"] is False
+    assert lifecycle.get("closed_by") is None
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "CANCELLED", "902": "CANCELLED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == ("failed", None)
+    assert "terminal-incomplete" in (updated.status_detail or "")
+
+
+def test_a_staged_terminal_incomplete_reaches_the_hook(
+    tmp_path: Path,
+) -> None:
+    """Minor 16: the staged finalizer's close phase is not a failure phase.
+
+    ``_cli_checkpoint_handler.py`` closes a staged run with failures through
+    ``deactivate_orchestration(..., "terminal_incomplete",
+    closed_by=FENCE_CLOSED_BY_FINALIZER)``. Were that phase in
+    ``_STAGED_FAILURE_PHASES``, ``_staged_terminal_observation`` would return
+    ``failed`` before the hook is reached.
+    """
+    from phenotypic._cli._cli_slurm_lifecycle import FENCE_CLOSED_BY_FINALIZER
+    from phenotypic._cli._cli_staged_orchestration import (
+        deactivate_orchestration,
+        load_orchestration_state,
+    )
+
+    registry, record = _registered_slurm_run_with_failures(tmp_path)
+    assert record.generation is not None
+    atomic_write_json(
+        orchestration_state_path(record.output_dir),
+        {"epoch": record.generation.hex, "phase": "stage3"},
+    )
+    assert deactivate_orchestration(
+        record.output_dir,
+        "terminal_incomplete",
+        closed_by=FENCE_CLOSED_BY_FINALIZER,
+    )
+    orchestration = load_orchestration_state(record.output_dir)
+    assert orchestration is not None
+    assert orchestration["phase"] == "terminal_incomplete"
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+
+
+def _registered_measure_resubmission(
+    tmp_path: Path, *, journal_a_failure: bool
+) -> tuple[RunRegistry, RunRecord]:
+    """A SLURM ``--mode measure`` resubmission G over a complete forward run.
+
+    Review I-3, rule 2. The forward run's proof was published by an earlier
+    epoch (``"local"``). G's finalizer re-publishes nothing (the proof's
+    digests are unchanged, so the publisher keeps the old one) and closes
+    G's fence ``closed_by: "finalizer"``. So the observer sees an inactive
+    fence and no marker of G's, and asks ``finished_run_outcome``: completion
+    ``complete``, published by G. With *journal_a_failure*, G's measure
+    worker journalled one terminal failure under G, outside the forward
+    inventory: the waiter's code is 3, with no run-level N.
+    """
+    from phenotypic._cli._cli_checkpoint_handler import (
+        _publish_run_completion_marker,
+    )
+    from phenotypic._cli._cli_failure_tracker import (
+        MEASURE_FAILURE_STAGE,
+        append_terminal_failure,
+    )
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        FENCE_CLOSED_BY_FINALIZER,
+        load_slurm_lifecycle,
+    )
+    from tests._output_layout import build_complete_run
+
+    output_dir = build_complete_run(tmp_path)
+    registry = RunRegistry()
+    record = RunRecord(
+        run_id=output_dir.name,
+        generation=uuid4(),
+        mode="slurm",
+        output_dir=output_dir,
+        rel_path=output_dir.name,
+        status="submitting",
+    )
+    registry.register(record)
+    assert record.generation is not None
+    generation = record.generation.hex
+    initialize_slurm_lifecycle(output_dir, generation=generation, mode="measure")
+    _write_jobs(
+        record,
+        {"chunk-0": ("901", "chunk"), "finalizer": ("902", "finalizer")},
+    )
+    if journal_a_failure:
+        assert append_terminal_failure(
+            output_dir,
+            work_id="measure-work-a",
+            dataset="plate",
+            relative_image_path="a.tif",
+            failed_stage=MEASURE_FAILURE_STAGE,
+            exception=ValueError("no colonies to measure"),
+            attempt_id="attempt",
+            lifecycle_epoch=generation,
+        )
+    assert _publish_run_completion_marker(output_dir, generation) is True
+    lifecycle = load_slurm_lifecycle(output_dir)
+    assert lifecycle is not None
+    assert lifecycle["closed_by"] == FENCE_CLOSED_BY_FINALIZER
+    marker = json.loads(
+        run_completion_marker_path(output_dir).read_text(encoding="utf-8")
+    )
+    # Not G's marker, so the observer takes the "inactive, no marker" branch.
+    assert marker["generation"] != generation
+    return registry, record
+
+
+def test_a_finished_measure_resubmission_is_complete(tmp_path: Path) -> None:
+    """Review I-3 / mutant MB: ``COMPLETE`` gives ``complete``.
+
+    The arm was reached by no test, so mapping ``COMPLETE`` to ``failed``
+    survived every observer test.
+    """
+    registry, record = _registered_measure_resubmission(
+        tmp_path, journal_a_failure=False
+    )
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == ("complete", None)
+    assert updated.status_detail == "SLURM run finished"
+
+
+def test_a_measure_resubmission_with_failures_has_no_count(
+    tmp_path: Path,
+) -> None:
+    """Review I-3, lead's call: ``complete_with_failures`` with N unknown.
+
+    The waiter's rule 2 carries no run-level count, so the record keeps
+    ``failed_images=None`` and its detail says so in words. Before the fix
+    the detail read "SLURM run finished; None images failed".
+    """
+    registry, record = _registered_measure_resubmission(
+        tmp_path, journal_a_failure=True
+    )
+
+    _bound_observer(
+        registry,
+        record,
+        FakeScheduler({"901": "COMPLETED", "902": "COMPLETED"}),
+    ).observe_once()
+
+    updated = registry.get(record.run_id)
+    assert updated is not None
+    assert (updated.status, updated.failed_images) == (
+        "complete_with_failures",
+        None,
+    )
+    assert updated.status_detail == "SLURM run finished; some images failed"

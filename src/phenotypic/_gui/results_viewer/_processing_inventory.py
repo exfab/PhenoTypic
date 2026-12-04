@@ -84,17 +84,33 @@ def load_or_scan_processing_inventory(
     source_root: Path,
     cache_root: Path,
     run_state: RunState | None,
+    reusable: bool,
     cancellation: OutputDiscoveryCancellation,
     progress: OutputDiscoveryProgressCallback | None,
 ) -> ProcessingInventory:
     """Reuse a valid terminal inventory or scan a fresh read-only snapshot.
 
-    Persistent reuse is deliberately restricted to complete runs. Active,
-    incomplete and failed outputs are scanned on every discovery and never
-    update a persistent cache record. ``run_state`` is ``None`` for a
-    standalone bundle, which is reusable: it has no run to be unfinished.
+    Persistent reuse is deliberately restricted to terminal runs the GUI may
+    write to. The caller passes the mutation guard's own answer for
+    ``run_state`` as ``reusable``: ``run_permits_mutation`` (#283 PA10),
+    true for a complete run, for a run that ``run_finished_with_failures``
+    confirms, and for a standalone bundle (``run_state is None``), which has
+    no run to be unfinished. Active, incomplete and unconfirmed failed
+    outputs are scanned on every discovery and never update a persistent
+    cache record. The answer is passed in rather than asked here so that
+    discovery asks the verdict once for N and for this rule together
+    (review-pa4-pa5 M-2); asking it here too hashed the aggregate proof a
+    second time.
+
+    Args:
+        layout: The resolved bundle topology.
+        source_root: The output (or bundle) root being inventoried.
+        cache_root: The viewer's external cache root.
+        run_state: The bound run state, or ``None`` for a bundle.
+        reusable: ``run_permits_mutation(run_state, layout.output_root)``.
+        cancellation: Discovery cancellation token.
+        progress: Optional discovery progress callback.
     """
-    reusable = run_state is None or run_state.completion == "complete"
     cache_path = processing_inventory_cache_path(
         source_root,
         cache_root=cache_root,

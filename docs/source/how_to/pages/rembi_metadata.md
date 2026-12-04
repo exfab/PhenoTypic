@@ -53,7 +53,7 @@ join if its header *exactly* matches a measurement column:
 
 **Every row of your CSV survives the join.** A row that matches no measured
 object — a strain that failed to grow, or that detection missed — is kept in
-`deliverables/measurements.csv` with its metadata intact, every measurement
+`deliverables/measurements.tsv` with its metadata intact, every measurement
 column null, and `QC_MetadataOnly` set to `true`. Absence of a colony is data,
 so the sample stays visible instead of silently disappearing. To list what was
 never detected, filter on that column:

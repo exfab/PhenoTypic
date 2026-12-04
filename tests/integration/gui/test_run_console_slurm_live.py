@@ -34,6 +34,7 @@ from phenotypic._gui.run_console._slurm_observer import SlurmLifecycleObserver
 from phenotypic._gui.run_console._state import RunConsoleState
 from phenotypic._gui.shell._runs_registry import RunRecord, RunRegistry
 from phenotypic.sdk_ import (
+    RUN_PROOF_VERSION,
     job_metadata_path,
     resolve_manifest_json_path,
     run_completion_marker_path,
@@ -135,6 +136,9 @@ def _submit_from_gui(
         record_generation=record.generation,
         timeout=120.0,
     )
+    # A live launch into a fresh output must submit (exit 4); an exit 0/3
+    # result would mean the CLI finished in-process (#283 PA1).
+    assert isinstance(result, SlurmSubmitResult), result
     jobs = _require_job_set(result)
     future: Future[SlurmSubmitResult] = Future()
     future.set_result(result)
@@ -237,7 +241,7 @@ def test_live_gui_ordinary_slurm_completion_has_terminal_evidence() -> None:
             assert marker["generation"] == jobs.generation.hex
             assert marker["status"] == "complete"
             assert marker["finalizer_succeeded"] is True
-            assert marker["schema_version"] == 1
+            assert marker["version"] == RUN_PROOF_VERSION
             assert marker["completed_at"]
             assert manifest["is_complete"] is True
             assert manifest["completed"] == 1

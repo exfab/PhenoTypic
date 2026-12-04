@@ -5,7 +5,7 @@ Exercises the curation persistence layer:
 - ``load`` on a fresh directory (no parquet) → empty removed_keys, no disk
   writes.
 - ``remove`` then re-``load`` → persisted keys are recovered.
-- ``remove`` followed by ``restore`` → ``removed_keys`` empty, parquet+CSV
+- ``remove`` followed by ``restore`` → ``removed_keys`` empty, parquet+TSV
   contain the master frame verbatim.
 - Atomic save: a half-finished save (parquet `.tmp` left behind, no replace)
   is not visible on the next load.
@@ -65,7 +65,7 @@ def test_load_with_no_existing_file_is_empty_and_no_writes(tmp_path: Path) -> No
 
     assert state.removed_keys == set()
     assert not state.parquet_path.exists()
-    assert not state.csv_path.exists()
+    assert not state.tsv_path.exists()
 
 
 def test_load_with_seed_equal_to_master_yields_empty_removals(tmp_path: Path) -> None:
@@ -137,7 +137,7 @@ def test_remove_then_load_round_trip(tmp_path: Path) -> None:
 
     # Files exist now.
     assert state.parquet_path.exists()
-    assert state.csv_path.exists()
+    assert state.tsv_path.exists()
 
     # Reload from disk; curation persists.
     state2 = FilteredMeasurements.load(tmp_path, master)
@@ -157,7 +157,7 @@ def test_remove_then_restore_is_clean(tmp_path: Path) -> None:
 
     # Files should still exist (restore writes a full master copy back).
     assert state.parquet_path.exists()
-    assert state.csv_path.exists()
+    assert state.tsv_path.exists()
     written = pl.read_parquet(state.parquet_path)
     assert written.height == master.height
 
@@ -365,3 +365,21 @@ def test_mutate_and_payload_runs_under_one_lock(tmp_path: Path) -> None:
 
     assert payload == [["img-001", 1], ["img-002", 1]]
     assert state.removed_keys == {("img-001", 1), ("img-002", 1)}
+
+
+def test_filtered_state_writes_a_tsv(tmp_path: Path) -> None:
+    """Minor 8: the one writer swap. The mirror's text half is the TSV."""
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    master = _make_master(tmp_path)
+    state = FilteredMeasurements.load(tmp_path, master)
+    state.remove("img-001", 1)
+
+    assert state.tsv_path.name == "measurements.tsv"
+    assert state.tsv_path.is_file()
+    assert not (state.tsv_path.parent / "measurements.csv").exists()
+    text = pd.read_csv(state.tsv_path, sep="\t", dtype=str, keep_default_na=False)
+    table = pq.read_table(state.parquet_path)
+    assert list(text.columns) == table.column_names
+    assert len(text) == table.num_rows == master.height - 1

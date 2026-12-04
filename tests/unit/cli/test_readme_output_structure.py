@@ -42,3 +42,14 @@ def test_the_run_summaries_paragraph_names_the_runs_that_rewrite_them() -> (
     text = " ".join(_structure().split())
     assert "rewritten by every finalization" not in text
     assert "--mode migrate` does not write them" in text
+
+
+def test_the_readme_lists_no_measurements_csv() -> None:
+    """PA8 (D1): the tree names no ``measurements.csv``; one sentence says older runs had one."""
+    structure = _structure()
+    block = structure.split("```")[1]
+    assert "measurements.csv" not in block
+    assert "measurements.tsv" in block
+    prose = " ".join(structure.split("```")[2].split())
+    assert prose.count("measurements.csv") == 1, prose
+    assert "error_analysis.csv" in prose

@@ -335,6 +335,7 @@ from ._io_constants import (  # noqa: E402
     image_completion_marker_path,
     image_record_path,
     has_config_suffix,
+    is_pipeline_config_path,
     job_metadata_path,
     load_image_from_store,
     logs_dir,
@@ -459,8 +460,11 @@ from ._run_state import (  # noqa: E402
     aggregate_proof_is_current,
     assert_identity_current,
     clear_verification_cache,
+    excluded_store_names,
     finalization_input_object,
+    measurement_deliverable_exists,
     resolve_run_state,
+    run_finished_with_failures,
     run_identity,
 )
 from .funcs_ import is_binary_mask, timed_execution  # noqa: E402
@@ -650,8 +654,15 @@ __all__ = [
     "aggregate_proof_is_current",
     "assert_identity_current",
     "clear_verification_cache",
+    # #283 PA4: the failed-run twin of rule 1, and the excluded-store names
+    # `_advisories` and `phenotypic-wait` share.
+    "excluded_store_names",
     "finalization_input_object",
+    # review-pa1 Minor 4: the all-failed existence check the verdict and the
+    # GUI claim gate share.
+    "measurement_deliverable_exists",
     "resolve_run_state",
+    "run_finished_with_failures",
     "run_identity",
     # Typing aliases (closed value sets)
     "InputLayer",
@@ -832,6 +843,7 @@ __all__ = [
     "STAGE_STAGE2",
     "STAGE_STAGE3",
     "has_config_suffix",
+    "is_pipeline_config_path",
     "job_metadata_path",
     "load_image_from_store",
     "logs_dir",

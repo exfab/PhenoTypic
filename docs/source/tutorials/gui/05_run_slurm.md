@@ -3,7 +3,7 @@
 The same Run console form submits to SLURM when you toggle `Mode` from
 `Local` to `SLURM`. The hub shells out to the existing
 `phenotypic._cli._cli_slurm_submission` pathway — the same code path used
-by `phenotypic --pipeline pipeline.json.pht-pipe --input input/ -o output/
+by `phenotypic --pipeline pipeline.pht-pipe.json --input input/ -o output/
 --slurm partition=general --slurm time=240`.
 
 ## Switch to SLURM mode
@@ -71,6 +71,38 @@ Key artifacts are:
   so its Progress tab can track live work and failures. Normal and staged
   finalization refresh the same artifact; its Download tab retains the
   root-relative `wget` commands.
+
+## A SLURM run that finishes with failed images
+
+A finished SLURM run with failed images reads `complete · N failed` in Recent
+Runs, the status banner and the no-dashboard message, as a local run does (see
+[Run Locally](04_run_local.md)): the failed images have no measured rows (with
+`--metadata`, their metadata rows remain, flagged `QC_MetadataOnly`), and the
+rest are published. The count comes from the output's own files, not from the
+scheduler. A run whose evidence does not confirm it stays `failed`, and a
+cancelled run is never shown as complete.
+
+Launching the same output again submits nothing only when there is nothing left
+to do. When the run is complete, the console records the result and no job
+appears; the same holds for a run whose every image failed. When it finished
+with failed images and at least one image verified, **Run submits a recompile
+job**, which re-finalizes the output: `measurements.{parquet,tsv}` are rewritten
+without your curation, your labels are kept, and the viewer applies them again
+at its next curation save. Curate after that recompile finishes. To try the
+failed images again, run with `--retry-failures`. If a relaunch is killed after it verified
+an image, the console refuses the output; resume it from the CLI by running the
+same command again. The exception is a run whose jobs were killed outside
+PhenoTypic (`scancel`, or an out-of-memory kill of its finalizer) while its
+SLURM fence stayed active: once the console has recorded the run as ended and
+SLURM reports every one of its jobs ended, the console accepts the output again,
+and Run continues it, as re-running the command from the CLI would. An all-failed run after a `--restart` that kept an earlier
+run's results cannot be relaunched from the console: run `--retry-failures`
+from the CLI until an image verifies, or start over with `--overwrite`.
+
+Never run the same output from the CLI and the GUI at once: a local CLI run
+leaves no record the console can see.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.
 
 ## Operational restart guidance
 

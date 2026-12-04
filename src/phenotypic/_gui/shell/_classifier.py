@@ -31,14 +31,11 @@ from phenotypic._gui._config import (
     DELIVERABLES_DIRNAME,
     RESULTS_DIRNAME,
 )
-from phenotypic._gui.builder._directory_browser import (
-    IMAGE_EXTS,
-    PIPELINE_EXTS,
-    _matches_file_extensions,
-)
+from phenotypic._gui.builder._directory_browser import IMAGE_EXTS
 from phenotypic.sdk_ import (
     BundleLayout,
     STORE_SUFFIX,
+    is_pipeline_config_path,
 )
 
 __all__ = ["Capabilities", "classify", "invalidate_cache"]
@@ -219,8 +216,13 @@ def _classify_cached(path_str: str, mtime_ns: int) -> Capabilities:
 
 
 def _classify_file(path: Path) -> Capabilities:
-    """File-only classifier. Currently only flags pipeline config files."""
-    if _matches_file_extensions(path, PIPELINE_EXTS) and _peek_for_pipeline_marker(path):
+    """File-only classifier. Currently only flags pipeline config files.
+
+    The suffix test is :func:`~phenotypic.sdk_.is_pipeline_config_path`: a
+    tuning spec embeds its pipeline, so the content peek alone would match
+    ``x.pht-tune.json``, whose name ends in the legacy pipeline suffix.
+    """
+    if is_pipeline_config_path(path) and _peek_for_pipeline_marker(path):
         return Capabilities(
             is_image_dir=False,
             has_pipeline_json=True,

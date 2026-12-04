@@ -256,7 +256,7 @@ def test_an_incomplete_large_fixture_is_read_only_without_any_repair(
     # the fixture publishes real per-image artifacts now, and an overlay
     # is one of them.
     assert len(output.overlay_index) == 514
-    assert output.run_is_complete is False
+    assert output.run_permits_mutation is False
     assert _tree_snapshot(source) == before
 
 
@@ -847,3 +847,234 @@ def test_inconsistent_analysis_layout_preserves_preview_chrome_read_only(
         is True
     )
     assert _component(page, analysis_ids.ANALYSIS_RUN_BUTTON).disabled is True
+
+
+# ---------------------------------------------------------------------------
+# #283 PA5 T1 (PA10, D2): a run that finished with failures is writable
+#
+# Every tree is built by ``build_run_with_failures`` through the real
+# publishers. ``failed_stems=("b", "c")`` gives a run whose image ``a``
+# verified and whose ``b`` and ``c`` failed terminally: the verdict confirms
+# it with N = 2. Publishing ``b`` afterwards (a ``--retry-failures`` relaunch
+# that repaired it, killed before it re-finalized) leaves ``c`` failed, so
+# completion STAYS ``failed`` and only the verdict flips: the aggregate proof
+# no longer covers the verified set (R2-I3).
+# ---------------------------------------------------------------------------
+
+_PA10_GENERATION = "generation-pa10"
+
+
+@pytest.fixture
+def _isolated_verification_cache() -> Iterator[None]:
+    """The verification cache is a module global; never judge another tree."""
+    from phenotypic.sdk_ import clear_verification_cache
+
+    clear_verification_cache()
+    yield
+    clear_verification_cache()
+
+
+def _bind_run_with_failures(tmp_path: Path, **kwargs: Any) -> tuple[Path, OutputRoot]:
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path, viewer_bindable=True, **kwargs)
+    return output, _discover(output)
+
+
+def _authorize_curation(output: OutputRoot) -> Any:
+    return OutputMutationGuard(output, _PA10_GENERATION).authorize(
+        "curation", presented_generation=_PA10_GENERATION
+    )
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_the_guard_authorizes_a_confirmed_run(tmp_path: Path) -> None:
+    _, output = _bind_run_with_failures(tmp_path)
+
+    receipt = _authorize_curation(output)
+
+    assert output.run_completion == "failed"
+    assert output.run_permits_mutation is True
+    assert receipt.failed_images == 1
+    assert output.run_state is not None
+    assert receipt.run_identity_digest == output.run_state.identity.digest()
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_a_complete_run_receipt_records_no_failed_count(tmp_path: Path) -> None:
+    source = tmp_path / "complete"
+    _seed_output(source, complete=True)
+
+    receipt = _authorize_curation(_discover(source))
+
+    assert receipt.failed_images is None
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_the_guard_refuses_an_unresolved_failed_run(tmp_path: Path) -> None:
+    """A failed image beside one never attempted: an unfinished run.
+
+    Refused at the bound check, with the completion named. Without that
+    check the exhaustive-inventory check refuses instead, with its own
+    message, so the match is what pins the bound ``run_permits_mutation``.
+    """
+    _, output = _bind_run_with_failures(
+        tmp_path, failed_stems=("b",), unresolved_stems=("c",)
+    )
+    assert output.run_permits_mutation is False
+
+    with pytest.raises(OutputMutationBlocked, match="run state is failed"):
+        _authorize_curation(output)
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_the_guard_refuses_a_stale_publication(tmp_path: Path) -> None:
+    """A metadata change after finalize: the proof no longer covers the run (C1)."""
+    from tests._output_layout import (
+        build_run_with_failures,
+        bump_metadata_snapshot_digest,
+    )
+
+    output_dir = build_run_with_failures(tmp_path, viewer_bindable=True)
+    bump_metadata_snapshot_digest(output_dir)
+    output = _discover(output_dir)
+    assert output.run_permits_mutation is False
+
+    with pytest.raises(OutputMutationBlocked, match="run state is failed"):
+        _authorize_curation(output)
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_a_verdict_that_flips_between_bind_and_write_is_refused(
+    tmp_path: Path,
+) -> None:
+    """I9, R2-I3: only the verdict moves; completion stays ``failed``."""
+    from phenotypic.sdk_ import resolve_run_state
+    from tests._output_layout import publish_verified_image
+
+    output_dir, output = _bind_run_with_failures(
+        tmp_path, failed_stems=("b", "c")
+    )
+    publish_verified_image(output_dir, "b")
+
+    assert resolve_run_state(output_dir, depth="deep").completion == "failed"
+    with pytest.raises(OutputMutationBlocked, match="run state is failed"):
+        _authorize_curation(output)
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+@pytest.mark.parametrize(
+    ("flip_on_call", "message"),
+    [
+        pytest.param(1, "run state is failed", id="fresh"),
+        pytest.param(
+            2,
+            "run changed while processing artifacts were verified",
+            id="verified",
+        ),
+    ],
+)
+def test_a_verdict_that_flips_at_each_deep_resolve_is_refused(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    flip_on_call: int,
+    message: str,
+) -> None:
+    """The flip lands inside the guard's fresh, then its verified, resolve.
+
+    The repair is published on disk immediately before the named
+    ``resolve_output_run_state`` call reads it, so each deep state the guard
+    judges is a real one. Flipped at the second call, the processing
+    snapshot check has already passed, so only the verified
+    ``run_permits_mutation`` can refuse with this message; the failed-count
+    comparison that follows it refuses with a different one.
+    """
+    from tests._output_layout import publish_verified_image
+
+    output_dir, output = _bind_run_with_failures(
+        tmp_path, failed_stems=("b", "c")
+    )
+    from phenotypic._gui.results_viewer import _mutation_guard as guard_module
+
+    real_resolve = guard_module.resolve_output_run_state
+    calls = 0
+
+    def _flipping_resolve(layout: Any, *, depth: str = "deep") -> Any:
+        nonlocal calls
+        calls += 1
+        if calls == flip_on_call:
+            publish_verified_image(output_dir, "b")
+        return real_resolve(layout, depth=depth)
+
+    monkeypatch.setattr(
+        guard_module, "resolve_output_run_state", _flipping_resolve
+    )
+
+    with pytest.raises(OutputMutationBlocked, match=message):
+        _authorize_curation(output)
+    assert calls == flip_on_call
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_a_fresh_verdict_whose_n_differs_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spec §9 call 14, R2-I3: a write bound to "2 failed" is refused at 1."""
+    from phenotypic._gui.results_viewer import _mutation_guard as guard_module
+
+    _, output = _bind_run_with_failures(tmp_path, failed_stems=("b", "c"))
+    assert output.run_failed_images == 2
+    monkeypatch.setattr(
+        guard_module, "run_finished_with_failures", lambda state, out: 1
+    )
+
+    with pytest.raises(
+        OutputMutationBlocked,
+        match=(
+            "failed image count changed from 2 to 1 after this snapshot "
+            "was bound"
+        ),
+    ):
+        _authorize_curation(output)
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_a_verified_verdict_whose_n_differs_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The verified state's N must equal the fresh one's, or nothing is written."""
+    from phenotypic._gui.results_viewer import _mutation_guard as guard_module
+
+    _, output = _bind_run_with_failures(tmp_path, failed_stems=("b", "c"))
+    answers = iter([2, 1])
+    monkeypatch.setattr(
+        guard_module,
+        "run_finished_with_failures",
+        lambda state, out: next(answers),
+    )
+
+    with pytest.raises(
+        OutputMutationBlocked,
+        match=(
+            "failed image count changed from 2 to 1 while processing "
+            "artifacts were verified"
+        ),
+    ):
+        _authorize_curation(output)
+
+
+@pytest.mark.usefixtures("_isolated_verification_cache")
+def test_persistent_controls_are_enabled_for_a_confirmed_run(
+    tmp_path: Path,
+) -> None:
+    """The Results and Analysis read-only diagnostic is gone for such a run."""
+    from phenotypic._gui.results_viewer._mutation_guard import (
+        output_mutations_disabled,
+        output_read_only_diagnostic,
+    )
+
+    _, output = _bind_run_with_failures(tmp_path)
+
+    assert output_mutations_disabled(output) is False
+    assert output_read_only_diagnostic(output) is None
+    assert output.mutation_snapshot_is_safe() is True

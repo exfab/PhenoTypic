@@ -361,34 +361,12 @@ def test_an_unfinished_run_refuses_the_claim(tmp_path: Path) -> None:
         )
 
 
-def test_a_failed_image_refuses_the_claim(tmp_path: Path) -> None:
-    """The terminal-failure journal is the failure authority (§4.1).
-
-    A failure leaves no artifact, so it cannot be derived from the tree --
-    which is why the retired predicate had to read a demoted
-    ``datasets.*.failed`` list to see one at all.
-    """
-    output = build_incomplete_run(tmp_path)
-    terminal_failures_jsonl_path(output).parent.mkdir(
-        parents=True, exist_ok=True
-    )
-    terminal_failures_jsonl_path(output).write_text(
-        json.dumps(
-            {"work_id": "work-b", "exception_type": "SegmentationError"}
-        )
-        + "\n",
-        encoding="utf-8",
-    )
-
-    with pytest.raises(
-        RuntimeError, match="failed non-GUI processing state"
-    ):
-        RunRegistry().allocate(
-            mode="local",
-            output_dir=output,
-            rel_path="run",
-            command_digest="digest",
-        )
+# `test_a_failed_image_refuses_the_claim` lived here. It pinned that ANY
+# output with a failed image refuses the claim, which #283 PA11 (D10) reverses
+# for a run the verdict confirms. It is split into the claim-gate tests at the
+# end of this file: `test_a_confirmed_run_with_failures_is_claimable`,
+# `test_a_gui_launched_run_with_failures_is_claimable` and
+# `test_a_failed_image_beside_an_unresolved_image_refuses`.
 
 
 def test_a_run_in_flight_refuses_the_claim(tmp_path: Path) -> None:
@@ -444,6 +422,75 @@ def test_a_restored_lifecycle_allows_run_only_after_scheduler_confirms_terminati
 
     assert (conflict is None) is (active is False)
     assert slurm_lifecycle_path(output).read_bytes() == before
+
+
+def _dead_restored_fence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, ledgered: bool
+) -> Path:
+    """An incomplete run under an ``ordinary`` fence the scheduler reports ended.
+
+    With *ledgered*, its generation has a ``submitted`` row (#282's restored
+    fence); without, it has none, the state of a submitter between its fence
+    and its first ``intent`` row (#281 P2 review I4).
+    """
+    from phenotypic._cli import _cli_staged_orchestration as orchestration
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+
+    output = build_incomplete_run(tmp_path)
+    initialize_slurm_lifecycle(output, generation="gen-1", mode="ordinary")
+    if ledgered:
+        append_lifecycle_entry(
+            output, generation="gen-1", token="array", role="array",
+            status="submitted", job_id="12345",
+        )
+    monkeypatch.setattr(orchestration, "scheduler_job_is_active", lambda _job: False)
+    return output
+
+
+def test_an_unledgered_active_fence_refuses_the_claim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A fence with no ledger row may belong to a submitter still writing it.
+
+    The scheduler has nothing to report for it, so only
+    ``unledgered_active_fence`` tells this state from a dead fence (merge
+    review I2, mutant M7); the launched CLI would otherwise retire the fence
+    under that submitter.
+    """
+    from phenotypic._cli._cli_staged_orchestration import (
+        live_slurm_job_ids,
+        unledgered_active_fence,
+    )
+
+    output = _dead_restored_fence(tmp_path, monkeypatch, ledgered=False)
+    assert unledgered_active_fence(output) == "gen-1"
+    assert not live_slurm_job_ids(output)
+    before = slurm_lifecycle_path(output).read_bytes()
+
+    for mode in ("local", "slurm", "validate"):
+        conflict = RunRegistry._foreign_run_conflict(output, mode=mode)
+        assert conflict is not None and "in flight" in conflict, mode
+    assert slurm_lifecycle_path(output).read_bytes() == before
+
+
+@pytest.mark.parametrize("mode", ["unknown", None])
+def test_a_dead_fence_opens_the_output_only_to_a_forward_launch_mode(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str | None
+) -> None:
+    """The dead-fence claim path is for a ``local``, ``slurm`` or ``validate`` launch.
+
+    The same tree a forward launch may claim refuses any other mode, and a
+    caller that names none (merge review I2, mutant M8).
+    """
+    output = _dead_restored_fence(tmp_path, monkeypatch, ledgered=True)
+    assert RunRegistry._foreign_run_conflict(output, mode="slurm") is None
+
+    conflict = RunRegistry._foreign_run_conflict(output, mode=mode)  # type: ignore[arg-type]
+
+    assert conflict is not None and "in flight" in conflict
 
 
 def test_a_staged_orchestration_record_alone_refuses_the_claim(
@@ -1371,7 +1418,7 @@ def test_an_unfinished_run_reports_incomplete(tmp_path: Path) -> None:
     """
     output = build_incomplete_run(tmp_path)
 
-    status, detail = RunRegistry._rehydrated_status(output)
+    status, detail, _ = RunRegistry._rehydrated_status(output)
 
     assert status == "incomplete"
     assert "did not finish" in detail
@@ -1388,7 +1435,7 @@ def test_a_directory_with_no_run_reports_unknown(tmp_path: Path) -> None:
     empty = tmp_path / "not-a-run"
     empty.mkdir()
 
-    status, detail = RunRegistry._rehydrated_status(empty)
+    status, detail, _ = RunRegistry._rehydrated_status(empty)
 
     assert status == "unknown"
     assert "no run state" in detail
@@ -2098,3 +2145,794 @@ def test_the_registry_and_the_ladder_share_one_liveness_probe(
             rel_path="run",
             command_digest="second",
         )
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 T3: `complete_with_failures`, its N, rehydration and the claim gate
+# ---------------------------------------------------------------------------
+#
+# Every tree is built by `tests._output_layout.build_run_with_failures`
+# through the real publishers; the fence and restart helpers are PA1 T1's own
+# (`tests/unit/sdk_/test_run_finished_with_failures.py`), imported rather than
+# restated, so the trees the verdict was pinned on are the trees the gate is.
+
+
+def _launch_then_build(
+    tmp_path: Path, **build: object
+) -> tuple[RunRegistry, RunRecord, Path]:
+    """Claim the output first, then let the "run" write its tree.
+
+    The real order -- the GUI claims, then the CLI writes -- and the only one
+    in which an *unconfirmed* tree can be built under a GUI generation at all,
+    because the claim gate refuses one that already exists.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="local",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+    )
+    assert record.generation is not None
+    output = build_run_with_failures(tmp_path, **build)  # type: ignore[arg-type]
+    return reg, record, output
+
+
+def _observe_exit_3(
+    tmp_path: Path, **build: object
+) -> tuple[RunRegistry, RunRecord, Path]:
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, output = _launch_then_build(tmp_path, **build)
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, RunExitCode.COMPLETE_WITH_FAILURES
+    )
+    current = reg.get(record.run_id)
+    assert current is not None
+    return reg, current, output
+
+
+def _drop_success_record(output: Path, stem: str) -> None:
+    """Leave ``stem`` unresolved: its record gone, no failure journalled."""
+    from phenotypic.sdk_ import image_record_path
+    from tests._output_layout import FIXTURE_DATASET
+
+    image_record_path(output, FIXTURE_DATASET, stem).unlink()
+
+
+def _persisted_owner(output: Path) -> dict:
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    return json.loads(gui_launch_owner_path(output).read_text(encoding="utf-8"))
+
+
+def test_exit_3_with_confirming_evidence_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import status_label
+
+    reg, got, output = _observe_exit_3(tmp_path)  # a verified, b failed
+
+    assert (got.status, got.failed_images) == ("complete_with_failures", 1)
+    assert got.returncode == 3
+    assert status_label(got.status, got.failed_images) == "complete · 1 failed"
+    # Persisted beside `returncode`, so a restarted GUI reads the same N.
+    assert _persisted_owner(output)["failed_images"] == 1
+    restored = RunRegistry._read_owner_record(output, "run")
+    assert restored is not None
+    assert (restored.status, restored.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+
+
+def test_exit_3_with_an_unresolved_image_stays_failed(tmp_path: Path) -> None:
+    reg, got, _ = _observe_exit_3(tmp_path, unresolved_stems=("c",))
+
+    assert (got.status, got.failed_images) == ("failed", None)
+    assert "status 3" in (got.status_detail or "")
+
+
+def test_exit_3_without_an_aggregate_proof_stays_failed(
+    tmp_path: Path,
+) -> None:
+    from phenotypic.sdk_ import (
+        RunExitCode,
+        aggregate_publication_marker_path,
+    )
+
+    reg, record, output = _launch_then_build(tmp_path)
+    aggregate_publication_marker_path(output).unlink()
+    assert record.generation is not None
+    assert reg.observe_local_exit(
+        record.run_id, record.generation, RunExitCode.COMPLETE_WITH_FAILURES
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert (got.status, got.failed_images) == ("failed", None)
+    assert "status 3" in (got.status_detail or "")
+
+
+def test_exit_1_is_unchanged(tmp_path: Path) -> None:
+    """A confirmed tree does not turn an ERROR exit into a finished one."""
+    reg, record, _ = _launch_then_build(tmp_path)
+    assert record.generation is not None
+    assert reg.observe_local_exit(record.run_id, record.generation, 1)
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert (got.status, got.failed_images) == ("failed", None)
+    assert got.status_detail == "local process exited with status 1"
+
+
+def test_an_old_record_without_failed_images_loads(tmp_path: Path) -> None:
+    """A record written before the field existed reads tolerantly as ``None``."""
+    from phenotypic.sdk_ import gui_launch_owner_path
+
+    output = tmp_path / "run"
+    RunRegistry().allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+        status="failed",
+    )
+    path = gui_launch_owner_path(output)
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert "failed_images" in payload
+    del payload["failed_images"]
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    restored = RunRegistry._read_owner_record(output, "run")
+    assert restored is not None
+    assert restored.status == "failed"
+    assert restored.failed_images is None
+
+
+@pytest.mark.parametrize("via", ["compare_and_set", "observe_local_exit_0"])
+def test_n_never_survives_a_status_change_on_one_record(
+    tmp_path: Path, via: str
+) -> None:
+    """Review Focus 4 / plan review I10: a retry that fixes every image.
+
+    The SAME record moves from ``complete_with_failures`` to ``complete``,
+    once through the CAS the SLURM observer uses and once through the local
+    exit observer; neither may carry the old N into the new status.
+    """
+    reg, record, output = _observe_exit_3(tmp_path)
+    assert record.failed_images == 1
+    assert record.generation is not None
+    if via == "compare_and_set":
+        assert reg.compare_and_set(
+            record.run_id, record.generation, status="complete"
+        )
+    else:
+        # `--retry-failures` verifies `b`, the last failed image, and
+        # re-finalizes over both: the exit-0 arm needs every accepted image
+        # succeeded under a current aggregate, plus this generation's
+        # completion marker (the existing tests' hand-written one, :771).
+        from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+        from tests._output_layout import (
+            FIXTURE_DATASET,
+            _fixture_measurements_frame,
+            publish_verified_image,
+            write_master,
+            write_measurements_mirror,
+        )
+
+        publish_verified_image(output, "b")
+        frame = _fixture_measurements_frame(
+            {FIXTURE_DATASET: {"a.tif": "work-a", "b.tif": "work-b"}}
+        )
+        write_master(output, frame)
+        write_measurements_mirror(output, frame)
+        publish_aggregate_snapshot(
+            output, source_work_ids=["work-a", "work-b"]
+        )
+        _write_local_completion_marker(output, record.generation)
+        assert reg.observe_local_exit(record.run_id, record.generation, 0)
+
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert _persisted_owner(output)["failed_images"] is None
+
+
+def test_a_retry_that_fixes_every_image_clears_failed_images(
+    tmp_path: Path,
+) -> None:
+    """Review Focus 4 end to end: the badge text follows the status."""
+    from phenotypic._gui.shell._runs_registry import status_label
+
+    reg, record, _ = _observe_exit_3(tmp_path)
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        record.run_id, record.generation, status="complete"
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.failed_images is None
+    assert status_label(got.status, got.failed_images) == "complete"
+
+
+def test_a_relaunch_that_fixes_the_last_image_reads_complete_everywhere(
+    tmp_path: Path,
+) -> None:
+    """Review Focus 4 as a flow (PR A final review Minor 9).
+
+    A confirmed ``complete_with_failures`` output is claimed by a **new**
+    generation (D10); the relaunch (``--retry-failures``) verifies the image
+    that failed, re-finalizes over both images and publishes the run proof;
+    its clean exit ``0`` then lands as ``complete`` with no N, Recent Runs
+    reads ``complete``, and the viewer's badge reads ``Current``.
+    """
+    import polars as pl
+
+    from phenotypic._cli._cli_completion import (
+        publish_aggregate_snapshot,
+        publish_run_completion_evidence,
+    )
+    from phenotypic._gui._snapshot_status import snapshot_refresh_status
+    from phenotypic._gui.results_viewer._output_root import OutputRoot
+    from phenotypic._gui.shell._runs_registry import status_label
+    from phenotypic.sdk_ import resolve_run_state
+    from tests._output_layout import (
+        FIXTURE_DATASET,
+        _fixture_measurements_frame,
+        publish_verified_image,
+        write_master,
+        write_measurements_mirror,
+    )
+
+    reg, first, output = _observe_exit_3(tmp_path, viewer_bindable=True)
+    assert (first.status, first.failed_images) == ("complete_with_failures", 1)
+
+    relaunch = reg.allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="retry-failures",
+        status="running",
+    )
+    assert relaunch.generation is not None
+    assert relaunch.generation != first.generation
+
+    # The relaunch verifies b and re-finalizes over a and b.
+    publish_verified_image(output, "b")
+    work_ids = {"a.tif": "work-a", "b.tif": "work-b"}
+    frame = _fixture_measurements_frame(
+        {FIXTURE_DATASET: work_ids}, viewer_bindable=True
+    )
+    assert isinstance(frame, pl.DataFrame)
+    write_master(output, frame)
+    write_measurements_mirror(output, frame)
+    publish_aggregate_snapshot(output, source_work_ids=list(work_ids.values()))
+    publish_run_completion_evidence(output, execution_epoch="local")
+    assert resolve_run_state(output, depth="deep").completion == "complete"
+
+    assert reg.observe_local_exit(relaunch.run_id, relaunch.generation, 0)
+    got = reg.get(relaunch.run_id)
+    assert got is not None
+    assert got.generation == relaunch.generation
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert status_label(got.status, got.failed_images) == "complete"
+    assert _persisted_owner(output)["failed_images"] is None
+
+    root = OutputRoot.discover(output, cache_root=tmp_path / "viewer-cache")
+    assert snapshot_refresh_status(root, refresh_supported=True)[0] == "Current"
+
+
+def test_update_status_also_drops_n(tmp_path: Path) -> None:
+    """The legacy unguarded accessor keeps the same invariant as the CAS."""
+    reg, record, _ = _observe_exit_3(tmp_path)
+    assert record.failed_images == 1
+    assert reg.update_status(record.run_id, "complete")
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert (got.status, got.failed_images) == ("complete", None)
+
+
+def test_compare_and_set_carries_n_with_the_new_status(tmp_path: Path) -> None:
+    """The observer's slot for N (plan review I2)."""
+    reg = RunRegistry()
+    record = reg.allocate(
+        mode="slurm",
+        output_dir=tmp_path / "run",
+        rel_path="run",
+        command_digest="digest",
+        status="running",
+    )
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        "run",
+        record.generation,
+        status="complete_with_failures",
+        failed_images=4,
+    )
+    got = reg.get("run")
+    assert got is not None
+    assert (got.status, got.failed_images) == ("complete_with_failures", 4)
+    assert _persisted_owner(tmp_path / "run")["failed_images"] == 4
+
+
+def test_rehydration_reads_a_cli_run_with_failures(tmp_path: Path) -> None:
+    """I3: a CLI-launched run, found by the boot scan, keeps its N."""
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path)
+    status, _detail, failed = RunRegistry._rehydrated_status(output)
+    assert (status, failed) == ("complete_with_failures", 1)
+
+    _seed_discoverable(tmp_path, "run")
+    reg = RunRegistry()
+    reg.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+    record = reg.get("run")
+    assert record is not None
+    assert (record.status, record.failed_images) == (
+        "complete_with_failures",
+        1,
+    )
+
+
+def test_rehydration_downgrade_of_a_gui_owned_run_keeps_n(
+    tmp_path: Path,
+) -> None:
+    """The owner-record arm of ``rehydrate_from_sandbox`` persists N too."""
+    reg, record, output = _launch_then_build(tmp_path)
+    assert record.generation is not None
+    assert reg.compare_and_set("run", record.generation, pid=999_999)
+    _seed_discoverable(tmp_path, "run")
+
+    restored = RunRegistry()
+    restored.rehydrate_from_sandbox(SandboxRoot.from_path(tmp_path))
+    got = restored.get("run")
+    assert got is not None
+    assert got.generation == record.generation
+    assert (got.status, got.failed_images) == ("complete_with_failures", 1)
+
+
+def test_a_dead_owner_release_keeps_n(
+    tmp_path: Path, dead_owner_pid: int
+) -> None:
+    """I3: the released owner record is the verdict, N included."""
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path)
+    _abandoned_owner(output, pid=dead_owner_pid)
+
+    registry = RunRegistry()
+    registry._assert_output_claimable_locked(
+        output_dir=output, rel_path=output.name
+    )
+
+    persisted = _persisted_owner(output)
+    assert persisted["status"] == "complete_with_failures"
+    assert persisted["failed_images"] == 1
+
+
+def test_an_all_failed_cli_run_is_claimable_for_retry_failures(
+    tmp_path: Path,
+) -> None:
+    """D16 / Review Focus 1: every image failed, nothing was published."""
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    assert RunRegistry._foreign_run_conflict(output) is None
+
+
+def test_a_cancelled_slurm_then_local_all_failed_run_is_claimable(
+    tmp_path: Path,
+) -> None:
+    """R3-I1: an earlier generation's cancelled fence does not veto it."""
+    from tests._output_layout import build_run_with_failures
+    from tests.unit.sdk_.test_run_finished_with_failures import (
+        close_fence,
+        continue_locally_all_failed,
+    )
+
+    output = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    close_fence(output, how="cancelled")
+    continue_locally_all_failed(output)
+    assert RunRegistry._foreign_run_conflict(output) is None
+
+
+def test_an_all_failed_restart_beside_an_old_master_names_the_real_remedy(
+    tmp_path: Path,
+) -> None:
+    """R3-I2: "re-run it from the CLI" would send the user round a no-op."""
+    from tests._output_layout import build_run_with_failures
+    from tests.unit.sdk_.test_run_finished_with_failures import (
+        restart_and_fail_everything,
+    )
+
+    output = build_run_with_failures(tmp_path)
+    restart_and_fail_everything(output)
+
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "2 failed image(s) and a master from an earlier run" in msg
+    assert "--retry-failures from the CLI until an image verifies" in msg
+    assert "--overwrite" in msg
+    assert "re-run it from the CLI or wait" not in msg
+
+
+def test_rehydration_confirms_a_cancelled_all_failed_slurm_run(
+    tmp_path: Path,
+) -> None:
+    """R2-M4, accepted: the bare verdict reads no fence. Twin: T5's observer
+    test, which reads ``failed`` for the same tree through the waiter."""
+    from tests._output_layout import build_run_with_failures
+    from tests.unit.sdk_.test_run_finished_with_failures import close_fence
+
+    output = build_run_with_failures(tmp_path, failed_stems=("a", "b"))
+    close_fence(output, how="cancelled")
+    status, _detail, failed = RunRegistry._rehydrated_status(output)
+    assert (status, failed) == ("complete_with_failures", 2)
+
+
+@pytest.mark.parametrize("status", sorted(runs_registry_module._RUN_STATUSES))
+def test_recent_runs_renders_every_status(status: str) -> None:
+    """Spec R2 / Minor 6: every status renders, with its own class and text."""
+    from phenotypic._gui.run_console._layout import render_recents_table
+    from phenotypic._gui.run_console._recent_runs import RecentRunRow
+
+    row = RecentRunRow(
+        rel_path="r",
+        status=status,  # type: ignore[arg-type]
+        has_dashboard=False,
+        last_modified_seconds=0.0,
+        mode="local",
+        failed_images=1 if status == "complete_with_failures" else None,
+    )
+    (tr,) = render_recents_table([row])
+    cell = tr.children[2]
+    assert f"run-console-recents-status-{status}" in cell.className
+    assert isinstance(cell.children, str)
+    assert "None" not in cell.children
+    expected = (
+        "complete · 1 failed" if status == "complete_with_failures" else status
+    )
+    assert cell.children == expected
+
+
+def test_recent_runs_renders_an_unknown_count_without_a_number() -> None:
+    """Review I-3: a SLURM run that exits 3 with no run-level N.
+
+    A rule-2 ``--mode measure`` resubmission or a rule-4 process run is
+    recorded ``complete_with_failures`` with ``failed_images=None``; the cell
+    says so in words and never prints ``None``.
+    """
+    from phenotypic._gui.run_console._layout import render_recents_table
+    from phenotypic._gui.run_console._recent_runs import RecentRunRow
+
+    row = RecentRunRow(
+        rel_path="r",
+        status="complete_with_failures",
+        has_dashboard=False,
+        last_modified_seconds=0.0,
+        mode="slurm",
+        failed_images=None,
+    )
+    (tr,) = render_recents_table([row])
+    cell = tr.children[2]
+    assert cell.children == "complete · some images failed"
+    assert "None" not in cell.children
+
+
+@pytest.mark.parametrize(
+    ("failed_images", "expected"),
+    [
+        (3, "complete · 3 failed"),
+        (None, "complete · some images failed"),
+    ],
+)
+def test_status_label_is_total_over_the_count(
+    failed_images: int | None, expected: str
+) -> None:
+    """Review I-3 / probe P2: ``None`` used to read "complete · None failed"."""
+    from phenotypic._gui.shell._runs_registry import status_label
+
+    assert status_label("complete_with_failures", failed_images) == expected
+
+
+def test_the_new_status_has_its_own_colour() -> None:
+    """Spec PA4 [call]: orange, shared with ``incomplete``/``cancelled``."""
+    import re
+
+    import phenotypic._gui.run_console as run_console_pkg
+
+    css = (
+        Path(run_console_pkg.__file__).parent / "_assets" / "run_console.css"
+    ).read_text(encoding="utf-8")
+    rule = re.search(
+        r"\.run-console-recents-status-complete_with_failures\s*\{([^}]*)\}",
+        css,
+    )
+    assert rule is not None
+    assert "var(--oi-orange-text)" in rule.group(1)
+
+
+def test_a_confirmed_run_with_failures_is_claimable(tmp_path: Path) -> None:
+    """D10, CLI-launched: no owner record, a confirmed verdict."""
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path)
+    assert RunRegistry._foreign_run_conflict(output) is None
+    record = RunRegistry().allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+    )
+    assert record.generation is not None
+
+
+def test_a_gui_launched_run_with_failures_is_claimable(tmp_path: Path) -> None:
+    """D10, GUI-launched: a terminal owner record, then the gate."""
+    reg, record, output = _observe_exit_3(tmp_path)
+    assert record.status == "complete_with_failures"
+
+    relaunch = reg.allocate(
+        mode="local",
+        output_dir=output,
+        rel_path="run",
+        command_digest="x",
+        status="queued",
+    )
+    assert relaunch.generation not in (None, record.generation)
+
+
+def test_a_failed_image_beside_an_unresolved_image_refuses(
+    tmp_path: Path,
+) -> None:
+    """An unfinished run: a new launch would mix with it (PA11 table, N7)."""
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path)
+    _drop_success_record(output, "a")
+
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "unfinished run with 1 failed image(s) of 2 accepted" in msg
+    assert "re-run it from the CLI or wait for it to finish" in msg
+    assert "non-GUI" not in msg
+    with pytest.raises(RuntimeError, match="unfinished run"):
+        RunRegistry().allocate(
+            mode="local",
+            output_dir=output,
+            rel_path="run",
+            command_digest="digest",
+        )
+
+
+def test_a_stale_publication_refuses(tmp_path: Path) -> None:
+    """C1: the publication no longer covers the run (a changed --metadata)."""
+    from tests._output_layout import (
+        build_run_with_failures,
+        bump_metadata_snapshot_digest,
+    )
+
+    output = build_run_with_failures(tmp_path)
+    bump_metadata_snapshot_digest(output)
+
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "unfinished run with 1 failed image(s)" in msg
+
+
+def test_a_process_tree_with_failures_refuses(tmp_path: Path) -> None:
+    """N4: the CLI would refuse a full-mode continuation of it anyway.
+
+    Every image failed (review Minor 8): with an image verified and no
+    aggregate proof, the verdict's proof arm refuses the tree whether or not
+    its process-run step exists, so only the all-failed tree reaches it.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(
+        tmp_path, failed_stems=("a", "b"), process_only_layer="gray"
+    )
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "unfinished run with 2 failed image(s)" in msg
+
+
+def test_an_active_run_still_refuses(tmp_path: Path) -> None:
+    """A live fence outranks a confirmable tree."""
+    from tests._output_layout import build_run_with_failures
+    from tests.unit.sdk_.test_run_finished_with_failures import (
+        hold_active_fence,
+    )
+
+    output = build_run_with_failures(tmp_path)
+    hold_active_fence(output)
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "in flight" in msg
+
+
+def test_an_incomplete_run_still_refuses(tmp_path: Path) -> None:
+    output = build_incomplete_run(tmp_path)
+    msg = RunRegistry._foreign_run_conflict(output)
+    assert msg is not None
+    assert "incompatible non-GUI processing state" in msg
+
+
+@pytest.mark.parametrize("mode", ["validate", "local"])
+def test_validate_and_retry_failures_allocate_into_a_confirmed_output(
+    tmp_path: Path, mode: str
+) -> None:
+    """Validate and a ``--retry-failures`` Run both reach the gate (``:412``).
+
+    The registry never sees argv; a ``--retry-failures`` relaunch is a
+    ``local`` allocation like any other, so the two modes cover both.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path)
+    record = RunRegistry().allocate(
+        mode=mode,  # type: ignore[arg-type]
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+    )
+    assert record.generation is not None
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 T4: a SLURM launch whose submitter finished in-process (exit 0/3)
+# ---------------------------------------------------------------------------
+#
+# `observe_finished_without_submission` is its own method because
+# `observe_local_exit` maps `mode == "slurm"` to `failed` ("unsupported run
+# mode"). Trees are built by the real publishers after the claim, the order
+# a real launch writes them in.
+
+
+def _launch_slurm_then_build(
+    tmp_path: Path, build: str | None
+) -> tuple[RunRegistry, RunRecord, Path]:
+    from tests._output_layout import build_complete_run, build_run_with_failures
+
+    reg = RunRegistry()
+    output = tmp_path / "run"
+    record = reg.allocate(
+        mode="slurm",
+        output_dir=output,
+        rel_path="run",
+        command_digest="digest",
+        status="submitting",
+    )
+    assert record.generation is not None
+    if build == "complete":
+        build_complete_run(tmp_path)
+    elif build == "with_failures":
+        build_run_with_failures(tmp_path)
+    elif build == "unresolved":
+        build_run_with_failures(tmp_path, unresolved_stems=("c",))
+    return reg, record, output
+
+
+def _observe_finished(
+    reg: RunRegistry, record: RunRecord, returncode: int
+) -> RunRecord:
+    assert record.generation is not None
+    assert reg.observe_finished_without_submission(
+        record.run_id, record.generation, returncode
+    )
+    got = reg.get(record.run_id)
+    assert got is not None
+    return got
+
+
+def test_finished_without_submission_0_with_completion_evidence_is_complete(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE)
+
+    assert (got.status, got.failed_images) == ("complete", None)
+    assert got.returncode == 0
+    assert got.terminal_at is not None
+    assert got.status_detail == FINISHED_WITHOUT_SUBMISSION_DETAIL
+    assert got.scheduler_ids == ()
+
+
+def test_finished_without_submission_0_without_evidence_is_failed(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, None)
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE)
+
+    assert got.status == "failed"
+    detail = got.status_detail or ""
+    assert detail.startswith(FINISHED_WITHOUT_SUBMISSION_DETAIL)
+    assert "no canonical terminal publication evidence" in detail
+
+
+def test_finished_without_submission_3_confirmed_is_complete_with_failures(
+    tmp_path: Path,
+) -> None:
+    from phenotypic._gui.shell._runs_registry import (
+        FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    )
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, output = _launch_slurm_then_build(tmp_path, "with_failures")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE_WITH_FAILURES)
+
+    assert (got.status, got.failed_images) == ("complete_with_failures", 1)
+    assert got.returncode == 3
+    assert got.status_detail == FINISHED_WITHOUT_SUBMISSION_DETAIL
+    assert _persisted_owner(output)["failed_images"] == 1
+
+
+def test_finished_without_submission_3_unconfirmed_stays_failed(
+    tmp_path: Path,
+) -> None:
+    from phenotypic.sdk_ import RunExitCode
+
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "unresolved")
+    got = _observe_finished(reg, record, RunExitCode.COMPLETE_WITH_FAILURES)
+
+    assert (got.status, got.failed_images) == ("failed", None)
+    assert "does not confirm" in (got.status_detail or "")
+
+
+@pytest.mark.parametrize("returncode", [0, 3])
+def test_a_cancelling_record_meeting_a_finished_result_is_cancelled(
+    tmp_path: Path, returncode: int
+) -> None:
+    """Spec PA1 "Cancel race": the CLI had finished before the cancel landed."""
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "with_failures")
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        record.run_id, record.generation, status="cancelling"
+    )
+    got = _observe_finished(reg, record, returncode)
+
+    assert (got.status, got.failed_images) == ("cancelled", None)
+    assert got.returncode == returncode
+    assert got.terminal_at is not None
+
+
+def test_finished_without_submission_rejects_a_stale_generation(
+    tmp_path: Path,
+) -> None:
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+
+    assert reg.observe_finished_without_submission(record.run_id, uuid4(), 0) is False
+    got = reg.get(record.run_id)
+    assert got is not None
+    assert got.status == "submitting"
+
+
+@pytest.mark.parametrize("status", ["queued", "failed", "complete"])
+def test_finished_without_submission_never_rewrites_another_status(
+    tmp_path: Path, status: str
+) -> None:
+    """Only a record still waiting on its submitter (or cancelling) moves."""
+    reg, record, _ = _launch_slurm_then_build(tmp_path, "complete")
+    assert record.generation is not None
+    assert reg.compare_and_set(
+        record.run_id, record.generation, status=status  # type: ignore[arg-type]
+    )
+    before = reg.get(record.run_id)
+
+    assert reg.observe_finished_without_submission(
+        record.run_id, record.generation, 0
+    ) is False
+    assert reg.get(record.run_id) == before

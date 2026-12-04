@@ -50,6 +50,7 @@ def test_a_slurm_detector_dino_run_resolves_gpu_and_finishes_through_stage4(
     from pathlib import Path
 
     from phenotypic._cli import _cli_staged_slurm_worker as worker
+    from phenotypic._cli._cli_execution_strategies import recorded_pipeline_sha256
     from phenotypic._cli._cli_staged_orchestration import (
         initialize_orchestration,
         stage4_worklist_path,
@@ -57,7 +58,7 @@ def test_a_slurm_detector_dino_run_resolves_gpu_and_finishes_through_stage4(
     )
     from phenotypic._cli._cli_staged_slurm import _write_staged_job_metadata, staged_manifest_entry
     from phenotypic._cli._cli_types import ExecutionResults
-    from phenotypic.sdk_ import RunExitCode
+    from phenotypic.sdk_ import RunExitCode, atomic_write_json
     from tests._tiny_run import (
         STUB_COMMIT,
         all_records_valid,
@@ -90,7 +91,17 @@ def test_a_slurm_detector_dino_run_resolves_gpu_and_finishes_through_stage4(
     assert config.embed_revisions == {"facebook/dinov2-base": STUB_COMMIT}
 
     epoch = "c14-detector-epoch"
-    initialize_orchestration(out, epoch=epoch, mode="fresh", controller_config_path=out / "controller.json")
+    # The fake submitter skips the controller config writer. Use the digest
+    # captured by the real launch so workers still verify the pipeline bytes.
+    pipeline_sha256 = recorded_pipeline_sha256(config)
+    assert pipeline_sha256
+    controller_config = out / "controller.json"
+    atomic_write_json(
+        controller_config, {"epoch": epoch, "pipeline_sha256": pipeline_sha256}
+    )
+    initialize_orchestration(
+        out, epoch=epoch, mode="fresh", controller_config_path=controller_config
+    )
     _write_staged_job_metadata(
         datasets=seen["datasets"], output_dir=out, config=config,
         scripts={"stage1": [Path("s1.sh")], "stage2": Path("s2.sh"), "stage3": [Path("s3.sh")],

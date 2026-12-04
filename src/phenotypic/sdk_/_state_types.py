@@ -155,7 +155,16 @@ class RunDiagnostics:
 
 @dataclass(frozen=True)
 class RunState:
-    """The single answer to "is this run done?" (spec §4.3, §9)."""
+    """The single answer to "is this run done?" (spec §4.3, §9).
+
+    ``finalization_digests`` and ``process_only_layer`` are **configuration
+    the resolver already read**, not demoted evidence: the
+    ``accepted_finalization_digests`` of ``processing_state.json``'s config
+    and its ``process_only_layer``, from :func:`resolve_run_state`'s one
+    config read. They let ``run_finished_with_failures`` judge this state
+    without a second read that could describe a different instant (#283
+    PA4, N1). Defaulted, so every existing construction stays valid.
+    """
 
     completion: Completion
     identity: RunIdentity
@@ -164,3 +173,5 @@ class RunState:
     diagnostics: RunDiagnostics
     depth: Depth
     verified_at: datetime | None = None
+    finalization_digests: frozenset[str] = frozenset()
+    process_only_layer: str | None = None

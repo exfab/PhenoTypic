@@ -225,7 +225,7 @@ def test_an_unfinished_output_never_persists_an_inventory(
     )
     assert incomplete.run_state is not None
     assert incomplete.run_state.completion == "incomplete"
-    assert incomplete.run_is_complete is False
+    assert incomplete.run_permits_mutation is False
     assert incomplete.processing_inventory.assurance == "read_only_bounded"
     assert incomplete.mutation_snapshot_is_safe() is False
     assert not processing_inventory_cache_path(
@@ -247,7 +247,7 @@ def test_an_unfinished_output_never_persists_an_inventory(
         cache_root=cache_root,
     )
     assert active.snapshot.active_run is True
-    assert active.run_is_complete is False
+    assert active.run_permits_mutation is False
 
 
 def test_read_only_inventory_never_walks_nested_processing_tree(
@@ -295,7 +295,7 @@ def test_read_only_inventory_never_walks_nested_processing_tree(
 
     output = OutputRoot.discover(source, cache_root=cache_root)
 
-    assert not output.run_is_complete
+    assert not output.run_permits_mutation
     assert output.processing_inventory.assurance == "read_only_bounded"
     assert len(output.processing_inventory.entries) <= 5
     assert stat_calls <= image_count * 4 + 100

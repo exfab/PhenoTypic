@@ -6,9 +6,10 @@ behind the frame in view. This module answers them, and owns the two
 properties that make doing so affordable.
 
 **The column list costs no Parquet read.** Each store enumerates its own
-columns in the latest measuring run’s descriptor,
-so populating a picker is a small JSON parse per image and never touches the
-~130-column payload.
+columns in the latest measuring run's descriptor
+(``attributes.phenotypic.tables.runs.<n>-<sha12>.measurements``), or in a v1
+store's flat one, so populating a picker is a small JSON parse per image and
+never touches the ~130-column payload.
 
 **Values are memoized on the payload's identity.** A grid re-render fires on
 every filter, axis, tile-size and dim change; re-reading 32 Parquet files each
@@ -35,9 +36,8 @@ from pathlib import Path
 
 from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.sdk_ import (
-    MEASUREMENT_TABLE_RELATIVE_PATH,
+    declared_measurement_table_path,
     embedded_measurement_columns,
-    latest_measurement_run,
     read_embedded_measurement_column,
 )
 
@@ -58,7 +58,8 @@ def _payload_identity(payload: Path) -> tuple[int, int, int, int]:
     """Identify one generation of a store's Parquet payload.
 
     Args:
-        payload: Path to the selected run’s measurement table.
+        payload: Path to the store's latest measurements payload
+            (``tables/<run>/measurements/table.parquet`` in a v2 store).
 
     Returns:
         Inode, size and both timestamps.
@@ -104,15 +105,12 @@ def _store_and_identity(
     store = output_root.store_path(dataset, stem)
     if store is None or not store.is_dir():
         return None
+    payload = declared_measurement_table_path(store)
+    if payload is None:
+        return None
     try:
-        run = latest_measurement_run(store)
-        payload = (
-            run.measurements_path()
-            if run is not None
-            else store / MEASUREMENT_TABLE_RELATIVE_PATH
-        )
         return store, _payload_identity(payload)
-    except (OSError, KeyError, ValueError, RuntimeError):
+    except OSError:
         return None
 
 

@@ -11,6 +11,7 @@ from phenotypic._gui.tune._setup_authoring import (
     SetupDraftCache,
     SetupPathResolution,
     authored_content_fingerprint,
+    authored_setup_spec_path,
     build_authored_setup_spec,
     build_setup_draft,
     load_pipeline_or_spec,
@@ -457,3 +458,48 @@ def test_authored_targets_and_descriptors_bind_content_not_only_stem(
     assert first_authored != second_authored
     assert first_authored.name.startswith("pipeline.json-")
     assert authored_content_fingerprint(first_authored)
+
+
+def test_the_preset_writer_uses_the_canonical_suffix(tmp_path: Path):
+    """The GUI preset is written under the canonical name (spec PA6)."""
+    source = tmp_path / "plate_pipeline.pht-pipe.json"
+    source.write_text("{}", encoding="utf-8")
+
+    path = authored_setup_spec_path(
+        sandbox_root=tmp_path, source_path=source, authored_content=""
+    )
+
+    assert path.name.endswith(".setup.pht-tune.json")
+    assert not path.name.endswith(".json.pht-tune")
+
+
+@pytest.mark.parametrize("name", ["existing.pht-tune.json", "existing.json.pht-tune"])
+def test_load_pipeline_or_spec_reads_both_typed_tune_names_as_a_spec(
+    tmp_path: Path, name: str
+):
+    spec = TuningSpec(
+        pipeline=ImagePipeline(ops=[BlurGauss(sigma=2.0), OtsuDetector()]),
+        search_space=SearchSpace(
+            knobs=(Knob(target=Param(op=0, field="sigma"), domain=Fixed(value=2.5)),)
+        ),
+        scorer=QCScorer(
+            check=ExpectedVsDetectedCount(
+                metadata=str(_metadata(tmp_path / "layout.csv")),
+                groupby=["Metadata_ImageName"],
+            )
+        ),
+        evaluator=Evaluator(),
+        strategy=GridConfig(),
+        budget=Budget(),
+    )
+    path = tmp_path / name
+    path.write_text(spec.model_dump_json(), encoding="utf-8")
+
+    assert isinstance(load_pipeline_or_spec(path), TuningSpec)
+
+
+def test_load_pipeline_or_spec_reads_a_plain_json_as_a_pipeline(tmp_path: Path):
+    path = tmp_path / "pipeline.json"
+    path.write_text(ImagePipeline(ops=[OtsuDetector()]).to_json(), encoding="utf-8")
+
+    assert isinstance(load_pipeline_or_spec(path), ImagePipeline)

@@ -30,8 +30,8 @@ from phenotypic.sdk_ import (
     DATASET_AGGREGATED_PARQUET,
     DIR_MEASUREMENTS,
     DIR_RESULTS,
-    measurements_csv_path,
     measurements_parquet_path,
+    measurements_tsv_path,
 )
 
 
@@ -283,7 +283,9 @@ def test_finalize_external_alias_conflict_aborts_before_mirror_publication(
             no_qc=True,
         )
 
-    assert not measurements_csv_path(output_dir).exists()
+    # The TSV is the mirror's first write (PA8): an integrity refusal must
+    # land before it, not only before the Parquet.
+    assert not measurements_tsv_path(output_dir).exists()
     assert not measurements_parquet_path(output_dir).exists()
 
 
@@ -328,7 +330,9 @@ def test_finalize_post_alias_conflict_aborts_before_mirror_publication(
             no_qc=True,
         )
 
-    assert not measurements_csv_path(output_dir).exists()
+    # The TSV is the mirror's first write (PA8): an integrity refusal must
+    # land before it, not only before the Parquet.
+    assert not measurements_tsv_path(output_dir).exists()
     assert not measurements_parquet_path(output_dir).exists()
 
 
@@ -364,5 +368,7 @@ def test_finalize_last_post_alias_conflict_aborts_before_mirror_publication(
             no_qc=True,
         )
 
-    assert not measurements_csv_path(output_dir).exists()
+    # The TSV is the mirror's first write (PA8): an integrity refusal must
+    # land before it, not only before the Parquet.
+    assert not measurements_tsv_path(output_dir).exists()
     assert not measurements_parquet_path(output_dir).exists()

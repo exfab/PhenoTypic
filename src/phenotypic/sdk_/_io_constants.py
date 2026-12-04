@@ -164,6 +164,48 @@ def matches_any_suffix(path: str | Path, suffixes: Iterable[str]) -> bool:
     return has_config_suffix(path, suffixes)
 
 
+#: Every canonical typed config suffix that is not a pipeline's. Each ends in
+#: ``.json``, which is also the plain legacy pipeline suffix, so a pipeline
+#: listing must exclude them explicitly. Their legacy forms (``.json.pht-op``,
+#: ``.json.pht-cc``, ``.json.pht-tune``) end in no pipeline suffix, so
+#: :data:`PIPELINE_CONFIG_SUFFIXES` already refuses them.
+_NON_PIPELINE_TYPED_SUFFIXES: Final[frozenset[str]] = (
+    CONFIG_SUFFIXES - {CONFIG_SUFFIX_PIPELINE}
+)
+
+
+def is_pipeline_config_path(path: str | Path) -> bool:
+    """Return whether ``path`` names a pipeline config, and no other typed config.
+
+    True when ``path`` ends with one of :data:`PIPELINE_CONFIG_SUFFIXES`
+    (canonical ``.pht-pipe.json``, legacy ``.json.pht-pipe`` or plain
+    ``.json``) and is not an operation, colour-checker or tuning config,
+    canonical or legacy. Matching is case-insensitive.
+
+    ``x.pht-tune.json`` ends in ``.json``, so a surface filtering by
+    :data:`PIPELINE_CONFIG_SUFFIXES` alone would offer a tuning spec as a
+    pipeline; every listing surface asks this instead.
+
+    Args:
+        path: A file name or path.
+
+    Returns:
+        Whether ``path`` may be offered as a pipeline.
+
+    Examples:
+        >>> from phenotypic.sdk_ import is_pipeline_config_path
+        >>> is_pipeline_config_path("run.pht-pipe.json")
+        True
+        >>> is_pipeline_config_path("pipeline.json")
+        True
+        >>> is_pipeline_config_path("search.pht-tune.json")
+        False
+    """
+    return has_config_suffix(path, PIPELINE_CONFIG_SUFFIXES) and not has_config_suffix(
+        path, _NON_PIPELINE_TYPED_SUFFIXES
+    )
+
+
 def ensure_typed_json_suffix(path: str | Path, suffix: str) -> Path:
     """Return ``path`` carrying the typed config ``suffix``.
 
@@ -403,26 +445,27 @@ def generation_staging_path(target: Path, generation: str) -> Path:
 #: **Parquet-only since D8.** ``master_measurements.csv`` is gone, along with
 #: its path helper, its reader and its entry in the aggregate proof's
 #: ``required_outputs``. The un-joined master is no longer the file a human
-#: opens -- :data:`MEASUREMENTS_CSV`, which carries the metadata join and the
+#: opens -- :data:`MEASUREMENTS_TSV`, which carries the metadata join and the
 #: post-applied frame, is -- and the master's dtypes are exactly what a CSV
 #: could not preserve.
 MASTER_MEASUREMENTS_PARQUET: Final[str] = "master_measurements.parquet"
 
-#: Editable curated CSV mirror seeded by the CLI from the post-applied master
-#: frame after :func:`_apply_post_to_master`. The
-#: results viewer rewrites this file in place when the user removes/restores
-#: colonies. Re-running the CLI overwrites it with a fresh full copy.
+#: The comma-separated mirror an older release wrote beside the ``.tsv``.
+#: **Read-only legacy; no writer** (spec PA8, D1): finalize retires it after
+#: publishing :data:`MEASUREMENTS_TSV`, and a reader of a tree nobody has
+#: finalized since falls back to it (:func:`measurements_table_path`).
 MEASUREMENTS_CSV: Final[str] = "measurements.csv"
 
-#: TSV twin of :data:`MEASUREMENTS_CSV`, written by finalize from the same
-#: post-applied frame (spec B2/B9). The GUI curates the ``.csv`` and the
-#: ``.parquet`` but not this file until #283, so after a curation save it still
-#: holds the frame finalize published.
+#: The mirror's text table: the post-applied, metadata-joined frame, seeded by
+#: finalize after :func:`_apply_post_to_master` (spec B2) and the file a human
+#: opens. The results viewer rewrites it with :data:`MEASUREMENTS_PARQUET`
+#: when the user removes/restores colonies; re-running the CLI overwrites both
+#: with a fresh full copy.
 MEASUREMENTS_TSV: Final[str] = "measurements.tsv"
 
-#: Editable curated Parquet companion to :data:`MEASUREMENTS_CSV`. The
-#: parquet is the GUI's source of truth at boot (CSV is the human-readable
-#: mirror); both are written atomically together.
+#: Editable curated Parquet companion to :data:`MEASUREMENTS_TSV`. The
+#: parquet is the GUI's source of truth at boot (the TSV is the
+#: human-readable mirror).
 MEASUREMENTS_PARQUET: Final[str] = "measurements.parquet"
 
 #: The run's byte-exact ``--metadata`` snapshot when the user's table was a
@@ -1711,7 +1754,11 @@ def master_measurements_parquet_path(output_dir: Path) -> Path:
 
 
 def measurements_csv_path(output_dir: Path) -> Path:
-    """Return ``<output>/deliverables/measurements.csv`` (post-applied mirror)."""
+    """Return ``<output>/deliverables/measurements.csv``, the legacy mirror.
+
+    Read-only legacy; no writer (spec PA8, D1). Resolve the text mirror with
+    :func:`measurements_table_path`, which falls back to this name.
+    """
     return deliverables_dir(output_dir) / MEASUREMENTS_CSV
 
 
@@ -1723,14 +1770,10 @@ def measurements_tsv_path(output_dir: Path) -> Path:
 def measurements_table_path(output_dir: Path) -> Path:
     """Return the mirror's text table: ``.tsv`` first, then a pre-cutover ``.csv``.
 
-    A tree finalized before #281 P1 holds only ``measurements.csv``. When
-    neither exists the ``.tsv`` path is returned, the name a finalize writes.
-
-    **No CLI reader calls this until #283** (spec B6). The GUI's curation
-    rewrites ``measurements.csv`` and ``measurements.parquet`` but never
-    ``measurements.tsv``, so on a curated tree the ``.tsv`` this prefers is
-    stale; a reader that wants the curated mirror reads the ``.parquet``.
-    Keep it unwired until #283 makes curation update the ``.tsv``.
+    A tree finalized before #281 P1, and not finalized since, holds only
+    ``measurements.csv``. When neither exists the ``.tsv`` path is returned,
+    the name a finalize writes. This is how a reader of the text mirror
+    resolves it (spec PA5): curation and finalize both write the ``.tsv``.
     """
     tsv = measurements_tsv_path(output_dir)
     if tsv.is_file():
@@ -3393,10 +3436,10 @@ class BundleLayout:
 
     @property
     def mirror_csv(self) -> Path:
-        """Return path to ``measurements.csv`` (post-applied mirror).
+        """Return path to ``measurements.csv``, the legacy mirror.
 
-        The GUI's curation write target until #283 (spec B9), so it keeps
-        naming the ``.csv`` even though finalize also writes :attr:`mirror_tsv`.
+        Read-only legacy; no writer (spec PA8, D1). Kept so a reader can fall
+        back to an older tree's CSV through :meth:`measurements_table_path`.
         """
         return self.deliverables_base / MEASUREMENTS_CSV
 
@@ -3404,8 +3447,6 @@ class BundleLayout:
         """Return the mirror's text table: ``.tsv``, else a pre-cutover ``.csv``.
 
         When neither exists, the ``.tsv`` path (what a finalize would write).
-        Unwired until #283, for the reason :func:`measurements_table_path`
-        gives: curation does not update the ``.tsv``.
         """
         if self.mirror_tsv.is_file():
             return self.mirror_tsv

@@ -16,7 +16,7 @@ from phenotypic._gui.results_viewer._output_root import OutputRoot
 from phenotypic.sdk_ import (
     dataset_overlays_dir,
     deliverables_dir,
-    measurements_csv_path,
+    measurements_tsv_path,
     zarr_store_path,
 )
 from tests._output_layout import (
@@ -99,12 +99,12 @@ def test_an_overlay_backed_fixture_keeps_its_overlay_as_the_pixel_source(tmp_pat
 
 
 def test_a_missing_core_file_fails_loudly(tmp_path: Path) -> None:
-    """A fixture without the CSV mirror is told what to write."""
+    """A fixture without the TSV mirror is told what to write."""
     root = tmp_path / "run"
     _seed(root, ["plate_001"])
-    measurements_csv_path(root).unlink()
+    measurements_tsv_path(root).unlink()
 
-    with pytest.raises(FileNotFoundError, match="measurements CSV"):
+    with pytest.raises(FileNotFoundError, match="measurements TSV"):
         publish_complete_run_over_outputs(root, total_images=1)
 
 

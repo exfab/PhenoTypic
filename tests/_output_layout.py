@@ -60,7 +60,7 @@ def write_master(root: Path, master: Any, *, parquet: bool = True) -> Path:
     """Write ``master_measurements.parquet`` under ``<root>/deliverables/``.
 
     **Parquet only since D8.** The ``csv=`` keyword is gone with the file: the
-    master is no longer the artifact a human opens, ``measurements.csv`` is,
+    master is no longer the artifact a human opens, ``measurements.tsv`` is,
     and a fixture that still seeded a master CSV would be building a tree no
     version of the CLI produces.
 
@@ -83,16 +83,17 @@ def write_measurements_mirror(
     root: Path,
     df: Any,
     *,
-    csv: bool = True,
+    csv: bool = False,
     parquet: bool = True,
     tsv: bool = True,
 ) -> Path:
-    """Write the post-applied ``measurements.{tsv,csv,parquet}`` mirror.
+    """Write the post-applied ``measurements.{tsv,parquet}`` mirror (and an old CSV).
 
     This is the frame the GUI viewer reads/curates (see CLAUDE.md
     "Master vs. mirror outputs"). Lives under ``<root>/deliverables/``.
-    Finalize writes all three (spec B9), and the aggregate proof certifies all
-    three, so a fixture that skips one cannot be published as complete.
+    Finalize writes the TSV and the Parquet, never the CSV (PA8, D1), so ``csv``
+    defaults to ``False``: pass ``csv=True`` only for a test about a tree an older
+    finalize left, to assert the fallback or the retirement.
     """
     deliv = _ensure_deliverables(root)
     frame = _to_polars(df)
@@ -127,6 +128,68 @@ def write_dashboard(root: Path, *, execution_mode: str = "local") -> Path:
     from phenotypic.sdk_ import dashboard_html_path
 
     return dashboard_html_path(root)
+
+
+#: The real pre-#283 SLURM dashboard (``tests/fixtures/legacy_dashboard``):
+#: its download tab names ``measurements.csv``.
+LEGACY_SLURM_DASHBOARD = (
+    Path(__file__).resolve().parent
+    / "fixtures"
+    / "legacy_dashboard"
+    / "slurm_dashboard_pre_tsv.html"
+)
+
+
+def write_legacy_slurm_dashboard(root: Path, *, mode: int = 0o640) -> Path:
+    """Copy the frozen pre-#283 SLURM dashboard to ``<root>/deliverables/``.
+
+    The page was produced by the generator as it stood before the download
+    tab named the TSV, not derived from the current template, so an upgrade
+    test against it does not invert its own replacements (review m10).
+
+    Args:
+        root: Output root.
+        mode: Permission bits to give the copy, so a test can check that the
+            upgrade keeps them.
+
+    Returns:
+        The written ``dashboard.html``.
+    """
+    from phenotypic.sdk_ import dashboard_html_path
+
+    _ensure_deliverables(root)
+    dashboard = dashboard_html_path(root)
+    dashboard.write_bytes(LEGACY_SLURM_DASHBOARD.read_bytes())
+    dashboard.chmod(mode)
+    return dashboard
+
+
+def assert_download_upgraded_to_tsv(dashboard: Path) -> None:
+    """Assert *dashboard* is the frozen legacy page with only its download moved.
+
+    Exactly the four download lines differ from the legacy page (the section
+    title, the command ``div``, its ``getElementById`` and its URL), and none
+    of them still names the CSV.
+
+    Args:
+        dashboard: An upgraded copy of :data:`LEGACY_SLURM_DASHBOARD`.
+    """
+    legacy = LEGACY_SLURM_DASHBOARD.read_text(encoding="utf-8").splitlines()
+    html = dashboard.read_text(encoding="utf-8")
+    upgraded = html.splitlines()
+    assert len(upgraded) == len(legacy)
+    changed = [new for old, new in zip(legacy, upgraded) if old != new]
+    assert len(changed) == 4, changed
+    assert "cmd-csv" not in html
+    assert "'deliverables/measurements.csv'" not in html
+    assert "Measurements (CSV)" not in html
+    for needle in (
+        "Measurements (TSV)",
+        'id="cmd-tsv"',
+        "getElementById('cmd-tsv')",
+        "'deliverables/measurements.tsv'",
+    ):
+        assert sum(needle in line for line in changed) == 1, (needle, changed)
 
 
 def write_complete_manifest(root: Path, *, total_images: int) -> Path:
@@ -266,8 +329,21 @@ def _write_overlay(root: Path, *, dataset: str, stem: str) -> Path:
     return path
 
 
-def _fixture_measurements_frame(work_ids: dict[str, dict[str, str]]) -> Any:
-    """Return the master/mirror frame matching ``work_ids``' inventory."""
+def _fixture_measurements_frame(
+    work_ids: dict[str, dict[str, str]],
+    *,
+    viewer_bindable: bool = False,
+    size_area: float = 16.0,
+) -> Any:
+    """Return the master/mirror frame matching ``work_ids``' inventory.
+
+    Args:
+        work_ids: ``{dataset: {image name: work id}}``.
+        viewer_bindable: Also carry ``Metadata_ImageName``, the key
+            ``OutputRoot.discover`` requires (``_ensure_required_columns``).
+        size_area: The one measurement value, so a caller can re-finalize
+            the same inventory into different bytes.
+    """
     import polars as pl
 
     from phenotypic.schema import OBJECT
@@ -276,8 +352,9 @@ def _fixture_measurements_frame(work_ids: dict[str, dict[str, str]]) -> Any:
         {
             "Metadata_Dataset": dataset,
             "Metadata_ImageFile": image_name,
+            **({"Metadata_ImageName": image_name} if viewer_bindable else {}),
             str(OBJECT.LABEL): 1,
-            "Size_Area": 16.0,
+            "Size_Area": size_area,
         }
         for dataset, images in work_ids.items()
         for image_name in images
@@ -638,7 +715,7 @@ def publish_complete_run_over_outputs(root: Path, *, total_images: int) -> Path:
 
     Args:
         root: Run output root whose ``deliverables/`` already holds the master
-            parquet and the ``measurements.{tsv,csv,parquet}`` mirror.
+            parquet and the ``measurements.{tsv,parquet}`` mirror.
         total_images: The number of images the fixture meant to publish,
             asserted against the master so a fixture cannot drift silently.
 
@@ -660,7 +737,6 @@ def publish_complete_run_over_outputs(root: Path, *, total_images: int) -> Path:
 
     core = {
         "master parquet": master_measurements_parquet_path(root),
-        "measurements CSV": measurements_csv_path(root),
         "measurements TSV": measurements_tsv_path(root),
         "measurements parquet": measurements_parquet_path(root),
     }
@@ -825,6 +901,289 @@ def build_incomplete_run(tmp_path: Path) -> Path:
     return output
 
 
+def authorize_measurements(
+    root: Path, stem: str, *, projectable: bool = True
+) -> None:
+    """Make one image a master source, optionally one the master must skip.
+
+    The fixture's own records declare a store and an overlay but no
+    ``measurements`` artifact, so nothing in a :func:`build_complete_run` tree
+    is ever selected as a master source. This adds the artifact that selects
+    it -- the key ``authorized_measurement_sources`` picks on -- so the
+    exclusion the projection makes is reachable at all.
+
+    **This module's one sanctioned hand-edit** (against the real-publishers
+    rule in :func:`build_complete_run`'s docstring). With
+    ``projectable=False`` the store's run's ``measurements`` descriptor is
+    popped from the store's root ``zarr.json``: ``table.parquet`` stays on
+    disk with nothing declaring the column list to project it onto. No writer
+    produces such a store -- it is what a finalize's projection *excludes*,
+    so it can only be built by hand -- and
+    ``tests/unit/cli/test_finalize_run.py::_strip_measurement_descriptor``
+    builds the same shape for the same reason. Removing the descriptor
+    rewrites the store root and so invalidates the record that fingerprints
+    it, which is why the record is republished afterwards through the real
+    publisher either way -- without that the image stops being verified and
+    the tree would be incomplete for an unrelated reason.
+
+    Args:
+        root: Run output root holding a promoted store and overlay for
+            ``stem`` under :data:`FIXTURE_DATASET`.
+        stem: The image stem.
+        projectable: ``False`` to leave the store unprojectable.
+    """
+    from phenotypic._cli._cli_completion import publish_image_success
+    from phenotypic.sdk_ import (
+        atomic_write_json,
+        dataset_overlays_dir,
+        latest_measurement_run,
+        zarr_store_path,
+    )
+    from phenotypic.sdk_.ngff_ import (
+        MEASUREMENT_TABLE_GROUP,
+        STORE_ROOT_JSON,
+        PhenotypicAttr,
+    )
+
+    store = zarr_store_path(root, FIXTURE_DATASET, stem)
+    run = latest_measurement_run(store)
+    assert run is not None, f"{store} declares no measurements table"
+    table = run.measurements_path()
+    if not projectable:
+        root_json = store / STORE_ROOT_JSON
+        payload = json.loads(root_json.read_text(encoding="utf-8"))
+        payload["attributes"][PhenotypicAttr.ROOT][PhenotypicAttr.TABLES][
+            "runs"
+        ][run.run_id].pop(MEASUREMENT_TABLE_GROUP)
+        atomic_write_json(root_json, payload)
+    publish_image_success(
+        root,
+        work_id=f"work-{stem}",
+        dataset=FIXTURE_DATASET,
+        relative_image_path=f"{stem}.tif",
+        image_stem=stem,
+        mode="full",
+        attempt_id=f"attempt-{stem}",
+        lifecycle_epoch="local",
+        artifacts={
+            "store": store,
+            "measurements": table,
+            "overlay": dataset_overlays_dir(root, FIXTURE_DATASET)
+            / f"{stem}.png",
+        },
+    )
+
+
+def publish_verified_image(
+    root: Path, stem: str, *, projectable: bool = True, process: bool = False
+) -> None:
+    """Publish one image of a run the way a run that measured it does.
+
+    The store, the overlay and the record (:func:`_publish_one_image`), then
+    -- for a full run -- the record's ``measurements`` artifact
+    (:func:`authorize_measurements`), so the image is a master source as every
+    forward image is. A process image has no overlay and no master, so it
+    stops at the record.
+    """
+    _publish_one_image(
+        root,
+        stem=stem,
+        mode="process" if process else "full",
+        with_overlay=not process,
+    )
+    if not process:
+        authorize_measurements(root, stem, projectable=projectable)
+
+
+def record_terminal_failure(root: Path, stem: str) -> None:
+    """Journal one terminal failure for ``stem``, through the real writer.
+
+    No record, one journal row: what a terminal scientific failure leaves.
+    ``append_terminal_failure`` refuses while the image's record still
+    validates, so the return is asserted -- a test depending on a ``failed``
+    verdict cannot then pass for the wrong reason.
+    """
+    from phenotypic._cli._cli_failure_tracker import append_terminal_failure
+
+    assert append_terminal_failure(
+        root,
+        work_id=f"work-{stem}",
+        dataset=FIXTURE_DATASET,
+        relative_image_path=f"{stem}.tif",
+        failed_stage="measure",
+        exception=ValueError("no colonies detected"),
+        attempt_id=f"attempt-{stem}",
+        lifecycle_epoch="local",
+    ), f"append_terminal_failure refused {stem}: its record still validates"
+
+
+def build_run_with_failures(
+    tmp_path: Path,
+    *,
+    failed_stems: Sequence[str] = ("b",),
+    unresolved_stems: Sequence[str] = (),
+    unprojectable_stems: Sequence[str] = (),
+    late_stems: Sequence[str] = (),
+    process_only_layer: str | None = None,
+    viewer_bindable: bool = False,
+) -> Path:
+    """Return an output tree a run that ended with terminal failures leaves.
+
+    The inventory is :data:`FIXTURE_STEMS` plus every named stem, in one
+    dataset, :data:`FIXTURE_DATASET`, so a store is named ``plate/<stem>``.
+    Each stem is exactly one of:
+
+    * **failed**: a terminal-failure journal row and no record;
+    * **unresolved**: neither (an image never attempted);
+    * **verified** (every other stem): published by
+      :func:`publish_verified_image`. An *unprojectable* stem is verified
+      through ``authorize_measurements(projectable=False)``: its record
+      authorizes a table its store declares no column list for, as a real
+      exclusion leaves it. A *late* stem is verified and projectable but
+      published after the aggregate proof: the rolling-input gap.
+
+    Publication follows the contract's own order. With
+    ``process_only_layer`` there is no master, mirror or aggregate proof (a
+    process run publishes none); with no verified stem there is no aggregate
+    proof either (``publish_aggregate_snapshot`` refuses zero successes).
+    Otherwise the master and the mirror are written over, and the aggregate
+    proof certifies, the verified stems **minus** the unprojectable and late
+    ones -- the set a finalize that excluded those stores, or ran before the
+    late ones verified, publishes. No run proof is ever written: the writer
+    refuses one while any image failed.
+
+    The mirror goes through :func:`write_measurements_mirror`'s default, so
+    the builder follows whatever files finalize writes.
+
+    Args:
+        tmp_path: A directory to build under. ``<tmp_path>/run`` is created.
+        failed_stems: Stems that failed terminally.
+        unresolved_stems: Stems with no record and no failure.
+        unprojectable_stems: Verified stems whose store the projection
+            excludes.
+        late_stems: Verified stems published after the aggregate proof.
+        process_only_layer: Build a ``--mode process`` tree exporting this
+            layer instead.
+        viewer_bindable: Give the master and mirror ``Metadata_ImageName``
+            so ``OutputRoot.discover`` can bind the tree (the snapshot badge
+            tests); off by default so every other caller's bytes are as
+            before.
+
+    Returns:
+        The run output root.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+
+    output = tmp_path / "run"
+    output.mkdir(parents=True, exist_ok=True)
+    stems = list(
+        dict.fromkeys(
+            [
+                *FIXTURE_STEMS,
+                *failed_stems,
+                *unresolved_stems,
+                *unprojectable_stems,
+                *late_stems,
+            ]
+        )
+    )
+    unpublished = set(failed_stems) | set(unresolved_stems)
+    process = process_only_layer is not None
+    on_time = [
+        s for s in stems if s not in unpublished and s not in late_stems
+    ]
+    for stem in on_time:
+        publish_verified_image(
+            output,
+            stem,
+            projectable=stem not in unprojectable_stems,
+            process=process,
+        )
+    write_processing_state(
+        output,
+        work_ids={FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in stems}},
+        process_only_layer=process_only_layer,
+    )
+    for stem in failed_stems:
+        record_terminal_failure(output, stem)
+
+    sources = [s for s in on_time if s not in unprojectable_stems]
+    if not process and on_time:
+        frame = _fixture_measurements_frame(
+            {FIXTURE_DATASET: {f"{s}.tif": f"work-{s}" for s in sources}},
+            viewer_bindable=viewer_bindable,
+        )
+        write_master(output, frame)
+        write_measurements_mirror(output, frame)
+        publish_aggregate_snapshot(
+            output, source_work_ids=[f"work-{s}" for s in sources]
+        )
+    for stem in late_stems:
+        publish_verified_image(output, stem, process=process)
+    return output
+
+
+def restart_and_fail_everything(
+    root: Path, *, clear_deliverables: bool = False
+) -> None:
+    """``--restart`` over a once-published tree, then every image fails.
+
+    ``clear_machine_state`` is the restart's own clearing function: it removes
+    ``.phenotypic/`` (records and marker included) except the append-only
+    failure journal, and keeps ``deliverables/`` -- so an earlier
+    generation's master and mirror survive beside zero verified images (spec
+    PA4 step 4, plan re-review R3-I2). Each image without a journal row then
+    fails through :func:`record_terminal_failure`.
+
+    Args:
+        root: An output tree :func:`build_run_with_failures` built.
+        clear_deliverables: Also remove ``deliverables/``, the state an
+            all-failed run with no earlier generation leaves.
+    """
+    import shutil
+
+    from phenotypic._cli._cli_failure_tracker import read_terminal_failures
+    from phenotypic.sdk_ import (
+        clear_machine_state,
+        deliverables_dir,
+        resolve_processing_state_path,
+    )
+
+    work_ids = json.loads(
+        resolve_processing_state_path(root).read_text(encoding="utf-8")
+    )["config"]["work_ids"]
+    failed = {record.work_id for record in read_terminal_failures(root)}
+    assert clear_machine_state(root)
+    if clear_deliverables:
+        shutil.rmtree(deliverables_dir(root))
+    write_processing_state(root, work_ids=work_ids)
+    for image in work_ids[FIXTURE_DATASET]:
+        stem = image.removesuffix(".tif")
+        if f"work-{stem}" not in failed:
+            record_terminal_failure(root, stem)
+
+
+
+def enforced_descriptors_match(root: Path, names: set[str]) -> bool:
+    """Whether each named aggregate-proof descriptor still fences its bytes.
+
+    Reads ``required_outputs`` from the aggregate publication marker and asks
+    :func:`phenotypic.sdk_._run_state.fenced_artifact_path` about each name,
+    so a curation test can show the descriptors no GUI writer owns survive a
+    write.
+    """
+    from phenotypic.sdk_ import aggregate_publication_marker_path
+    from phenotypic.sdk_._run_state import fenced_artifact_path
+
+    outputs = json.loads(
+        aggregate_publication_marker_path(root).read_text(encoding="utf-8")
+    )["required_outputs"]
+    resolved = root.resolve()
+    return all(
+        fenced_artifact_path(resolved, outputs[name]) is not None
+        for name in names
+    )
+
 def seed_output_dir(
     root: Path,
     master: Any,
@@ -846,7 +1205,7 @@ def seed_output_dir(
         master: Master DataFrame (polars or pandas).
         pipeline: Optional ``ImagePipeline`` or JSON string for
             ``pipeline.json``.
-        mirror: Optional frame for ``measurements.{csv,parquet}``. If
+        mirror: Optional frame for ``measurements.{tsv,parquet}``. If
             ``None`` and ``master`` is given, no mirror is written (callers
             that need the mirror to match the master should pass it
             explicitly).

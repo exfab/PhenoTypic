@@ -19,7 +19,11 @@ from playwright.sync_api import Page, Route, expect
 from werkzeug.serving import make_server
 
 from phenotypic._gui.run_console._app import create_app
-from phenotypic._gui.run_console._slurm import SlurmSubmitError
+from phenotypic._gui.run_console._slurm import (
+    SlurmFinishedWithoutSubmission,
+    SlurmSubmitError,
+    SlurmSubmitResult,
+)
 from phenotypic._gui.shell._runs_registry import RunRecord
 from phenotypic._gui.shell._ids import (
     SHELL_METADATA_CSV_STORE,
@@ -34,8 +38,14 @@ from tests.e2e.gui.test_run_console import (
 )
 
 
-def _mock_submit_failure(*_args: object, **_kwargs: object) -> None:
-    """Fail at the injected submit seam without invoking scheduler code."""
+def _mock_submit_failure(
+    *_args: object, **_kwargs: object
+) -> SlurmSubmitResult | SlurmFinishedWithoutSubmission:
+    """Fail at the injected submit seam without invoking scheduler code.
+
+    Typed as the seam's full result union (#283 PA1), so it stands in for
+    :func:`~phenotypic._gui.run_console._slurm.submit_slurm` exactly.
+    """
     raise SlurmSubmitError("mock submit seam rejected the request")
 
 

@@ -138,14 +138,14 @@ def write_tsv(
     )
 
 
-#: Tables that stay ``.csv`` beside, or instead of, a ``.tsv``: the GUI's
-#: curation write target (spec B9), the GUI-written error table and the user's
-#: metadata snapshot. All three live directly in ``deliverables/``, so the
-#: stale-CSV sweep refuses these names there; the same stem in a split folder
-#: is an ordinary generated table.
-_KEPT_CSV_STEMS: Final[frozenset[str]] = frozenset(
-    {"measurements", "error_analysis", "metadata"}
-)
+#: Tables that stay ``.csv`` beside, or instead of, a ``.tsv``: the
+#: GUI-written error table (D18 defers its TSV) and the user's metadata
+#: snapshot, which is byte-exact provenance. Both live directly in
+#: ``deliverables/``, so the stale-CSV sweep refuses these names there; the
+#: same stem in a split folder is an ordinary generated table.
+#: ``measurements`` left this set with PA8 (D1): finalize no longer writes
+#: ``measurements.csv``, so the sweep retires it after the TSV lands.
+_KEPT_CSV_STEMS: Final[frozenset[str]] = frozenset({"error_analysis", "metadata"})
 
 
 def remove_stale_csv_sibling(tsv_path: Union[str, Path]) -> bool:
@@ -154,10 +154,12 @@ def remove_stale_csv_sibling(tsv_path: Union[str, Path]) -> bool:
     Called only after the ``.tsv`` is on disk, so a failed publication never
     costs the older ``.csv``. Refuses (``ValueError``) a path directly in a
     ``deliverables/`` folder whose stem names a table that stays CSV:
-    ``measurements`` (GUI curation writes it, spec B9), ``error_analysis``
-    (GUI-written) and ``metadata`` (the user's snapshot). Those files live
-    only there, so ``measurements_by_feature/metadata.tsv`` is an ordinary
-    split whose ``.csv`` twin is swept (review M3).
+    ``error_analysis`` (GUI-written, D18) and ``metadata`` (the user's
+    snapshot). Those files live only there, so
+    ``measurements_by_feature/metadata.tsv`` is an ordinary split whose
+    ``.csv`` twin is swept (review M3). ``deliverables/measurements.tsv`` is
+    swept like any other table since PA8 (D1): finalize no longer writes
+    its ``.csv`` twin.
 
     Args:
         tsv_path: The published ``.tsv`` file.

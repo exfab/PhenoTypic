@@ -843,7 +843,7 @@ site, never a bare literal.
 | `2` | — | a refused option: a `click.UsageError`, Click's own code. Includes an option value the CLI checks after parsing (`--slurm`/`--gpu-slurm` `KEY=VALUE` pairs and `time=`, `--ext`) |
 | `3` | `COMPLETE_WITH_FAILURES` | finished, some images failed terminally |
 | `4` | `SUBMITTED` | submitted to SLURM, not finished |
-| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing (nothing published, or accepted images never attempted: a Stage-4 stall, #282 U7; Stage-1/3 tasks that kept dying, U15; a measure pass that left images neither republished nor journalled, U16); re-run the same command (spec C3/C10, fork F5) |
+| `5` | `ENDED_UNPUBLISHED` | `phenotypic-wait`: no job alive, and the run ended without finishing: nothing was published; accepted images were never attempted (a Stage-4 stall, #282 U7; Stage-1/3 tasks that kept dying, U15); a measure pass left images neither republished nor journalled (U16); or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out; #283 D14). Re-run the same command (spec C3/C10, fork F5). Every image failed beside an earlier generation's master (a `--restart` that kept `deliverables/`): `--retry-failures` until an image verifies, or `--overwrite` |
 | `6` | `WAIT_TIMEOUT` | `phenotypic-wait` gave up after `--timeout-seconds` |
 
 - **Every SLURM submission exits `4`**: full, measure, staged and process
@@ -919,7 +919,12 @@ site, never a bare literal.
   journalled measure-core failure resolves an image before its measure-done
   marker. A Stage-4 failure after that marker also requires the fallback
   record under this pass's epoch. Unfinished images may keep forward records that
-  verify, so the run state alone reads `complete`; the waiter exits `5`. The
+  verify, so the run state alone reads `complete`; the waiter exits `5`. Its
+  exit-5 line repeats the fence's `terminal_error` ("this submission ended
+  unfinished: …") and is checked **before** #283's published-outputs variant
+  below: that finalizer stamped the aggregate proof with the epoch before it
+  closed the fence, so "this submission published" is true there, and the gap
+  wording would hide its reason. A cancel keeps its own line. The
   pass's measure steps write a per-epoch measure-done marker
   (`progress/measure_done/<epoch>/<ds>/<stem>.json`, #282 U18) after their
   table rewrite, and an image without one is never republished. The
@@ -930,7 +935,27 @@ site, never a bare literal.
   `--mode measure` resubmission keeps no run state, so the earlier run's
   proofs still match after its finalizer dies. **`3` also needs every
   accepted image resolved** (`RunSnapshot.unresolved == 0`, i.e.
-  `verified + failed == accepted`); an image never attempted makes it `5`.
+  `verified + failed == accepted`) **and the published outputs still covering
+  the run** (the sdk_ verdict `run_finished_with_failures`, #283 D14); an image
+  never attempted, or a publication that no longer covers the run, makes it `5`.
+  The usual cause of the second is a finalize that **excluded an unprojectable
+  store** from the aggregate; the exit-5 line then names the stores
+  (`excluded_store_names`) and says to re-measure them with `--mode measure`
+  (or, for a pipeline that reads reference metadata, to re-run them with
+  `--restart`), and otherwise it names no cause. An all-failed run, which
+  published nothing, stays `3` (D16). **An all-failed run beside an earlier
+  generation's master or mirror** (`--restart` clears `.phenotypic/` but keeps
+  `deliverables/`, spec PA4 step 4, R3-I2) is `5`: the verdict refuses it, so
+  rule 3 fails although the finalizer published as it should. Its line is its
+  own (PR A final review I-1), in the claim gate's terms: re-run with
+  `--retry-failures` until an image verifies, or start over with
+  `--overwrite`. It never says the finalizer failed or to re-run the same
+  command, which leaves the tree as it is. `_ended_unpublished_explanation`
+  decides it from the snapshot (every accepted image failed) and
+  `measurement_deliverable_exists`, the claim gate's own check. Every exit-5
+  line is built at the poll that decides the outcome, from that poll's
+  snapshot, and frozen through the U15 drain with the outcome; the U16 line
+  reads only the bound generation's own fence.
   A SLURM `--mode measure` resubmission's failures sit outside the forward
   inventory, so `_generation_failures` counts distinct work ids in the
   terminal journal whose `lifecycle_epoch` is the bound generation; published
@@ -985,14 +1010,24 @@ site, never a bare literal.
   retried; the fifth exits `1` with the reason.
 - **`--accept-failures`** (fork F1) maps a final `3`, waited or from a local
   child, to `0` after printing the terminal-failure count, so a DVC stage
-  over a dataset with one empty plate completes. Every other code is left
-  alone. `_live_jobs` passes a per-process `_InactiveJobMemo` as
+  over a dataset with one empty plate completes. **It maps only a final `3`
+  (D15):** every other code is left alone, including the `5` of a run whose
+  published outputs excluded an unprojectable store. **The waiter binds the
+  fence on disk at its first poll** (R15): after a SLURM run is cancelled and
+  continued locally, which writes no fence, `phenotypic-wait` still follows the
+  cancelled generation and can exit `5` although the local run exits `3`. For a
+  run continued locally, use the CLI's own exit code, not `phenotypic-wait`'s. `_live_jobs` passes a per-process `_InactiveJobMemo` as
   `live_slurm_job_ids(..., is_active=)`, since a job answered not-active
   stays so. The seams tests replace are `_run_snapshot`, `_live_jobs`,
   `_ledgered_jobs`, `_fence_generation`, `_published`, `_cancelled`, `_generation_failures`
   and `_is_process_run`.
-- **The GUI run console reads `4` as a failed submission**
-  (`_gui/run_console/_slurm.py`), a known break #283 fixes before #281 merges.
+- **The GUI run console treats `4` as a successful submission** (#283; it
+  once read `4` as a failed one). `_gui/run_console/_slurm.py` binds the
+  submission, and the SLURM observer (`_slurm_observer.py`) classifies a
+  finished run with `finished_run_outcome(output_dir, generation)`, the
+  waiter's own decision bound to that generation: `3` gives
+  `complete_with_failures`, `0` gives `complete`, and anything else (`5`
+  included) stays `failed`. The GUI and a DVC stage therefore give one answer.
 
 ### Array trigger routing, not scheduler sidecar jobs
 
@@ -1272,12 +1307,31 @@ begun (a SLURM recompile refused the same way in
 half, and the recompile attempt before its own check, call
 `retire_dead_lifecycle_fence` (`_cli_staged_orchestration.py`), which closes
 the fence on the guard's own evidence (`live_slurm_job_ids` empty) for the
-modes it owns, `ordinary`, `recompile` and `staged-*` (a staged fence through
-`deactivate_orchestration`). It leaves `closed_by` unset, so
-`phenotypic-wait` never reads the close as the old generation's publication.
-A `dvc checkout` that restores an old `.phenotypic/` (spec C13) is the same
-case. `migrate` (own lease and reconcile), `tune` and owned fences are never
-retired. Pinned by `tests/unit/cli/test_dvc_outs_at_submission.py`.
+modes it owns, `ordinary`, `recompile` and `staged-*`. It leaves `closed_by`
+unset, so `phenotypic-wait` never reads the close as the old generation's
+publication. A `dvc checkout` that restores an old `.phenotypic/` (spec C13)
+is the same case. `migrate` (own lease and reconcile), `tune` and owned
+fences are never retired. Pinned by
+`tests/unit/cli/test_dvc_outs_at_submission.py`.
+
+**The scheduler is asked outside the lifecycle lock, so the close re-checks
+under it.** `_fence_retirement_candidate` returns the generation and ledger
+rows the scheduler queries judged dead; under the lock,
+`retire_dead_lifecycle_fence` compares the fence's generation and the ledger
+with those, and only when both still match does it close the fence
+(`_deactivate_generation_locked`, the one write, after every read). For a
+`staged-*` fence it then journals a controller deactivation, but only when
+the controller state's `epoch` is the retired generation; a state naming
+another epoch is left alone. Any difference raises `SlurmFenceChangedError`,
+and `_retire_dead_fence` (`phenotypicCLI.py`) prints `Error: Cannot proceed
+with <output>. SLURM generation '<g>' changed during retirement. Retry the
+command.` and exits `1`, before the `--restart`/`--overwrite` reset, so a
+replacement generation is never closed and its run is never cleared. The
+GUI's claim gate asks the same read-only predicate, `fence_is_retirable`.
+This **narrows** the race and does not close it: `append_lifecycle_entry`
+takes no lifecycle lock, so a ledger row can land between the comparison and
+the fence write. Only a writer of a generation the scheduler just reported
+dead could append there, so the window is accepted.
 
 **A fence with no ledger row for its generation is never retired** (P2 review
 I4). `live_slurm_job_ids` answers empty for it, because there is nothing to
@@ -1886,7 +1940,7 @@ member (`sdk_/_schema_shape.py:192`).
 ## Output layout & deliverables
 
 User-facing run outputs live under `<output>/deliverables/` (hard cutover):
-`master_measurements.parquet` (**parquet only** since D8), `measurements.{tsv,csv,parquet}`,
+`master_measurements.parquet` (**parquet only** since D8), `measurements.{tsv,parquet}`,
 `measurements_by_feature/<feature>.{tsv,parquet}`,
 `measurements_by_category/<label>.{tsv,parquet}` (one per `CATEGORIES` member
 with a present column; written beside the feature split by
@@ -2034,23 +2088,28 @@ is an advisory, and an advisory is never a gate. It *does* still refuse mixed
 **authority** — a tree holding both embedded tables and legacy external
 Parquets (`refuse_mixed_measurement_authority`).
 
-**Two generated CSVs and one input snapshot stay CSV** (#281 P1, spec B2/B9):
-`measurements.csv` stays because the GUI's curation rewrites it and the
-`.parquet` — never the `.tsv` — until #283, so until then a curated edit
-reaches `measurements.csv`/`.parquet` and not `measurements.tsv`;
-`error_analysis.csv` is written by the GUI; `metadata.<ext>` is the user's
+**One generated CSV and one input snapshot stay CSV** (#281 P1, spec B2/B9;
+#283 PA8): `measurements.csv` is **retired** (finalize writes no CSV twin, and
+GUI curation writes `.tsv` and `.parquet`, so a curated edit reaches both);
+a pre-#283 tree's `measurements.csv` is unlinked after the `.tsv` is published
+(read-only legacy until then). In the same guarded step, just before that
+unlink, `_seed_measurements` points an older SLURM `dashboard.html`'s
+download command at the TSV (`upgrade_measurements_download`,
+`_dashboard/_generator.py`), best-effort: nothing else regenerates the
+dashboard on a full-run `--mode migrate`, so the command would otherwise
+404. GUI curation does the same before its own retirement. `error_analysis.csv` is written by the GUI (D18); `metadata.<ext>` is the user's
 byte-exact snapshot. **Finalize's stale-CSV sweep** is
 `remove_stale_csv_sibling(tsv)` (`sdk_/_delimited.py`), called right after a
 `.tsv` is published: it deletes only that file's `.csv` twin (the splits in
 `_write_split`, `<AnalysisClass>` in `_emit_analysis_outputs`, and
 `metadata.canonical.csv` in `emit_canonical_metadata_view`), and raises on the
-stems `measurements`, `error_analysis` and `metadata` directly in
+stems `error_analysis` and `metadata` directly in
 `deliverables/` (the same stem in a split folder is an ordinary split). A reader of a possibly
 pre-cutover tree resolves the mirror text file with `measurements_table_path` /
 `BundleLayout.measurements_table_path()` (`.tsv`, else `.csv`); analysis tables
 go through the manifest, whose schema-1 entries map `csv` onto `tsv`.
 
-`measurements.{tsv,csv,parquet}` is the post-applied, metadata-joined mirror the GUI
+`measurements.{tsv,parquet}` is the post-applied, metadata-joined mirror the GUI
 reads and curates. Metadata is the **left** frame, deliberately: a metadata
 identity that matched no measured object survives as a phantom row with
 `QC_MetadataOnly=true`, its metadata values kept and its measurement/info

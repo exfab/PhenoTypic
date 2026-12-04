@@ -60,6 +60,8 @@ from ._io_constants import (
     datasets_needing_migration,
     gui_launch_owner_path,
     image_record_path,
+    master_measurements_parquet_path,
+    measurements_parquet_path,
     resolve_processing_state_path,
     run_completion_marker_path,
     slurm_lifecycle_path,
@@ -115,11 +117,13 @@ __all__ = [
     "aggregate_proof_is_current",
     "assert_identity_current",
     "clear_verification_cache",
+    "excluded_store_names",
     "fenced_artifact_path",
     "finalization_input_digest",
     "finalization_input_object",
     "marker_rejection",
     "resolve_run_state",
+    "run_finished_with_failures",
     "run_identity",
     "run_proof",
     "run_proof_is_current",
@@ -1242,10 +1246,11 @@ def run_proof_is_current(output_dir: Path) -> bool:
       claim than each agreeing with config, and it is why F4's
       versioned/unversioned tolerance question does not arise on this path.
     * the aggregate is read through :func:`_valid_aggregate_proof` rather
-      than the CLI's ``valid_aggregate_snapshot``. They are equivalent for
-      today's four deliverable files; the sdk one additionally dispatches on
-      ``kind``, so it stays correct if an aggregate output ever becomes a
-      store (gate finding F9).
+      than the CLI's ``valid_aggregate_snapshot``. They are **not**
+      equivalent: this one skips :data:`_GUI_WRITTEN_PROOF_DESCRIPTORS`
+      (O-3), so a curated tree passes here and fails the CLI's check, which
+      hashes every descriptor. It also dispatches on ``kind``, so it stays
+      correct if an aggregate output ever becomes a store (gate finding F9).
 
     ``success_markers_required`` is not consulted. Whether the bindings are
     *required* is the caller's policy -- ``valid_run_completion`` waives them
@@ -1301,11 +1306,12 @@ def run_proof_is_current(output_dir: Path) -> bool:
 
 #: Aggregate-proof descriptors that a **GUI** writer also owns (O-3).
 #:
-#: ``publish_aggregate_snapshot`` fences three artifacts by size + sha256, and
-#: ``CurationLabels._write_curated_mirror`` rewrites two of them on every
-#: curation save (``_curation_labels.py:846,848``) while republishing nothing.
-#: The proof's claim about those two -- *these are the bytes finalization
-#: published* -- becomes **false the moment a user marks one colony**, and it
+#: ``publish_aggregate_snapshot`` fences ``master_parquet``,
+#: ``measurements_tsv`` and ``measurements_parquet`` by size + sha256, and
+#: ``CurationLabels._write_curated_mirror`` rewrites the last two on every
+#: curation save while republishing nothing. The proof's claim about those
+#: two -- *these are the bytes finalization published* -- becomes **false the
+#: moment a user marks one colony**, and it
 #: becomes false **by design**: the curated mirror is deliberately not the
 #: CLI's output. The response to a certificate whose statement has become
 #: false is to stop making the statement, not to re-issue it under a weaker
@@ -1313,7 +1319,7 @@ def run_proof_is_current(output_dir: Path) -> bool:
 #: and not to mint a second one (``curation_labels.parquet`` is already the
 #: durable authority for what changed).
 #:
-#: **The proof still RECORDS all three.** Only enforcement narrows: the marker
+#: **The proof still RECORDS all of them.** Only enforcement narrows: the marker
 #: stays a complete record of what finalization published, which is
 #: provenance worth keeping, and being reader-side is what repairs the trees
 #: already on disk. *Record what happened; enforce what must not change.*
@@ -1324,10 +1330,20 @@ def run_proof_is_current(output_dir: Path) -> bool:
 #: GUI writer, so its claim survives curation and goes on being enforced --
 #: which is what makes this a narrowing rather than a disabling.
 #:
-#: ``measurements_tsv`` (spec B9) is the third mirror file and is listed for
-#: the same reason, one change early: no GUI code writes it until #283, which
-#: moves curation onto it, so a curated tree would otherwise turn stale the day
-#: #283 lands. Until then it is recorded and, like its two siblings, unenforced.
+#: ``measurements_csv`` is kept **only for proofs written before #283 PA8**.
+#: No writer produces the CSV any more, but such a proof still records it, and
+#: a curation retires the file while republishing nothing (a finalize writes a
+#: new proof without it); dropping the name would unfence every curated
+#: pre-PA8 run. Do not prune it as dead, and do not prune
+#: ``measurements_tsv`` as speculative: curation rewrites it.
+#: Pinned by ``test_curation_does_not_unfence_the_run.py::
+#: test_curating_a_run_leaves_it_discoverable`` and
+#: ``test_deliverables_tsv.py::test_a_curation_does_not_stale_the_proof``
+#: (the TSV entry; review PA3 R1), and by
+#: ``test_deliverables_tsv.py::test_a_pre_pa8_proof_still_validates_after_the_csv_goes``
+#: (the CSV entry). The CLI's ``valid_aggregate_snapshot`` enforces every
+#: descriptor, so to the CLI a curated tree is not current and its next
+#: forward continuation re-finalizes (D11).
 _GUI_WRITTEN_PROOF_DESCRIPTORS: frozenset[str] = frozenset(
     {"measurements_csv", "measurements_tsv", "measurements_parquet"}
 )
@@ -1505,12 +1521,7 @@ def _run_proof_covers_current_inventory(
     proof = run_proof(output_dir)
     if proof is None:
         return False
-    if str(proof.get("inventory_digest") or "") != identity.inventory_digest:
-        return False
-    if (
-        str(proof.get("scientific_config_digest") or "")
-        != identity.scientific_config_digest
-    ):
+    if not _identity_digests_match(proof, identity):
         return False
 
     process_layer = config.get("process_only_layer")
@@ -1528,15 +1539,162 @@ def _run_proof_covers_current_inventory(
     binding = _source_set_binding(output_dir, proof)
     if binding is None:
         return False
-    verified = sorted(
+    return _source_set_matches(binding, _verified_work_ids(images))
+
+
+def _verified_work_ids(images: Mapping[str, ImageState]) -> list[str]:
+    """The work ids of the ``verified`` images, sorted."""
+    return sorted(
         work_id
         for work_id, image in images.items()
         if image.verdict == "verified"
     )
+
+
+def _identity_digests_match(
+    proof: Mapping[str, object], identity: RunIdentity
+) -> bool:
+    """Return whether *proof* was published over this inventory and pipeline.
+
+    Two of clause 2's five comparisons, shared by rule 1 (against the run
+    proof) and :func:`run_finished_with_failures` (against the aggregate
+    proof), so the two cannot drift (#283 PA4). Without ``inventory_digest``
+    a new image under a rolling input never invalidates a publication;
+    without ``scientific_config_digest`` a pipeline edit leaves it standing.
+    """
     return (
-        binding.get("source_set_digest") == canonical_digest(verified)
-        and binding.get("source_image_count") == len(verified)
+        str(proof.get("inventory_digest") or "") == identity.inventory_digest
+        and str(proof.get("scientific_config_digest") or "")
+        == identity.scientific_config_digest
     )
+
+
+def _source_set_matches(
+    binding: Mapping[str, object], verified: Sequence[str]
+) -> bool:
+    """Return whether *binding* certifies exactly the *verified* work ids.
+
+    The source-set pair of clause 2, shared like
+    :func:`_identity_digests_match`. *binding* is whichever proof carries
+    ``source_set_digest``/``source_image_count`` -- rule 1's
+    :func:`_source_set_binding`, or the aggregate proof itself. The count is
+    an arity cross-check on the digest: both move with the verified set, so
+    no tree separates them.
+    """
+    ordered = sorted(verified)
+    return binding.get("source_set_digest") == canonical_digest(
+        ordered
+    ) and binding.get("source_image_count") == len(ordered)
+
+
+def measurement_deliverable_exists(output_dir: Path) -> bool:
+    """Return whether ``deliverables/`` holds the master or the mirror Parquet.
+
+    The verdict's no-proof arm (D16) and the GUI claim gate (PA11) ask the
+    same question of an all-failed run: an all-failed finalize writes
+    neither, so either one on disk was left by another generation. This is
+    its one spelling, so the two existence checks cannot drift (#283
+    review-pa1 Minor 4).
+
+    Args:
+        output_dir: The run output root.
+
+    Returns:
+        ``True`` when ``master_measurements.parquet`` or
+        ``measurements.parquet`` exists.
+    """
+    return (
+        master_measurements_parquet_path(output_dir).exists()
+        or measurements_parquet_path(output_dir).exists()
+    )
+
+
+def run_finished_with_failures(
+    state: RunState, output_dir: Path
+) -> int | None:
+    """Return N when *state* is a run that finished with N failed images.
+
+    The failed-run twin of rule 1 (#283 spec PA4): every accepted image is
+    resolved, at least one failed terminally, and the run's aggregate
+    publication still covers the run as it now stands -- or, for a run in
+    which every image failed, no publication exists at all. ``None``
+    otherwise, including for anything still live.
+
+    **It judges the caller's state** (N1): it never resolves one of its own
+    and never reads ``processing_state.json``, so each caller's verdict
+    describes the instant that caller resolved, at its own depth. The
+    configuration it needs rides on the state
+    (:attr:`RunState.finalization_digests`,
+    :attr:`RunState.process_only_layer`). Its disk reads are the aggregate
+    proof, and in the no-proof arm only, three existence checks.
+
+    1. ``completion == "failed"``: no liveness authority, and an image
+       failed.
+    2. Every accepted image is ``verified`` or ``failed``, stated over
+       ``state.images`` and never over ``diagnostics``. N is the number of
+       ``failed`` verdicts.
+    3. **The proof arm** (an image verified): the GUI-tolerant
+       :func:`_valid_aggregate_proof` -- never ``valid_aggregate_snapshot``,
+       whose strict hashing a curation save defeats -- and rule 1's clause 2
+       against it: the inventory and scientific digests, the finalization
+       input digest, and the source set and its count.
+    4. **The no-proof arm** (D16, no image verified): no aggregate marker
+       file exists, **tested by path** (an absent, wrong-version, empty or
+       tampered marker are all ``None`` to ``_valid_aggregate_proof``, and
+       any marker beside zero verified images is not a finished all-failed
+       run), and neither ``master_measurements.parquet`` nor
+       ``measurements.parquet`` exists: an all-failed finalize writes no
+       deliverable, so one on disk was left by another generation
+       (``--restart`` keeps ``deliverables/``). **No fence is read**
+       (R3-I1): a fence may belong to an earlier SLURM generation that a
+       local continuation, which writes none, outlived.
+    5. Not a ``--mode process`` run (N4): no caller needs a process arm.
+
+    Args:
+        state: The caller's own :func:`resolve_run_state` result.
+        output_dir: The run output root *state* was resolved from.
+
+    Returns:
+        The number of failed images, or ``None``.
+    """
+    if state.completion != "failed":
+        return None
+    if any(
+        image.verdict not in ("verified", "failed")
+        for image in state.images.values()
+    ):
+        return None
+    failed = sum(
+        1 for image in state.images.values() if image.verdict == "failed"
+    )
+    if failed == 0:
+        # "N, or None", never 0: a falsy 0 reads as unconfirmed to an
+        # ``if n:`` caller and as confirmed to an ``is not None`` one.
+        # ``resolve_run_state`` reads ``failed`` only beside a failed image,
+        # so no real tree reaches this (#283 review-pa1 Minor 1).
+        return None
+    if state.process_only_layer:
+        return None
+    verified = _verified_work_ids(state.images)
+    if not verified:
+        if aggregate_publication_marker_path(output_dir).exists():
+            return None
+        if measurement_deliverable_exists(output_dir):
+            return None
+        return failed
+    proof = _valid_aggregate_proof(output_dir)
+    if proof is None:
+        return None
+    if not _identity_digests_match(proof, state.identity):
+        return None
+    if (
+        str(proof.get("finalization_input_digest") or "")
+        not in state.finalization_digests
+    ):
+        return None
+    if not _source_set_matches(proof, verified):
+        return None
+    return failed
 
 
 def _source_set_binding(
@@ -1681,13 +1839,7 @@ def _advisories(
             "Advisory only."
         )
 
-    excluded = sorted(
-        f"{image.dataset}/{image.image_stem}"
-        for image in images.values()
-        if image.verdict == "verified"
-        and _stage_value(image, _DECLARES_MEASUREMENTS) is True
-        and _stage_value(image, _PROJECTABLE_MEASUREMENTS) is False
-    )
+    excluded = excluded_store_names(images)
     if excluded:
         notes.append(
             "These images have a record that authorizes an embedded "
@@ -1714,6 +1866,42 @@ def _advisories(
             "clears the marking. Advisory only."
         )
     return tuple(notes)
+
+
+def excluded_store_names(
+    images: Mapping[str, ImageState],
+) -> tuple[str, ...]:
+    """Return ``"<dataset>/<image_stem>"`` of every store a finalize excludes.
+
+    A verified image whose record authorizes an embedded table
+    (``declares_measurements is True``) but whose store declares no column
+    list to project it onto (``projectable_measurements is False``). The
+    projection leaves such a store out of the master and out of the source
+    set the aggregate proof certifies, so re-running finalization reaches the
+    same verdict; the store has to be re-measured.
+
+    **Named from per-image stage facts, never from a set difference** (#283
+    plan re-review R2-C1): "verified minus the proof's sources" measures the
+    rolling-input gap too, and would name healthy stores. The one predicate,
+    shared by :func:`_advisories` and ``phenotypic-wait``'s exit-5 line. No
+    I/O: the facts were recorded during verification, so the answer is
+    depth-invariant.
+
+    Args:
+        images: ``RunState.images``.
+
+    Returns:
+        The names, sorted; empty when no store is demonstrably excluded.
+    """
+    return tuple(
+        sorted(
+            f"{image.dataset}/{image.image_stem}"
+            for image in images.values()
+            if image.verdict == "verified"
+            and _stage_value(image, _DECLARES_MEASUREMENTS) is True
+            and _stage_value(image, _PROJECTABLE_MEASUREMENTS) is False
+        )
+    )
 
 
 def _certified_source_count(output_dir: Path) -> int | None:
@@ -1949,4 +2137,6 @@ def resolve_run_state(
         ),
         depth=performed,
         verified_at=now,
+        finalization_digests=accepted_finalization_digests(config),
+        process_only_layer=_optional_str(config.get("process_only_layer")),
     )

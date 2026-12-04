@@ -8,8 +8,9 @@ seeded by the CLI as a fresh full copy of the master:
 
 - ``<root>/measurements.parquet`` — source of truth for the curated frame,
   used to restore state across viewer sessions.
-- ``<root>/measurements.csv`` — human-readable mirror so users can
-  hand-inspect or share the curated subset without booting polars.
+- ``<root>/measurements.tsv`` — human-readable mirror so users can
+  hand-inspect or share the curated subset without booting polars (it was
+  ``measurements.csv`` before #283 PA5).
 
 The :class:`FilteredMeasurements` dataclass holds the in-memory removal set,
 loads existing curation files, and atomically rewrites both mirrors whenever
@@ -41,7 +42,11 @@ if TYPE_CHECKING:
 import polars as pl
 
 from phenotypic.schema import EXPERIMENT, IMAGE, OBJECT
-from phenotypic.sdk_ import measurements_csv_path, measurements_parquet_path
+from phenotypic.sdk_ import (
+    measurements_parquet_path,
+    measurements_tsv_path,
+    write_tsv,
+)
 
 from ._metadata import normalize_viewer_frame
 
@@ -172,7 +177,7 @@ class FilteredMeasurements:
 
     Removals are keyed by ``(Metadata_ImageName, Object_Label)``. The class
     never mutates ``master_measurements.parquet``; instead it writes a
-    curated copy to :attr:`parquet_path` and :attr:`csv_path`. Public
+    curated copy to :attr:`parquet_path` and :attr:`tsv_path`. Public
     mutators (:meth:`remove`, :meth:`restore`, :meth:`remove_many`,
     :meth:`restore_many`) acquire :attr:`_lock` for the duration of the
     mutation and the subsequent save so concurrent callbacks cannot race.
@@ -189,8 +194,8 @@ class FilteredMeasurements:
             ``master_measurements.parquet``).
         parquet_path: Destination for the curated parquet mirror,
             conventionally ``<root>/measurements.parquet``.
-        csv_path: Destination for the curated CSV mirror, conventionally
-            ``<root>/measurements.csv``.
+        tsv_path: Destination for the curated TSV mirror, conventionally
+            ``<root>/measurements.tsv``.
         removed_keys: Set of removed ``(image_file, object_label)`` tuples.
             Mutating this set directly bypasses the lock and the on-disk
             mirrors — prefer the public mutators.
@@ -206,7 +211,7 @@ class FilteredMeasurements:
 
     root: Path
     parquet_path: Path
-    csv_path: Path
+    tsv_path: Path
     removed_keys: set[tuple[str, int]]
     _master_df: pl.DataFrame = field(repr=False)
     _lock: threading.RLock = field(default_factory=threading.RLock, repr=False)
@@ -252,7 +257,7 @@ class FilteredMeasurements:
                 ``ColumnNotFoundError`` bubble up at viewer-boot time.
         """
         parquet_path = measurements_parquet_path(root)
-        csv_path = measurements_csv_path(root)
+        tsv_path = measurements_tsv_path(root)
 
         # Ordinary reads normalize only in memory. The caller's frame and the
         # durable mirror retain their original spelling until an explicit
@@ -267,7 +272,7 @@ class FilteredMeasurements:
             return cls(
                 root=root,
                 parquet_path=parquet_path,
-                csv_path=csv_path,
+                tsv_path=tsv_path,
                 removed_keys=set(),
                 _master_df=normalized_master,
                 _seed_mtime_ns=None,
@@ -290,7 +295,7 @@ class FilteredMeasurements:
         return cls(
             root=root,
             parquet_path=parquet_path,
-            csv_path=csv_path,
+            tsv_path=tsv_path,
             removed_keys=removed_keys,
             _master_df=normalized_master,
             _seed_mtime_ns=parquet_path.stat().st_mtime_ns,
@@ -513,7 +518,7 @@ class FilteredMeasurements:
         """Atomically rewrite both on-disk mirrors.
 
         Acquires :attr:`_lock` for the duration of the write. The parquet
-        and CSV are each written to a ``.tmp`` sidecar and then
+        and TSV are each written to a ``.tmp`` sidecar and then
         ``os.replace``-d into place, which is atomic on every platform we
         support.
 
@@ -551,12 +556,20 @@ class FilteredMeasurements:
         viewer must :meth:`load` again (the session's release path
         already does this on next access) before further mutations.
 
+        **A weaker text-mirror contract than** ``CurationLabels``
+        (review PA3 M-3; spec PA5 keeps this class to a one-writer swap).
+        It never retires a legacy ``measurements.csv``, and a failed TSV
+        write leaves the previous ``measurements.tsv`` in place, so a
+        TSV-first reader can show rows from before this save. Only tests
+        construct this class. Before wiring it into a surface again, give it
+        ``CurationLabels._write_curated_mirror``'s publication order.
+
         Args:
             master_df: Optional override; defaults to the cached
                 :attr:`_master_df` reference captured at :meth:`load` time.
         """
         df = master_df if master_df is not None else self._master_df
-        if not self.removed_keys and not self.parquet_path.exists() and not self.csv_path.exists():
+        if not self.removed_keys and not self.parquet_path.exists() and not self.tsv_path.exists():
             # Never been curated; don't create empty mirror files.
             return
 
@@ -576,22 +589,20 @@ class FilteredMeasurements:
         filtered = self.filtered_df(df)
 
         parquet_tmp = self.parquet_path.with_suffix(self.parquet_path.suffix + ".tmp")
-        csv_tmp = self.csv_path.with_suffix(self.csv_path.suffix + ".tmp")
 
         filtered.write_parquet(parquet_tmp)
         os.replace(parquet_tmp, self.parquet_path)
         self._seed_mtime_ns = self.parquet_path.stat().st_mtime_ns
 
         try:
-            filtered.write_csv(csv_tmp)
-            os.replace(csv_tmp, self.csv_path)
+            write_tsv(filtered, self.tsv_path)
         except Exception:
-            # Parquet has succeeded; the CSV is best-effort and
+            # Parquet has succeeded; the TSV is best-effort and
             # regenerated from parquet on next load. Log loudly so
-            # operators notice if non-CSV-encodable columns were added
+            # operators notice if non-TSV-encodable columns were added
             # upstream.
             logger.exception(
-                "Failed to write curation CSV mirror at %s; parquet write "
+                "Failed to write curation TSV mirror at %s; parquet write "
                 "succeeded so curation state is preserved.",
-                self.csv_path,
+                self.tsv_path,
             )

@@ -113,7 +113,6 @@ output_folder/
 +-- deliverables/                     # User-facing run outputs
 |   +-- master_measurements.parquet   # Clean archive: every measured object, un-joined (Parquet only)
 |   +-- measurements.tsv              # Metadata-joined mirror, tab-separated (refreshed on every run)
-|   +-- measurements.csv              # Same mirror, comma-separated: the file the GUI results viewer reads and curates (kept until #283)
 |   +-- measurements.parquet          # Parquet companion of the mirror
 |   +-- measurements_by_feature/      # One TSV + Parquet per measurer: shared context columns + that measurer's columns
 |   +-- measurements_by_category/     # One TSV + Parquet per measurement category (see Measurement Categories)
@@ -142,13 +141,15 @@ output_folder/
 **Generated tables are tab-separated (`.tsv`).** Releases before this change
 wrote `.csv` for the per-feature and per-category splits and for
 `<AnalysisClass>`; re-running finalize into such a folder replaces those with
-`.tsv` and deletes the old `.csv` files it replaces. Two CSVs stay: `metadata.csv`
+`.tsv` and deletes the old `.csv` files it replaces. Older runs also had a
+`measurements.csv` beside `measurements.tsv`; the next finalization deletes it
+once the `.tsv` is written. Two CSVs stay: `metadata.csv`
 (or `metadata.tsv`; the byte-for-byte copy of the table you passed to
 `--metadata`) and `error_analysis.csv` (written by the results viewer).
-`measurements.csv` is kept because the results viewer's curation writes to it
-and to `measurements.parquet`, **not** to `measurements.tsv`: until #283 lands,
-curated edits reach `measurements.csv` and `measurements.parquet` but not
-`measurements.tsv`. `--metadata` must now be a `.csv` or `.tsv` table (the
+Excel opens a `.tsv` through its import dialog (Data > From Text/CSV, or File >
+Open with "All Files"); a double-click does not open it in Excel on every
+platform.
+`--metadata` must now be a `.csv` or `.tsv` table (the
 delimiter follows the suffix); any other suffix, such as a comma-separated
 `.txt` that earlier releases read, is refused, so rename it.
 

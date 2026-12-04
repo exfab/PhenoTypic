@@ -857,6 +857,16 @@ class TestDashboard:
         assert "--user=" in html
         assert "--password='" in html
 
+    def test_the_dashboard_download_names_the_tsv(self, tmp_dir):
+        """PA8 (D1): the measurements download is the TSV mirror."""
+        generate_dashboard(tmp_dir, execution_mode="slurm")
+        html = dashboard_html_path(tmp_dir).read_text()
+        assert "deliverables/measurements.tsv" in html
+        assert "measurements.csv" not in html
+        assert 'id="cmd-tsv"' in html
+        assert "getElementById('cmd-tsv')" in html
+        assert "cmd-csv" not in html
+
     def test_download_url_autodetect_js(self, tmp_dir):
         generate_dashboard(tmp_dir, execution_mode="slurm")
         html = dashboard_html_path(tmp_dir).read_text()

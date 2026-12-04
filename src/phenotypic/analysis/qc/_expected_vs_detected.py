@@ -32,6 +32,7 @@ from pydantic import (
 from phenotypic.analysis.abc_._quality_check import IN_MEMORY_PARAM, QualityCheck
 from phenotypic.abc_.plotting import PlotQc
 from phenotypic.sdk_ import (
+    INPUT_TABLE_SUFFIXES,
     ColumnRef,
     ColumnRefList,
     ensure_metadata_prefix,
@@ -39,8 +40,8 @@ from phenotypic.sdk_ import (
     metadata_member_for_header,
     metadata_member_for_label,
     normalize_metadata_columns,
+    read_delimited,
 )
-from phenotypic.sdk_._delimited import read_delimited
 from phenotypic.schema import (
     MeasurementInfo,
     METADATA_MATCH,
@@ -77,7 +78,7 @@ _MetadataField = Annotated[
             {
                 "type": "string",
                 "description": (
-                    "Path to a .csv, .tsv, or .parquet layout file (the form that "
+                    "Path to a .csv/.tsv/.parquet layout file (the form that "
                     "round-trips through JSON)."
                 ),
             },
@@ -108,7 +109,7 @@ def _refuse_in_memory_layout(cls_name: str) -> ValueError:
     return ValueError(
         f"{cls_name} was saved with an in-memory layout DataFrame, which has no "
         f"source path to round-trip (its JSON form is {IN_MEMORY_PARAM!r}), so "
-        "it cannot be rebuilt. Configure it from a .csv, .tsv, or .parquet metadata path "
+        "it cannot be rebuilt. Configure it from a .csv/.tsv/.parquet metadata path "
         "so the layout survives a reload."
     )
 
@@ -296,7 +297,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
     includes the phantom rows for colonies that were never detected. Two
     objects in one well therefore count **once** toward expected and twice
     toward detected, which is the divergence this check exists to show. This
-    is what makes the check usable on a delivered ``measurements.csv`` alone,
+    is what makes the check usable on a delivered ``measurements.tsv`` alone,
     with no layout file. The derivation is only sound when one metadata row
     means one position on one image, so
     :func:`~phenotypic.analysis.qc._expected_positions.expected_positions`
@@ -408,7 +409,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
         >>> chk.unmatched_groups  # doctest: +SKIP
         [('plate2.png',)]
 
-        No layout — a delivered ``measurements.csv`` on its own. The CLI's
+        No layout — a delivered ``measurements.tsv`` on its own. The CLI's
         metadata join left one phantom row (no ``Object_Label``,
         ``QC_MetadataOnly`` true) for the position on ``plate1.png`` where
         no colony was found, so the frame itself says four colonies were
@@ -611,12 +612,12 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
             )
 
         suffix = path.suffix.lower()
-        if suffix in {".csv", ".tsv"}:
+        if suffix in INPUT_TABLE_SUFFIXES:
             return _normalize_layout_columns(read_delimited(path))
         if suffix == ".parquet":
             return _normalize_layout_columns(pd.read_parquet(path))
         raise ValueError(
-            "metadata path must be a .csv, .tsv, or .parquet file; got "
+            "metadata path must be a .csv, .tsv or .parquet file; got "
             f"suffix {suffix!r}"
         )
 
@@ -763,7 +764,7 @@ class ExpectedVsDetectedCount(QualityCheck, PlotQc):
                 f"{str(METADATA_MATCH.METADATA_ONLY)!r} column, so it is not "
                 "a metadata left join, every expected position would be one "
                 "that was found, and every group would pass. Pass "
-                "`metadata=` a layout frame or .csv, .tsv, or .parquet path, or run "
+                "`metadata=` a layout frame or .csv/.tsv/.parquet path, or run "
                 "through the CLI with per-position `--metadata`."
             )
         return positions

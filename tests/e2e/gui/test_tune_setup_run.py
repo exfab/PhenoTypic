@@ -235,7 +235,7 @@ def test_setup_authors_spec_and_navigates_to_run(
     )
     authored = list(
         (sandbox_dir / ".phenotypic-gui" / "presets" / "tune").glob(
-            "*.pht-tune.json"
+            "*.setup.pht-tune.json"
         )
     )
     assert len(authored) == 1
@@ -292,7 +292,7 @@ def test_existing_spec_hydrates_run_without_overriding_config(
 
     authored = next(
         (sandbox_dir / ".phenotypic-gui" / "presets" / "tune").glob(
-            "*.pht-tune.json"
+            "*.setup.pht-tune.json"
         )
     )
     from phenotypic.tune import TuningSpec

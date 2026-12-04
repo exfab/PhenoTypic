@@ -44,7 +44,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, List, Optional, Tuple
+from typing import Any, Callable, Final, List, Optional, Tuple
 from uuid import UUID
 
 import dash
@@ -95,14 +95,20 @@ from phenotypic._gui.shell._ids import (
 from phenotypic._gui.shell._metadata_context import (
     resolve_metadata_csv,
 )
-from phenotypic._gui.shell._runs_registry import RunMode, RunRecord, RunRegistry
+from phenotypic._gui.shell._runs_registry import (
+    FINISHED_WITHOUT_SUBMISSION_DETAIL,
+    RunMode,
+    RunRecord,
+    RunRegistry,
+    RunStatus,
+    status_label,
+)
 from phenotypic._gui.shell._sandbox import SandboxRoot
 from phenotypic._gui.shell._source_context import (
     resolve_source_image_root,
 )
 from phenotypic.sdk_ import (
-    PIPELINE_CONFIG_SUFFIXES,
-    matches_any_suffix,
+    is_pipeline_config_path,
     resolve_metadata_snapshot_path,
 )
 
@@ -302,16 +308,40 @@ def _sandboxed_output_dir(sandbox: SandboxRoot, value: object) -> Path | None:
         return None
 
 
+BOTH_METADATA_SNAPSHOTS_MESSAGE: Final = (
+    "This output folder holds both deliverables/metadata.csv and "
+    "deliverables/metadata.tsv. The run console does not start a run from "
+    "it while both exist: remove the one that is not this run's metadata "
+    "table, or pick a metadata table."
+)
+
+
 def reference_metadata_requirement(
     pipeline_path: object, metadata_csv: object, output_dir: Path | None = None
 ) -> str | None:
     """Why Run must wait for a metadata table, or ``None`` when it need not.
 
-    An output that already holds a full run's ``deliverables/metadata.tsv`` or legacy CSV
-    meets the requirement: the console launches ``--mode full``, which falls
+    An output that already holds a full run's ``deliverables/metadata.csv``
+    or ``metadata.tsv`` meets the requirement: the console launches ``--mode full``, which falls
     back to that snapshot when no ``--metadata`` is given. Its existence is
     checked on every call, never cached. An unreadable pipeline is not
     reported here: the CLI's pipeline validation owns that message.
+
+    **Both snapshots at once is a GUI refusal, deliberately wider than the
+    CLI's** (review-pa4-pa5 M-1). While ``metadata.csv`` and
+    ``metadata.tsv`` both exist and no table is picked, this returns
+    :data:`BOTH_METADATA_SNAPSHOTS_MESSAGE` before it reads the pipeline, so
+    it refuses every pipeline, in every mode, with or without
+    ``--overwrite``. The CLI refuses that state only where it would read the
+    snapshot: ``--mode full`` without ``--metadata``, or ``--mode measure``,
+    for any pipeline, and never under ``--overwrite``
+    (``phenotypicCLI._refuse_ambiguous_metadata_snapshot``). In the other
+    direction, a picked table returns ``None`` here, and a ``--mode measure``
+    launch over the two snapshots then fails at the CLI, never silently. The
+    state is rare (an interrupted suffix switch) and removing one file ends
+    it, so the console does not reproduce the CLI's mode and flag
+    conditions. The text therefore says that the console refuses, never that
+    the run would fail.
 
     Args:
         pipeline_path: The selected pipeline file.
@@ -321,15 +351,15 @@ def reference_metadata_requirement(
     """
     if not isinstance(pipeline_path, str) or not pipeline_path:
         return None
-    if output_dir is not None:
-        try:
-            snapshot = resolve_metadata_snapshot_path(output_dir)
-        except ValueError as exc:
-            return str(exc)
-        if snapshot is not None:
-            return None
     if isinstance(metadata_csv, str) and metadata_csv:
         return None
+    if output_dir is not None:
+        try:
+            if resolve_metadata_snapshot_path(output_dir) is not None:
+                return None
+        except ValueError:
+            # Both snapshot suffixes exist (the resolver's only ValueError).
+            return BOTH_METADATA_SNAPSHOTS_MESSAGE
     try:
         stat = Path(pipeline_path).stat()
         needs = _pipeline_reference_columns(
@@ -344,7 +374,7 @@ def reference_metadata_requirement(
     )
     return (
         f"This pipeline reads reference metadata ({reads}). Include a "
-        f"metadata .csv or .tsv table with those columns before running."
+        f"metadata table (.csv or .tsv) with those columns before running."
     )
 
 
@@ -353,6 +383,7 @@ def reference_metadata_requirement(
 # ---------------------------------------------------------------------------
 
 from phenotypic._gui.run_console._slurm import (  # noqa: E402
+    SlurmFinishedWithoutSubmission,
     SlurmSubmitError,
     SlurmSubmitPending,
     SlurmSubmitResult,
@@ -852,11 +883,16 @@ _SLURM_EXECUTOR: ThreadPoolExecutor = ThreadPoolExecutor(
 )
 @dataclass(frozen=True)
 class _SlurmCompletion:
-    """Presentation event emitted after durable registry reconciliation."""
+    """Presentation event emitted after durable registry reconciliation.
+
+    ``finished`` is the submitter's exit 0/3 in SLURM mode: the CLI finished
+    in-process and queued nothing (#283 PA1).
+    """
 
     result: SlurmSubmitResult | None = None
     error: str | None = None
     pending: str | None = None
+    finished: SlurmFinishedWithoutSubmission | None = None
 
 
 _PENDING_SLURM: dict[tuple[str, UUID], Future[Any]] = {}
@@ -864,7 +900,9 @@ _COMPLETED_SLURM: dict[tuple[str, UUID], _SlurmCompletion] = {}
 _MAX_SLURM_COMPLETIONS = 128
 _MAX_SLURM_LOG_GENERATIONS = 64
 _PENDING_SLURM_LOCK = threading.Lock()
-_TERMINAL_RUN_STATUSES = frozenset({"complete", "failed", "cancelled"})
+_TERMINAL_RUN_STATUSES = frozenset(
+    {"complete", "complete_with_failures", "failed", "cancelled"}
+)
 
 
 class _SlurmLogTailCache:
@@ -1045,7 +1083,9 @@ def _complete_slurm_submission(
     key = (run_id, generation)
     try:
         result = future.result()
-        if not isinstance(result, SlurmSubmitResult):
+        if not isinstance(
+            result, (SlurmSubmitResult, SlurmFinishedWithoutSubmission)
+        ):
             raise TypeError(
                 "SLURM submitter returned an unexpected result "
                 f"{type(result).__name__}"
@@ -1119,79 +1159,20 @@ def _complete_slurm_submission(
         )
         completion = _SlurmCompletion(error=detail) if updated else None
     else:
-        jobs = result.submitted_jobs or read_submitted_job_set(
-            result.output_dir
-        )
-        if jobs is None:
-            detail = "SLURM submission returned no generation-bound job set"
-            updated = registry.compare_and_set(
-                run_id,
-                generation,
-                expected_statuses={"submitting", "reconciling", "unknown"},
-                status="unknown",
-                status_detail=detail,
+        completion = (
+            _complete_finished_without_submission(
+                result, registry=registry, run_id=run_id, generation=generation
             )
-            completion = _SlurmCompletion(error=detail) if updated else None
-        else:
-            binding = _persist_and_bind_scheduler_generation(
+            if isinstance(result, SlurmFinishedWithoutSubmission)
+            else _complete_submitted(
+                result,
                 registry=registry,
-                observer=observer,
                 run_id=run_id,
-                record_generation=generation,
-                output_dir=result.output_dir,
-                scheduler_generation=jobs.generation,
+                generation=generation,
+                observer=observer,
+                slurm_canceller=slurm_canceller,
             )
-            if binding is None:
-                detail = (
-                    "Could not durably bind the GUI run to the scheduler "
-                    "generation"
-                )
-                updated = registry.compare_and_set(
-                    run_id,
-                    generation,
-                    expected_statuses={
-                        "submitting",
-                        "reconciling",
-                        "unknown",
-                    },
-                    status="unknown",
-                    status_detail=detail,
-                )
-                completion = (
-                    _SlurmCompletion(error=detail) if updated else None
-                )
-            else:
-                record = registry.get(run_id)
-                if (
-                    record is not None
-                    and record.generation == generation
-                    and record.status == "cancelling"
-                ):
-                    _cancel_bound_generation(
-                        record,
-                        binding,
-                        slurm_canceller=slurm_canceller,
-                    )
-                    completion = _SlurmCompletion(result=result)
-                else:
-                    updated = registry.compare_and_set(
-                        run_id,
-                        generation,
-                        expected_statuses={
-                            "submitting",
-                            "reconciling",
-                            "unknown",
-                        },
-                        status="queued",
-                        scheduler_ids=jobs.all_ids,
-                        primary_scheduler_id=jobs.primary_id,
-                        submitted_at=datetime.now(timezone.utc),
-                        returncode=result.returncode,
-                        status_detail=None,
-                    )
-                    completion = (
-                        _SlurmCompletion(result=result) if updated else None
-                    )
+        )
 
     with _PENDING_SLURM_LOCK:
         if _PENDING_SLURM.get(key) is future:
@@ -1201,6 +1182,106 @@ def _complete_slurm_submission(
             while len(_COMPLETED_SLURM) > _MAX_SLURM_COMPLETIONS:
                 oldest_key = next(iter(_COMPLETED_SLURM))
                 _COMPLETED_SLURM.pop(oldest_key)
+
+
+def _complete_finished_without_submission(
+    result: SlurmFinishedWithoutSubmission,
+    *,
+    registry: RunRegistry,
+    run_id: str,
+    generation: UUID,
+) -> _SlurmCompletion | None:
+    """Terminalize an exit 0/3 that queued nothing; bind and cancel nothing.
+
+    There is no job of this launch, so there is no scheduler generation to
+    bind and none to cancel: a ``cancelling`` record becomes ``cancelled``
+    in the registry (spec PA1, "Cancel race").
+    """
+    updated = registry.observe_finished_without_submission(
+        run_id, generation, result.returncode
+    )
+    return _SlurmCompletion(finished=result) if updated else None
+
+
+#: The statuses a SLURM record holds while its submitter's result is awaited.
+_AWAITING_SUBMITTER_STATUSES: frozenset[RunStatus] = frozenset(
+    {"submitting", "reconciling", "unknown"}
+)
+
+
+def _complete_submitted(
+    result: SlurmSubmitResult,
+    *,
+    registry: RunRegistry,
+    run_id: str,
+    generation: UUID,
+    observer: SlurmLifecycleObserver,
+    slurm_canceller: Callable[..., Any] | None,
+) -> _SlurmCompletion | None:
+    """Bind a submitted job set to its GUI generation and queue the record."""
+    jobs = result.submitted_jobs or read_submitted_job_set(
+        result.output_dir
+    )
+    if jobs is None:
+        return _mark_submission_unknown(
+            registry,
+            run_id,
+            generation,
+            "SLURM submission returned no generation-bound job set",
+        )
+    binding = _persist_and_bind_scheduler_generation(
+        registry=registry,
+        observer=observer,
+        run_id=run_id,
+        record_generation=generation,
+        output_dir=result.output_dir,
+        scheduler_generation=jobs.generation,
+    )
+    if binding is None:
+        return _mark_submission_unknown(
+            registry,
+            run_id,
+            generation,
+            "Could not durably bind the GUI run to the scheduler generation",
+        )
+    record = registry.get(run_id)
+    if (
+        record is not None
+        and record.generation == generation
+        and record.status == "cancelling"
+    ):
+        _cancel_bound_generation(
+            record,
+            binding,
+            slurm_canceller=slurm_canceller,
+        )
+        return _SlurmCompletion(result=result)
+    updated = registry.compare_and_set(
+        run_id,
+        generation,
+        expected_statuses=_AWAITING_SUBMITTER_STATUSES,
+        status="queued",
+        scheduler_ids=jobs.all_ids,
+        primary_scheduler_id=jobs.primary_id,
+        submitted_at=datetime.now(timezone.utc),
+        returncode=result.returncode,
+        status_detail=None,
+    )
+    return _SlurmCompletion(result=result) if updated else None
+
+
+def _mark_submission_unknown(
+    registry: RunRegistry, run_id: str, generation: UUID, detail: str
+) -> _SlurmCompletion | None:
+    """Record a submission whose job set cannot be bound as ``unknown``."""
+    updated = registry.compare_and_set(
+        run_id,
+        generation,
+        expected_statuses=_AWAITING_SUBMITTER_STATUSES,
+        status="unknown",
+        status_detail=detail,
+    )
+    return _SlurmCompletion(error=detail) if updated else None
 
 
 def _track_pending_slurm(
@@ -1312,7 +1393,9 @@ def register_callbacks(
     registry: RunRegistry,
     runner: LocalRunner,
     slurm_observer: SlurmLifecycleObserver,
-    slurm_submitter: Callable[..., SlurmSubmitResult] = submit_slurm,
+    slurm_submitter: Callable[
+        ..., SlurmSubmitResult | SlurmFinishedWithoutSubmission
+    ] = submit_slurm,
     slurm_canceller: Callable[..., Any] | None = None,
     action_acknowledgement_hook: Callable[[RunRecord], None] | None = None,
     server_url_prefix: str = DEFAULT_URL_PREFIX,
@@ -2396,7 +2479,8 @@ def register_callbacks(
             if record.status in _TERMINAL_RUN_STATUSES:
                 return (
                     *_toast(
-                        f"{run_id} is already {record.status}",
+                        f"{run_id} is already "
+                        f"{status_label(record.status, record.failed_images)}",
                         ok=False,
                     ),
                     no_update,
@@ -2559,8 +2643,9 @@ def register_callbacks(
                     {"display": "none"},
                     {"display": "flex"},
                     (
-                        f"Run status: {record.status}. {detail} "
-                        "Use Refresh to check again."
+                        "Run status: "
+                        f"{status_label(record.status, record.failed_images)}. "
+                        f"{detail} Use Refresh to check again."
                     ),
                     True,
                 )
@@ -2601,7 +2686,8 @@ def register_callbacks(
             text = slurm_log_cache.read(record)
             banner = (
                 f"slurm | {record.rel_path} | "
-                f"generation={generation_label} | status={record.status}"
+                f"generation={generation_label} | "
+                f"status={status_label(record.status, record.failed_images)}"
             )
             if record.status_detail:
                 banner += f" | {record.status_detail}"
@@ -2616,7 +2702,11 @@ def register_callbacks(
             run_id,
             generation=record.generation,
         )
-        status = "running" if running else record.status
+        status = (
+            "running"
+            if running
+            else status_label(record.status, record.failed_images)
+        )
         banner = (
             f"{record.mode} | {record.rel_path} | "
             f"generation={generation_label} | status={status}"
@@ -2672,6 +2762,21 @@ def register_callbacks(
                     ok=True,
                     header="Reconciling submission…",
                 ),
+                new_refresh,
+            )
+        if completion.finished is not None:
+            # #283 PA1: exit 0/3, nothing queued. The registry already
+            # decided the status from the output's own evidence.
+            label = status_label(record.status, record.failed_images)
+            message = (
+                f"{FINISHED_WITHOUT_SUBMISSION_DETAIL} ({label}): "
+                f"{record.rel_path}"
+            )
+            failed = record.status == "failed"
+            if failed and record.status_detail:
+                message = f"{record.status_detail}: {record.rel_path}"
+            return (
+                *_toast(message, ok=not failed),
                 new_refresh,
             )
         result = completion.result
@@ -2883,7 +2988,9 @@ def register_callbacks(
         capabilities:
 
         * **Set as pipeline** — enabled when the path looks like a pipeline
-          config (``has_pipeline_json`` capability OR a matching config suffix).
+          config (``has_pipeline_json`` capability OR
+          :func:`~phenotypic.sdk_.is_pipeline_config_path`, which refuses a
+          tuning spec, operation or colour-checker config).
         * **Set as input dir** — enabled for any directory.
         * **Set as output dir** — enabled for any directory (a CLI
           output dir or a fresh path the user typed).
@@ -2901,7 +3008,7 @@ def register_callbacks(
         is_dir = bool(selection.get("is_dir"))
         looks_like_json = caps.get(
             "has_pipeline_json", False
-        ) or matches_any_suffix(path, PIPELINE_CONFIG_SUFFIXES)
+        ) or is_pipeline_config_path(path)
 
         return (
             {"display": "flex"},

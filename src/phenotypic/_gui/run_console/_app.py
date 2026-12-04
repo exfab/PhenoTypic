@@ -42,7 +42,11 @@ from phenotypic._gui._url_prefix import configure_url_prefix_routing
 from phenotypic._gui.run_console._callbacks import register_callbacks
 from phenotypic._gui.run_console._layout import build_run_console_layout
 from phenotypic._gui.run_console._runner import LocalRunner
-from phenotypic._gui.run_console._slurm import SlurmSubmitResult, submit_slurm
+from phenotypic._gui.run_console._slurm import (
+    SlurmFinishedWithoutSubmission,
+    SlurmSubmitResult,
+    submit_slurm,
+)
 from phenotypic._gui.run_console._slurm_observer import SlurmLifecycleObserver
 from phenotypic._gui.shell._runs_registry import RunRecord, RunRegistry
 from phenotypic._gui.shell._sandbox import SandboxRoot
@@ -71,7 +75,9 @@ def create_app(
     registry: RunRegistry | None = None,
     runner: LocalRunner | None = None,
     slurm_observer: SlurmLifecycleObserver | None = None,
-    slurm_submitter: Callable[..., SlurmSubmitResult] = submit_slurm,
+    slurm_submitter: Callable[
+        ..., SlurmSubmitResult | SlurmFinishedWithoutSubmission
+    ] = submit_slurm,
     slurm_canceller: Callable[..., object] | None = None,
     action_acknowledgement_hook: Callable[[RunRecord], None] | None = None,
     start_slurm_observer: bool | None = None,

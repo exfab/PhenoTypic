@@ -9,7 +9,6 @@ from dash import dcc, html
 from phenotypic._gui.builder._directory_browser import directory_tree
 from phenotypic._gui.shell import _ids as ids
 from phenotypic._gui.shell._sandbox import SandboxRoot
-
 from phenotypic.sdk_ import INPUT_TABLE_SUFFIXES
 
 __all__ = [
@@ -99,7 +98,7 @@ def render_metadata_csv_picker_tree(
     sandbox: SandboxRoot,
     current: Path | None = None,
 ) -> html.Div:
-    """Render the CSV and TSV metadata picker tree."""
+    """Render the metadata picker tree: ``.csv`` and ``.tsv`` tables."""
     selected_file = current if current is not None and current.is_file() else None
     browse_dir = selected_file.parent if selected_file is not None else current
     children = [
@@ -114,7 +113,7 @@ def render_metadata_csv_picker_tree(
     if selected_file is not None:
         children.append(
             html.Div(
-                f"Selected CSV: {selected_file.name}",
+                f"Selected table: {selected_file.name}",
                 className="text-muted small mt-2",
             )
         )

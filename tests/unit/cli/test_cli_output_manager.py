@@ -32,6 +32,7 @@ from phenotypic.sdk_ import (
     measurements_by_feature_dir,
     measurements_csv_path,
     measurements_parquet_path,
+    measurements_tsv_path,
     qc_review_state_path,
 )
 from phenotypic.sdk_._file_locking import exclusive_path_lock
@@ -413,18 +414,19 @@ class TestAggregateMeasurementsAutoResolve:
             output_dir / "deliverables" / "master_measurements.csv"
         ).exists()
 
-        # The CLI also seeds an editable measurements.{csv,parquet}
-        # copy that the GUI results viewer mutates in place.
-        seed_csv = measurements_csv_path(output_dir)
+        # The CLI also seeds the measurements.{tsv,parquet} mirror the GUI
+        # results viewer reads and curates; no measurements.csv (PA8, D1).
+        seed_tsv = measurements_tsv_path(output_dir)
         seed_parquet = measurements_parquet_path(output_dir)
-        assert seed_csv.exists()
+        assert seed_tsv.exists()
         assert seed_parquet.exists()
+        assert not measurements_csv_path(output_dir).exists()
 
         master_pq = pl.read_parquet(master_path)
         master_df = master_pq
-        seed_df = pl.read_csv(seed_csv)
+        seed_df = pl.read_csv(seed_tsv, separator="\t")
         seed_pq_df = pl.read_parquet(seed_parquet)
-        # CSV round-trip: shapes + columns match (CSV always re-encodes
+        # TSV round-trip: shapes + columns match (text always re-encodes
         # numerics; full equals on the polars CSV reader can be lossy).
         assert seed_df.shape == master_df.shape
         # The mirror is cluster-ordered (framework MetadataImage_ trails the
@@ -557,7 +559,7 @@ class TestAggregateMeasurementsAutoResolve:
             )
 
         assert master_path is not None and master_path.exists()
-        assert measurements_csv_path(output_dir).exists()
+        assert measurements_tsv_path(output_dir).exists()
         assert (
             measurements_by_feature_dir(output_dir) / "MeasureSize.tsv"
         ).exists()

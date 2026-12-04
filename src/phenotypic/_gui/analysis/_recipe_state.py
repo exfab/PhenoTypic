@@ -42,9 +42,9 @@ from phenotypic._core._pipeline_parts._serializable_pipeline import (
 from phenotypic.sdk_ import (
     DIR_DELIVERABLES,
     atomic_write_text,
-    old_typed_config_sibling,
     bytes_fingerprint,
     file_fingerprint,
+    old_typed_config_sibling,
     pipeline_json_path,
     pipeline_publication_lock,
     resolve_pipeline_config_path,
@@ -1158,9 +1158,6 @@ class RecipeState:
 
                 try:
                     atomic_write_text(self.path, payload)
-                    old_path = old_typed_config_sibling(self.path)
-                    if old_path is not None:
-                        old_path.unlink(missing_ok=True)
                 except Exception:
                     logger.warning(
                         "Atomic write failed for %s",
@@ -1169,6 +1166,7 @@ class RecipeState:
                     )
                     return False
 
+                self._retire_old_typed_sibling()
                 self.seed_mtime_ns = self.path.stat().st_mtime_ns
                 self.seed_source_fingerprint = self._current_source_fingerprint()
                 self.source_path = None
@@ -1176,6 +1174,31 @@ class RecipeState:
                 self.source_payload = merged
                 self.load_warnings = remaining_warnings
                 return True
+
+    def _retire_old_typed_sibling(self) -> None:
+        """Remove an old-typed ``pipeline.json.pht-pipe`` beside the new file.
+
+        One current pipeline file per folder (#281 A4), as
+        ``QcRecipe._retire_old_typed_sibling`` does. Called only after the
+        canonical file is published, so a failed write leaves the old file in
+        place. A plain ``pipeline.json`` has no typed twin and is never removed.
+        A failed unlink is logged, not raised, and :meth:`save` still returns
+        ``True``: the canonical file is on disk, and readers resolve it before
+        the old name. ``QcRecipe``, the other writer of this file, follows the
+        same rule (review-pa4-pa5 M-6).
+        """
+        old_typed = old_typed_config_sibling(self.path)
+        if old_typed is None:
+            return
+        try:
+            old_typed.unlink(missing_ok=True)
+        except OSError:
+            logger.warning(
+                "Published %s but could not remove the old %s",
+                self.path,
+                old_typed,
+                exc_info=True,
+            )
 
     def mutate_and_save(
         self,

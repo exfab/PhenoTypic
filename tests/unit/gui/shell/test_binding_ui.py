@@ -296,3 +296,28 @@ def test_success_reports_atomic_pair_and_fingerprint() -> None:
     )
     assert "Snapshot abcdef012345" in state.diagnostic
     assert "Consistency: complete." in state.diagnostic
+
+
+def test_a_confirmed_run_with_failures_is_not_reported_as_failed() -> None:
+    """A `failed` run whose verdict confirms it finished reads as complete."""
+    payload = {
+        "job": {
+            "status": "succeeded",
+            "phase": "complete",
+            "detail": "Published.",
+            "target": "/sandbox/small-output",
+            "terminal": True,
+        },
+        "consistency": {
+            "state": "failed",
+            "reasons": [],
+            "failed_images": 3,
+        },
+    }
+
+    confirmed = binding_ui_state(payload)
+    payload["consistency"]["failed_images"] = None
+    unconfirmed = binding_ui_state(payload)
+
+    assert "Consistency: complete, 3 images failed." in confirmed.diagnostic
+    assert "Consistency: failed." in unconfirmed.diagnostic

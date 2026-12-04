@@ -241,6 +241,15 @@ def _diagnostic_text(
                 else []
             )
             reason_text = f" {'; '.join(reasons)}" if reasons else ""
+            failed_images = consistency_value.get("failed_images")
+            if consistency_state == "failed" and isinstance(
+                failed_images, int
+            ):
+                # A run the verdict confirms finished with failures is
+                # complete, and the viewer lets you curate it (#283).
+                consistency_state = (
+                    f"complete, {failed_images} images failed"
+                )
             notices.append(
                 f"Consistency: {consistency_state}.{reason_text}".strip()
             )

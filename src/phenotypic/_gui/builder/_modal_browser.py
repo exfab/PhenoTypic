@@ -27,6 +27,7 @@ to the matching trigger-button click (e.g. :data:`~_ids.BTN_SAVE`,
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, FrozenSet, List
 
@@ -34,6 +35,7 @@ import dash_bootstrap_components as dbc  # type: ignore[import-untyped]
 from dash import dcc, html
 
 from phenotypic._gui._config import PIPELINE_JSON
+from phenotypic.sdk_ import is_pipeline_config_path
 
 from . import _ids as ids
 from ._directory_browser import IMAGE_EXTS, PIPELINE_EXTS, directory_tree
@@ -134,10 +136,16 @@ def _back_button() -> dbc.Button:
 
 
 def _json_page(root: Path | None) -> List:
-    """Build the JSON-browser body: :func:`directory_tree` filtered to ``*.json``."""
+    """Build the JSON-browser body: :func:`directory_tree` filtered to pipelines.
+
+    ``extensions`` alone would also list ``x.pht-tune.json``, ``x.pht-op.json``
+    and ``x.pht-cc.json``, which end in the legacy pipeline suffix ``.json``;
+    :func:`~phenotypic.sdk_.is_pipeline_config_path` drops them.
+    """
     return _initial_tree_body(
         root,
         extensions=PIPELINE_EXTS,
+        predicate=is_pipeline_config_path,
         select_files=True,
         id_type=ids.DIR_ENTRY_TYPE_JSON,
     )
@@ -192,12 +200,14 @@ def _initial_tree_body(
     extensions: FrozenSet[str] | None,
     select_files: bool,
     id_type: str,
+    predicate: Callable[[Path], bool] | None = None,
 ) -> List:
     """Return the initial body children for a tree-based modal.
 
     Yields a single :func:`directory_tree` rooted at *root* when one is
     configured, otherwise the muted "(no working directory configured)"
-    placeholder so the modal still renders cleanly.
+    placeholder so the modal still renders cleanly. ``predicate`` is passed
+    through to :func:`directory_tree`.
     """
 
     if root is None:
@@ -207,6 +217,7 @@ def _initial_tree_body(
             root,
             current=None,
             extensions=extensions,
+            predicate=predicate,
             select_files=select_files,
             id_type=id_type,
         )

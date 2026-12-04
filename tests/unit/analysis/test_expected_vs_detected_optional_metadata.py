@@ -581,3 +581,33 @@ class TestAnInMemoryLayoutDoesNotReloadAsADifferentCheck:
         dumped = ExpectedVsDetectedCount(groupby=[IMAGE_NAME]).model_dump(mode="json")
         assert dumped["metadata"] is None
         assert ExpectedVsDetectedCount(**dumped).metadata is None
+
+
+def test_the_qc_layout_reads_a_tsv(tmp_path: Path) -> None:
+    """A ``.tsv`` layout path gives the same expectation as its ``.csv`` twin."""
+    layout = pd.DataFrame(
+        {
+            IMAGE_NAME: ["p1.png", "p1.png", "p2.png"],
+            "Metadata_Well": ["A1", "A2", "A1"],
+        }
+    )
+    layout.to_csv(tmp_path / "layout.csv", index=False)
+    layout.to_csv(tmp_path / "layout.tsv", index=False, sep="\t")
+
+    via_csv = ExpectedVsDetectedCount(
+        metadata=str(tmp_path / "layout.csv"), groupby=[IMAGE_NAME]
+    )
+    via_tsv = ExpectedVsDetectedCount(
+        metadata=str(tmp_path / "layout.tsv"), groupby=[IMAGE_NAME]
+    )
+
+    assert via_tsv._metadata.shape == (3, 2)
+    pd.testing.assert_frame_equal(via_tsv._metadata, via_csv._metadata)
+
+
+def test_a_txt_qc_layout_is_refused_naming_both_suffixes(tmp_path: Path) -> None:
+    (tmp_path / "layout.txt").write_text("a,b\n1,2\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"\.csv, \.tsv or \.parquet"):
+        ExpectedVsDetectedCount(
+            metadata=str(tmp_path / "layout.txt"), groupby=[IMAGE_NAME]
+        )

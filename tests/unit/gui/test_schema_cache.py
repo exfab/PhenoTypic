@@ -158,3 +158,154 @@ class TestRaceConditionRecovery:
         # Restore so other tests aren't affected by the fixture's monkeypatch
         # going out of scope without explicit reset.
         monkeypatch.setattr(pl, "scan_parquet", original_scan)
+
+
+class TestTsvFirstTextMirror:
+    """PA5: the text fallback resolves ``.tsv`` first, then a legacy ``.csv``."""
+
+    @staticmethod
+    def _break_parquet(output_root, monkeypatch):
+        pl.DataFrame({"pq": [1]}).write_parquet(
+            _deliv(output_root) / "measurements.parquet"
+        )
+
+        def fake_scan(*args, **kwargs):
+            raise RuntimeError("simulated parquet failure")
+
+        monkeypatch.setattr(pl, "scan_parquet", fake_scan)
+
+    def test_the_schema_cache_prefers_the_tsv_and_falls_back(
+        self, output_root, monkeypatch
+    ):
+        from phenotypic.sdk_ import write_tsv
+
+        self._break_parquet(output_root, monkeypatch)
+        # A comma inside a TSV header: only a tab-delimited read keeps it whole.
+        write_tsv(
+            pl.DataFrame({"dry, edge": [1], "Size_Area": [2]}),
+            _deliv(output_root) / "measurements.tsv",
+        )
+        pl.DataFrame({"x": [1], "y": [2]}).write_csv(
+            _deliv(output_root) / "measurements.csv"
+        )
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["dry, edge", "Size_Area"]
+
+        (_deliv(output_root) / "measurements.tsv").unlink()
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["x", "y"]
+
+    def test_a_restored_older_tsv_invalidates_the_cached_csv_columns(self, output_root):
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        deliverables = _deliv(output_root)
+        csv = deliverables / "measurements.csv"
+        tsv = deliverables / "measurements.tsv"
+        pl.DataFrame({"old_csv": [1]}).write_csv(csv)
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["old_csv"]
+
+        write_tsv(pl.DataFrame({"restored_tsv": [1]}), tsv)
+        older = csv.stat().st_mtime_ns - 1_000_000_000
+        os.utime(tsv, ns=(older, older))
+        assert schema.columns_for("measurements") == ["restored_tsv"]
+
+    def test_a_restored_tsv_with_the_csvs_exact_mtime_invalidates(self, output_root):
+        """Review m2: ``cp -p``, ``touch -r`` or a coarse clock gives equal mtimes.
+
+        Only the selected file's path, inode, size or ctime can tell the
+        restored TSV from the cached CSV then, so an mtime-only key serves
+        the CSV's columns.
+        """
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        deliverables = _deliv(output_root)
+        csv = deliverables / "measurements.csv"
+        tsv = deliverables / "measurements.tsv"
+        pl.DataFrame({"old_csv": [1]}).write_csv(csv)
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["old_csv"]
+
+        write_tsv(pl.DataFrame({"restored_tsv": [1]}), tsv)
+        csv_mtime = csv.stat().st_mtime_ns
+        os.utime(tsv, ns=(csv_mtime, csv_mtime))
+        assert tsv.stat().st_mtime_ns == csv_mtime  # the premise
+        assert schema.columns_for("measurements") == ["restored_tsv"]
+
+    def test_a_new_tsv_invalidates_the_cached_csv_columns(
+        self, output_root, monkeypatch
+    ):
+        """Review PA3 M-2: the sentinel covers the TSV, not only the Parquet.
+
+        One instance, so a stale cache entry would be served. The Parquet is
+        unreadable and keeps its mtime, so only a text mirror in the sentinel
+        can tell the instance the columns changed.
+        """
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        self._break_parquet(output_root, monkeypatch)
+        parquet = _deliv(output_root) / "measurements.parquet"
+        csv = _deliv(output_root) / "measurements.csv"
+        tsv = _deliv(output_root) / "measurements.tsv"
+        base = parquet.stat().st_mtime_ns
+        pl.DataFrame({"x": [1], "y": [2]}).write_csv(csv)
+        os.utime(csv, ns=(base + 1_000_000_000, base + 1_000_000_000))
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["x", "y"]
+
+        write_tsv(pl.DataFrame({"t1": [1], "t2": [2]}), tsv)
+        os.utime(tsv, ns=(base + 2_000_000_000, base + 2_000_000_000))
+        assert schema.columns_for("measurements") == ["t1", "t2"]
+
+    def test_a_rewritten_csv_invalidates_the_cache(self, output_root, monkeypatch):
+        """A CSV-only tree (pre-#281) whose CSV changes is re-read too."""
+        import os
+
+        self._break_parquet(output_root, monkeypatch)
+        parquet = _deliv(output_root) / "measurements.parquet"
+        csv = _deliv(output_root) / "measurements.csv"
+        base = parquet.stat().st_mtime_ns
+        pl.DataFrame({"x": [1]}).write_csv(csv)
+        os.utime(csv, ns=(base + 1_000_000_000, base + 1_000_000_000))
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["x"]
+
+        pl.DataFrame({"y": [1], "z": [2]}).write_csv(csv)
+        os.utime(csv, ns=(base + 2_000_000_000, base + 2_000_000_000))
+        assert schema.columns_for("measurements") == ["y", "z"]
+
+    def test_a_tsv_only_tree_reads_without_parquet(self, output_root):
+        from phenotypic.sdk_ import write_tsv
+
+        write_tsv(
+            pl.DataFrame({"a": [1], "b": [2]}),
+            _deliv(output_root) / "measurements.tsv",
+        )
+        assert MeasurementSchema(output_root=output_root).columns_for(
+            "measurements"
+        ) == ["a", "b"]
+
+    def test_a_standalone_bundle_resolves_the_tsv_inside_it(
+        self, tmp_path, monkeypatch
+    ):
+        from phenotypic.sdk_ import BundleLayout, write_tsv
+
+        bundle = tmp_path / "bundle"
+        bundle.mkdir()
+        pl.DataFrame({"m": [1]}).write_parquet(bundle / "master_measurements.parquet")
+        write_tsv(pl.DataFrame({"t": [1]}), bundle / "measurements.tsv")
+        layout = BundleLayout.detect(bundle)
+        assert layout.output_root is None
+        schema = MeasurementSchema.from_layout(layout)
+        assert schema.columns_for("measurements") == ["t"]
+        # Review PA3 M-5: the cache resolves through the caller's layout, which
+        # says the bundle has no output root, not through one it rebuilt.
+        assert schema._layout is layout

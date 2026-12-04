@@ -17,9 +17,10 @@ different path sets, and they disagree on exactly one input: a write the GUI
 itself made. The processing inventory excludes GUI-owned mutable state, so a
 curation click no longer flips the badge to "Changed on disk" (audit S2).
 
-**Excluding the mirror is REQUIRED, not a cost.** ``_curation_labels.py:846,848``
-writes ``measurements.parquet`` and ``measurements.csv`` on every curation save,
-so the mirror is GUI-owned: putting it back into the currency axis reintroduces
+**Excluding the mirror is REQUIRED, not a cost.** ``_write_curated_mirror``
+(``_curation_labels.py``) writes ``measurements.parquet`` and
+``measurements.tsv`` on every curation save, and retires an older run's
+``measurements.csv`` (#283 PA5), so the mirror is GUI-owned: putting it back into the currency axis reintroduces
 audit S2 exactly, one click at a time. An earlier draft of this docstring framed
 its absence as a limitation, which would teach the next reader that restoring it
 is an improvement.
@@ -86,10 +87,21 @@ def _pin_completion(monkeypatch: pytest.MonkeyPatch, completion: str) -> None:
     over a real inventory, which is ``resolve_run_state``'s own contract to
     test (``tests/unit/sdk_/``), not the badge's. Pinning it here keeps each
     test below about exactly one axis.
+
+    The finished-with-failures verdict is pinned to ``None`` for the same
+    reason (#283 PA1 T6): a pinned ``failed`` state carries no tree, so the
+    real verdict would read the absent marker and deliverables as D16's
+    all-failed run and confirm it. A ``failed`` row here therefore means a
+    failed run the verdict does not confirm; the confirmed arm is tested over
+    real trees below (``test_a_current_run_with_failures_reads_complete_with_n``).
     """
     monkeypatch.setattr(
         "phenotypic._gui._snapshot_status.resolve_run_state",
         lambda output_dir, *, depth: _run_state(completion),
+    )
+    monkeypatch.setattr(
+        "phenotypic._gui._snapshot_status.run_finished_with_failures",
+        lambda state, output_dir: None,
     )
 
 
@@ -264,7 +276,8 @@ def test_no_badge_refresh_hashes_a_deliverable(
 
     ``measurements.parquet``, ``measurements.csv``, ``pipeline.json``,
     ``curation_labels.parquet``, ``custom_categories.json``, ``qc.duckdb``
-    and ``review_state.json``. The currency axis stats an inventory instead,
+    and ``review_state.json`` (``measurements.tsv`` has since joined that
+    consumed-state set, which curation now writes). The currency axis stats an inventory instead,
     so the badge constructs no hasher at all; reinstating
     ``refresh_state_is_current`` makes ``_cancellable_paths_fingerprint``
     build one and this assertion fail.
@@ -466,3 +479,193 @@ def test_the_completion_question_is_asked_shallow_at_the_run_root(
         refresh_supported=True,
     )
     assert seen == {"output_dir": root, "depth": "shallow"}
+
+
+# ---------------------------------------------------------------------------
+# #283 PA1 Task 6 (D3, I4): a run that finished with failures.
+#
+# These build a real tree with ``build_run_with_failures`` and leave
+# ``resolve_run_state`` unpinned: the arm's question is the sdk_ verdict
+# ``run_finished_with_failures`` over the badge's own shallow state, and a
+# pinned completion carries no aggregate proof for it to judge.
+# ---------------------------------------------------------------------------
+
+
+def _output_root_over(output: Path, tmp_path: Path) -> OutputRoot:
+    """Bind a real ``OutputRoot`` to *output*, as the viewer does."""
+    return OutputRoot.discover(output, cache_root=tmp_path / "viewer-cache")
+
+
+def _refinalize_over_the_same_sources(output: Path) -> None:
+    """Re-finalize *output*: new deliverable bytes, the same verified set.
+
+    A re-finalize rewrites the master first and then republishes the
+    aggregate proof over it (the publication contract's order), so the
+    verdict still confirms the run while the snapshot the viewer holds is
+    stale. Rewriting the master *without* the proof would instead fail the
+    verdict, which is the "Run failed" arm, not this one.
+    """
+    from phenotypic._cli._cli_completion import publish_aggregate_snapshot
+    from tests._output_layout import (
+        FIXTURE_DATASET,
+        _fixture_measurements_frame,
+    )
+
+    frame = _fixture_measurements_frame(
+        {FIXTURE_DATASET: {"a.tif": "work-a"}},
+        viewer_bindable=True,
+        size_area=32.0,
+    )
+    write_master(output, frame)
+    write_measurements_mirror(output, frame)
+    publish_aggregate_snapshot(output, source_work_ids=["work-a"])
+
+
+def test_a_current_run_with_failures_reads_complete_with_n(
+    tmp_path: Path,
+) -> None:
+    """D3: a confirmed run with a current snapshot reads its N, as a warning.
+
+    "1 images" is the spec's fixed copy ("N images failed"); it is not
+    pluralised.
+    """
+    from tests._output_layout import build_run_with_failures
+
+    root = _output_root_over(
+        build_run_with_failures(tmp_path, viewer_bindable=True), tmp_path
+    )
+    assert snapshot_refresh_status(root, refresh_supported=True) == (
+        "Run complete · 1 images failed",
+        "warning",
+        False,
+    )
+
+
+def test_a_current_run_with_failures_in_a_standalone_app_says_restart(
+    tmp_path: Path,
+) -> None:
+    """The standalone form ends "· restart app to refresh", Refresh disabled."""
+    from tests._output_layout import build_run_with_failures
+
+    root = _output_root_over(
+        build_run_with_failures(tmp_path, viewer_bindable=True), tmp_path
+    )
+    assert snapshot_refresh_status(root, refresh_supported=False) == (
+        "Run complete · 1 images failed · restart app to refresh",
+        "warning",
+        True,
+    )
+
+
+@pytest.mark.parametrize(
+    ("refresh_supported", "expected"),
+    [
+        (True, ("Changed on disk", "danger", False)),
+        (False, ("Changed on disk · restart standalone app", "danger", True)),
+    ],
+)
+def test_a_refinalized_run_with_failures_reads_changed_on_disk(
+    tmp_path: Path,
+    refresh_supported: bool,
+    expected: tuple[str, str, bool],
+) -> None:
+    """I4: the arm falls through to the currency check, as ``complete`` does.
+
+    The pattern of :func:`test_a_rewritten_processing_product_shows_changed_on_disk`
+    over a run with failures. The verdict still confirms the run after the
+    re-finalize (its proof is republished over the same verified set), so an
+    arm that returned before ``snapshot_is_current`` would read "Run complete
+    · 1 images failed" over a stale snapshot.
+    """
+    from phenotypic.sdk_ import resolve_run_state, run_finished_with_failures
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(tmp_path, viewer_bindable=True)
+    root = _output_root_over(output, tmp_path)
+    _refinalize_over_the_same_sources(output)
+
+    # The premise: the verdict is unchanged, only the snapshot is stale.
+    state = resolve_run_state(output, depth="shallow")
+    assert run_finished_with_failures(state, output) == 1
+    assert root.snapshot_is_current() is False
+
+    assert (
+        snapshot_refresh_status(root, refresh_supported=refresh_supported)
+        == expected
+    )
+
+
+def test_a_curated_run_with_failures_still_reads_complete_with_n(
+    tmp_path: Path,
+) -> None:
+    """Audit S2 for the new arm: the viewer's own curation write is not drift.
+
+    ``CurationLabels.mark`` rewrites the mirror, which the aggregate proof
+    records but does not enforce (``_GUI_WRITTEN_PROOF_DESCRIPTORS``), and
+    which the currency axis excludes; so neither half of the arm moves.
+    """
+    from phenotypic._gui.results_viewer._curation_labels import CurationLabels
+    from tests._output_layout import build_run_with_failures
+
+    root = _output_root_over(
+        build_run_with_failures(tmp_path, viewer_bindable=True), tmp_path
+    )
+    labels = CurationLabels.load(root.layout, root.clean_master_df)
+    labels.mark("a.tif", 1, "debris")
+
+    assert snapshot_refresh_status(root, refresh_supported=True) == (
+        "Run complete · 1 images failed",
+        "warning",
+        False,
+    )
+
+
+def test_an_unconfirmed_failed_run_still_reads_run_failed(
+    tmp_path: Path,
+) -> None:
+    """The arm is the verdict's, not ``completion``'s.
+
+    A finalize that excluded an unprojectable store leaves a ``failed`` run
+    whose publication no longer covers it, so the verdict is ``None`` (D14)
+    and the unfinished badge stays.
+    """
+    from phenotypic.sdk_ import resolve_run_state, run_finished_with_failures
+    from tests._output_layout import build_run_with_failures
+
+    output = build_run_with_failures(
+        tmp_path, unprojectable_stems=("c",), viewer_bindable=True
+    )
+    state = resolve_run_state(output, depth="shallow")
+    assert state.completion == "failed"
+    assert run_finished_with_failures(state, output) is None
+
+    root = _output_root_over(output, tmp_path)
+    assert snapshot_refresh_status(root, refresh_supported=True) == (
+        "Run failed · refresh snapshot",
+        "danger",
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("failed_images", "expected"),
+    [
+        (1, "Run complete · 1 images failed"),
+        (None, "Run complete · some images failed"),
+    ],
+)
+def test_the_badge_label_is_total_over_the_count(
+    failed_images: int | None, expected: str
+) -> None:
+    """Review I-3: the badge's finished-with-failures label never says None.
+
+    Today the badge's only N comes from the verdict, which confirms a count
+    or returns ``None``, so ``snapshot_refresh_status`` never reaches this
+    arm without one. The label is total anyway, as the lead's I-3 call
+    requires of every surface: an unknown count reads "some images failed".
+    """
+    from phenotypic._gui._snapshot_status import finished_with_failures_label
+
+    label = finished_with_failures_label(failed_images)
+    assert label == expected
+    assert "None" not in label

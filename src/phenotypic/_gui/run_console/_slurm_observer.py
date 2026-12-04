@@ -15,6 +15,7 @@ from typing import Protocol
 from uuid import UUID
 
 from phenotypic._cli._cli_slurm_lifecycle import (
+    FENCE_CLOSED_BY_FINALIZER,
     SchedulerQueryUnavailable,
     append_lifecycle_entry,
     load_slurm_lifecycle,
@@ -27,6 +28,7 @@ from phenotypic._cli._cli_staged_orchestration import (
     staged_completion_matches,
 )
 from phenotypic._cli._cli_staged_resume import stage3_completion_exists
+from phenotypic._cli._cli_wait import finished_run_outcome
 from phenotypic._gui.run_console._slurm import (
     SubmittedJobSet,
     read_submitted_job_set,
@@ -38,6 +40,7 @@ from phenotypic._gui.shell._runs_registry import (
 )
 from phenotypic.sdk_ import (
     JobMetadataKey,
+    RunExitCode,
     job_metadata_path,
     resolve_run_state,
     run_completion_marker_path,
@@ -59,7 +62,9 @@ __all__ = [
     "discover_log_files",
 ]
 
-_TERMINAL_RUN_STATUSES = frozenset({"complete", "failed", "cancelled"})
+_TERMINAL_RUN_STATUSES = frozenset(
+    {"complete", "complete_with_failures", "failed", "cancelled"}
+)
 _QUEUED_STATES = frozenset(
     {
         "PENDING",
@@ -333,6 +338,7 @@ class _Observation:
     log_paths: tuple[Path, ...]
     detail: str | None
     terminal: bool = False
+    failed_images: int | None = None
 
 
 @dataclass
@@ -661,14 +667,19 @@ class SlurmLifecycleObserver:
             return _with_identity(marker, job_ids, primary, logs)
         if inactive:
             if all_confirmed_inactive:
+                return _finished_without_marker_observation(
+                    record, binding.scheduler_generation, job_ids, primary, logs
+                )
+            if (
+                lifecycle is not None
+                and lifecycle.get("closed_by") == FENCE_CLOSED_BY_FINALIZER
+            ):
                 return _Observation(
-                    "failed",
+                    "reconciling",
                     job_ids,
                     primary,
                     logs,
-                    "lifecycle ended terminal-incomplete without a current "
-                    "run-completion marker",
-                    terminal=True,
+                    "finalizer closed the lifecycle; awaiting scheduler quiescence",
                 )
             return _Observation(
                 "cancelling",
@@ -872,6 +883,7 @@ class SlurmLifecycleObserver:
             record.log_paths,
             record.status_detail,
             record.terminal_at,
+            record.failed_images,
         )
         candidate = (
             observation.status,
@@ -880,6 +892,7 @@ class SlurmLifecycleObserver:
             observation.log_paths,
             observation.detail,
             terminal_at,
+            observation.failed_images,
         )
         if effective == candidate or record.generation is None:
             return False
@@ -893,6 +906,7 @@ class SlurmLifecycleObserver:
             log_paths=observation.log_paths,
             status_detail=observation.detail,
             terminal_at=terminal_at,
+            failed_images=observation.failed_images,
         )
 
 
@@ -1345,6 +1359,71 @@ def _run_marker_observation(
     )
 
 
+def _finished_without_marker_observation(
+    record: RunRecord,
+    generation: UUID,
+    job_ids: tuple[str, ...],
+    primary: str | None,
+    logs: tuple[Path, ...],
+) -> _Observation:
+    """Classify an inactive fence whose jobs are all inactive, with no marker.
+
+    A run with any terminal failure never gets a run proof, so a SLURM run
+    that finished with failures arrives here -- a staged one because its
+    finalizer closes the orchestration ``"terminal_incomplete"``, a phase
+    outside :data:`_STAGED_FAILURE_PHASES` (#283 PA4, Minor 16). The answer is
+    ``phenotypic-wait``'s own, :func:`finished_run_outcome` bound to this
+    generation, so the GUI and the waiter cannot disagree about the run:
+
+    * ``COMPLETE_WITH_FAILURES`` gives ``complete_with_failures`` with N.
+      N is ``None`` when the waiter's code carries no run-level count: a
+      ``--mode measure`` resubmission that journalled failures under this
+      generation (its rule 2) or a process run (rule 4). The record then
+      keeps ``failed_images=None`` and the detail says "some images failed"
+      (#283 review-pa1 I-3);
+    * ``COMPLETE`` gives ``complete``;
+    * anything else, ``ENDED_UNPUBLISHED`` included, keeps today's ``failed``.
+
+    A cancelled run with failures therefore reads ``failed`` here, even when
+    every image failed, while a GUI restart's bare verdict reads it
+    ``complete_with_failures``: accepted and pinned (plan re-review R2-M4).
+    """
+    outcome = finished_run_outcome(record.output_dir, generation.hex)
+    if outcome.code is RunExitCode.COMPLETE_WITH_FAILURES:
+        failed = (
+            "some"
+            if outcome.failed_images is None
+            else str(outcome.failed_images)
+        )
+        return _Observation(
+            "complete_with_failures",
+            job_ids,
+            primary,
+            logs,
+            f"SLURM run finished; {failed} images failed",
+            terminal=True,
+            failed_images=outcome.failed_images,
+        )
+    if outcome.code is RunExitCode.COMPLETE:
+        return _Observation(
+            "complete",
+            job_ids,
+            primary,
+            logs,
+            "SLURM run finished",
+            terminal=True,
+        )
+    return _Observation(
+        "failed",
+        job_ids,
+        primary,
+        logs,
+        "lifecycle ended terminal-incomplete without a current "
+        "run-completion marker",
+        terminal=True,
+    )
+
+
 def _all_stage3_markers_exist(output_dir: Path) -> bool:
     """Require one Stage-3 marker for every metadata inventory image."""
     metadata = _read_json(job_metadata_path(output_dir))
@@ -1388,6 +1467,7 @@ def _with_identity(
         logs,
         observation.detail,
         observation.terminal,
+        observation.failed_images,
     )
 
 

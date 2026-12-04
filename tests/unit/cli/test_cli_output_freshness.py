@@ -26,7 +26,7 @@ from phenotypic.sdk_ import (
     STDOUT_LOG,
     STORE_SUFFIX,
     atomic_write_json,
-    measurements_csv_path,
+    measurements_tsv_path,
     pipeline_json_path,
     pipeline_publication_lock_path,
     progress_dir,
@@ -146,7 +146,7 @@ def _build_seeded_pipeline_config(root: Path) -> None:
 
 def _build_seeded_config_beside_a_deliverable(root: Path) -> None:
     _build_seeded_pipeline_config(root)
-    measurements_csv_path(root).write_bytes(b"Size_Area\n12\n")
+    measurements_tsv_path(root).write_bytes(b"Size_Area\n12\n")
 
 
 def _build_config_name_outside_deliverables(root: Path) -> None:

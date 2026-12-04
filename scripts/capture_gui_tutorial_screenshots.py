@@ -49,10 +49,45 @@ ASSETS_ROOT = REPO_ROOT / "docs" / "source" / "_static" / "gui_images"
 DATASET_DIR = ASSETS_ROOT / "_dataset"
 PLATES_DIR = DATASET_DIR / "plates"
 METADATA_CSV = DATASET_DIR / "metadata.csv"
-PIPELINE_JSON = DATASET_DIR / "pipeline.json.pht-pipe"
+PIPELINE_JSON = DATASET_DIR / "pipeline.pht-pipe.json"
 OUTPUT_DIR = DATASET_DIR / "results"
+_DATASET_MARKER_NAME = ".phenotypic-tutorial-dataset"
+_DATASET_MARKER_CONTENT = "PhenoTypic tutorial dataset\n"
+_PLATE_SEEDS = (1, 2, 3)
 
 VIEWPORT = {"width": 1280, "height": 900}
+
+
+def _use_dataset_dir(dataset_dir: Path) -> None:
+    """Build, run and serve the tutorial dataset from *dataset_dir* instead.
+
+    Every frame that shows a path shows this one: the home page's sandbox
+    root, the Results header and the run console's fields. The default,
+    under ``docs/source/_static/gui_images/_dataset/``, puts the checkout's
+    own path -- a home directory, a user name, a worktree -- into published
+    documentation images, so a capture meant for the docs passes a short
+    neutral path such as ``/tmp/phenotypic-tutorial`` (PR A final review I-2).
+    The PNGs are still written under :data:`ASSETS_ROOT`.
+
+    Args:
+        dataset_dir: The directory to hold ``plates/``, ``metadata.csv``,
+            the pipeline config and the CLI's ``results/``. It is used as
+            given, never resolved, so a symlinked path is shown as typed.
+    """
+    global DATASET_DIR, PLATES_DIR, METADATA_CSV, PIPELINE_JSON, OUTPUT_DIR
+    DATASET_DIR = dataset_dir
+    PLATES_DIR = DATASET_DIR / "plates"
+    METADATA_CSV = DATASET_DIR / "metadata.csv"
+    PIPELINE_JSON = DATASET_DIR / "pipeline.pht-pipe.json"
+    OUTPUT_DIR = DATASET_DIR / "results"
+
+
+def _shown(path: Path) -> str:
+    """*path* relative to the checkout when it is inside it, else as given."""
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
 
 
 # ---------------------------------------------------------------------------
@@ -226,31 +261,61 @@ def build_tutorial_dataset(force: bool = False) -> None:
                 plate_002.tif        # 8x12 grid, seed 2
                 plate_003.tif        # 8x12 grid, seed 3
             metadata.csv             # synthetic plate metadata (Neurospora-style schema)
-            pipeline.json.pht-pipe   # BlurGauss + OtsuDetector + MeasureShape + MeasureSize
+            pipeline.pht-pipe.json   # BlurGauss + OtsuDetector + MeasureShape + MeasureSize
     """
-    # Current captures should advertise only the canonical typed config. These
-    # are capture-owned legacy residues from pre-suffix fixture generations.
-    for legacy_pipeline in (DATASET_DIR / "pipeline.json", OUTPUT_DIR / "pipeline.json"):
+    plate_paths = [PLATES_DIR / f"plate_{seed:03d}.tif" for seed in _PLATE_SEEDS]
+    metadata = "\n".join(METADATA_ROWS) + "\n"
+    marker = DATASET_DIR / _DATASET_MARKER_NAME
+    legacy_pipelines = (
+        DATASET_DIR / "pipeline.json",
+        DATASET_DIR / "pipeline.json.pht-pipe",
+        OUTPUT_DIR / "pipeline.json",
+    )
+    managed_paths = (
+        marker,
+        PLATES_DIR,
+        OUTPUT_DIR,
+        METADATA_CSV,
+        PIPELINE_JSON,
+        *plate_paths,
+        *legacy_pipelines,
+    )
+    if any(path.is_symlink() for path in managed_paths):
+        raise ValueError(f"{DATASET_DIR} has symlinked tutorial files or subdirectories")
+
+    has_plates = all(path.is_file() for path in plate_paths)
+    if DATASET_DIR.exists() and (
+        not DATASET_DIR.is_dir() or any(DATASET_DIR.iterdir())
+    ):
+        marked = (
+            marker.is_file()
+            and marker.read_text(encoding="utf-8") == _DATASET_MARKER_CONTENT
+        )
+        if not marked and not (
+            has_plates
+            and _is_legacy_tutorial_dataset(
+                metadata, (PIPELINE_JSON, *legacy_pipelines[:2])
+            )
+        ):
+            raise ValueError(
+                f"{DATASET_DIR} is not a tutorial dataset. Choose an empty directory."
+            )
+
+    DATASET_DIR.mkdir(parents=True, exist_ok=True)
+    marker.write_text(_DATASET_MARKER_CONTENT, encoding="utf-8")
+    for legacy_pipeline in legacy_pipelines:
         if legacy_pipeline.is_file():
             legacy_pipeline.unlink()
 
-    if DATASET_DIR.exists() and not force:
-        # Keep reusable fixtures on the current public suffix/schema even when
-        # the large synthetic images and prior CLI output are retained.
-        METADATA_CSV.write_text("\n".join(METADATA_ROWS) + "\n", encoding="utf-8")
-        PIPELINE_JSON.write_text(json.dumps(PIPELINE_DOC, indent=2), encoding="utf-8")
-        print(f"[dataset] reusing existing {DATASET_DIR.relative_to(REPO_ROOT)}")
-        return
+    if force or not has_plates:
+        import imageio.v3 as iio
 
-    from phenotypic.data import make_synthetic_plate
-    import imageio.v3 as iio
+        from phenotypic.data import make_synthetic_plate
 
-    print(
-        f"[dataset] generating fresh dataset under {DATASET_DIR.relative_to(REPO_ROOT)}")
-    PLATES_DIR.mkdir(parents=True, exist_ok=True)
-
-    for i, seed in enumerate((1, 2, 3), start=1):
-        arr = make_synthetic_plate(
+        print(f"[dataset] generating fresh dataset under {_shown(DATASET_DIR)}")
+        PLATES_DIR.mkdir(parents=True, exist_ok=True)
+        for seed, out in zip(_PLATE_SEEDS, plate_paths, strict=True):
+            plate = make_synthetic_plate(
                 nrows=8,
                 ncols=12,
                 plate_h=1024,
@@ -258,16 +323,30 @@ def build_tutorial_dataset(force: bool = False) -> None:
                 seed=seed,
                 spacing_factor=0.85,
                 colony_size_variation=0.15,
-        )
-        out = PLATES_DIR / f"plate_{i:03d}.tif"
-        iio.imwrite(out, arr)
-        print(f"[dataset]   wrote {out.name} ({arr.shape}, {arr.dtype})")
+            )
+            iio.imwrite(out, plate)
+            print(f"[dataset]   wrote {out.name} ({plate.shape}, {plate.dtype})")
+    else:
+        print(f"[dataset] reusing existing {_shown(DATASET_DIR)}")
 
-    METADATA_CSV.write_text("\n".join(METADATA_ROWS) + "\n", encoding="utf-8")
-    print(f"[dataset]   wrote metadata.csv ({len(METADATA_ROWS) - 1} rows)")
-
+    METADATA_CSV.write_text(metadata, encoding="utf-8")
     PIPELINE_JSON.write_text(json.dumps(PIPELINE_DOC, indent=2), encoding="utf-8")
-    print(f"[dataset]   wrote {PIPELINE_JSON.name}")
+
+
+def _is_legacy_tutorial_dataset(metadata: str, pipelines: tuple[Path, ...]) -> bool:
+    """Recognize unmarked fixtures by the generated metadata and pipeline."""
+    try:
+        if METADATA_CSV.read_text(encoding="utf-8") != metadata:
+            return False
+    except (OSError, UnicodeError):
+        return False
+    for path in pipelines:
+        try:
+            if json.loads(path.read_text(encoding="utf-8")) == PIPELINE_DOC:
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def run_cli_once() -> None:
@@ -285,7 +364,7 @@ def run_cli_once() -> None:
         deliverables / "metadata.csv"
     ).exists():
         print(
-            f"[cli] reusing existing CLI output at {OUTPUT_DIR.relative_to(REPO_ROOT)}")
+            f"[cli] reusing existing CLI output at {_shown(OUTPUT_DIR)}")
         return
 
     print("[cli] running pipeline against synthetic dataset")
@@ -380,6 +459,8 @@ def _seed_error_triage_labels() -> None:
         master_measurements_parquet_path,
         measurements_csv_path,
         measurements_parquet_path,
+        measurements_tsv_path,
+        write_tsv,
     )
     from phenotypic.sdk_._qc_recipe import QcRecipeEntry
     from phenotypic.sdk_._qc_recipe._runner import run_qc
@@ -444,7 +525,12 @@ def _seed_error_triage_labels() -> None:
     #     error class. The durable labels parquet (written in step 2) is what the
     #     reloaded viewer re-keys onto this full frame.
     full.write_parquet(mirror_path)
-    full.write_csv(measurements_csv_path(OUTPUT_DIR))
+    # The text mirror follows the Parquet, as finalize and curation write it
+    # (#283 PA8): `mark_many` above left a curated TSV, and no PhenoTypic
+    # writer produces `measurements.csv` any more, so a cached fixture's copy
+    # is removed rather than refreshed (PR A final review Minor 4).
+    write_tsv(full, measurements_tsv_path(OUTPUT_DIR))
+    measurements_csv_path(OUTPUT_DIR).unlink(missing_ok=True)
 
     # The fixture mutates marker-authorized core files outside the live GUI
     # mutation path. Refresh both marker-last publications so the Results
@@ -925,6 +1011,50 @@ def _browse_source_payload() -> dict | None:
     return payload
 
 
+#: True once Browse has nothing left in flight: every filmstrip item carries a
+#: loaded thumbnail, the viewer's loading overlay is hidden, and the
+#: OpenSeadragon viewport has a canvas.
+_BROWSE_SETTLED_JS = """
+(diagnostic = false) => {
+    const items = document.querySelectorAll(
+        '#browse-filmstrip .browse-filmstrip-item');
+    const thumbs = [...document.querySelectorAll(
+        '#browse-filmstrip .browse-filmstrip-thumb')];
+    const overlay = document.getElementById('browse-osd-loading');
+    const loaded = thumbs.filter(t => t.dataset.loaded === 'true').length;
+    const overlayVisible = Boolean(overlay?.classList.contains('is-visible'));
+    const canvas = Boolean(document.querySelector('#browse-osd-div canvas'));
+    if (diagnostic) {
+        return {
+            items: items.length, thumbnails: thumbs.length, loaded, canvas,
+            overlay: overlayVisible ? overlay.textContent.trim() : null,
+        };
+    }
+    return items.length > 0
+        && thumbs.length === items.length
+        && loaded === thumbs.length
+        && !overlayVisible
+        && canvas;
+}
+"""
+
+
+def _wait_for_browse_ready(page) -> None:
+    """Wait for a fully rendered Browse frame and report why a wait timed out."""
+    from playwright.sync_api import Error, TimeoutError
+
+    try:
+        page.wait_for_function(_BROWSE_SETTLED_JS, timeout=180_000)
+    except TimeoutError:
+        try:
+            state = page.evaluate(_BROWSE_SETTLED_JS, True)
+        except Error as exc:
+            print(f"[shot]   browse: could not read readiness state ({exc})", flush=True)
+        else:
+            print(f"[shot]   browse readiness: {json.dumps(state, sort_keys=True)}", flush=True)
+        raise
+
+
 def _capture_browse(context, base_url: str) -> None:
     """Drive Browse and capture its optimized single-image workflow.
 
@@ -966,24 +1096,14 @@ def _capture_browse(context, base_url: str) -> None:
         # auto-selects the first image, whose token feeds the clientside OSD
         # mount. Wait for the filmstrip and OSD canvas so the screenshot records
         # the optimized Single-view chrome instead of a transient loading state.
+        #
+        # The wait is on ALL of it, and it is fatal: preparation is queued
+        # server-side, so a node slower than the author's took the shot with
+        # the viewer still spinning and two thumbnails "Queued" (PR A final
+        # review I-2). One loaded thumbnail and a canvas element were not
+        # enough -- the canvas exists before the first tile paints.
         page.wait_for_timeout(1500)
-        try:
-            page.wait_for_selector(
-                "#browse-filmstrip .browse-filmstrip-item", timeout=10_000
-            )
-        except Exception:  # pragma: no cover - best-effort
-            pass
-        try:
-            page.wait_for_selector(
-                '#browse-filmstrip .browse-filmstrip-thumb[data-loaded="true"]',
-                timeout=10_000,
-            )
-        except Exception:  # pragma: no cover - best-effort
-            pass
-        try:
-            page.wait_for_selector("#browse-osd-div canvas", timeout=10_000)
-        except Exception:  # pragma: no cover - best-effort
-            pass
+        _wait_for_browse_ready(page)
         page.wait_for_timeout(1500)
         page.locator("#browse-meta-image-name").scroll_into_view_if_needed()
     _save(page, "browse", "02_viewer.png", full_page=True)
@@ -1105,14 +1225,15 @@ def _capture_run_slurm(context, base_url: str) -> None:
         selections,
     )
     page.wait_for_function(
-        """() => {
+        """pipelineName => {
             const pipeline = document.querySelector('#rc-label-pipeline');
             const input = document.querySelector('#rc-label-input');
             const output = document.querySelector('#rc-label-output');
-            return pipeline?.textContent?.includes('pipeline.json.pht-pipe')
+            return pipeline?.textContent?.includes(pipelineName)
                 && input?.textContent?.includes('plates')
                 && output?.textContent?.includes('slurm_output');
         }""",
+        arg=PIPELINE_JSON.name,
         timeout=8_000,
     )
 
@@ -1358,6 +1479,10 @@ def _capture_scatter(context, base_url: str) -> None:
             _SCATTER_BIND_ROLES_JS, [str(SHAPE.SOLIDITY), str(SHAPE.CIRCULARITY)]
     )
     print(f"[shot]   scatter roles: {bound}")
+    # The bound roles reach the figure through a server round trip. Shooting
+    # on a fixed delay caught the default capture-order axis still in place,
+    # and 05 below then pictured an empty plot (PR A final review I-2).
+    page.wait_for_function(_SCATTER_HAS_POINTS_JS, timeout=30_000)
     page.wait_for_timeout(600)
     _save(page, "scatter", "02_plot_settings.png")
 
@@ -2081,7 +2206,15 @@ def capture_standalone_viewer_screenshots(headed: bool = False) -> None:
                     toggle.click(timeout=5_000)
                     table = page.locator('[id*="card-details-table"]').first
                     table.wait_for(state="visible", timeout=10_000)
-                    table.scroll_into_view_if_needed(timeout=5_000)
+                    # Put the Details toggle about two-thirds down the
+                    # viewport, so the shot carries the plate above the
+                    # table's first rows. Scrolling the table itself into
+                    # view put a full page of rows on screen and cut the
+                    # plate to a dark strip (PR A final review I-2).
+                    toggle.evaluate(
+                            "el => window.scrollBy(0, "
+                            "el.getBoundingClientRect().top - 620)"
+                    )
                     page.wait_for_timeout(700)
                 except Exception as exc:  # pragma: no cover - best-effort
                     print(
@@ -2117,9 +2250,26 @@ def main(argv: list[str] | None = None) -> int:
             action="store_true",
             help="Skip the CLI run (useful when iterating on screenshots only).",
     )
+    parser.add_argument(
+            "--dataset-dir",
+            type=Path,
+            default=None,
+            help=(
+                "Build and serve the tutorial dataset here instead of under "
+                "docs/source/_static/gui_images/_dataset/. Use an empty "
+                "directory or an existing tutorial fixture. Frames show this "
+                "path, so pass a short neutral one (e.g. "
+                "/tmp/phenotypic-tutorial) for screenshots meant for the docs."
+            ),
+    )
     args = parser.parse_args(argv)
+    if args.dataset_dir is not None:
+        _use_dataset_dir(args.dataset_dir)
 
-    build_tutorial_dataset(force=args.force)
+    try:
+        build_tutorial_dataset(force=args.force)
+    except ValueError as exc:
+        parser.error(str(exc))
     if not args.skip_cli:
         run_cli_once()
 

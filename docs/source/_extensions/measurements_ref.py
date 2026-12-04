@@ -313,7 +313,7 @@ def _path_names() -> dict[str, str]:
         DIR_DELIVERABLES,
         DIR_ERRORS,
         DIR_QC,
-        MEASUREMENTS_CSV,
+        MEASUREMENTS_TSV,
     )
 
     return {
@@ -321,7 +321,7 @@ def _path_names() -> dict[str, str]:
         "qc": DIR_QC,
         "errors": DIR_ERRORS,
         "curation_labels": CURATION_LABELS_PARQUET,
-        "measurements": MEASUREMENTS_CSV,
+        "measurements": MEASUREMENTS_TSV,
     }
 
 
@@ -491,7 +491,7 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
         DIR_DELIVERABLES,
         DIR_MEASUREMENTS_BY_FEATURE,
         DIR_QC,
-        MEASUREMENTS_CSV,
+        MEASUREMENTS_TSV,
         QC_DUCKDB,
     )
 
@@ -502,7 +502,7 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
             ("One row per", "detected colony"),
             (
                 "Written to",
-                f"``{DIR_DELIVERABLES}/{MEASUREMENTS_CSV}`` (every operation, with "
+                f"``{DIR_DELIVERABLES}/{MEASUREMENTS_TSV}`` (every operation, with "
                 f"your metadata joined) and ``{DIR_DELIVERABLES}/"
                 f"{DIR_MEASUREMENTS_BY_FEATURE}/{name}.csv``, each with a "
                 "``.parquet`` beside it",
@@ -658,7 +658,7 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         DIR_MEASUREMENTS_BY_CATEGORY,
         DIR_MEASUREMENTS_BY_FEATURE,
         DIR_QC,
-        MEASUREMENTS_CSV,
+        MEASUREMENTS_TSV,
         QC_DUCKDB,
     )
 
@@ -671,7 +671,7 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         _OVERVIEW_INTRO,
         "",
         *_heading("Reading a measurements table", "-"),
-        f"Each row of ``{d}/{MEASUREMENTS_CSV}`` describes one detected colony. Its "
+        f"Each row of ``{d}/{MEASUREMENTS_TSV}`` describes one detected colony. Its "
         "columns come in four blocks, always in this order:",
         "",
         "#. **Your experimental metadata**, from the ``--metadata`` file: strain, "
@@ -693,7 +693,7 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         "   * - File",
         "     - One row per",
         "     - Holds",
-        f"   * - ``{d}/{MEASUREMENTS_CSV}`` (and ``.parquet``)",
+        f"   * - ``{d}/{MEASUREMENTS_TSV}`` (and ``.parquet``)",
         "     - detected colony",
         "     - every measurement column, with your metadata joined",
         f"   * - ``{d}/{DIR_MEASUREMENTS_BY_FEATURE}/<Operation>.csv``",

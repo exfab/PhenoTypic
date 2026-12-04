@@ -548,6 +548,12 @@ class QcRecipe:
 
         One current pipeline file per folder (spec A4): runs only when the
         canonical name was just published. Plain ``pipeline.json`` is kept.
+        A failed unlink is logged, not raised, and the write still reports
+        success: the canonical file is on disk and readers resolve it before
+        the old name. ``RecipeState._retire_old_typed_sibling``, the other
+        writer of this file, follows the same rule (review-pa4-pa5 M-6).
+        Returning ``False`` here would also roll back the in-memory edit
+        that the canonical file already holds.
         """
         from phenotypic.sdk_._io_constants import (
             _pipeline_config_candidates_in,
@@ -556,8 +562,17 @@ class QcRecipe:
         new, old_typed, _plain = _pipeline_config_candidates_in(
             self.path.parent
         )
-        if self.path == new:
+        if self.path != new:
+            return
+        try:
             old_typed.unlink(missing_ok=True)
+        except OSError:
+            logger.warning(
+                "Published %s but could not remove the old %s",
+                self.path,
+                old_typed,
+                exc_info=True,
+            )
 
     def _write_qc_array(self) -> bool:
         """Atomically rewrite *only* the ``qc`` key of ``pipeline.json``.
@@ -619,7 +634,6 @@ class QcRecipe:
                         entry.to_dict() for entry in self.entries
                     ]
                     atomic_write_json(self.path, document, sort_keys=False)
-                    self._retire_old_typed_sibling()
                 except Exception:
                     logger.warning(
                         "Atomic write of qc array failed for %s",
@@ -627,6 +641,7 @@ class QcRecipe:
                         exc_info=True,
                     )
                     return False
+                self._retire_old_typed_sibling()
 
                 try:
                     self.seed_mtime_ns = self.path.stat().st_mtime_ns

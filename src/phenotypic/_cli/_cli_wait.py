@@ -9,14 +9,23 @@ returned locally (spec C10):
 * ``0`` (``COMPLETE``) once this submission has published and no image failed
   terminally;
 * ``3`` (``COMPLETE_WITH_FAILURES``) once it has published, some images failed
-  terminally, and **every accepted image is resolved** (a success or a
-  terminal failure record). ``--accept-failures`` maps a final ``3`` to ``0``;
+  terminally, **every accepted image is resolved** (a success or a terminal
+  failure record), and the sdk_ verdict ``run_finished_with_failures`` finds
+  the published outputs still cover the run (#283 D14), or nothing was
+  published because every image failed (D16). ``--accept-failures`` maps a
+  final ``3`` to ``0``, and nothing else;
 * ``5`` (``ENDED_UNPUBLISHED``) when no job is alive and the run ended without
   finishing: this submission published nothing (a finalizer killed for running
-  out of memory, or one that refused an unreadable embedding), or some images
+  out of memory, or one that refused an unreadable embedding), it published
+  outputs that no longer cover the run (a store the finalize excluded as
+  unprojectable, which the line names, or a change after it), or some images
   were never attempted. The run state cannot say why a finalizer failed, so
   the waiter names the folder of its log (``slurm_logs_dir``). Re-run the
-  same command once the cause is fixed;
+  same command once the cause is fixed. One ``5`` is not a failed finalizer:
+  every image failed beside an earlier generation's master (a ``--restart``
+  keeps ``deliverables/``), which a re-run leaves as it is; its line says to
+  re-run with ``--retry-failures`` until an image verifies, or to start over
+  with ``--overwrite``;
 * ``6`` (``WAIT_TIMEOUT``) after ``--timeout-seconds``;
 * ``1`` (``ERROR``) when polling itself kept failing, and ``130`` when the
   waiter is interrupted. Neither cancels anything.
@@ -64,7 +73,7 @@ import json
 import shlex
 import subprocess
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -76,9 +85,11 @@ if TYPE_CHECKING:
     from ._cli_staged_orchestration import LiveSlurmJobs
 
 __all__ = [
+    "FinishedRunOutcome",
     "RunSnapshot",
     "check_submit_argv",
     "decide_wait_outcome",
+    "finished_run_outcome",
     "main",
     "wait_for_run",
 ]
@@ -103,12 +114,20 @@ class RunSnapshot(NamedTuple):
         accepted: Accepted images in the run's inventory.
         verified: Of those, images with a valid success record.
         failed: Of those, images whose current outcome is a terminal failure.
+        finished_with_failures: ``run_finished_with_failures`` over the same
+            state: the failed count when the run finished with failures and
+            its publication still covers it, else ``None`` (#283 PA4, D14).
+        excluded_stores: ``excluded_store_names`` over the same state: the
+            stores a finalize leaves out because they declare no table it
+            can project (D15).
     """
 
     completion: str
     accepted: int = 0
     verified: int = 0
     failed: int = 0
+    finished_with_failures: int | None = None
+    excluded_stores: tuple[str, ...] = ()
 
     @property
     def unresolved(self) -> int:
@@ -124,10 +143,15 @@ class RunSnapshot(NamedTuple):
 def _run_snapshot(output_dir: Path) -> RunSnapshot:
     """Return the completion verdict and the image counts of one shallow pass.
 
-    One :func:`resolve_run_state` call per poll, so the verdict and the counts
-    describe the same instant.
+    One :func:`resolve_run_state` call per poll, so the verdict, the counts,
+    the finished-with-failures verdict and the excluded-store names all
+    describe the same instant (#283 N1, R2-I4).
     """
-    from phenotypic.sdk_ import resolve_run_state
+    from phenotypic.sdk_ import (
+        excluded_store_names,
+        resolve_run_state,
+        run_finished_with_failures,
+    )
 
     state = resolve_run_state(output_dir, depth="shallow")
     return RunSnapshot(
@@ -135,6 +159,8 @@ def _run_snapshot(output_dir: Path) -> RunSnapshot:
         accepted=state.diagnostics.accepted,
         verified=state.diagnostics.verified,
         failed=state.diagnostics.failed,
+        finished_with_failures=run_finished_with_failures(state, output_dir),
+        excluded_stores=excluded_store_names(state.images),
     )
 
 
@@ -320,6 +346,92 @@ def _generation_failures(output_dir: Path, generation: str | None) -> int:
     return len(terminal_failure_work_ids_under_epoch(output_dir, generation))
 
 
+def _proof_published_by(
+    output_dir: Path, generation: str | None
+) -> dict[str, object] | None:
+    """Return the aggregate marker *generation* published, or ``None``.
+
+    The marker read raw, not validated: the question is whether this
+    submission published, not whether its outputs still match. With
+    *generation* ``None`` (no fence at the first poll) any marker counts;
+    otherwise only one whose ``execution_epoch`` is *generation*. It decides
+    only which exit-5 line prints (#283 PA4, plan review C1).
+    """
+    from phenotypic.sdk_ import aggregate_publication_marker_path
+
+    try:
+        marker = json.loads(
+            aggregate_publication_marker_path(output_dir).read_text(
+                encoding="utf-8"
+            )
+        )
+    except (OSError, ValueError):
+        return None
+    if not isinstance(marker, dict):
+        return None
+    if generation is not None and marker.get("execution_epoch") != generation:
+        return None
+    return marker
+
+
+def _measure_refused(output_dir: Path) -> bool | None:
+    """Return whether ``--mode measure`` would refuse the run's pipeline.
+
+    It refuses, un-skippably, a pipeline whose measurers read reference
+    metadata (``_refuse_measuring_reference_pipeline``), so the exit-5 line
+    must not send the user there.
+
+    **``None`` when the run's pipeline config cannot be read or loaded**, and
+    the line then names both remedies (PR A final review Minor 8). Failing
+    open -- ``False``, so the line names ``--mode measure`` alone -- picked
+    the remedy measure mode refuses for every reference-metadata pipeline the
+    waiter could not load.
+
+    The config is read here and its **text** handed to
+    :meth:`ImagePipeline.from_json`, never the path: ``from_json`` reads a
+    path of 256 characters or more as JSON text, and a deep output root
+    reaches that length.
+    """
+    try:
+        from phenotypic import ImagePipeline
+        from phenotypic.sdk_ import resolve_pipeline_config_path
+
+        from ._cli_reference import reference_operation_paths
+
+        text = resolve_pipeline_config_path(output_dir).read_text(
+            encoding="utf-8"
+        )
+        pipeline = ImagePipeline.from_json(text)
+        return bool(reference_operation_paths(pipeline, "measure"))
+    except Exception:  # noqa: BLE001 -- unknown, so the line names both remedies
+        return None
+
+
+def _stale_all_failed(output_dir: Path, snapshot: RunSnapshot) -> int | None:
+    """Return the failed count when every image failed beside old deliverables.
+
+    The R3-I2 state (spec PA4 step 4): every accepted image's verdict is
+    ``failed`` and a master or mirror Parquet is on disk. An all-failed
+    finalize writes no deliverable, so one there was left by an earlier
+    generation, and ``--restart`` keeps ``deliverables/``. The verdict
+    refuses such a run, so it ends ``5`` although its finalizer published.
+    The counts come from the poll's own snapshot and the existence check is
+    the claim gate's, ``measurement_deliverable_exists``, so the waiter and
+    the GUI name the same remedy for the same tree. ``None`` otherwise.
+    """
+    if not (
+        snapshot.completion == "failed"
+        and snapshot.accepted > 0
+        and snapshot.failed == snapshot.accepted
+    ):
+        return None
+    from phenotypic.sdk_ import measurement_deliverable_exists
+
+    if not measurement_deliverable_exists(output_dir):
+        return None
+    return snapshot.failed
+
+
 def _is_process_run(output_dir: Path) -> bool:
     """Return whether the run config records a ``--mode process`` layer."""
     from phenotypic.sdk_ import resolve_processing_state_path
@@ -350,6 +462,7 @@ def decide_wait_outcome(
     unresolved: int = 0,
     generation_failures: int = 0,
     cancelled: bool = False,
+    finished_with_failures: int | None = None,
 ) -> RunExitCode | None:
     """Return the exit code for one poll, or ``None`` to keep waiting.
 
@@ -364,10 +477,15 @@ def decide_wait_outcome(
        when this generation journalled terminal failures. Only a
        ``--mode measure`` resubmission gets there: the forward run state
        cannot see its failures (P2 review I5).
-    3. ``failed``, every accepted image resolved, and published:
+    3. ``failed``, every accepted image resolved, published, and the sdk_
+       verdict ``run_finished_with_failures`` confirms it:
        ``COMPLETE_WITH_FAILURES``. An image with neither a success nor a
        failure record was never attempted (an array task killed before it
-       wrote one), so such a run did not finish (P2 review I1, F5).
+       wrote one), so such a run did not finish (P2 review I1, F5). A
+       publication that no longer covers the run -- a finalize that excluded
+       an unprojectable store, a metadata change after it -- is ``5``, not
+       ``3`` (#283 D14): exit ``3`` always means the published outputs are
+       current, as the GUI and a DVC stage read it.
     4. The same in a process run that was not cancelled:
        ``COMPLETE_WITH_FAILURES``. Process mode publishes no aggregate proof
        and no run proof over a failure, so there is nothing more to wait for.
@@ -385,6 +503,9 @@ def decide_wait_outcome(
             this submission's generation (see ``_generation_failures``).
         cancelled: Whether this submission's fence was closed by anything
             other than its finalizer (see ``_cancelled``).
+        finished_with_failures: ``run_finished_with_failures`` over the poll's
+            run state (:attr:`RunSnapshot.finished_with_failures`), taken as
+            a value so this function stays pure.
     """
     if live:
         return None
@@ -395,7 +516,10 @@ def decide_wait_outcome(
     if (
         completion == "failed"
         and unresolved == 0
-        and (published or (process_run and not cancelled))
+        and (
+            (published and finished_with_failures is not None)
+            or (process_run and not cancelled)
+        )
     ):
         return RunExitCode.COMPLETE_WITH_FAILURES
     return RunExitCode.ENDED_UNPUBLISHED
@@ -436,30 +560,114 @@ def _accepted_failures_line(count: int | None) -> str:
     )
 
 
-def _unpublished_line(output_dir: Path, *, cancelled: bool) -> str:
+def _unpublished_line(
+    output_dir: Path,
+    *,
+    cancelled: bool,
+    generation: str | None = None,
+    published_proof: Mapping[str, object] | None = None,
+    excluded_stores: tuple[str, ...] = (),
+    measure_refused: bool | None = False,
+    stale_failed: int | None = None,
+) -> str:
     """Why an ``ENDED_UNPUBLISHED`` run with every image resolved ended.
 
     The run state records **that** the finalizer did not publish, never
     **why**: a non-stale embedding it could not read, a finalizer killed for
     running out of memory or time. So the line names where the finalizer's
     log is (#281 P4 review Q2), unless the submission was cancelled.
+
+    **When this submission did publish** (*published_proof*, see
+    :func:`_proof_published_by`), its outputs no longer cover the run (#283
+    D14), and the line says so instead (N3). It names a store only when
+    *excluded_stores* -- the per-image unprojectable predicate,
+    ``excluded_store_names`` -- names one, never from "verified minus
+    sources", which a rolling input reaches with nothing wrong (R2-C1). The
+    remedy is ``--mode measure``, or ``--restart`` when *measure_refused*
+    (the pipeline reads reference metadata, which measure mode refuses), or
+    both when it is ``None`` (the pipeline could not be loaded to ask).
+
+    **When every accepted image failed beside an earlier generation's
+    master or mirror** (*stale_failed*, the failed count; spec PA4 step 4,
+    plan re-review R3-I2), the finalizer did publish as it should, and a
+    plain re-run leaves the tree as it is, so the line names neither the
+    finalizer nor a re-run. It gives the claim gate's remedy instead (PR A
+    final review I-1).
+
+    **When a finalizer ended its own pass unfinished** (#282 U16: a fence
+    carrying a ``terminal_status`` and its ``terminal_error``, not cancelled),
+    the line repeats the finalizer's own reason, **before** the
+    *published_proof* arm: the SLURM ``--mode measure`` finalizer stamps the
+    aggregate proof with the generation and only then closes the fence
+    failed, so this submission did publish, yet the gap wording would hide
+    the reason the finalizer recorded. A cancel keeps its own line, as it did
+    before #283. Only *generation*'s own fence counts, the match
+    :func:`_published` makes: a fence another invocation published after
+    this one closed (its run started while the trailing controller drained)
+    never lends this submission its ``terminal_error`` (merge review m1).
     """
-    if cancelled:
-        return (
-            "phenotypic-wait: this submission was cancelled before it "
-            "published. Re-run the same command to finish the run."
-        )
     from phenotypic.sdk_ import slurm_logs_dir
 
     from ._cli_slurm_lifecycle import load_slurm_lifecycle
 
     lifecycle = load_slurm_lifecycle(output_dir) or {}
-    if lifecycle.get("terminal_status") and lifecycle.get("terminal_error"):
+    if (
+        not cancelled
+        and generation is not None
+        and lifecycle.get("generation") == generation
+        and lifecycle.get("terminal_status")
+        and lifecycle.get("terminal_error")
+    ):
         # A finalizer that ended its own pass unfinished says why (U16).
         return (
             f"phenotypic-wait: this submission ended unfinished: "
             f"{lifecycle['terminal_error']} The finalizer log under "
             f"{slurm_logs_dir(output_dir)} names each image."
+        )
+    if published_proof is not None:
+        if excluded_stores:
+            if measure_refused is None:
+                remedy = (
+                    "Re-measure those stores with `--mode measure`; its "
+                    "finalize republishes the outputs. The run's pipeline "
+                    "could not be loaded to check: if it reads reference "
+                    "metadata, which `--mode measure` refuses, re-run those "
+                    "stores' images with `--restart` instead."
+                )
+            elif measure_refused:
+                remedy = (
+                    "Re-run those stores' images with `--restart`; a "
+                    "pipeline that reads reference metadata cannot be "
+                    "re-measured with `--mode measure`."
+                )
+            else:
+                remedy = (
+                    "Re-measure those stores with `--mode measure`; its "
+                    "finalize republishes the outputs."
+                )
+            return (
+                "phenotypic-wait: the published outputs leave out "
+                f"{', '.join(excluded_stores)}, because their stores declare "
+                "no table the finalizer can project (its log under "
+                f"{slurm_logs_dir(output_dir)} says why). {remedy}"
+            )
+        return (
+            "phenotypic-wait: this submission published, but its published "
+            "outputs no longer cover the run: images verified after it "
+            "published, or the metadata, pipeline or input set changed. "
+            "Re-run the same command."
+        )
+    if stale_failed is not None:
+        return (
+            f"phenotypic-wait: output has {stale_failed} failed image(s) and "
+            "a master from an earlier run, so it cannot be read as finished; "
+            "re-run with --retry-failures until an image verifies, or start "
+            "over with --overwrite."
+        )
+    if cancelled:
+        return (
+            "phenotypic-wait: this submission was cancelled before it "
+            "published. Re-run the same command to finish the run."
         )
 
     return (
@@ -470,6 +678,40 @@ def _unpublished_line(output_dir: Path, *, cancelled: bool) -> str:
     )
 
 
+def _ended_unpublished_explanation(
+    output_dir: Path,
+    snapshot: RunSnapshot,
+    *,
+    cancelled: bool,
+    generation: str | None,
+) -> str:
+    """The line that says why an ``ENDED_UNPUBLISHED`` run ended.
+
+    Called at the poll that decides the outcome, with that poll's
+    *snapshot*, so every input it reads -- *snapshot*'s ``excluded_stores``
+    (#283 R2-I4), the proof this submission published, the stale-master
+    check, the measure refusal and the fence -- is read in the same pass as
+    the outcome, never after the U15 drain (merge review m2).
+    """
+    if snapshot.unresolved > 0:
+        return (
+            f"phenotypic-wait: {snapshot.unresolved} accepted image(s) have "
+            "neither a success nor a terminal failure record, so the run "
+            "did not finish. Re-run the same command to process them."
+        )
+    published_proof = _proof_published_by(output_dir, generation)
+    names_stores = published_proof is not None and bool(snapshot.excluded_stores)
+    return _unpublished_line(
+        output_dir,
+        cancelled=cancelled,
+        generation=generation,
+        published_proof=published_proof,
+        excluded_stores=snapshot.excluded_stores,
+        measure_refused=names_stores and _measure_refused(output_dir),
+        stale_failed=_stale_all_failed(output_dir, snapshot),
+    )
+
+
 def _report_outcome(
     outcome: RunExitCode,
     snapshot: RunSnapshot,
@@ -477,10 +719,13 @@ def _report_outcome(
     *,
     accept_failures: bool,
     echo: Callable[[str], object],
-    output_dir: Path,
-    cancelled: bool = False,
+    unpublished_line: str | None = None,
 ) -> RunExitCode:
-    """Print why the wait ended, apply ``--accept-failures``, return the code."""
+    """Print why the wait ended, apply ``--accept-failures``, return the code.
+
+    For ``ENDED_UNPUBLISHED`` it prints *unpublished_line*, which
+    :func:`_ended_unpublished_explanation` built at the deciding poll.
+    """
     if outcome is RunExitCode.COMPLETE_WITH_FAILURES:
         count = (
             snapshot.failed
@@ -491,16 +736,82 @@ def _report_outcome(
         if accept_failures:
             echo(_accepted_failures_line(count))
             outcome = RunExitCode.COMPLETE
-    elif outcome is RunExitCode.ENDED_UNPUBLISHED and snapshot.unresolved > 0:
-        echo(
-            f"phenotypic-wait: {snapshot.unresolved} accepted image(s) have "
-            "neither a success nor a terminal failure record, so the run "
-            "did not finish. Re-run the same command to process them."
-        )
-    elif outcome is RunExitCode.ENDED_UNPUBLISHED:
-        echo(_unpublished_line(output_dir, cancelled=cancelled))
+    elif outcome is RunExitCode.ENDED_UNPUBLISHED and unpublished_line:
+        echo(unpublished_line)
     echo(f"phenotypic-wait: {outcome.name} (exit {int(outcome)})")
     return outcome
+
+
+def _ended_outcome(
+    output_dir: Path,
+    generation: str | None,
+    snapshot: RunSnapshot,
+    live: "LiveSlurmJobs",
+) -> tuple[RunExitCode | None, int, bool]:
+    """Decide one poll from *snapshot* and the other seams.
+
+    Returns:
+        ``(outcome, generation failures, cancelled)``: the outcome, and the
+        two seam values the report needs again.
+    """
+    failures = _generation_failures(output_dir, generation)
+    cancelled = _cancelled(output_dir, generation)
+    outcome = decide_wait_outcome(
+        snapshot.completion,
+        live,
+        published=_published(output_dir, generation),
+        process_run=_is_process_run(output_dir),
+        unresolved=snapshot.unresolved,
+        generation_failures=failures,
+        cancelled=cancelled,
+        finished_with_failures=snapshot.finished_with_failures,
+    )
+    return outcome, failures, cancelled
+
+
+class FinishedRunOutcome(NamedTuple):
+    """What :func:`finished_run_outcome` decided, from one snapshot.
+
+    Attributes:
+        code: The exit code the run ended with (``None`` only for a live
+            job, which :func:`finished_run_outcome` never passes).
+        failed_images: :attr:`RunSnapshot.finished_with_failures` from the
+            same snapshot the code was decided on: the run's N when the
+            verdict confirms it finished with failures, else ``None``.
+    """
+
+    code: RunExitCode | None
+    failed_images: int | None
+
+
+def finished_run_outcome(
+    output_dir: Path, generation: str | None
+) -> FinishedRunOutcome:
+    """Return the exit code the run under *generation* ended with, and its N.
+
+    :func:`decide_wait_outcome` over one :func:`_run_snapshot` and the other
+    seams, with the live-jobs check left to the caller: the SLURM observer
+    calls this only once it has confirmed every job of *generation* inactive
+    (#283 PA4). The observer's one ``_cli`` reader of this question, so the
+    GUI and ``phenotypic-wait`` cannot disagree about a run's code.
+
+    The failed-image count rides on the result from the same snapshot (#283
+    PA1 T5), so the observer can record N without a second
+    ``resolve_run_state`` of its own, and the code and N describe one instant.
+
+    Args:
+        output_dir: The run's ``--output`` root.
+        generation: The generation the caller is bound to, or ``None``.
+
+    Returns:
+        A :class:`FinishedRunOutcome`; its ``code`` is never ``None`` in
+        practice, since no live job is passed.
+    """
+    from ._cli_staged_orchestration import LiveSlurmJobs
+
+    snapshot = _run_snapshot(output_dir)
+    code = _ended_outcome(output_dir, generation, snapshot, LiveSlurmJobs())[0]
+    return FinishedRunOutcome(code, snapshot.finished_with_failures)
 
 
 def wait_for_run(
@@ -560,9 +871,9 @@ def wait_for_run(
     generation: str | None = None
     bound = False
     errors = 0
-    # (outcome, snapshot, generation failures, cancelled), frozen at the
+    # (outcome, snapshot, generation failures, exit-5 line), frozen at the
     # first poll that decides the run; later polls only drain its jobs.
-    ended: tuple[RunExitCode, RunSnapshot, int, bool] | None = None
+    ended: tuple[RunExitCode, RunSnapshot, int, str | None] | None = None
     while True:
         lingering = None
         decided_now = False
@@ -574,19 +885,21 @@ def wait_for_run(
                 live = _live_jobs(output_dir)
                 snapshot = _run_snapshot(output_dir)
                 if not live:
-                    failures = _generation_failures(output_dir, generation)
-                    cancelled = _cancelled(output_dir, generation)
-                    outcome = decide_wait_outcome(
-                        snapshot.completion,
-                        live,
-                        published=_published(output_dir, generation),
-                        process_run=_is_process_run(output_dir),
-                        unresolved=snapshot.unresolved,
-                        generation_failures=failures,
-                        cancelled=cancelled,
+                    outcome, failures, cancelled = _ended_outcome(
+                        output_dir, generation, snapshot, live
                     )
                     if outcome is not None:
-                        ended = (outcome, snapshot, failures, cancelled)
+                        line = (
+                            _ended_unpublished_explanation(
+                                output_dir,
+                                snapshot,
+                                cancelled=cancelled,
+                                generation=generation,
+                            )
+                            if outcome is RunExitCode.ENDED_UNPUBLISHED
+                            else None
+                        )
+                        ended = (outcome, snapshot, failures, line)
                         decided_now = True
             if ended is not None:
                 lingering = _ledgered_jobs(output_dir, generation)
@@ -618,15 +931,14 @@ def wait_for_run(
             if ended is None:
                 pass
             elif not lingering:
-                outcome, snapshot, failures, cancelled = ended
+                outcome, snapshot, failures, line = ended
                 return _report_outcome(
                     outcome,
                     snapshot,
                     failures,
                     accept_failures=accept_failures,
                     echo=echo,
-                    output_dir=output_dir,
-                    cancelled=cancelled,
+                    unpublished_line=line,
                 )
             else:
                 # The run is over, but a job of this submission (the trailing
@@ -981,8 +1293,13 @@ def main(
     program 'phenotypic') is a different directory from --output.
 
     Exit codes once the run ends: 0 complete; 3 complete with terminal image
-    failures (0 with --accept-failures); 5 the run ended without finishing
-    (nothing published, or images never attempted): re-run the same command;
+    failures (0 with --accept-failures, which maps only this 3); 5 the run
+    ended without finishing (nothing was published, images were never
+    attempted, or the published outputs no longer cover the run, for example
+    because a store the finalizer could not project was left out): re-run the
+    same command, or re-measure the stores the message names; when every
+    image failed beside an earlier run's master (after --restart), re-run
+    with --retry-failures until an image verifies, or use --overwrite;
     6 --timeout-seconds elapsed (it bounds the wait, never the submit);
     1 polling kept failing; 130 interrupted.
 

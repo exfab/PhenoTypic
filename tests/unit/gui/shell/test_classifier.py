@@ -256,6 +256,28 @@ def test_typed_pipeline_config_detected(tmp_path: Path) -> None:
     assert caps.is_image_dir is False
 
 
+@pytest.mark.parametrize(
+    "name", ["s.pht-tune.json", "s.json.pht-tune", "o.pht-op.json", "k.pht-cc.json"]
+)
+def test_a_tune_spec_holding_pipe_cfgs_is_not_a_pipeline(
+    tmp_path: Path, name: str
+) -> None:
+    """A tuning spec embeds its pipeline, so the content peek alone matches it.
+
+    The suffix test is :func:`is_pipeline_config_path`, which a ``.pht-tune.json``
+    fails even though it ends in the legacy pipeline suffix ``.json`` (spec PA6).
+    """
+    p = tmp_path / name
+    p.write_text(json.dumps({"pipeline": {"pipe_cfgs": {}}}))
+    assert classify(p).has_pipeline_json is False
+
+
+def test_canonical_typed_pipeline_config_detected(tmp_path: Path) -> None:
+    p = tmp_path / "my_pipeline.pht-pipe.json"
+    p.write_text(json.dumps({"pipe_cfgs": {}}))
+    assert classify(p).has_pipeline_json is True
+
+
 def test_tuning_spec_with_an_embedded_pipeline_is_not_a_pipeline(tmp_path: Path) -> None:
     spec = tmp_path / "search.pht-tune.json"
     spec.write_text(json.dumps({"pipeline": {"name": "demo", "operations": []}}))

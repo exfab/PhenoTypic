@@ -252,9 +252,10 @@ threading.Thread(name=f"{THREAD_NAME_PREFIX}-idle-release", ...)
 ```python
 from phenotypic._gui._config import (
     MASTER_MEASUREMENTS_PARQUET,  # "master_measurements.parquet"
-    MEASUREMENTS_CSV,             # "measurements.csv"
-    MEASUREMENTS_PARQUET,         # "measurements.parquet"
-    PIPELINE_JSON,                # "pipeline.pht-pipe.json"
+    MEASUREMENTS_TSV,             # "measurements.tsv" (the text mirror)
+    MEASUREMENTS_PARQUET,         # "measurements.parquet" (the GUI's read table)
+    MEASUREMENTS_CSV,             # "measurements.csv" (read-only legacy name: no writer since #283)
+    PIPELINE_JSON,                # "pipeline.pht-pipe.json" (canonical; a legacy "pipeline.json.pht-pipe" is read only)
     RESULTS_DIRNAME,              # "results"
     PROGRESS_DIRNAME,             # "progress"
     DELIVERABLES_DIRNAME,         # "deliverables"
@@ -272,7 +273,7 @@ filenames (e.g. test fixtures, CLI integration tests).
 paths. The user-facing run artifacts (`master_measurements.*`,
 `measurements.*`, `measurements_by_feature/`, named analysis tables plus
 `analysis_manifest.json`,
-`dashboard.html`, `README.md`, `pipeline.json`, and the on-demand
+`dashboard.html`, `README.md`, `pipeline.pht-pipe.json`, and the on-demand
 `processing_report.html`, which only `python -m phenotypic.sdk_.generate_report`
 writes since 0.21.0) now live under `<output>/deliverables/`
 (`DELIVERABLES_DIRNAME` = `"deliverables"`, underlying
@@ -321,7 +322,7 @@ Three tables. The split between them is the content.
 | QC review state | `qc_review_state_path(output)` | the QC review tab | GUI — but **the CLI deletes it at finalize** (`_reset_qc_review_state`, `_cli_output_manager.py:1315`, called from `:1252`), so a fresh run resets review progress |
 | Verified rows | `verified_parquet_path(output)` | `_error_tab/_publication.py` | GUI only; finalize never writes it |
 | Error categories | `error_category_parquet_path(output, token)` | **both** — `_curation_labels.py:874` live, and the CLI re-emits at finalize | both |
-| Measurements mirror | `measurements_parquet_path(output)` / `..._csv_path` | **both** — the CLI publishes it, and `_curation_labels.py:846,848` rewrites it on every curation save | the viewer's display frame |
+| Measurements mirror | `measurements_parquet_path(output)` and `measurements_tsv_path(output)`; a pre-#283 tree's `measurements.csv` is read-only legacy | **both** — the CLI publishes it, and `CurationLabels._write_curated_mirror` rewrites `.parquet`, then `.tsv`, on every curation save, then retires a legacy `.csv` (a failed TSV write unlinks the text mirror; finalize keeps it, R16) | the viewer's display frame (the Parquet) |
 
 **Launch ownership is a liveness authority, not a note.** It carries `pid` and
 `started_at`, and `resolve_run_state` believes it only while that pid is alive
@@ -407,6 +408,27 @@ fence; it is not a fence. Do not route the launch-generation question through
 `RunState` until it grows a reader for one of the marker's two generation
 fields. Both are **present on disk**; what is missing is a reader, not a value.
 
+### Run console: never run one output from the CLI and the GUI at once
+
+The claim gate's liveness authorities are a SLURM fence and a GUI owner record
+with a live pid. A **local CLI run holds neither**, and the CLI takes no
+output-wide lock, so the GUI cannot see one and may claim (Run,
+`--retry-failures`, Validate, Measure) an output that a CLI process is
+re-running at that moment. Never run the same output from the CLI and the GUI
+at once. The same window applies to **curation**: the curated mirror is written
+from what the viewer read.
+
+Don't curate an output while a local CLI run is re-running it. If you did, run
+the same command again once it finishes, then curate once more: your labels are
+kept.
+
+A run that finished with failed images (`complete_with_failures`) is claimable
+for a relaunch, whoever launched it. If a GUI relaunch is killed after it
+verified an image, the output is refused until the same command is re-run from
+the CLI (N7), unless it was a SLURM relaunch whose fence is still `active` and the
+scheduler confirms dead: that output is claimable, and a relaunch continues it (user
+decision, 2026-12-03). See the DVC how-to and the run tutorials.
+
 ### Master versus mirror, and the attribute names that invert them
 
 Two frames, and **`OutputRoot`'s attribute names point the opposite way to the
@@ -424,8 +446,8 @@ need the un-joined pre-post object set.
 **The mirror is deliberately excluded from the currency check, and that is a
 requirement rather than a limitation.** `snapshot_is_current()` re-stats the
 processing inventory — master, overlays, `results/` — and *not* the mirror,
-because `_curation_labels.py:846,848` rewrites the mirror on every curation
-save. Including it would make the viewer report its own write as external drift
+because `CurationLabels._write_curated_mirror` rewrites the mirror on every
+curation save. Including it would make the viewer report its own write as external drift
 and flip the badge to "Changed on disk" when a user marks one colony (audit
 S2). This has been got backwards once already, in a docstring that described
 the exclusion as a cost. It is not a cost; restoring the mirror to that check
@@ -438,15 +460,26 @@ reintroduces the bug.
 ended up on a polling timer (audit §7).
 
 This is a rule about *readers*, not a ban on the package — an absolute would be
-false the moment it was written. **19 symbols across 8 modules** legitimately
+false the moment it was written. **a short list of symbols across 9 modules** legitimately
 survive, and a reader needs to tell them from a regression:
 
 | Group | Symbols | Where | Why it survives |
 |---|---|---|---|
-| SLURM lifecycle | `SchedulerQueryUnavailable`, `append_lifecycle_entry`, `cancel_generation`, `load_slurm_lifecycle`, `mirror_job_to_metadata`, `query_scheduler_comments`, `read_lifecycle_ledger` | `run_console/_slurm.py:26`, `_slurm_observer.py:17`, `_callbacks.py:869,1149` | DEFERRED D-1 — scheduler polling and the lifecycle ledger stay CLI-side |
-| Staged orchestration | `load_orchestration_state`, `staged_completion_matches`, `stage3_completion_exists`, `orchestration_state_path` | `run_console/_slurm_observer.py:25,29`, `shell/_runs_registry.py:1340` | the staged GPU engine's state has no `sdk_` reader |
+| SLURM lifecycle | `FENCE_CLOSED_BY_FINALIZER`, `SchedulerQueryUnavailable`, `append_lifecycle_entry`, `cancel_generation`, `finished_run_outcome`, `load_slurm_lifecycle`, `mirror_job_to_metadata`, `query_scheduler_comments`, `read_lifecycle_ledger` | `run_console/_slurm.py:26`, `_slurm_observer.py:17`, `_callbacks.py:869,1149` | DEFERRED D-1 — scheduler polling and the lifecycle ledger stay CLI-side. `FENCE_CLOSED_BY_FINALIZER` is the observer's test of a fence the finalizer closed, which it reads as `reconciling` while the generation's jobs drain |
+| Staged orchestration | `load_orchestration_state`, `staged_completion_matches`, `stage3_completion_exists`, `orchestration_state_path`; `fence_is_retirable` | `run_console/_slurm_observer.py`, `shell/_runs_registry.py` (the last in `_foreign_run_conflict`, #282) | the staged GPU engine's state has no `sdk_` reader; the claim gate asks the forward CLI's own predicate (the one `retire_dead_lifecycle_fence` uses) before it lets a local, SLURM or Validate launch claim an output whose dead fence still says `active` (a `dvc checkout`, a finalizer killed outside PhenoTypic; #282). The tree beneath is then not consulted: an unfinished run is claimable and the relaunch continues it (user decision, 2026-12-03) |
 | Completion, post-split | `state_requires_success_markers`, `_all_accepted_images_succeeded`, `local_manifest_completion_problem` | `results_viewer/_output_root.py:154`, `shell/_runs_registry.py:620,52` | `core_readable` needs the CLI's half and INV-LAYER keeps `_cli` out of `sdk_`, so the join happens here; the third is the schema-2 manifest arm, which P7 removes with the rest of the legacy read path |
 | Single-purpose | `scan_directory_structure`, `prepare_metadata_join_keys`, `pipeline_requires_gpu`, `preload_custom_operation_modules`, `_emit_analysis_outputs` | `run_console/_request_safety.py:17,18`, `_callbacks.py:253`, `shell/_app.py:269`, `analysis/_callbacks.py:896` | launch-time work, not state reading |
+| Single-purpose (writer) | `upgrade_measurements_download` | `results_viewer/_curation_labels.py`, `_write_curated_mirror` (a lazy import, run before the legacy CSV is retired) | **a writer of a CLI deliverable**, not a reader or a submitter: curation retires a pre-#283 `measurements.csv`, so it points an older SLURM `dashboard.html`'s download at the TSV first, with the same function CLI finalize uses (`_seed_measurements`). One function, so the two writers cannot drift. The import loads the `_cli._dashboard` package on the first curated mark (about 0.6 s and no heavy module once the viewer is loaded; review m8) |
+
+**Two `sdk_` answers cover the run-state questions the GUI asks:**
+`run_finished_with_failures(state, output_dir)` answers "did this run finish
+with failures, and how many images?" (`None` for anything it cannot confirm,
+and never `0`), and `measurement_deliverable_exists(output_dir)` answers "is a
+measurement table on disk?" for the verdict's no-proof arm and the claim gate.
+The one `_cli` wrapper over the waiter's decision, `finished_run_outcome`
+(`FinishedRunOutcome(code, failed_images)`), is called by the SLURM observer
+alone, because `phenotypic-wait` and the GUI must agree on a finished SLURM
+run. It is listed with the SLURM lifecycle readers above.
 
 A **new** `_cli` import that answers "is this run finished?" is a regression;
 one that submits, cancels or polls a scheduler job is not.

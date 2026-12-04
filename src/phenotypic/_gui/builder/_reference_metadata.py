@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING, Callable, Iterable, Iterator, Optional
 if TYPE_CHECKING:  # pragma: no cover - typing only
     from phenotypic._core._reference_context import ReferenceContext
 
+from phenotypic.sdk_ import INPUT_TABLE_SUFFIXES
+
 REFERENCE_SOURCE = "reference_metadata"
 
 #: Appended to a "no active ReferenceContext" preview error: that message
@@ -38,10 +40,10 @@ _STEP_PREFIXES = re.compile(r"(?:\[\w+\] \(step \d+/\d+, key='[^\n]*?'\): )+")
 #: The whole status for a refused path. It says nothing about the file, so a
 #: path outside the image root cannot be probed for existence or contents.
 REFUSED_TABLE_MESSAGE = (
-    "Refused: the reference table must be a .csv or .parquet file under the image root."
+    "Refused: the reference table must be a .csv, .tsv or .parquet file under the image root."
 )
 
-_TABLE_SUFFIXES = (".csv", ".parquet")
+_TABLE_SUFFIXES = (*sorted(INPUT_TABLE_SUFFIXES), ".parquet")
 
 
 def confined_reference_path(path: object, image_root: object) -> Optional[Path]:
@@ -57,8 +59,8 @@ def confined_reference_path(path: object, image_root: object) -> Optional[Path]:
 
     Returns:
         The resolved path when it lies under ``image_root`` after following
-        symlinks (``SandboxRoot.resolve``) and ends in ``.csv`` or
-        ``.parquet``; otherwise ``None``.
+        symlinks (``SandboxRoot.resolve``) and ends in ``.csv``,
+        ``.tsv`` or ``.parquet``; otherwise ``None``.
     """
     if not isinstance(path, str) or not path or image_root is None:
         return None

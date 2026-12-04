@@ -35,7 +35,7 @@ from phenotypic._gui.builder._directory_browser import (  # noqa: E402
     PIPELINE_EXTS,
     directory_tree,
 )
-from phenotypic.sdk_ import matches_any_suffix  # noqa: E402
+from phenotypic.sdk_ import is_pipeline_config_path, matches_any_suffix  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -123,6 +123,44 @@ def test_explicit_pipeline_exts_filter(tmp_path: Path) -> None:
     # Folder filtering is independent of the file-extension filter.
     dir_names = {Path(e["path"]).name for e in ids if e["kind"] == "dir"}
     assert "runs" in dir_names
+
+
+def test_the_pipeline_browser_hides_a_tune_spec(tmp_path: Path) -> None:
+    """A ``.pht-tune.json`` ends in ``.json`` but is not a pipeline (spec PA6)."""
+    (tmp_path / "a.pht-pipe.json").write_text("{}")
+    (tmp_path / "s.pht-tune.json").write_text("{}")
+
+    tree = directory_tree(
+        tmp_path, extensions=PIPELINE_EXTS, predicate=is_pipeline_config_path
+    )
+    ids = _collect_item_ids(tree)
+
+    assert {Path(e["path"]).name for e in ids if e["kind"] == "file"} == {
+        "a.pht-pipe.json"
+    }
+
+
+def test_a_file_must_pass_both_the_extensions_and_the_predicate(
+    tmp_path: Path,
+) -> None:
+    """The predicate narrows ``extensions``; it never widens it."""
+    _make_mixed_tree(tmp_path)
+    (tmp_path / "keep.json").write_text("{}")
+    (tmp_path / "drop.json").write_text("{}")
+
+    tree = directory_tree(
+        tmp_path,
+        extensions=PIPELINE_EXTS,
+        predicate=lambda path: path.name != "drop.json",
+    )
+    ids = _collect_item_ids(tree)
+
+    # ``notes.txt`` passes the predicate but not ``extensions``.
+    assert {Path(e["path"]).name for e in ids if e["kind"] == "file"} == {
+        "keep.json"
+    }
+    # Directories are never filtered by the predicate.
+    assert "runs" in {Path(e["path"]).name for e in ids if e["kind"] == "dir"}
 
 
 def test_extensions_none_surfaces_all_files(tmp_path: Path) -> None:

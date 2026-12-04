@@ -635,6 +635,80 @@ def test_discover_retries_when_consumed_state_changes_during_read(
     output.require_session_snapshot_current(context="Test")
 
 
+def _discover_with_one_write_after_the_first_fingerprint(
+    root: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    write,
+) -> tuple[OutputRoot, int]:
+    """Run ``write`` once, after discovery's first consumed-state fingerprint."""
+    real_fingerprint = _output_root._cancellable_paths_fingerprint
+    calls = 0
+
+    def _write_after_first(paths, *, root, cancellation):
+        nonlocal calls
+        result = real_fingerprint(paths, root=root, cancellation=cancellation)
+        calls += 1
+        if calls == 1:
+            write()
+        return result
+
+    monkeypatch.setattr(
+        _output_root, "_cancellable_paths_fingerprint", _write_after_first
+    )
+    return _discover(root), calls
+
+
+def test_a_tsv_publication_during_discovery_forces_a_retry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Minor 11: the curated text mirror is consumed state, so it is fingerprinted."""
+    from phenotypic.sdk_ import measurements_tsv_path, write_tsv
+    from tests._output_layout import write_measurements_mirror
+
+    frame = _make_minimal_output(tmp_path)
+    write_measurements_mirror(tmp_path, frame)
+
+    output, calls = _discover_with_one_write_after_the_first_fingerprint(
+        tmp_path,
+        monkeypatch,
+        lambda: write_tsv(frame.head(1), measurements_tsv_path(tmp_path)),
+    )
+
+    assert calls == 4  # pre/post of a torn attempt, then pre/post of the retry
+    output.require_session_snapshot_current(context="Test")
+
+
+def test_a_cli_retirement_during_discovery_forces_a_retry(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Minor 11: the legacy CSV stays fingerprinted while trees still carry one.
+
+    A finalize retires ``measurements.csv`` after publishing the TSV; a
+    discovery straddling that unlink retries rather than binding both sides.
+    """
+    from phenotypic.sdk_ import (
+        measurements_csv_path,
+        measurements_tsv_path,
+        remove_stale_csv_sibling,
+    )
+    from tests._output_layout import write_measurements_mirror
+
+    frame = _make_minimal_output(tmp_path)
+    write_measurements_mirror(tmp_path, frame, csv=True)
+
+    output, calls = _discover_with_one_write_after_the_first_fingerprint(
+        tmp_path,
+        monkeypatch,
+        lambda: remove_stale_csv_sibling(measurements_tsv_path(tmp_path)),
+    )
+
+    assert not measurements_csv_path(tmp_path).exists()
+    assert calls == 4
+    output.require_session_snapshot_current(context="Test")
+
+
 def test_discover_refuses_continuously_changing_snapshot(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

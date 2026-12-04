@@ -185,6 +185,168 @@ def test_a_dead_staged_fence_is_retired_through_the_orchestration(
     assert load_orchestration_state(out)["phase"] == "cancelled"
 
 
+@pytest.mark.parametrize("staged", [False, True], ids=["ordinary", "staged"])
+def test_fence_retirement_cannot_close_a_replacement_generation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, staged: bool
+) -> None:
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        deactivate_generation,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic._cli._cli_staged_orchestration import (
+        SlurmFenceChangedError,
+        deactivated_epoch_phase,
+        initialize_orchestration,
+        load_orchestration_state,
+        retire_dead_lifecycle_fence,
+    )
+
+    def initialize(generation: str) -> None:
+        if staged:
+            initialize_orchestration(
+                tmp_path,
+                epoch=generation,
+                mode="forward",
+                controller_config_path=tmp_path / "controller.json",
+            )
+        else:
+            initialize_slurm_lifecycle(
+                tmp_path, generation=generation, mode="ordinary"
+            )
+
+    initialize("old")
+    _dead_job(tmp_path, "old", monkeypatch)
+
+    def check_old_job(job_id: str) -> bool:
+        assert job_id == "77"
+        assert deactivate_generation(tmp_path, "old")
+        initialize("new")
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", check_old_job
+    )
+    with pytest.raises(SlurmFenceChangedError, match="changed during retirement"):
+        retire_dead_lifecycle_fence(tmp_path)
+    fence = load_slurm_lifecycle(tmp_path)
+    assert fence["generation"] == "new" and fence["active"] is True
+    if staged:
+        assert load_orchestration_state(tmp_path)["epoch"] == "new"
+        assert deactivated_epoch_phase(tmp_path, "new") is None
+
+
+def test_fence_retirement_rechecks_the_ledger_after_the_scheduler_query(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        append_lifecycle_entry,
+        initialize_slurm_lifecycle,
+    )
+    from phenotypic._cli._cli_staged_orchestration import (
+        SlurmFenceChangedError,
+        retire_dead_lifecycle_fence,
+    )
+
+    initialize_slurm_lifecycle(tmp_path, generation="g", mode="ordinary")
+    _dead_job(tmp_path, "g", monkeypatch)
+
+    def check_ledgered_job(job_id: str) -> bool:
+        assert job_id == "77"
+        append_lifecycle_entry(
+            tmp_path, generation="g", token="next", role="chunk",
+            status="submitted", job_id="78",
+        )  # fmt: skip
+        return False
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration, "scheduler_job_is_active", check_ledgered_job
+    )
+    with pytest.raises(SlurmFenceChangedError, match="changed during retirement"):
+        retire_dead_lifecycle_fence(tmp_path)
+    assert load_slurm_lifecycle(tmp_path)["active"] is True
+
+
+@pytest.mark.parametrize("flag", ["--restart", "--overwrite"])
+def test_a_replacement_fence_stops_output_reset(
+    tmp_path: Path, tiny_inputs: Path, monkeypatch: pytest.MonkeyPatch, flag: str
+) -> None:
+    """The CLI's own refusal, not the catch-all, stops the run (review m1, m5).
+
+    The replacement lands inside retirement, after its scheduler checks
+    passed and before it takes the lifecycle lock, however many scheduler
+    queries the preflight makes.
+    """
+    from phenotypic._cli._cli_slurm_lifecycle import (
+        deactivate_generation,
+        initialize_slurm_lifecycle,
+    )
+
+    output = tmp_path / "out"
+    initialize_slurm_lifecycle(output, generation="old", mode="ordinary")
+    _dead_job(output, "old", monkeypatch)
+    real_candidate = _cli_staged_orchestration._fence_retirement_candidate
+    replaced: list[str] = []
+
+    def candidate_then_replace(out: Path):
+        checked = real_candidate(out)
+        assert checked is not None and checked[0] == "old"
+        assert deactivate_generation(out, "old")
+        initialize_slurm_lifecycle(out, generation="new", mode="ordinary")
+        replaced.append("new")
+        return checked
+
+    monkeypatch.setattr(
+        _cli_staged_orchestration,
+        "_fence_retirement_candidate",
+        candidate_then_replace,
+    )
+    result = run_cli(tiny_inputs, output, extra=(flag,))
+
+    assert replaced == ["new"]
+    assert result.exit_code == RunExitCode.ERROR, result.output
+    assert "changed during retirement" in result.output
+    assert "Retry the command" in result.output
+    assert "Unexpected error" not in result.output
+    assert "Traceback" not in result.output
+    fence = load_slurm_lifecycle(output)
+    assert fence["generation"] == "new" and fence["active"] is True
+
+
+def test_a_staged_retirement_leaves_another_epochs_controller_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review m4: the controller state is journalled only for the retired epoch.
+
+    A staged fence ``g`` is retired while the controller state names another
+    epoch, so the epoch guard is the only thing between the retirement and
+    a deactivation recorded for an epoch it never checked.
+    """
+    from phenotypic._cli._cli_staged_orchestration import (
+        deactivated_epoch_phase,
+        initialize_orchestration,
+        load_orchestration_state,
+        retire_dead_lifecycle_fence,
+        save_orchestration_state,
+    )
+
+    out = tmp_path / "out"
+    initialize_orchestration(
+        out, epoch="g", mode="forward", controller_config_path=out / "c.json"
+    )
+    state = load_orchestration_state(out)
+    phase = state["phase"]
+    state["epoch"] = "other"
+    save_orchestration_state(out, state)
+    _dead_job(out, "g", monkeypatch)
+
+    assert retire_dead_lifecycle_fence(out) == "g"
+
+    assert load_slurm_lifecycle(out)["active"] is False
+    assert deactivated_epoch_phase(out, "other") is None
+    after = load_orchestration_state(out)
+    assert after["epoch"] == "other" and after["phase"] == phase
+
+
 @pytest.mark.parametrize(
     "fence",
     [

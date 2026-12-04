@@ -54,12 +54,12 @@ from phenotypic.sdk_ import (
     PARQUET_WRITE_OPTIONS,
     EnvVar,
     atomic_write_with_writer,
+    dashboard_html_path,
     dataset_overlays_dir,
     deliverables_dir,
     resolve_metadata_snapshot_path,
     measurements_by_category_dir,
     measurements_by_feature_dir,
-    measurements_csv_path,
     measurements_parquet_path,
     measurements_tsv_path,
     logs_dir,
@@ -412,7 +412,7 @@ def join_metadata(
             logger.warning(
                 "%d/%d metadata rows matched no measured object on columns "
                 "%s — these samples were not detected. They are kept in "
-                "measurements.{csv,parquet} with null measurements and "
+                "measurements.{tsv,parquet} with null measurements and "
                 "%s = true.",
                 n_phantom,
                 metadata_df.height,
@@ -901,7 +901,7 @@ def _apply_post_to_master(
     archive (because per-image runs now use ``apply_post=False``). This helper
     applies any configured :class:`PostMeasurement` ops to a pandas copy of
     the aggregated master so the post-applied frame can be written into
-    ``measurements.{csv,parquet}`` and fed to :meth:`ImagePipeline.analyze`.
+    ``measurements.{tsv,parquet}`` and fed to :meth:`ImagePipeline.analyze`.
 
     No-op cases — returns *master_df* unchanged:
         * *pipeline* is ``None`` (could not be recovered for the SLURM sentinel).
@@ -952,14 +952,14 @@ def _apply_post_to_master(
             raise
         logger.warning(
             "Post-measurement transform raised during aggregation; "
-            "seeding clean master into measurements.{csv,parquet} instead",
+            "seeding clean master into measurements.{tsv,parquet} instead",
             exc_info=True,
         )
         return master_df
     except Exception:
         logger.warning(
             "Post-measurement transform raised during aggregation; "
-            "seeding clean master into measurements.{csv,parquet} instead",
+            "seeding clean master into measurements.{tsv,parquet} instead",
             exc_info=True,
         )
         return master_df
@@ -971,30 +971,42 @@ def _seed_measurements(
     *,
     commit_guard: "CommitGuard | None" = None,
 ) -> None:
-    """Atomically write ``measurements.{tsv,csv,parquet}`` as a fresh master copy.
+    """Atomically write ``measurements.{tsv,parquet}`` as a fresh master copy.
 
-    The GUI's results viewer mutates the ``.csv`` and ``.parquet`` mirrors in
-    place when users curate colonies; re-runs of the CLI (forward, measure
-    mode, recompile mode) intentionally reset all three by calling this helper
-    after the master is written. ``measurements.tsv`` is the generated table
-    (spec B2); the ``.csv`` stays because GUI curation rewrites it until #283
-    (spec B9), so until then a curation reaches the ``.csv`` and the
-    ``.parquet`` but not the ``.tsv``. Failures of any write are logged at
-    WARNING and do not raise — the master output is preserved as the
-    authoritative source.
+    The GUI's results viewer mutates the mirror in place when users curate
+    colonies; re-runs of the CLI (forward, measure mode, recompile mode,
+    full-run migrate) intentionally reset it by calling this helper after the
+    master is written. Failures of either write are logged at WARNING and do
+    not raise -- the master output is preserved as the authoritative source.
+
+    **No ``measurements.csv``** (spec PA8, D1). An older run's CSV is retired
+    by :func:`~phenotypic.sdk_.remove_stale_csv_sibling`, only once *this*
+    call's TSV write succeeded, and inside ``commit_guard`` when one is given
+    (with ``None`` it runs unguarded, still after the TSV, like the analysis
+    and split sweeps). A failed TSV write therefore keeps the CSV, the only
+    text mirror such a tree has.
+
+    In the same guarded step, and before the unlink, an older SLURM
+    ``deliverables/dashboard.html`` whose download tab still names
+    ``measurements.csv`` is rewritten to name the TSV
+    (:func:`~phenotypic._cli._dashboard._generator.upgrade_measurements_download`).
+    Nothing else regenerates the dashboard on a full-run ``--mode migrate``,
+    so without it the command would 404 once the CSV is gone. Best-effort,
+    like the unlink: a failure is logged and never fails finalization. A
+    path that regenerates the dashboard afterwards writes the current
+    template, which the upgrade leaves unchanged.
     """
-    _guarded_terminal_best_effort(
+    tsv_path = measurements_tsv_path(output_dir)
+
+    def write_mirror_tsv() -> bool:
+        write_tsv(master_df, tsv_path)
+        return True
+
+    tsv_published = _guarded_terminal_best_effort(
         commit_guard,
-        lambda: write_tsv(master_df, measurements_tsv_path(output_dir)),
+        write_mirror_tsv,
         warning="Failed to seed measurements.tsv (master was saved)",
-    )
-    _guarded_terminal_best_effort(
-        commit_guard,
-        lambda: atomic_write_with_writer(
-            measurements_csv_path(output_dir),
-            master_df.write_csv,
-        ),
-        warning="Failed to seed measurements.csv (master was saved)",
+        default=False,
     )
     _guarded_terminal_best_effort(
         commit_guard,
@@ -1004,6 +1016,34 @@ def _seed_measurements(
         ),
         warning="Failed to seed measurements.parquet (master was saved)",
     )
+    if not tsv_published:
+        return
+
+    def retire_stale_csv() -> None:
+        # Imported here: the dashboard package's __init__ loads the manifest
+        # builder, which a module-level import would pull into every
+        # importer of this module.
+        from ._dashboard._generator import upgrade_measurements_download
+
+        dashboard = dashboard_html_path(output_dir)
+        try:
+            upgrade_measurements_download(dashboard)
+        except (OSError, UnicodeError):
+            logger.warning(
+                "Could not update the measurements download in %s; it may "
+                "still name measurements.csv. Use %s directly.",
+                dashboard,
+                tsv_path,
+                exc_info=True,
+            )
+        try:
+            remove_stale_csv_sibling(tsv_path)
+        except OSError:
+            logger.warning(
+                "Could not remove stale measurements.csv", exc_info=True
+            )
+
+    _guarded_terminal_call(commit_guard, retire_stale_csv)
 
 
 #: Post-applied mirror columns that source the REMBI manifest's per-image
@@ -1108,7 +1148,7 @@ def finalize_post_master_outputs(
     2. Apply ``pipeline._post`` to the (optionally metadata-joined)
        working frame via :func:`_apply_post_to_master`. The resulting
        ``post_df`` is what the GUI viewer/curation layer reads from
-       :data:`~phenotypic.sdk_.MEASUREMENTS_CSV` /
+       :data:`~phenotypic.sdk_.MEASUREMENTS_TSV` /
        :data:`~phenotypic.sdk_.MEASUREMENTS_PARQUET`. When *pipeline*
        is ``None`` or has no post ops, ``post_df`` equals the working
        frame unchanged.
@@ -1319,7 +1359,7 @@ def finalize_post_master_outputs(
         )
 
     # Splits operate on the post-applied frame so per-feature spreadsheets
-    # match what the GUI viewer reads from measurements.{csv,parquet}. The
+    # match what the GUI viewer reads from measurements.{tsv,parquet}. The
     # clean master_measurements.* remains the archival source of truth.
     _guarded_terminal_best_effort(
         commit_guard,

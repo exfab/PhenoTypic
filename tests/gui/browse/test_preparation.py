@@ -49,6 +49,69 @@ def test_duplicate_requests_share_one_normalization(tmp_path):
         manager.close()
 
 
+def test_same_selection_reuses_the_queued_completion_event(tmp_path):
+    cache = BrowseCache(CacheLocation(tmp_path / "cache", "sandbox", True))
+    busy = _revision(tmp_path, "red.png")
+    selected = _revision(tmp_path, "blue.png")
+    busy_started = threading.Event()
+    release_busy = threading.Event()
+    normalized: list[Path] = []
+
+    def normalize(source, destination):
+        if source == busy.source_path:
+            busy_started.set()
+            assert release_busy.wait(5)
+        normalized.append(source)
+        shutil.copyfile(source, destination)
+        return destination
+
+    manager = BrowsePreparationManager(cache, normalize=normalize, tile=_fake_tile)
+    try:
+        manager.replace_selected("other-tab", 1, busy)
+        assert busy_started.wait(5)
+        first = manager.replace_selected("tab", 2, selected)
+        completion = first.complete
+        second = manager.replace_selected("tab", 2, selected)
+        assert second.complete is completion
+        assert not completion.is_set()
+        release_busy.set()
+        assert completion.wait(5)
+        assert first.snapshot().phase == second.snapshot().phase == "ready"
+        assert normalized.count(selected.source_path) == 1
+    finally:
+        release_busy.set()
+        manager.close()
+
+
+def test_same_selection_can_retry_after_preparation_fails(tmp_path):
+    cache = BrowseCache(CacheLocation(tmp_path / "cache", "sandbox", True))
+    revision = _revision(tmp_path, "red.png")
+    attempts = 0
+
+    def normalize(source, destination):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise OSError("test preparation failure")
+        shutil.copyfile(source, destination)
+        return destination
+
+    manager = BrowsePreparationManager(cache, normalize=normalize, tile=_fake_tile)
+    try:
+        first = manager.replace_selected("tab", 1, revision)
+        completion = first.complete
+        assert completion.wait(5)
+        assert first.snapshot().phase == "failed"
+
+        retried = manager.replace_selected("tab", 1, revision)
+        assert retried.complete is not completion
+        assert retried.complete.wait(5)
+        assert retried.snapshot().phase == "ready"
+        assert attempts == 2
+    finally:
+        manager.close()
+
+
 def test_cleared_ready_revision_resets_events_and_rebuilds(tmp_path):
     cache = BrowseCache(CacheLocation(tmp_path / "cache", "sandbox", True))
     revision = _revision(tmp_path, "red.png")

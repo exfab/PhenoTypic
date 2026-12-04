@@ -6,7 +6,6 @@ import json
 import os
 import threading
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Callable
 
 import numpy as np
@@ -118,8 +117,9 @@ def _use_harness_plan(
     run: Any,
 ) -> None:
     """Keep actual worker routing while bypassing test-only op discovery."""
-    serialized = SimpleNamespace(from_json=lambda _path: run.plan)
-    monkeypatch.setattr(staged_worker, "ImagePipeline", serialized)
+    monkeypatch.setattr(
+        staged_worker, "_load_forward_pipeline", lambda _path, _output, _epoch: run.plan
+    )
     monkeypatch.setattr(staged_worker, "split_pipeline_at_gpu", lambda plan: plan)
 
 

@@ -36,7 +36,7 @@ from phenotypic._gui.run_console._form import (
 )
 from phenotypic._gui.run_console._recent_runs import RecentRunRow, scan_recent_runs
 from phenotypic._gui.run_console._runner import LocalRunner
-from phenotypic._gui.shell._runs_registry import RunRegistry
+from phenotypic._gui.shell._runs_registry import RunRegistry, status_label
 from phenotypic._gui.shell._sandbox import SandboxRoot
 
 logger = logging.getLogger(__name__)
@@ -169,7 +169,10 @@ def render_recents_table(rows: List[RecentRunRow]) -> List:
         cells = [
             html.Td(row.rel_path, className="run-console-recents-cell-path"),
             html.Td(row.mode, className="run-console-recents-cell-mode"),
-            html.Td(row.status, className=status_cls),
+            html.Td(
+                status_label(row.status, row.failed_images),
+                className=status_cls,
+            ),
             html.Td(
                 "yes" if row.has_dashboard else "no",
                 className="run-console-recents-cell-dash",

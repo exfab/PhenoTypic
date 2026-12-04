@@ -36,6 +36,7 @@ from phenotypic._gui.run_console._state import RunConsoleState, to_argv
 from phenotypic.sdk_ import JobMetadataKey, RunExitCode, job_metadata_path
 
 __all__ = [
+    "SlurmFinishedWithoutSubmission",
     "SlurmSubmitError",
     "SlurmSubmitPending",
     "SlurmSubmitResult",
@@ -70,6 +71,15 @@ _SUBMITTER_TAIL_CHUNKS = (
     _SUBMITTER_TAIL_CHARS // _SUBMITTER_READ_CHARS
 )
 _SUBMITTER_TERM_GRACE_SECONDS = 2.0
+#: The CLI finished in-process in SLURM mode and queued nothing (#283 PA1).
+_FINISHED_IN_PROCESS_EXITS: frozenset[int] = frozenset(
+    {int(RunExitCode.COMPLETE), int(RunExitCode.COMPLETE_WITH_FAILURES)}
+)
+#: Click's usage error. Not a :class:`~phenotypic.sdk_.RunExitCode` member:
+#: Click owns it, and the CLI raises it in its read-only half, before any
+#: submission (``_cli/CLAUDE.md``, "The run preflight, and the
+#: read-only/mutating split").
+_CLICK_USAGE_ERROR_EXIT = 2
 
 
 class SlurmSubmitError(RuntimeError):
@@ -140,6 +150,33 @@ class SlurmSubmitResult:
     returncode: int
     submitted_jobs: SubmittedJobSet | None = None
     reconciled: bool = False
+
+
+@dataclass(frozen=True)
+class SlurmFinishedWithoutSubmission:
+    """The submitter finished in-process and queued nothing (#283 PA1).
+
+    The CLI exits ``COMPLETE`` (0) or ``COMPLETE_WITH_FAILURES`` (3) in SLURM
+    mode only when nothing needed the scheduler: a complete run with nothing
+    left to do, or one of ``_handle_recompile_slurm``'s local fallbacks. No
+    job of this launch exists, so there is no job set to bind.
+
+    Deliberately **not** a :class:`SlurmSubmitResult` subclass: a subclass
+    carrying no job id would pass every downstream
+    ``isinstance(result, SlurmSubmitResult)`` check and be bound as a
+    submission.
+
+    Attributes:
+        returncode: The submitter's exit, ``0`` or ``3``.
+        output_dir: The CLI output root.
+        stdout: Bounded submitter stdout tail.
+        stderr: Bounded submitter stderr tail.
+    """
+
+    returncode: int
+    output_dir: Path
+    stdout: str
+    stderr: str
 
 
 @dataclass(frozen=True)
@@ -639,17 +676,73 @@ def _signal_submitter_tree(
         process.terminate()
 
 
+def _exit_code_error(
+    returncode: int, *, stdout: str, stderr: str
+) -> SlurmSubmitError:
+    """The error for a submitter exit that is neither finished nor submitted.
+
+    One message for the usage-error refusal and the ambiguous arm, which
+    differ only in whether the lifecycle is reconciled first.
+    """
+    return SlurmSubmitError(
+        "SLURM submission subprocess exited with code "
+        f"{returncode}. stderr:\n{stderr or '<empty>'}\n"
+        f"stdout:\n{stdout or '<empty>'}"
+    )
+
+
+def _generation_before_launch(output_dir: Path) -> UUID | None:
+    """Return the lifecycle fence's generation before a launch, if any.
+
+    Active or not. Every SLURM submission mints a new generation
+    (``new_slurm_generation``), so this one can never be the launch about to
+    start (#283 PA1 I-1). Only the fence is read: exit ``0``/``3`` reads no
+    job set (spec PA1), and :func:`read_submitted_job_set` resolves its
+    generation from the fence whenever one exists.
+    """
+    state = load_slurm_lifecycle(output_dir)
+    return _uuid_from_generation(state.get("generation") if state else None)
+
+
 def _reconcile_submission(
     output_dir: Path,
+    *,
+    cancel_inactive: bool,
+    before_launch: UUID | None = None,
 ) -> _SubmissionReconciliation:
-    """Resolve metadata, ledger, and generation comments after ambiguity."""
+    """Resolve metadata, ledger, and generation comments after ambiguity.
+
+    Args:
+        output_dir: CLI output root.
+        cancel_inactive: What to do with a fence that is already inactive.
+            ``True`` (the ambiguous arms: a timeout, a stream error, an
+            unclassified code) cancels that generation, as an ambiguous exit
+            always has. ``False`` (exit ``SUBMITTED`` with no job set yet)
+            returns "no jobs" at once, **without reading its ledger or
+            scheduler comments**: an inactive fence names an earlier
+            generation, and reconciling it would hand back that generation's
+            unresolved tokens, raise :class:`SlurmSubmitPending` for it, and
+            let the caller bind the GUI record to it (#283 spec N2).
+        before_launch: The fence generation
+            :func:`_generation_before_launch` found before the submitter was
+            spawned. A fence still naming it is another run's, never this
+            launch's: it returns "no jobs" at once, is never cancelled, and
+            its ledger and scheduler comments are never read, **whether that
+            fence is active or not** (#283 PA1 I-1). The CLI's live-run
+            refusal exits ``1`` beside an active fence; without this, that
+            run's job set was returned and bound as this launch's.
+    """
     jobs = read_submitted_job_set(output_dir)
     state = load_slurm_lifecycle(output_dir)
     generation_raw = state.get("generation") if state else None
     generation = _uuid_from_generation(generation_raw)
     if generation is None:
         return _SubmissionReconciliation(jobs, None, (), False)
+    if before_launch is not None and generation == before_launch:
+        return _SubmissionReconciliation(None, generation, (), True)
     if state is not None and state.get("active") is False:
+        if not cancel_inactive:
+            return _SubmissionReconciliation(None, generation, (), True)
         cancel_generation(output_dir, str(generation_raw))
         return _SubmissionReconciliation(
             None, generation, (), True, cancelled=True
@@ -749,12 +842,33 @@ def submit_slurm(
     sandbox_root: Path,
     record_generation: UUID | None = None,
     timeout: float = 60.0,
-) -> SlurmSubmitResult:
+) -> SlurmSubmitResult | SlurmFinishedWithoutSubmission:
     """Run the CLI submitter and attach to all durably submitted jobs.
 
-    Timeout and abnormal-exit paths reconcile the lifecycle records before
-    reporting failure. If durable evidence proves that work was submitted,
-    the method returns a reconciled result instead of orphaning that work.
+    The submitter's exit is classified by :class:`~phenotypic.sdk_.RunExitCode`
+    before anything else is decided (#283 PA1):
+
+    * ``SUBMITTED`` (4) is the normal path. The job set is read; only when
+      none is visible yet is the lifecycle reconciled, with
+      ``cancel_inactive=False``. The result is ``reconciled`` only when that
+      reconciliation found the jobs.
+    * ``COMPLETE`` (0) and ``COMPLETE_WITH_FAILURES`` (3) mean the CLI
+      finished in-process and queued nothing. A
+      :class:`SlurmFinishedWithoutSubmission` is returned; no job set is
+      read, nothing is bound, reconciled or cancelled, even when an earlier
+      generation's jobs are still on disk.
+    * ``2`` is Click's usage error, raised in the CLI's read-only half before
+      any submission. It is refused with the CLI's stderr and never
+      reconciled, so it can neither cancel nor bind.
+    * A timeout, a log-streaming failure or any other code is ambiguous: the
+      lifecycle is reconciled with ``cancel_inactive=True`` and the failure
+      is raised unless durable jobs prove a submission, in which case a
+      reconciled result is returned instead of orphaning that work. Only a
+      generation this launch created is reconciled: the fence generation
+      already on disk before the submitter was spawned (snapshotted by
+      :func:`_generation_before_launch`) is never bound, cancelled or
+      reconciled, active or not (#283 PA1 I-1). The CLI exits ``1`` when it
+      refuses beside another run's live fence.
 
     Args:
         state: Validated Run Console request.
@@ -789,6 +903,7 @@ def submit_slurm(
     if record_generation is not None:
         env["PHENOTYPIC_GUI_RECORD_GENERATION"] = str(record_generation)
     log_generation = record_generation or uuid4()
+    before_launch = _generation_before_launch(output_dir)
     try:
         completed = _run_submitter_streamed(
             argv,
@@ -823,11 +938,18 @@ def submit_slurm(
                 f"ambiguous. stderr:\n{stderr or '<empty>'}\n"
                 f"stdout:\n{stdout or '<empty>'}"
             )
-        elif returncode not in (RunExitCode.COMPLETE, RunExitCode.SUBMITTED):
-            ambiguous_error = SlurmSubmitError(
-                "SLURM submission subprocess exited with code "
-                f"{returncode}. stderr:\n{stderr or '<empty>'}\n"
-                f"stdout:\n{stdout or '<empty>'}"
+        elif returncode in _FINISHED_IN_PROCESS_EXITS:
+            return SlurmFinishedWithoutSubmission(
+                returncode=returncode,
+                output_dir=output_dir,
+                stdout=stdout,
+                stderr=stderr,
+            )
+        elif returncode == _CLICK_USAGE_ERROR_EXIT:
+            raise _exit_code_error(returncode, stdout=stdout, stderr=stderr)
+        elif returncode != RunExitCode.SUBMITTED:
+            ambiguous_error = _exit_code_error(
+                returncode, stdout=stdout, stderr=stderr
             )
     except FileNotFoundError as err:
         raise SlurmSubmitError(
@@ -835,11 +957,19 @@ def submit_slurm(
         ) from err
 
     jobs = read_submitted_job_set(output_dir)
-    reconciliation = (
-        _reconcile_submission(output_dir)
-        if ambiguous_error is not None or jobs is None
-        else _SubmissionReconciliation(jobs, jobs.generation, (), True)
-    )
+    if ambiguous_error is not None:
+        reconciliation = _reconcile_submission(
+            output_dir, cancel_inactive=True, before_launch=before_launch
+        )
+    elif jobs is None:
+        reconciliation = _reconcile_submission(
+            output_dir, cancel_inactive=False
+        )
+    else:
+        reconciliation = _SubmissionReconciliation(
+            jobs, jobs.generation, (), True
+        )
+    reconciled = ambiguous_error is not None or jobs is None
     jobs = reconciliation.jobs
     if (
         reconciliation.generation is not None
@@ -857,9 +987,11 @@ def submit_slurm(
         if ambiguous_error is not None:
             raise ambiguous_error
         raise SlurmSubmitError(
-            "SLURM submission subprocess exited cleanly but "
+            "SLURM submitter exited SUBMITTED "
+            f"({int(RunExitCode.SUBMITTED)}) but "
             f"{job_metadata_path(output_dir)} and the lifecycle ledger "
-            f"contain no submitted jobs. stderr:\n{stderr or '<empty>'}"
+            "contain no submitted jobs for this launch. "
+            f"stderr:\n{stderr or '<empty>'}"
         )
     return SlurmSubmitResult(
         job_id=jobs.primary_id,
@@ -868,7 +1000,7 @@ def submit_slurm(
         stderr=stderr,
         returncode=returncode,
         submitted_jobs=jobs,
-        reconciled=ambiguous_error is not None,
+        reconciled=reconciled,
     )
 
 

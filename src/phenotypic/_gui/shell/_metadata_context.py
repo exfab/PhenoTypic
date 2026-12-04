@@ -458,16 +458,17 @@ def metadata_payload_from_path(
 
     Returns:
         Versioned payload for browser storage, or ``None`` when the candidate
-        escapes the sandbox, is not an existing ``.csv`` or ``.tsv`` file, or cannot be
-        read as CSV.
+        escapes the sandbox, is not an existing ``.csv`` or ``.tsv`` file,
+        or cannot be read (including a data row longer than its header, see
+        :func:`read_metadata_csv_table`).
     """
     resolved = _resolve_candidate_csv(sandbox, path)
     if resolved is None:
         return None
     try:
         columns, rows = read_metadata_csv_table(resolved)
-    except (csv.Error, OSError, UnicodeError, ValueError):
-        logger.warning("metadata CSV is unreadable: %s", resolved)
+    except (csv.Error, OSError, UnicodeError, ValueError) as exc:
+        logger.warning("metadata table is unreadable: %s (%s)", resolved, exc)
         return None
     try:
         rel_path = str(resolved.relative_to(sandbox.root))
@@ -722,7 +723,9 @@ def _resolve_candidate_csv(sandbox: SandboxRoot, path: Path | str) -> Path | Non
         logger.warning("metadata CSV stat failed: %s", resolved)
         return None
     if resolved.suffix.lower() not in INPUT_TABLE_SUFFIXES:
-        logger.warning("metadata file must use a .csv or .tsv suffix: %s", resolved)
+        logger.warning(
+            "metadata table must be a .csv or .tsv table: %s", resolved
+        )
         return None
     try:
         resolved.relative_to(sandbox.root)
@@ -749,24 +752,49 @@ def _legacy_metadata_csv_label(payload: object) -> str:
 
 
 def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]]:
-    """Return ``(column_names, rows)`` for a metadata CSV.
+    """Return ``(column_names, rows)`` for a metadata ``.csv`` or ``.tsv`` table.
 
     Decoded with ``utf-8-sig`` so an Excel-authored BOM is stripped and never
     prefixes a ``﻿`` onto the first column name (which would silently
     break the ``csv_image_col`` join). The copied table is normalized through
     the shared metadata boundary before it is returned.
 
+    A data row with **more** fields than the header is refused, as the CLI's
+    reader (:func:`phenotypic._cli._metadata_join.read_metadata_csv`, polars)
+    refuses it. R's default ``write.table(df, sep="\\t")`` writes such a file:
+    its row names add a leading field to every data row but not to the header.
+    Cutting each row to the header width would shift every value one column
+    left and drop the last, so Browse would show a table the run then refuses.
+    A row with **fewer** fields is padded with ``""``, as polars fills it with
+    nulls.
+
     Args:
-        path: Path to the metadata CSV (already sandbox-resolved by the caller).
+        path: Path to the metadata table (already sandbox-resolved by the
+            caller). The delimiter follows the suffix.
 
     Returns:
         ``(columns, rows)`` where ``columns`` is the header order and each row
         is a ``{column: value}`` mapping (values stringified, ``None`` -> ``""``).
+
+    Raises:
+        ValueError: A data row has more fields than the header. The message
+            names the row's line and both field counts.
     """
     import pandas as pd
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
-        raw_rows = list(csv.reader(handle, delimiter=delimiter_for(path)))
+        reader = csv.reader(handle, delimiter=delimiter_for(path))
+        raw_rows: list[list[str]] = []
+        for row in reader:
+            if raw_rows and len(row) > len(raw_rows[0]):
+                raise ValueError(
+                    f"{path.name}: line {reader.line_num} has {len(row)} "
+                    f"fields but the header has {len(raw_rows[0])}. A table "
+                    "written with row names (R's write.table default) has one "
+                    "more field per data row than its header; write it with "
+                    "row.names = FALSE."
+                )
+            raw_rows.append(row)
     if not raw_rows:
         return [], []
     columns = [str(column) for column in raw_rows[0]]
@@ -775,7 +803,7 @@ def read_metadata_csv_table(path: Path) -> tuple[list[str], list[dict[str, str]]
     # shared normalizer can coalesce legacy/current duplicates or reject a
     # conflict before a GUI consumer observes the table.
     values = [
-        ["" if value is None else str(value) for value in row[:width]]
+        ["" if value is None else str(value) for value in row]
         + [""] * max(0, width - len(row))
         for row in raw_rows[1:]
     ]

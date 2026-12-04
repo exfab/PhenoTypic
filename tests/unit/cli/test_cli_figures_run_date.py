@@ -460,7 +460,9 @@ def test_a_staged_step_builds_its_manager_from_the_recorded_call(
         raise _Stop()
 
     monkeypatch.setattr(worker.OutputManager, "from_config", _spy)
-    monkeypatch.setattr(worker.ImagePipeline, "from_json", staticmethod(lambda _p: None))
+    monkeypatch.setattr(
+        worker, "_load_forward_pipeline", lambda _path, _output, _epoch: None
+    )
     monkeypatch.setattr(worker, "split_pipeline_at_gpu", lambda _p: object())
     out = tmp_path / "out"
     recorded_state(out)
