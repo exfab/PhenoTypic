@@ -214,6 +214,30 @@ class TestTsvFirstTextMirror:
         os.utime(tsv, ns=(older, older))
         assert schema.columns_for("measurements") == ["restored_tsv"]
 
+    def test_a_restored_tsv_with_the_csvs_exact_mtime_invalidates(self, output_root):
+        """Review m2: ``cp -p``, ``touch -r`` or a coarse clock gives equal mtimes.
+
+        Only the selected file's path, inode, size or ctime can tell the
+        restored TSV from the cached CSV then, so an mtime-only key serves
+        the CSV's columns.
+        """
+        import os
+
+        from phenotypic.sdk_ import write_tsv
+
+        deliverables = _deliv(output_root)
+        csv = deliverables / "measurements.csv"
+        tsv = deliverables / "measurements.tsv"
+        pl.DataFrame({"old_csv": [1]}).write_csv(csv)
+        schema = MeasurementSchema(output_root=output_root)
+        assert schema.columns_for("measurements") == ["old_csv"]
+
+        write_tsv(pl.DataFrame({"restored_tsv": [1]}), tsv)
+        csv_mtime = csv.stat().st_mtime_ns
+        os.utime(tsv, ns=(csv_mtime, csv_mtime))
+        assert tsv.stat().st_mtime_ns == csv_mtime  # the premise
+        assert schema.columns_for("measurements") == ["restored_tsv"]
+
     def test_a_new_tsv_invalidates_the_cached_csv_columns(
         self, output_root, monkeypatch
     ):

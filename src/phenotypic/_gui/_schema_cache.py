@@ -4,8 +4,9 @@ The analysis page renders column-name parameters (``on``, ``groupby``,
 ``time_label``, …) as dropdowns populated from the live measurements
 schema on disk. Reading the schema is cheap when going via the parquet
 footer, but cheap-times-N becomes noticeable when filter/model stacks
-rebuild on every keystroke. This cache reads each source file once per
-mtime so subsequent calls are O(1).
+rebuild on every keystroke. This cache reads a source again only when the
+identity of a file it resolves to changes (path, inode, size, mtime or ctime
+of the Parquet and of the selected text mirror), so subsequent calls are O(1).
 
 Resolution order is parquet-first, then the text mirror: ``measurements.tsv``,
 or an older run's ``measurements.csv`` when no TSV exists
@@ -157,7 +158,17 @@ class MeasurementSchema:
 
 
 def _file_identity(path: Path | None) -> _FileIdentity | None:
-    """Identify a selected file without reading its contents."""
+    """Identify a selected file without reading its contents.
+
+    Args:
+        path: The file the cache would read, or ``None`` when the source has
+            no text mirror.
+
+    Returns:
+        ``(path, inode, size, mtime_ns, ctime_ns)``, or ``None`` when *path*
+        is ``None`` or does not exist. The path matters as much as the
+        timestamps: a restored TSV can carry the cached CSV's exact mtime.
+    """
     if path is None:
         return None
     try:

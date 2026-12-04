@@ -172,3 +172,55 @@ def test_a_neutral_dataset_dir_moves_every_path_a_frame_shows(
     assert capture.OUTPUT_DIR == neutral / "results"
     assert capture._shown(capture.OUTPUT_DIR) == str(neutral / "results")
     assert capture._shown(capture.REPO_ROOT / "docs") == "docs"
+
+
+def _touch_plates() -> None:
+    capture.PLATES_DIR.mkdir()
+    for index in range(1, 4):
+        (capture.PLATES_DIR / f"plate_{index:03d}.tif").touch()
+
+
+def test_a_marked_dataset_is_reused_after_its_constants_change(
+    capture_dataset: Path,
+) -> None:
+    """Review m3: the marker, not the legacy recognizer, admits this fixture.
+
+    Its metadata and pipeline differ from today's constants, as they would
+    after ``METADATA_ROWS`` or ``PIPELINE_DOC`` change, so only the marker
+    says it is ours. It is reused (plates untouched) and rewritten.
+    """
+    _touch_plates()
+    capture.METADATA_CSV.write_text("Metadata_ImageName\nold_plate\n", encoding="utf-8")
+    capture.PIPELINE_JSON.write_text('{"old": "pipeline"}', encoding="utf-8")
+    (capture_dataset / capture._DATASET_MARKER_NAME).write_text(
+        capture._DATASET_MARKER_CONTENT, encoding="utf-8"
+    )
+
+    capture.build_tutorial_dataset(force=False)
+
+    assert capture.METADATA_CSV.read_text(encoding="utf-8") == (
+        "\n".join(capture.METADATA_ROWS) + "\n"
+    )
+    assert json.loads(capture.PIPELINE_JSON.read_text(encoding="utf-8")) == (
+        capture.PIPELINE_DOC
+    )
+    assert all(
+        (capture.PLATES_DIR / f"plate_{index:03d}.tif").stat().st_size == 0
+        for index in range(1, 4)
+    )
+
+
+def test_a_symlinked_plates_dir_is_refused_without_mutation(
+    capture_dataset: Path, tmp_path: Path
+) -> None:
+    """Review m3: a managed path that is a symlink is refused before any write."""
+    elsewhere = tmp_path / "someone-elses-plates"
+    elsewhere.mkdir()
+    capture.PLATES_DIR.symlink_to(elsewhere, target_is_directory=True)
+
+    with pytest.raises(ValueError, match="symlinked"):
+        capture.build_tutorial_dataset(force=True)
+
+    assert list(elsewhere.iterdir()) == []
+    assert not (capture_dataset / capture._DATASET_MARKER_NAME).exists()
+    assert not capture.METADATA_CSV.exists()
