@@ -218,7 +218,9 @@ def test_a_symlinked_plates_dir_is_refused_without_mutation(
     elsewhere.mkdir()
     capture.PLATES_DIR.symlink_to(elsewhere, target_is_directory=True)
 
-    with pytest.raises(ValueError, match="symlinked"):
+    # Match the refusal's own words: the message starts with DATASET_DIR,
+    # whose tmp_path holds this test's name, "symlinked" included.
+    with pytest.raises(ValueError, match="has symlinked tutorial files"):
         capture.build_tutorial_dataset(force=True)
 
     assert list(elsewhere.iterdir()) == []
