@@ -39,7 +39,7 @@ The implementation tasks share production and test files. Run them sequentially 
 ## Verification
 
 - [x] Run the new deterministic regressions before and after each fix using fake scheduler responses, real ledger writes, and the existing Run Console and Measure claim fixtures. Use the repository's `run-phenotypic-test` guidance and `uv`.
-- [ ] After both tasks, run the affected surface once. Include the lifecycle, waiter, observer, registry, GUI cancellation callbacks, SDK dispatcher, and tuning finalizer tests. The latter two depend on the return value of `cancel_generation`.
+- [x] After both tasks, run the affected surface once. Include the lifecycle, waiter, observer, registry, GUI cancellation callbacks, SDK dispatcher, and tuning finalizer tests. The latter two depend on the return value of `cancel_generation`.
 
   ```bash
   QT_QPA_PLATFORM=offscreen uv run pytest -q --no-header -p no:randomly -o addopts= -m 'not slow' \
@@ -53,5 +53,5 @@ The implementation tasks share production and test files. Run them sequentially 
     tests/unit/tune/test_distributed_finalize_task2.py
   ```
 
-- [ ] Run Ruff on the changed Python paths and `git diff --check`. Check the scheduler lifecycle guidance against the final cancellation behavior. Review the combined diff independently, simplify any duplicated reconciliation logic, and rerun the affected tests if that pass changes code.
-- [ ] Run the repository's full sharded regression once after the implementation stabilizes. Record the tested revision, the focused and full results, and the comparison with any inherited failures.
+- [x] Run Ruff on the changed Python paths and `git diff --check`. Check the scheduler lifecycle guidance against the final cancellation behavior. Review the combined diff independently, simplify any duplicated reconciliation logic, and rerun the affected tests if that pass changes code.
+- [x] Run the repository's full sharded regression once after the implementation stabilizes. Record the tested revision, the focused and full results, and the comparison with any inherited failures. [Verification results](../../reports/2026-12-04-slurm-intent-reconciliation/execution-results.md)
