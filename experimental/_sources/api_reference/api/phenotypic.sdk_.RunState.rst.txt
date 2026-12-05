@@ -26,6 +26,8 @@ phenotypic.sdk\_.RunState
 
    .. autosummary::
    
+      ~RunState.finalization_digests
+      ~RunState.process_only_layer
       ~RunState.verified_at
       ~RunState.completion
       ~RunState.identity

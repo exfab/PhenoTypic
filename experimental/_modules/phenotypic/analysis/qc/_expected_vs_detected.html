@@ -598,6 +598,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.analysis.abc_._quality_check</span><span class="w"> </span><span class="kn">import</span> <span class="n">IN_MEMORY_PARAM</span><span class="p">,</span> <span class="n">QualityCheck</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_.plotting</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlotQc</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">,</span>
     <span class="n">ColumnRef</span><span class="p">,</span>
     <span class="n">ColumnRefList</span><span class="p">,</span>
     <span class="n">ensure_metadata_prefix</span><span class="p">,</span>
@@ -605,8 +606,8 @@
     <span class="n">metadata_member_for_header</span><span class="p">,</span>
     <span class="n">metadata_member_for_label</span><span class="p">,</span>
     <span class="n">normalize_metadata_columns</span><span class="p">,</span>
+    <span class="n">read_delimited</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._delimited</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_delimited</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
     <span class="n">MeasurementInfo</span><span class="p">,</span>
     <span class="n">METADATA_MATCH</span><span class="p">,</span>
@@ -643,7 +644,7 @@
             <span class="p">{</span>
                 <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
                 <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="p">(</span>
-                    <span class="s2">&quot;Path to a .csv, .tsv, or .parquet layout file (the form that &quot;</span>
+                    <span class="s2">&quot;Path to a .csv/.tsv/.parquet layout file (the form that &quot;</span>
                     <span class="s2">&quot;round-trips through JSON).&quot;</span>
                 <span class="p">),</span>
             <span class="p">},</span>
@@ -674,7 +675,7 @@
     <span class="k">return</span> <span class="ne">ValueError</span><span class="p">(</span>
         <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cls_name</span><span class="si">}</span><span class="s2"> was saved with an in-memory layout DataFrame, which has no &quot;</span>
         <span class="sa">f</span><span class="s2">&quot;source path to round-trip (its JSON form is </span><span class="si">{</span><span class="n">IN_MEMORY_PARAM</span><span class="si">!r}</span><span class="s2">), so &quot;</span>
-        <span class="s2">&quot;it cannot be rebuilt. Configure it from a .csv, .tsv, or .parquet metadata path &quot;</span>
+        <span class="s2">&quot;it cannot be rebuilt. Configure it from a .csv/.tsv/.parquet metadata path &quot;</span>
         <span class="s2">&quot;so the layout survives a reload.&quot;</span>
     <span class="p">)</span>
 
@@ -864,7 +865,7 @@
 <span class="sd">    includes the phantom rows for colonies that were never detected. Two</span>
 <span class="sd">    objects in one well therefore count **once** toward expected and twice</span>
 <span class="sd">    toward detected, which is the divergence this check exists to show. This</span>
-<span class="sd">    is what makes the check usable on a delivered ``measurements.csv`` alone,</span>
+<span class="sd">    is what makes the check usable on a delivered ``measurements.tsv`` alone,</span>
 <span class="sd">    with no layout file. The derivation is only sound when one metadata row</span>
 <span class="sd">    means one position on one image, so</span>
 <span class="sd">    :func:`~phenotypic.analysis.qc._expected_positions.expected_positions`</span>
@@ -976,7 +977,7 @@
 <span class="sd">        &gt;&gt;&gt; chk.unmatched_groups  # doctest: +SKIP</span>
 <span class="sd">        [(&#39;plate2.png&#39;,)]</span>
 
-<span class="sd">        No layout — a delivered ``measurements.csv`` on its own. The CLI&#39;s</span>
+<span class="sd">        No layout — a delivered ``measurements.tsv`` on its own. The CLI&#39;s</span>
 <span class="sd">        metadata join left one phantom row (no ``Object_Label``,</span>
 <span class="sd">        ``QC_MetadataOnly`` true) for the position on ``plate1.png`` where</span>
 <span class="sd">        no colony was found, so the frame itself says four colonies were</span>
@@ -1182,12 +1183,12 @@
             <span class="p">)</span>
 
         <span class="n">suffix</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="p">{</span><span class="s2">&quot;.csv&quot;</span><span class="p">,</span> <span class="s2">&quot;.tsv&quot;</span><span class="p">}:</span>
+        <span class="k">if</span> <span class="n">suffix</span> <span class="ow">in</span> <span class="n">INPUT_TABLE_SUFFIXES</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_normalize_layout_columns</span><span class="p">(</span><span class="n">read_delimited</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
         <span class="k">if</span> <span class="n">suffix</span> <span class="o">==</span> <span class="s2">&quot;.parquet&quot;</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">_normalize_layout_columns</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">read_parquet</span><span class="p">(</span><span class="n">path</span><span class="p">))</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="s2">&quot;metadata path must be a .csv, .tsv, or .parquet file; got &quot;</span>
+            <span class="s2">&quot;metadata path must be a .csv, .tsv or .parquet file; got &quot;</span>
             <span class="sa">f</span><span class="s2">&quot;suffix </span><span class="si">{</span><span class="n">suffix</span><span class="si">!r}</span><span class="s2">&quot;</span>
         <span class="p">)</span>
 
@@ -1334,7 +1335,7 @@
                 <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">METADATA_MATCH</span><span class="o">.</span><span class="n">METADATA_ONLY</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> column, so it is not &quot;</span>
                 <span class="s2">&quot;a metadata left join, every expected position would be one &quot;</span>
                 <span class="s2">&quot;that was found, and every group would pass. Pass &quot;</span>
-                <span class="s2">&quot;`metadata=` a layout frame or .csv, .tsv, or .parquet path, or run &quot;</span>
+                <span class="s2">&quot;`metadata=` a layout frame or .csv/.tsv/.parquet path, or run &quot;</span>
                 <span class="s2">&quot;through the CLI with per-position `--metadata`.&quot;</span>
             <span class="p">)</span>
         <span class="k">return</span> <span class="n">positions</span>

@@ -1,0 +1,6 @@
+phenotypic.sdk\_.measurement\_deliverable\_exists
+=================================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: measurement_deliverable_exists

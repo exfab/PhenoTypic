@@ -727,12 +727,12 @@ estimated output size without processing anything or writing under
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>out/
 ├── deliverables/            # what you read and share
 │   ├── master_measurements.parquet         # clean, un-joined, pre-post archive
-│   ├── measurements.{tsv,csv,parquet}      # post-applied mirror; the GUI reads the .csv and .parquet
+│   ├── measurements.{tsv,parquet}          # post-applied mirror; the GUI reads the .parquet
 │   ├── measurements_by_feature/            # one TSV + Parquet per measurer
 │   ├── measurements_by_category/           # one TSV + Parquet per category
 │   ├── overlays/&lt;dataset&gt;/                 # detection overlay PNGs
 │   ├── dashboard.html
-│   ├── pipeline.json.pht-pipe              # your --pipeline, copied in when the run starts
+│   ├── pipeline.pht-pipe.json              # your --pipeline, copied in when the run starts
 │   └── README.md                           # generated column documentation
 ├── results/&lt;dataset&gt;/
 │   └── zarr/               # one &lt;stem&gt;.ome.zarr store per image — the
@@ -821,7 +821,7 @@ to <code class="docutils literal notranslate"><span class="pre">LiDetector</span
 <p><code class="docutils literal notranslate"><span class="pre">recompile</span></code> takes neither <code class="docutils literal notranslate"><span class="pre">--input</span></code> nor <code class="docutils literal notranslate"><span class="pre">--pipeline</span></code>; both are reloaded from the
 output root. A recorded pipeline file with a duplicated JSON key no longer
 loads, here as in every mode; remove the duplicate from
-<code class="docutils literal notranslate"><span class="pre">deliverables/pipeline.json.pht-pipe</span></code>. It re-aggregates marker-authorized embedded tables into
+<code class="docutils literal notranslate"><span class="pre">deliverables/pipeline.pht-pipe.json</span></code>. It re-aggregates marker-authorized embedded tables into
 <code class="docutils literal notranslate"><span class="pre">master_measurements.parquet</span></code>, regenerates any missing overlay PNGs from their stores,
 rebuilds the progress manifest, and regenerates the progress dashboard.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>phenotypic<span class="w"> </span>--mode<span class="w"> </span>recompile<span class="w"> </span>--output<span class="w"> </span>./out

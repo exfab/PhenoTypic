@@ -923,8 +923,11 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregate_proof_is_current.html">phenotypic.sdk_.aggregate_proof_is_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.assert_identity_current.html">phenotypic.sdk_.assert_identity_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.clear_verification_cache.html">phenotypic.sdk_.clear_verification_cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.excluded_store_names.html">phenotypic.sdk_.excluded_store_names</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.finalization_input_object.html">phenotypic.sdk_.finalization_input_object</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.measurement_deliverable_exists.html">phenotypic.sdk_.measurement_deliverable_exists</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html">phenotypic.sdk_.resolve_run_state</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_finished_with_failures.html">phenotypic.sdk_.run_finished_with_failures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_identity.html">phenotypic.sdk_.run_identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregation_shard_dir.html">phenotypic.sdk_.aggregation_shard_dir</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.analysis_full_parquet_path.html">phenotypic.sdk_.analysis_full_parquet_path</a></li>
@@ -975,6 +978,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_provenance.html">phenotypic.sdk_.record_provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_rejection.html">phenotypic.sdk_.record_rejection</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.has_config_suffix.html">phenotypic.sdk_.has_config_suffix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.is_pipeline_config_path.html">phenotypic.sdk_.is_pipeline_config_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.job_metadata_path.html">phenotypic.sdk_.job_metadata_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.load_image_from_store.html">phenotypic.sdk_.load_image_from_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.logs_dir.html">phenotypic.sdk_.logs_dir</a></li>
@@ -1574,161 +1578,173 @@ artifact filenames, directory names, JSON contract keys, and path helpers
 <tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.clear_verification_cache.html#phenotypic.sdk_.clear_verification_cache" title="phenotypic.sdk_.clear_verification_cache"><code class="xref py py-obj docutils literal notranslate"><span class="pre">clear_verification_cache</span></code></a></p></td>
 <td><p>Drop one output's <strong>tier-1</strong> entries, or every output's.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.finalization_input_object.html#phenotypic.sdk_.finalization_input_object" title="phenotypic.sdk_.finalization_input_object"><code class="xref py py-obj docutils literal notranslate"><span class="pre">finalization_input_object</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.excluded_store_names.html#phenotypic.sdk_.excluded_store_names" title="phenotypic.sdk_.excluded_store_names"><code class="xref py py-obj docutils literal notranslate"><span class="pre">excluded_store_names</span></code></a></p></td>
+<td><p>Return <code class="docutils literal notranslate"><span class="pre">&quot;&lt;dataset&gt;/&lt;image_stem&gt;&quot;</span></code> of every store a finalize excludes.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.finalization_input_object.html#phenotypic.sdk_.finalization_input_object" title="phenotypic.sdk_.finalization_input_object"><code class="xref py py-obj docutils literal notranslate"><span class="pre">finalization_input_object</span></code></a></p></td>
 <td><p>Return the versioned finalization-input object (spec §5.5).</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.measurement_deliverable_exists.html#phenotypic.sdk_.measurement_deliverable_exists" title="phenotypic.sdk_.measurement_deliverable_exists"><code class="xref py py-obj docutils literal notranslate"><span class="pre">measurement_deliverable_exists</span></code></a></p></td>
+<td><p>Return whether <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> holds the master or the mirror Parquet.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html#phenotypic.sdk_.resolve_run_state" title="phenotypic.sdk_.resolve_run_state"><code class="xref py py-obj docutils literal notranslate"><span class="pre">resolve_run_state</span></code></a></p></td>
 <td><p>Resolve one run's completion state (spec §4.3, §9).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.run_identity.html#phenotypic.sdk_.run_identity" title="phenotypic.sdk_.run_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_identity</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.run_finished_with_failures.html#phenotypic.sdk_.run_finished_with_failures" title="phenotypic.sdk_.run_finished_with_failures"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_finished_with_failures</span></code></a></p></td>
+<td><p>Return N when <em>state</em> is a run that finished with N failed images.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.run_identity.html#phenotypic.sdk_.run_identity" title="phenotypic.sdk_.run_identity"><code class="xref py py-obj docutils literal notranslate"><span class="pre">run_identity</span></code></a></p></td>
 <td><p>Return this output's run identity, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it has no state.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.aggregation_shard_dir.html#phenotypic.sdk_.aggregation_shard_dir" title="phenotypic.sdk_.aggregation_shard_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">aggregation_shard_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.aggregation_shard_dir.html#phenotypic.sdk_.aggregation_shard_dir" title="phenotypic.sdk_.aggregation_shard_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">aggregation_shard_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;/aggregation_shards/&lt;scheduler_epoch&gt;/</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.analysis_full_parquet_path.html#phenotypic.sdk_.analysis_full_parquet_path" title="phenotypic.sdk_.analysis_full_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analysis_full_parquet_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.analysis_full_parquet_path.html#phenotypic.sdk_.analysis_full_parquet_path" title="phenotypic.sdk_.analysis_full_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analysis_full_parquet_path</span></code></a></p></td>
 <td><p>Return the legacy-named rolling measurement aggregation state.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.analysis_manifest_path.html#phenotypic.sdk_.analysis_manifest_path" title="phenotypic.sdk_.analysis_manifest_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analysis_manifest_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.analysis_manifest_path.html#phenotypic.sdk_.analysis_manifest_path" title="phenotypic.sdk_.analysis_manifest_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">analysis_manifest_path</span></code></a></p></td>
 <td><p>Return the analysis manifest inside a deliverables directory.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.best_pipeline_path.html#phenotypic.sdk_.best_pipeline_path" title="phenotypic.sdk_.best_pipeline_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_pipeline_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.best_pipeline_path.html#phenotypic.sdk_.best_pipeline_path" title="phenotypic.sdk_.best_pipeline_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_pipeline_path</span></code></a></p></td>
 <td><p>Return the canonical typed tuned-winner pipeline path.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.best_pipeline_candidates.html#phenotypic.sdk_.best_pipeline_candidates" title="phenotypic.sdk_.best_pipeline_candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_pipeline_candidates</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.best_pipeline_candidates.html#phenotypic.sdk_.best_pipeline_candidates" title="phenotypic.sdk_.best_pipeline_candidates"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_pipeline_candidates</span></code></a></p></td>
 <td><p>Return the tuned winner's names under <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code>: new, old typed, plain.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.best_params_path.html#phenotypic.sdk_.best_params_path" title="phenotypic.sdk_.best_params_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_params_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.best_params_path.html#phenotypic.sdk_.best_params_path" title="phenotypic.sdk_.best_params_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">best_params_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/best_params.json</span></code> (winner params sidecar).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.bytes_fingerprint.html#phenotypic.sdk_.bytes_fingerprint" title="phenotypic.sdk_.bytes_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bytes_fingerprint</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.bytes_fingerprint.html#phenotypic.sdk_.bytes_fingerprint" title="phenotypic.sdk_.bytes_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">bytes_fingerprint</span></code></a></p></td>
 <td><p>Return a versioned SHA-256 fingerprint for exact bytes.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_lock_path.html#phenotypic.sdk_.chunk_lock_path" title="phenotypic.sdk_.chunk_lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_lock_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_lock_path.html#phenotypic.sdk_.chunk_lock_path" title="phenotypic.sdk_.chunk_lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_lock_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;/.chunk_lock</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_manifest_path.html#phenotypic.sdk_.chunk_manifest_path" title="phenotypic.sdk_.chunk_manifest_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_manifest_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_manifest_path.html#phenotypic.sdk_.chunk_manifest_path" title="phenotypic.sdk_.chunk_manifest_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_manifest_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/chunk_manifest.json</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_parquet_filename.html#phenotypic.sdk_.chunk_parquet_filename" title="phenotypic.sdk_.chunk_parquet_filename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_parquet_filename</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_parquet_filename.html#phenotypic.sdk_.chunk_parquet_filename" title="phenotypic.sdk_.chunk_parquet_filename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_parquet_filename</span></code></a></p></td>
 <td><p>Filename of a dashboard chunk Parquet (zero-padded chunk id).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_parquet_path.html#phenotypic.sdk_.chunk_parquet_path" title="phenotypic.sdk_.chunk_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_parquet_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_parquet_path.html#phenotypic.sdk_.chunk_parquet_path" title="phenotypic.sdk_.chunk_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_parquet_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;/chunks/chunk_&lt;id:03d&gt;.parquet</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_state_path.html#phenotypic.sdk_.chunk_state_path" title="phenotypic.sdk_.chunk_state_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_state_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunk_state_path.html#phenotypic.sdk_.chunk_state_path" title="phenotypic.sdk_.chunk_state_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunk_state_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/chunk_state.json</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.chunks_dir.html#phenotypic.sdk_.chunks_dir" title="phenotypic.sdk_.chunks_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunks_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.chunks_dir.html#phenotypic.sdk_.chunks_dir" title="phenotypic.sdk_.chunks_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">chunks_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;/chunks/</span></code> for the dashboard chunk parquets.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.checkpoint_lock_filename.html#phenotypic.sdk_.checkpoint_lock_filename" title="phenotypic.sdk_.checkpoint_lock_filename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checkpoint_lock_filename</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.checkpoint_lock_filename.html#phenotypic.sdk_.checkpoint_lock_filename" title="phenotypic.sdk_.checkpoint_lock_filename"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checkpoint_lock_filename</span></code></a></p></td>
 <td><p>Filename of the SLURM-sentinel exclusive lock for a checkpoint task.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.checkpoint_lock_path.html#phenotypic.sdk_.checkpoint_lock_path" title="phenotypic.sdk_.checkpoint_lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checkpoint_lock_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.checkpoint_lock_path.html#phenotypic.sdk_.checkpoint_lock_path" title="phenotypic.sdk_.checkpoint_lock_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">checkpoint_lock_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;/.{checkpoint_type}_lock</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.dashboard_html_path.html#phenotypic.sdk_.dashboard_html_path" title="phenotypic.sdk_.dashboard_html_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dashboard_html_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.dashboard_html_path.html#phenotypic.sdk_.dashboard_html_path" title="phenotypic.sdk_.dashboard_html_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dashboard_html_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/dashboard.html</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_measurements_dir.html#phenotypic.sdk_.dataset_measurements_dir" title="phenotypic.sdk_.dataset_measurements_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_measurements_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_measurements_dir.html#phenotypic.sdk_.dataset_measurements_dir" title="phenotypic.sdk_.dataset_measurements_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_measurements_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/results/&lt;dataset&gt;/measurements/</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_overlays_dir.html#phenotypic.sdk_.dataset_overlays_dir" title="phenotypic.sdk_.dataset_overlays_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_overlays_dir</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_overlays_dir.html#phenotypic.sdk_.dataset_overlays_dir" title="phenotypic.sdk_.dataset_overlays_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_overlays_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/overlays/&lt;dataset&gt;/</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_results_dir.html#phenotypic.sdk_.dataset_results_dir" title="phenotypic.sdk_.dataset_results_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_results_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_results_dir.html#phenotypic.sdk_.dataset_results_dir" title="phenotypic.sdk_.dataset_results_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_results_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/results/&lt;dataset&gt;/</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_zarr_dir.html#phenotypic.sdk_.dataset_zarr_dir" title="phenotypic.sdk_.dataset_zarr_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_zarr_dir</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.dataset_zarr_dir.html#phenotypic.sdk_.dataset_zarr_dir" title="phenotypic.sdk_.dataset_zarr_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">dataset_zarr_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/results/&lt;dataset&gt;/zarr/</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.datasets_needing_migration.html#phenotypic.sdk_.datasets_needing_migration" title="phenotypic.sdk_.datasets_needing_migration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">datasets_needing_migration</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.datasets_needing_migration.html#phenotypic.sdk_.datasets_needing_migration" title="phenotypic.sdk_.datasets_needing_migration"><code class="xref py py-obj docutils literal notranslate"><span class="pre">datasets_needing_migration</span></code></a></p></td>
 <td><p>Datasets holding at least one <cite>.h5</cite> result without a VALID store.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.overlays_dir.html#phenotypic.sdk_.overlays_dir" title="phenotypic.sdk_.overlays_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">overlays_dir</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.overlays_dir.html#phenotypic.sdk_.overlays_dir" title="phenotypic.sdk_.overlays_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">overlays_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/overlays/</span></code> — the overlay package root.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.plots_dir.html#phenotypic.sdk_.plots_dir" title="phenotypic.sdk_.plots_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plots_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.plots_dir.html#phenotypic.sdk_.plots_dir" title="phenotypic.sdk_.plots_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plots_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/plots/</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.plot_failures_jsonl_path.html#phenotypic.sdk_.plot_failures_jsonl_path" title="phenotypic.sdk_.plot_failures_jsonl_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_failures_jsonl_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.plot_failures_jsonl_path.html#phenotypic.sdk_.plot_failures_jsonl_path" title="phenotypic.sdk_.plot_failures_jsonl_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plot_failures_jsonl_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;plots_base&gt;/.failures.jsonl</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.plotlyjs_bundle_path.html#phenotypic.sdk_.plotlyjs_bundle_path" title="phenotypic.sdk_.plotlyjs_bundle_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plotlyjs_bundle_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.plotlyjs_bundle_path.html#phenotypic.sdk_.plotlyjs_bundle_path" title="phenotypic.sdk_.plotlyjs_bundle_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">plotlyjs_bundle_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;plots_base&gt;/plotly.min.js</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.curation_labels_parquet_path.html#phenotypic.sdk_.curation_labels_parquet_path" title="phenotypic.sdk_.curation_labels_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">curation_labels_parquet_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.curation_labels_parquet_path.html#phenotypic.sdk_.curation_labels_parquet_path" title="phenotypic.sdk_.curation_labels_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">curation_labels_parquet_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/qc/curation_labels.parquet</span></code> (durable labels store).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.custom_categories_json_path.html#phenotypic.sdk_.custom_categories_json_path" title="phenotypic.sdk_.custom_categories_json_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">custom_categories_json_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.custom_categories_json_path.html#phenotypic.sdk_.custom_categories_json_path" title="phenotypic.sdk_.custom_categories_json_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">custom_categories_json_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/qc/custom_categories.json</span></code> (custom-category registry).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.default_output_dir_name.html#phenotypic.sdk_.default_output_dir_name" title="phenotypic.sdk_.default_output_dir_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_output_dir_name</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.default_output_dir_name.html#phenotypic.sdk_.default_output_dir_name" title="phenotypic.sdk_.default_output_dir_name"><code class="xref py py-obj docutils literal notranslate"><span class="pre">default_output_dir_name</span></code></a></p></td>
 <td><p>Default name for an auto-generated output directory.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.deliverables_dir.html#phenotypic.sdk_.deliverables_dir" title="phenotypic.sdk_.deliverables_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deliverables_dir</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.deliverables_dir.html#phenotypic.sdk_.deliverables_dir" title="phenotypic.sdk_.deliverables_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">deliverables_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/</span></code> — the user-facing-output folder.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_csv_path.html#phenotypic.sdk_.error_analysis_csv_path" title="phenotypic.sdk_.error_analysis_csv_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_csv_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_csv_path.html#phenotypic.sdk_.error_analysis_csv_path" title="phenotypic.sdk_.error_analysis_csv_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_csv_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/error_analysis.csv</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_html_path.html#phenotypic.sdk_.error_analysis_html_path" title="phenotypic.sdk_.error_analysis_html_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_html_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_html_path.html#phenotypic.sdk_.error_analysis_html_path" title="phenotypic.sdk_.error_analysis_html_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_html_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/error_analysis.html</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_parquet_path.html#phenotypic.sdk_.error_analysis_parquet_path" title="phenotypic.sdk_.error_analysis_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_parquet_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.error_analysis_parquet_path.html#phenotypic.sdk_.error_analysis_parquet_path" title="phenotypic.sdk_.error_analysis_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_analysis_parquet_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/error_analysis.parquet</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.error_category_parquet_path.html#phenotypic.sdk_.error_category_parquet_path" title="phenotypic.sdk_.error_category_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_category_parquet_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.error_category_parquet_path.html#phenotypic.sdk_.error_category_parquet_path" title="phenotypic.sdk_.error_category_parquet_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">error_category_parquet_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/errors/&lt;category&gt;.parquet</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.errors_dir.html#phenotypic.sdk_.errors_dir" title="phenotypic.sdk_.errors_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">errors_dir</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.errors_dir.html#phenotypic.sdk_.errors_dir" title="phenotypic.sdk_.errors_dir"><code class="xref py py-obj docutils literal notranslate"><span class="pre">errors_dir</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/errors/</span></code> (per-category error parquets).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.event_log_path.html#phenotypic.sdk_.event_log_path" title="phenotypic.sdk_.event_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">event_log_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.event_log_path.html#phenotypic.sdk_.event_log_path" title="phenotypic.sdk_.event_log_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">event_log_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/processing_events.log</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.ensure_typed_json_suffix.html#phenotypic.sdk_.ensure_typed_json_suffix" title="phenotypic.sdk_.ensure_typed_json_suffix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ensure_typed_json_suffix</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.ensure_typed_json_suffix.html#phenotypic.sdk_.ensure_typed_json_suffix" title="phenotypic.sdk_.ensure_typed_json_suffix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">ensure_typed_json_suffix</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">path</span></code> carrying the typed config <code class="docutils literal notranslate"><span class="pre">suffix</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.old_typed_config_sibling.html#phenotypic.sdk_.old_typed_config_sibling" title="phenotypic.sdk_.old_typed_config_sibling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">old_typed_config_sibling</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.old_typed_config_sibling.html#phenotypic.sdk_.old_typed_config_sibling" title="phenotypic.sdk_.old_typed_config_sibling"><code class="xref py py-obj docutils literal notranslate"><span class="pre">old_typed_config_sibling</span></code></a></p></td>
 <td><p>Return the pre-flip <code class="docutils literal notranslate"><span class="pre">.json.pht-*</span></code> twin of a canonical typed config path.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.failures_jsonl_path.html#phenotypic.sdk_.failures_jsonl_path" title="phenotypic.sdk_.failures_jsonl_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failures_jsonl_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.failures_jsonl_path.html#phenotypic.sdk_.failures_jsonl_path" title="phenotypic.sdk_.failures_jsonl_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">failures_jsonl_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/failures.jsonl</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.file_fingerprint.html#phenotypic.sdk_.file_fingerprint" title="phenotypic.sdk_.file_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_fingerprint</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.file_fingerprint.html#phenotypic.sdk_.file_fingerprint" title="phenotypic.sdk_.file_fingerprint"><code class="xref py py-obj docutils literal notranslate"><span class="pre">file_fingerprint</span></code></a></p></td>
 <td><p>Return a versioned SHA-256 fingerprint for one file's contents.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.generalization_path.html#phenotypic.sdk_.generalization_path" title="phenotypic.sdk_.generalization_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalization_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.generalization_path.html#phenotypic.sdk_.generalization_path" title="phenotypic.sdk_.generalization_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generalization_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/generalization.json</span></code> — the held-out report.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.generation_staging_path.html#phenotypic.sdk_.generation_staging_path" title="phenotypic.sdk_.generation_staging_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generation_staging_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.generation_staging_path.html#phenotypic.sdk_.generation_staging_path" title="phenotypic.sdk_.generation_staging_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">generation_staging_path</span></code></a></p></td>
 <td><p>Return a sibling staging path for an explicit publication generation.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.gui_launch_owner_path.html#phenotypic.sdk_.gui_launch_owner_path" title="phenotypic.sdk_.gui_launch_owner_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gui_launch_owner_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.gui_launch_owner_path.html#phenotypic.sdk_.gui_launch_owner_path" title="phenotypic.sdk_.gui_launch_owner_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">gui_launch_owner_path</span></code></a></p></td>
 <td><p>Return the canonical GUI launch-generation owner record path.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.slurm_lifecycle_path.html#phenotypic.sdk_.slurm_lifecycle_path" title="phenotypic.sdk_.slurm_lifecycle_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slurm_lifecycle_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.slurm_lifecycle_path.html#phenotypic.sdk_.slurm_lifecycle_path" title="phenotypic.sdk_.slurm_lifecycle_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">slurm_lifecycle_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/slurm_lifecycle.json</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.image_completion_marker_path.html#phenotypic.sdk_.image_completion_marker_path" title="phenotypic.sdk_.image_completion_marker_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">image_completion_marker_path</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.image_completion_marker_path.html#phenotypic.sdk_.image_completion_marker_path" title="phenotypic.sdk_.image_completion_marker_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">image_completion_marker_path</span></code></a></p></td>
 <td><p>Return the general marker path for one dataset image stem.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.image_record_path.html#phenotypic.sdk_.image_record_path" title="phenotypic.sdk_.image_record_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">image_record_path</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.image_record_path.html#phenotypic.sdk_.image_record_path" title="phenotypic.sdk_.image_record_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">image_record_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/images/&lt;ds&gt;/&lt;stem&gt;.json</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.read_image_record.html#phenotypic.sdk_.read_image_record" title="phenotypic.sdk_.read_image_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_image_record</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.read_image_record.html#phenotypic.sdk_.read_image_record" title="phenotypic.sdk_.read_image_record"><code class="xref py py-obj docutils literal notranslate"><span class="pre">read_image_record</span></code></a></p></td>
 <td><p>Return one image's record, or <code class="docutils literal notranslate"><span class="pre">None</span></code> when it cannot be read.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.record_provenance.html#phenotypic.sdk_.record_provenance" title="phenotypic.sdk_.record_provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_provenance</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.record_provenance.html#phenotypic.sdk_.record_provenance" title="phenotypic.sdk_.record_provenance"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_provenance</span></code></a></p></td>
 <td><p>Return a record's provenance, defaulting to <code class="docutils literal notranslate"><span class="pre">&quot;forward&quot;</span></code> (U-10).</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.record_rejection.html#phenotypic.sdk_.record_rejection" title="phenotypic.sdk_.record_rejection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_rejection</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.record_rejection.html#phenotypic.sdk_.record_rejection" title="phenotypic.sdk_.record_rejection"><code class="xref py py-obj docutils literal notranslate"><span class="pre">record_rejection</span></code></a></p></td>
 <td><p>Return why <code class="docutils literal notranslate"><span class="pre">record</span></code> cannot certify this image, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.has_config_suffix.html#phenotypic.sdk_.has_config_suffix" title="phenotypic.sdk_.has_config_suffix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_config_suffix</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.has_config_suffix.html#phenotypic.sdk_.has_config_suffix" title="phenotypic.sdk_.has_config_suffix"><code class="xref py py-obj docutils literal notranslate"><span class="pre">has_config_suffix</span></code></a></p></td>
 <td><p>Return whether <code class="docutils literal notranslate"><span class="pre">path</span></code> ends with any configured suffix.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.is_pipeline_config_path.html#phenotypic.sdk_.is_pipeline_config_path" title="phenotypic.sdk_.is_pipeline_config_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">is_pipeline_config_path</span></code></a></p></td>
+<td><p>Return whether <code class="docutils literal notranslate"><span class="pre">path</span></code> names a pipeline config, and no other typed config.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.job_metadata_path.html#phenotypic.sdk_.job_metadata_path" title="phenotypic.sdk_.job_metadata_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">job_metadata_path</span></code></a></p></td>
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/.phenotypic/progress/job_metadata.json</span></code>.</p></td>
@@ -1761,7 +1777,7 @@ artifact filenames, directory names, JSON contract keys, and path helpers
 <td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements_by_feature/</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="phenotypic.sdk_.measurements_csv_path.html#phenotypic.sdk_.measurements_csv_path" title="phenotypic.sdk_.measurements_csv_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">measurements_csv_path</span></code></a></p></td>
-<td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code> (post-applied mirror).</p></td>
+<td><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code>, the legacy mirror.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-obj docutils literal notranslate"><span class="pre">measurements_table_path</span></code></a></p></td>
 <td><p>Return the mirror's text table: <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> first, then a pre-cutover <code class="docutils literal notranslate"><span class="pre">.csv</span></code>.</p></td>
@@ -2591,9 +2607,7 @@ containing <code class="docutils literal notranslate"><span class="pre">master_m
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">measurements_table_path</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#BundleLayout.measurements_table_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return the mirror’s text table: <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>, else a pre-cutover <code class="docutils literal notranslate"><span class="pre">.csv</span></code>.</p>
-<p>When neither exists, the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path (what a finalize would write).
-Unwired until #283, for the reason <a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>
-gives: curation does not update the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>.</p>
+<p>When neither exists, the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path (what a finalize would write).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a></p>
@@ -2718,9 +2732,9 @@ per-image HDF file) would always return <code class="docutils literal notranslat
 <dl class="py property">
 <dt class="sig sig-object py">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">mirror_csv</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></em></dt>
-<dd><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> (post-applied mirror).</p>
-<p>The GUI’s curation write target until #283 (spec B9), so it keeps
-naming the <code class="docutils literal notranslate"><span class="pre">.csv</span></code> even though finalize also writes <a class="reference internal" href="phenotypic.sdk_.BundleLayout.html#phenotypic.sdk_.BundleLayout.mirror_tsv" title="phenotypic.sdk_.BundleLayout.mirror_tsv"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mirror_tsv</span></code></a>.</p>
+<dd><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>, the legacy mirror.</p>
+<p>Read-only legacy; no writer (spec PA8, D1). Kept so a reader can fall
+back to an older tree’s CSV through <a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py property">
@@ -6407,7 +6421,10 @@ SLURM run returns this at submission, including a SLURM
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">ENDED_UNPUBLISHED</span></span></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> found no live job, and the
-submission it waited on published nothing.</p>
+run ended without finishing: the submission it waited on
+published nothing, accepted images were never attempted, or the
+published outputs no longer cover the run (for example, a store
+the finalizer could not project was left out).</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -6706,9 +6723,16 @@ value.</p>
 
 <dl class="py class">
 <dt class="sig sig-object py">
-<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">RunState</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">completion</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'complete'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'incomplete'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'failed'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'active'</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.sdk_.RunIdentity.html#phenotypic.sdk_.RunIdentity" title="phenotypic.sdk_._state_types.RunIdentity"><span class="pre">RunIdentity</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.sdk_.ImageState.html#phenotypic.sdk_.ImageState" title="phenotypic.sdk_._state_types.ImageState"><span class="pre">ImageState</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">advisories</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diagnostics</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.sdk_.RunDiagnostics.html#phenotypic.sdk_.RunDiagnostics" title="phenotypic.sdk_._state_types.RunDiagnostics"><span class="pre">RunDiagnostics</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'shallow'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'deep'</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verified_at</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><span class="pre">datetime</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_state_types.html#RunState"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<em class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></em><span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">RunState</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">completion</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'complete'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'incomplete'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'failed'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'active'</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">identity</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.sdk_.RunIdentity.html#phenotypic.sdk_.RunIdentity" title="phenotypic.sdk_._state_types.RunIdentity"><span class="pre">RunIdentity</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.sdk_.ImageState.html#phenotypic.sdk_.ImageState" title="phenotypic.sdk_._state_types.ImageState"><span class="pre">ImageState</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">advisories</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diagnostics</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.sdk_.RunDiagnostics.html#phenotypic.sdk_.RunDiagnostics" title="phenotypic.sdk_._state_types.RunDiagnostics"><span class="pre">RunDiagnostics</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">depth</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'shallow'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'deep'</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verified_at</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><span class="pre">datetime</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">finalization_digests</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset({})</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">process_only_layer</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_state_types.html#RunState"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>The single answer to “is this run done?” (spec §4.3, §9).</p>
+<p><code class="docutils literal notranslate"><span class="pre">finalization_digests</span></code> and <code class="docutils literal notranslate"><span class="pre">process_only_layer</span></code> are <strong>configuration
+the resolver already read</strong>, not demoted evidence: the
+<code class="docutils literal notranslate"><span class="pre">accepted_finalization_digests</span></code> of <code class="docutils literal notranslate"><span class="pre">processing_state.json</span></code>’s config
+and its <code class="docutils literal notranslate"><span class="pre">process_only_layer</span></code>, from <a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html#phenotypic.sdk_.resolve_run_state" title="phenotypic.sdk_.resolve_run_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_run_state()</span></code></a>’s one
+config read. They let <code class="docutils literal notranslate"><span class="pre">run_finished_with_failures</span></code> judge this state
+without a second read that could describe a different instant (#283
+PA4, N1). Defaulted, so every existing construction stays valid.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -6719,6 +6743,8 @@ value.</p>
 <li><p><strong>diagnostics</strong> (<a class="reference internal" href="phenotypic.sdk_.RunDiagnostics.html#phenotypic.sdk_.RunDiagnostics" title="phenotypic.sdk_._state_types.RunDiagnostics"><em>RunDiagnostics</em></a>)</p></li>
 <li><p><strong>depth</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><em>Literal</em></a><em>[</em><em>'shallow'</em><em>, </em><em>'deep'</em><em>]</em>)</p></li>
 <li><p><strong>verified_at</strong> (<a class="reference external" href="https://docs.python.org/3/library/datetime.html#datetime.datetime" title="(in Python v3.15)"><em>datetime</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>finalization_digests</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><em>frozenset</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>]</em>)</p></li>
+<li><p><strong>process_only_layer</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
 </ul>
 </dd>
 </dl>
@@ -6744,12 +6770,22 @@ value.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">finalization_digests</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">frozenset({})</span></em></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">identity</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.sdk_.RunIdentity.html#phenotypic.sdk_.RunIdentity" title="phenotypic.sdk_._state_types.RunIdentity"><span class="pre">RunIdentity</span></a></em></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py">
 <span class="sig-name descname"><span class="pre">images</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.sdk_.ImageState.html#phenotypic.sdk_.ImageState" title="phenotypic.sdk_._state_types.ImageState"><span class="pre">ImageState</span></a><span class="p"><span class="pre">]</span></span></em></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">process_only_layer</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></em><em class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></em></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -7991,6 +8027,35 @@ keeping the caller’s <code class="docutils literal notranslate"><span class="p
 
 <dl class="py function">
 <dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">excluded_store_names</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">images</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><span class="pre">Mapping</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="phenotypic.sdk_.ImageState.html#phenotypic.sdk_.ImageState" title="phenotypic.sdk_._state_types.ImageState"><span class="pre">ImageState</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_run_state.html#excluded_store_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">&quot;&lt;dataset&gt;/&lt;image_stem&gt;&quot;</span></code> of every store a finalize excludes.</p>
+<p>A verified image whose record authorizes an embedded table
+(<code class="docutils literal notranslate"><span class="pre">declares_measurements</span> <span class="pre">is</span> <span class="pre">True</span></code>) but whose store declares no column
+list to project it onto (<code class="docutils literal notranslate"><span class="pre">projectable_measurements</span> <span class="pre">is</span> <span class="pre">False</span></code>). The
+projection leaves such a store out of the master and out of the source
+set the aggregate proof certifies, so re-running finalization reaches the
+same verdict; the store has to be re-measured.</p>
+<p><strong>Named from per-image stage facts, never from a set difference</strong> (#283
+plan re-review R2-C1): “verified minus the proof’s sources” measures the
+rolling-input gap too, and would name healthy stores. The one predicate,
+shared by <code class="xref py py-func docutils literal notranslate"><span class="pre">_advisories()</span></code> and <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>’s exit-5 line. No
+I/O: the facts were recorded during verification, so the answer is
+depth-invariant.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>images</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(in Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><a class="reference internal" href="phenotypic.sdk_.ImageState.html#phenotypic.sdk_.ImageState" title="phenotypic.sdk_._state_types.ImageState"><em>ImageState</em></a><em>]</em>) – <code class="docutils literal notranslate"><span class="pre">RunState.images</span></code>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The names, sorted; empty when no store is demonstrably excluded.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)">tuple</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, …]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">external_metadata_preserved_columns</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">measurement_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">metadata_columns</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#frozenset" title="(in Python v3.15)"><span class="pre">frozenset</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_metadata_helpers.html#external_metadata_preserved_columns"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return the external metadata columns that keep their raw names in a join.</p>
 <p>An external metadata table is joined onto a mixed-schema measurement frame.
@@ -8242,6 +8307,42 @@ historical per-topic headers. Arbitrary lookalikes such as
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">is_pipeline_config_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#is_pipeline_config_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Return whether <code class="docutils literal notranslate"><span class="pre">path</span></code> names a pipeline config, and no other typed config.</p>
+<p>True when <code class="docutils literal notranslate"><span class="pre">path</span></code> ends with one of <code class="xref py py-data docutils literal notranslate"><span class="pre">PIPELINE_CONFIG_SUFFIXES</span></code>
+(canonical <code class="docutils literal notranslate"><span class="pre">.pht-pipe.json</span></code>, legacy <code class="docutils literal notranslate"><span class="pre">.json.pht-pipe</span></code> or plain
+<code class="docutils literal notranslate"><span class="pre">.json</span></code>) and is not an operation, colour-checker or tuning config,
+canonical or legacy. Matching is case-insensitive.</p>
+<p><code class="docutils literal notranslate"><span class="pre">x.pht-tune.json</span></code> ends in <code class="docutils literal notranslate"><span class="pre">.json</span></code>, so a surface filtering by
+<code class="xref py py-data docutils literal notranslate"><span class="pre">PIPELINE_CONFIG_SUFFIXES</span></code> alone would offer a tuning spec as a
+pipeline; every listing surface asks this instead.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>) – A file name or path.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Whether <code class="docutils literal notranslate"><span class="pre">path</span></code> may be offered as a pipeline.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
+</dd>
+</dl>
+<div class="admonition-examples admonition">
+<p class="admonition-title">Examples</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_pipeline_config_path</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_pipeline_config_path</span><span class="p">(</span><span class="s2">&quot;run.pht-pipe.json&quot;</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_pipeline_config_path</span><span class="p">(</span><span class="s2">&quot;pipeline.json&quot;</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">is_pipeline_config_path</span><span class="p">(</span><span class="s2">&quot;search.pht-tune.json&quot;</span><span class="p">)</span>
+<span class="go">False</span>
+</pre></div>
+</div>
+</div>
 </dd></dl>
 
 <dl class="py function">
@@ -8536,6 +8637,29 @@ is the designated falsifier for that expectation.</p>
 
 <dl class="py function">
 <dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">measurement_deliverable_exists</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_run_state.html#measurement_deliverable_exists"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Return whether <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> holds the master or the mirror Parquet.</p>
+<p>The verdict’s no-proof arm (D16) and the GUI claim gate (PA11) ask the
+same question of an all-failed run: an all-failed finalize writes
+neither, so either one on disk was left by another generation. This is
+its one spelling, so the two existence checks cannot drift (#283
+review-pa1 Minor 4).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>) – The run output root.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when <code class="docutils literal notranslate"><span class="pre">master_measurements.parquet</span></code> or
+<code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> exists.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">measurements_by_category_dir</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#measurements_by_category_dir"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements_by_category/</span></code>.</p>
 <dl class="field-list simple">
@@ -8565,7 +8689,9 @@ is the designated falsifier for that expectation.</p>
 <dl class="py function">
 <dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">measurements_csv_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#measurements_csv_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
-<dd><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code> (post-applied mirror).</p>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code>, the legacy mirror.</p>
+<p>Read-only legacy; no writer (spec PA8, D1). Resolve the text mirror with
+<a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>, which falls back to this name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>)</p>
@@ -8594,13 +8720,10 @@ is the designated falsifier for that expectation.</p>
 <dt class="sig sig-object py">
 <span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">measurements_table_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#measurements_table_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
 <dd><p>Return the mirror’s text table: <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> first, then a pre-cutover <code class="docutils literal notranslate"><span class="pre">.csv</span></code>.</p>
-<p>A tree finalized before #281 P1 holds only <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>. When
-neither exists the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path is returned, the name a finalize writes.</p>
-<p><strong>No CLI reader calls this until #283</strong> (spec B6). The GUI’s curation
-rewrites <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> and <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> but never
-<code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code>, so on a curated tree the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> this prefers is
-stale; a reader that wants the curated mirror reads the <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>.
-Keep it unwired until #283 makes curation update the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>.</p>
+<p>A tree finalized before #281 P1, and not finalized since, holds only
+<code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>. When neither exists the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path is returned,
+the name a finalize writes. This is how a reader of the text mirror
+resolves it (spec PA5): curation and finalize both write the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>)</p>
@@ -10160,10 +10283,12 @@ the <code class="docutils literal notranslate"><span class="pre">--metadata</spa
 <p>Called only after the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> is on disk, so a failed publication never
 costs the older <code class="docutils literal notranslate"><span class="pre">.csv</span></code>. Refuses (<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>) a path directly in a
 <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> folder whose stem names a table that stays CSV:
-<code class="docutils literal notranslate"><span class="pre">measurements</span></code> (GUI curation writes it, spec B9), <code class="docutils literal notranslate"><span class="pre">error_analysis</span></code>
-(GUI-written) and <code class="docutils literal notranslate"><span class="pre">metadata</span></code> (the user’s snapshot). Those files live
-only there, so <code class="docutils literal notranslate"><span class="pre">measurements_by_feature/metadata.tsv</span></code> is an ordinary
-split whose <code class="docutils literal notranslate"><span class="pre">.csv</span></code> twin is swept (review M3).</p>
+<code class="docutils literal notranslate"><span class="pre">error_analysis</span></code> (GUI-written, D18) and <code class="docutils literal notranslate"><span class="pre">metadata</span></code> (the user’s
+snapshot). Those files live only there, so
+<code class="docutils literal notranslate"><span class="pre">measurements_by_feature/metadata.tsv</span></code> is an ordinary split whose
+<code class="docutils literal notranslate"><span class="pre">.csv</span></code> twin is swept (review M3). <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> is
+swept like any other table since PA8 (D1): finalize no longer writes
+its <code class="docutils literal notranslate"><span class="pre">.csv</span></code> twin.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>tsv_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>) – The published <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> file.</p>
@@ -10719,6 +10844,61 @@ and only the path belongs here.</p>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py">
+<span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">run_finished_with_failures</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">state</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="phenotypic.sdk_.RunState.html#phenotypic.sdk_.RunState" title="phenotypic.sdk_._state_types.RunState"><span class="pre">RunState</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_run_state.html#run_finished_with_failures"><span class="viewcode-link"><span class="pre">[source]</span></span></a></dt>
+<dd><p>Return N when <em>state</em> is a run that finished with N failed images.</p>
+<p>The failed-run twin of rule 1 (#283 spec PA4): every accepted image is
+resolved, at least one failed terminally, and the run’s aggregate
+publication still covers the run as it now stands – or, for a run in
+which every image failed, no publication exists at all. <code class="docutils literal notranslate"><span class="pre">None</span></code>
+otherwise, including for anything still live.</p>
+<p><strong>It judges the caller’s state</strong> (N1): it never resolves one of its own
+and never reads <code class="docutils literal notranslate"><span class="pre">processing_state.json</span></code>, so each caller’s verdict
+describes the instant that caller resolved, at its own depth. The
+configuration it needs rides on the state
+(<a class="reference internal" href="phenotypic.sdk_.RunState.html#phenotypic.sdk_.RunState.finalization_digests" title="phenotypic.sdk_.RunState.finalization_digests"><code class="xref py py-attr docutils literal notranslate"><span class="pre">RunState.finalization_digests</span></code></a>,
+<a class="reference internal" href="phenotypic.sdk_.RunState.html#phenotypic.sdk_.RunState.process_only_layer" title="phenotypic.sdk_.RunState.process_only_layer"><code class="xref py py-attr docutils literal notranslate"><span class="pre">RunState.process_only_layer</span></code></a>). Its disk reads are the aggregate
+proof, and in the no-proof arm only, three existence checks.</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">completion</span> <span class="pre">==</span> <span class="pre">&quot;failed&quot;</span></code>: no liveness authority, and an image
+failed.</p></li>
+<li><p>Every accepted image is <code class="docutils literal notranslate"><span class="pre">verified</span></code> or <code class="docutils literal notranslate"><span class="pre">failed</span></code>, stated over
+<code class="docutils literal notranslate"><span class="pre">state.images</span></code> and never over <code class="docutils literal notranslate"><span class="pre">diagnostics</span></code>. N is the number of
+<code class="docutils literal notranslate"><span class="pre">failed</span></code> verdicts.</p></li>
+<li><p><strong>The proof arm</strong> (an image verified): the GUI-tolerant
+<code class="xref py py-func docutils literal notranslate"><span class="pre">_valid_aggregate_proof()</span></code> – never <code class="docutils literal notranslate"><span class="pre">valid_aggregate_snapshot</span></code>,
+whose strict hashing a curation save defeats – and rule 1’s clause 2
+against it: the inventory and scientific digests, the finalization
+input digest, and the source set and its count.</p></li>
+<li><p><strong>The no-proof arm</strong> (D16, no image verified): no aggregate marker
+file exists, <strong>tested by path</strong> (an absent, wrong-version, empty or
+tampered marker are all <code class="docutils literal notranslate"><span class="pre">None</span></code> to <code class="docutils literal notranslate"><span class="pre">_valid_aggregate_proof</span></code>, and
+any marker beside zero verified images is not a finished all-failed
+run), and neither <code class="docutils literal notranslate"><span class="pre">master_measurements.parquet</span></code> nor
+<code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> exists: an all-failed finalize writes no
+deliverable, so one on disk was left by another generation
+(<code class="docutils literal notranslate"><span class="pre">--restart</span></code> keeps <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code>). <strong>No fence is read</strong>
+(R3-I1): a fence may belong to an earlier SLURM generation that a
+local continuation, which writes none, outlived.</p></li>
+<li><p>Not a <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">process</span></code> run (N4): no caller needs a process arm.</p></li>
+</ol>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>state</strong> (<a class="reference internal" href="phenotypic.sdk_.RunState.html#phenotypic.sdk_.RunState" title="phenotypic.sdk_._state_types.RunState"><em>RunState</em></a>) – The caller’s own <a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html#phenotypic.sdk_.resolve_run_state" title="phenotypic.sdk_.resolve_run_state"><code class="xref py py-func docutils literal notranslate"><span class="pre">resolve_run_state()</span></code></a> result.</p></li>
+<li><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>) – The run output root <em>state</em> was resolved from.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The number of failed images, or <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a> | None</p>
 </dd>
 </dl>
 </dd></dl>

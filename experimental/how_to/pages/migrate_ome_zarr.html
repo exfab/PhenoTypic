@@ -819,13 +819,14 @@ to its own <code class="docutils literal notranslate"><span class="pre">measurem
 <code class="docutils literal notranslate"><span class="pre">deliverables/master_measurements.parquet</span></code> carries measurements and the
 image’s intrinsic identity only — no user metadata — exactly like a run
 written by the current release. <code class="docutils literal notranslate"><span class="pre">master_measurements.csv</span></code> is deleted.</p></li>
-<li><p><strong>Mirror.</strong> <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.{tsv,csv,parquet}</span></code> joins <code class="docutils literal notranslate"><span class="pre">metadata.csv</span></code>
+<li><p><strong>Mirror.</strong> <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.{tsv,parquet}</span></code> joins <code class="docutils literal notranslate"><span class="pre">metadata.csv</span></code>
 once, on the columns the master and the CSV share — for a plate run typically
 <code class="docutils literal notranslate"><span class="pre">Metadata_ImageName</span></code>, <code class="docutils literal notranslate"><span class="pre">Metadata_Dataset</span></code>, <code class="docutils literal notranslate"><span class="pre">Grid_RowNum</span></code> and <code class="docutils literal notranslate"><span class="pre">Grid_ColNum</span></code>.
 Metadata is the left side of that join: a metadata row with no measured object
 is kept with <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly=true</span></code>, and a measured object whose image or grid
 cell appears in no metadata row is <strong>dropped</strong>. A converted run can therefore
-show fewer measured rows in the mirror than its old <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> did.
+show fewer measured rows in the mirror than its old <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> did (that file is unlinked once the migrated
+run finalizes its <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code>).
 Those objects are still in the master; add them to <code class="docutils literal notranslate"><span class="pre">metadata.csv</span></code> if they
 belong to the experiment.</p></li>
 <li><p><strong>Metadata snapshot.</strong> <code class="docutils literal notranslate"><span class="pre">deliverables/metadata.csv</span></code> is never rewritten. A

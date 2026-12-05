@@ -88,8 +88,11 @@
       aggregate_proof_is_current
       assert_identity_current
       clear_verification_cache
+      excluded_store_names
       finalization_input_object
+      measurement_deliverable_exists
       resolve_run_state
+      run_finished_with_failures
       run_identity
       aggregation_shard_dir
       analysis_full_parquet_path
@@ -140,6 +143,7 @@
       record_provenance
       record_rejection
       has_config_suffix
+      is_pipeline_config_path
       job_metadata_path
       load_image_from_store
       logs_dir

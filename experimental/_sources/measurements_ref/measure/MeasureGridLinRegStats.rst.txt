@@ -8,7 +8,7 @@ Evaluate grid alignment quality using row-wise and column-wise linear regression
 Parameters and usage: :py:class:`MeasureGridLinRegStats <phenotypic.measure.MeasureGridLinRegStats>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureGridLinRegStats.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureGridLinRegStats.csv``, each with a ``.parquet`` beside it
 - **Columns:** 7
 
 .. _measurement-info-grid-linreg-stats:

@@ -655,7 +655,7 @@ the walkthrough will fill in.</p>
     <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">,</span>
 <span class="p">)</span>
 
-<span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;pipeline.json.pht-pipe&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;{</span>
+<span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">&quot;pipeline.pht-pipe.json&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="s2">&quot;&quot;&quot;{</span>
 <span class="s2">  &quot;version&quot;: &quot;0.1.0&quot;,</span>
 <span class="s2">  &quot;name&quot;: &quot;gui_tutorial&quot;,</span>
 <span class="s2">  &quot;desc&quot;: &quot;Synthetic yeast tutorial pipeline&quot;,</span>
@@ -675,9 +675,9 @@ the walkthrough will fill in.</p>
 </pre></div>
 </div>
 <p>The metadata schema mirrors the <code class="docutils literal notranslate"><span class="pre">Metadata_*</span></code> prefix convention from real
-PhenoTypic projects so the CSV is a valid input to <code class="docutils literal notranslate"><span class="pre">phenotypic</span> <span class="pre">--metadata</span></code>
+PhenoTypic projects so the table is a valid input to <code class="docutils literal notranslate"><span class="pre">phenotypic</span> <span class="pre">--metadata</span></code> (a <code class="docutils literal notranslate"><span class="pre">.csv</span></code> or a tab-separated <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>; the pickers list both)
 (a left-join applied at finalize, landing in
-<code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code> after the run finishes; rows matching
+<code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code>) after the run finishes; rows matching
 no detected colony survive there flagged with <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code>). Strain
 IDs, mating types, and media values are synthetic placeholders — pick the
 columns that match your own experiment when adapting the snippet.</p>
@@ -688,7 +688,7 @@ columns that match your own experiment when adapting the snippet.</p>
 │   ├── plate_002.tif
 │   └── plate_003.tif
 ├── metadata.csv
-└── pipeline.json.pht-pipe
+└── pipeline.pht-pipe.json
 </pre></div>
 </div>
 </section>

@@ -923,8 +923,11 @@
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.aggregate_proof_is_current.html">phenotypic.sdk_.aggregate_proof_is_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.assert_identity_current.html">phenotypic.sdk_.assert_identity_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.clear_verification_cache.html">phenotypic.sdk_.clear_verification_cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.excluded_store_names.html">phenotypic.sdk_.excluded_store_names</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.finalization_input_object.html">phenotypic.sdk_.finalization_input_object</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.measurement_deliverable_exists.html">phenotypic.sdk_.measurement_deliverable_exists</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.resolve_run_state.html">phenotypic.sdk_.resolve_run_state</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.run_finished_with_failures.html">phenotypic.sdk_.run_finished_with_failures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.run_identity.html">phenotypic.sdk_.run_identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.aggregation_shard_dir.html">phenotypic.sdk_.aggregation_shard_dir</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.analysis_full_parquet_path.html">phenotypic.sdk_.analysis_full_parquet_path</a></li>
@@ -975,6 +978,7 @@
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.record_provenance.html">phenotypic.sdk_.record_provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.record_rejection.html">phenotypic.sdk_.record_rejection</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.has_config_suffix.html">phenotypic.sdk_.has_config_suffix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.is_pipeline_config_path.html">phenotypic.sdk_.is_pipeline_config_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.job_metadata_path.html">phenotypic.sdk_.job_metadata_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.load_image_from_store.html">phenotypic.sdk_.load_image_from_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/phenotypic.sdk_.logs_dir.html">phenotypic.sdk_.logs_dir</a></li>
@@ -1521,11 +1525,12 @@ CSV row survives: one that matches no measured object is kept with null
 measurements and <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code> set to <code class="docutils literal notranslate"><span class="pre">true</span></code>, so strains that were
 never detected stay visible instead of being silently dropped. Measurement
 rows with no matching CSV row <em>are</em> dropped. The join lands on
-<code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>, kept for the
-results viewer’s curation until #283) and its derivatives — the per-feature
-and per-category splits and <code class="docutils literal notranslate"><span class="pre">&lt;AnalysisClass&gt;</span></code> tables are TSV only; a
-re-finalize into an older folder deletes the <code class="docutils literal notranslate"><span class="pre">.csv</span></code> twins it replaces, and
-never <code class="docutils literal notranslate"><span class="pre">metadata.*</span></code>, <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> or <code class="docutils literal notranslate"><span class="pre">error_analysis.csv</span></code>.
+<code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> and <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> and their
+derivatives — the per-feature and per-category splits and
+<code class="docutils literal notranslate"><span class="pre">&lt;AnalysisClass&gt;</span></code> tables are TSV only. No run writes <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>
+any more; a re-finalize into an older folder deletes the <code class="docutils literal notranslate"><span class="pre">.csv</span></code> twins it
+replaces, <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> included, and never <code class="docutils literal notranslate"><span class="pre">metadata.*</span></code> or
+<code class="docutils literal notranslate"><span class="pre">error_analysis.csv</span></code>.
 <code class="docutils literal notranslate"><span class="pre">master_measurements.parquet</span></code> stays a clean, metadata-free archive.
 (The master is Parquet only: <code class="docutils literal notranslate"><span class="pre">master_measurements.csv</span></code> was removed, since
 the un-joined archive is not the file a human opens.)

@@ -624,7 +624,7 @@
 <p>The same Run console form submits to SLURM when you toggle <code class="docutils literal notranslate"><span class="pre">Mode</span></code> from
 <code class="docutils literal notranslate"><span class="pre">Local</span></code> to <code class="docutils literal notranslate"><span class="pre">SLURM</span></code>. The hub shells out to the existing
 <code class="docutils literal notranslate"><span class="pre">phenotypic._cli._cli_slurm_submission</span></code> pathway — the same code path used
-by <code class="docutils literal notranslate"><span class="pre">phenotypic</span> <span class="pre">--pipeline</span> <span class="pre">pipeline.json.pht-pipe</span> <span class="pre">--input</span> <span class="pre">input/</span> <span class="pre">-o</span> <span class="pre">output/</span> <span class="pre">--slurm</span> <span class="pre">partition=general</span> <span class="pre">--slurm</span> <span class="pre">time=240</span></code>.</p>
+by <code class="docutils literal notranslate"><span class="pre">phenotypic</span> <span class="pre">--pipeline</span> <span class="pre">pipeline.pht-pipe.json</span> <span class="pre">--input</span> <span class="pre">input/</span> <span class="pre">-o</span> <span class="pre">output/</span> <span class="pre">--slurm</span> <span class="pre">partition=general</span> <span class="pre">--slurm</span> <span class="pre">time=240</span></code>.</p>
 <section id="switch-to-slurm-mode">
 <h2>Switch to SLURM mode<a class="headerlink" href="#switch-to-slurm-mode" title="Link to this heading">#</a></h2>
 <p>Click the <code class="docutils literal notranslate"><span class="pre">SLURM</span></code> radio in the form. The <code class="docutils literal notranslate"><span class="pre">SLURM</span> <span class="pre">config</span></code> collapse opens
@@ -714,6 +714,35 @@ finalization refresh the same artifact; its Download tab retains the
 root-relative <code class="docutils literal notranslate"><span class="pre">wget</span></code> commands.</p></li>
 </ul>
 </section>
+<section id="a-slurm-run-that-finishes-with-failed-images">
+<h2>A SLURM run that finishes with failed images<a class="headerlink" href="#a-slurm-run-that-finishes-with-failed-images" title="Link to this heading">#</a></h2>
+<p>A finished SLURM run with failed images reads <code class="docutils literal notranslate"><span class="pre">complete</span> <span class="pre">·</span> <span class="pre">N</span> <span class="pre">failed</span></code> in Recent
+Runs, the status banner and the no-dashboard message, as a local run does (see
+<a class="reference internal" href="04_run_local.html"><span class="std std-doc">Run Locally</span></a>): the failed images have no measured rows (with
+<code class="docutils literal notranslate"><span class="pre">--metadata</span></code>, their metadata rows remain, flagged <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code>), and the
+rest are published. The count comes from the output’s own files, not from the
+scheduler. A run whose evidence does not confirm it stays <code class="docutils literal notranslate"><span class="pre">failed</span></code>, and a
+cancelled run is never shown as complete.</p>
+<p>Launching the same output again submits nothing only when there is nothing left
+to do. When the run is complete, the console records the result and no job
+appears; the same holds for a run whose every image failed. When it finished
+with failed images and at least one image verified, <strong>Run submits a recompile
+job</strong>, which re-finalizes the output: <code class="docutils literal notranslate"><span class="pre">measurements.{parquet,tsv}</span></code> are rewritten
+without your curation, your labels are kept, and the viewer applies them again
+at its next curation save. Curate after that recompile finishes. To try the
+failed images again, run with <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code>. If a relaunch is killed after it verified
+an image, the console refuses the output; resume it from the CLI by running the
+same command again. The exception is a run whose jobs were killed outside
+PhenoTypic (<code class="docutils literal notranslate"><span class="pre">scancel</span></code>, or an out-of-memory kill of its finalizer) while its
+SLURM fence stayed active: once the console has recorded the run as ended and
+SLURM reports every one of its jobs ended, the console accepts the output again,
+and Run continues it, as re-running the command from the CLI would. An all-failed run after a <code class="docutils literal notranslate"><span class="pre">--restart</span></code> that kept an earlier
+run’s results cannot be relaunched from the console: run <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code>
+from the CLI until an image verifies, or start over with <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>.</p>
+<p>Never run the same output from the CLI and the GUI at once: a local CLI run
+leaves no record the console can see.</p>
+<p>Don’t curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.</p>
+</section>
 <section id="operational-restart-guidance">
 <h2>Operational restart guidance<a class="headerlink" href="#operational-restart-guidance" title="Link to this heading">#</a></h2>
 <p>Restarting the GUI does not cancel submitted work. On startup it rehydrates
@@ -754,6 +783,7 @@ per-chunk cgroups), see <a class="reference internal" href="../../how_to/pages/s
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#switch-to-slurm-mode">Switch to SLURM mode</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#submit">Submit</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#what-slurm-submission-writes">What SLURM submission writes</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-slurm-run-that-finishes-with-failed-images">A SLURM run that finishes with failed images</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#operational-restart-guidance">Operational restart guidance</a></li>
 </ul>
   </nav></div>

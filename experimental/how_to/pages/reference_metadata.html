@@ -745,7 +745,7 @@ frames are redone. A blank re-exported <strong>while</strong> the run is in prog
 refused when a worker loads it (its bytes no longer match the plan); those
 frames are left pending, not failed, and the same command re-plans them.</p></li>
 <li><p>In full mode the table is also the measurement join, so
-<code class="docutils literal notranslate"><span class="pre">Metadata_BlankImage</span></code> appears in <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> and every colony names its
+<code class="docutils literal notranslate"><span class="pre">Metadata_BlankImage</span></code> appears in <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> and every colony names its
 plate’s blank.</p></li>
 <li><p>Each image’s provenance journal records the table SHA-256, the blank’s name
 and its file digest.</p></li>
@@ -926,7 +926,7 @@ image.</p></li>
 <li><p><strong>Third-party OME-Zarr blanks</strong> are identified by their root <code class="docutils literal notranslate"><span class="pre">zarr.json</span></code> only,
 so a change inside a chunk alone does not change the digest.</p></li>
 <li><p><strong>Digit-only blank names in the join.</strong> The CLI joins <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> onto
-<code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> with type inference, so a digit-only <code class="docutils literal notranslate"><span class="pre">Metadata_BlankImage</span></code>
+<code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> with type inference, so a digit-only <code class="docutils literal notranslate"><span class="pre">Metadata_BlankImage</span></code>
 loses its leading zeros there, even though the subtraction used the right file.</p></li>
 <li><p><strong>Tuning.</strong> <code class="docutils literal notranslate"><span class="pre">phenotypic-tune</span></code> refuses a pipeline that reads reference
 metadata.</p></li>

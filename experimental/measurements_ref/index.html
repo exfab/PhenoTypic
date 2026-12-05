@@ -636,7 +636,7 @@ column carries a <strong>Type</strong> badge that says how far a single value ca
 trusted; the <a class="reference internal" href="tier_system.html"><span class="doc">Tier System</span></a> page explains the badges.</p>
 <section id="reading-a-measurements-table">
 <h2>Reading a measurements table<a class="headerlink" href="#reading-a-measurements-table" title="Link to this heading">#</a></h2>
-<p>Each row of <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.csv</span></code> describes one detected colony. Its columns come in four blocks, always in this order:</p>
+<p>Each row of <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> describes one detected colony. Its columns come in four blocks, always in this order:</p>
 <ol class="arabic simple">
 <li><p><strong>Your experimental metadata</strong>, from the <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> file: strain, condition, replicate and the like (<code class="docutils literal notranslate"><span class="pre">Metadata_Strain</span></code>). See <a class="reference internal" href="metadata/index.html"><span class="doc">Metadata</span></a>.</p></li>
 <li><p><strong>Measurements</strong>, one block per measurement operation in pipeline order. Every column name starts with its metric family: <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> is in the <em>Size</em> family and is written by <a class="reference internal" href="measure/MeasureSize.html"><span class="doc">MeasureSize</span></a>.</p></li>
@@ -655,7 +655,7 @@ trusted; the <a class="reference internal" href="tier_system.html"><span class="
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements.csv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
 <td><p>detected colony</p></td>
 <td><p>every measurement column, with your metadata joined</p></td>
 </tr>

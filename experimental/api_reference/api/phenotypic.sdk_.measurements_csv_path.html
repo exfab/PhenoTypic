@@ -923,8 +923,11 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregate_proof_is_current.html">phenotypic.sdk_.aggregate_proof_is_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.assert_identity_current.html">phenotypic.sdk_.assert_identity_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.clear_verification_cache.html">phenotypic.sdk_.clear_verification_cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.excluded_store_names.html">phenotypic.sdk_.excluded_store_names</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.finalization_input_object.html">phenotypic.sdk_.finalization_input_object</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.measurement_deliverable_exists.html">phenotypic.sdk_.measurement_deliverable_exists</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html">phenotypic.sdk_.resolve_run_state</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_finished_with_failures.html">phenotypic.sdk_.run_finished_with_failures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_identity.html">phenotypic.sdk_.run_identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregation_shard_dir.html">phenotypic.sdk_.aggregation_shard_dir</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.analysis_full_parquet_path.html">phenotypic.sdk_.analysis_full_parquet_path</a></li>
@@ -975,6 +978,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_provenance.html">phenotypic.sdk_.record_provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_rejection.html">phenotypic.sdk_.record_rejection</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.has_config_suffix.html">phenotypic.sdk_.has_config_suffix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.is_pipeline_config_path.html">phenotypic.sdk_.is_pipeline_config_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.job_metadata_path.html">phenotypic.sdk_.job_metadata_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.load_image_from_store.html">phenotypic.sdk_.load_image_from_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.logs_dir.html">phenotypic.sdk_.logs_dir</a></li>
@@ -1351,7 +1355,9 @@
 <dl class="py function">
 <dt class="sig sig-object py" id="phenotypic.sdk_.measurements_csv_path">
 <span class="sig-prename descclassname"><span class="pre">phenotypic.sdk_.</span></span><span class="sig-name descname"><span class="pre">measurements_csv_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">output_dir</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#measurements_csv_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phenotypic.sdk_.measurements_csv_path" title="Link to this definition">#</a></dt>
-<dd><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code> (post-applied mirror).</p>
+<dd><p>Return <code class="docutils literal notranslate"><span class="pre">&lt;output&gt;/deliverables/measurements.csv</span></code>, the legacy mirror.</p>
+<p>Read-only legacy; no writer (spec PA8, D1). Resolve the text mirror with
+<a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>, which falls back to this name.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>output_dir</strong> (<a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a>)</p>

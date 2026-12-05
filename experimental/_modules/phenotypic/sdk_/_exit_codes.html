@@ -598,7 +598,10 @@
 <span class="sd">            ``--mode recompile``, a submitted ``--mode migrate`` and a SLURM</span>
 <span class="sd">            ``--mode migrate --dry-run``, which submits its validation chain.</span>
 <span class="sd">        ENDED_UNPUBLISHED: ``phenotypic-wait`` found no live job, and the</span>
-<span class="sd">            submission it waited on published nothing.</span>
+<span class="sd">            run ended without finishing: the submission it waited on</span>
+<span class="sd">            published nothing, accepted images were never attempted, or the</span>
+<span class="sd">            published outputs no longer cover the run (for example, a store</span>
+<span class="sd">            the finalizer could not project was left out).</span>
 <span class="sd">        WAIT_TIMEOUT: ``phenotypic-wait`` gave up after ``--timeout-seconds``</span>
 <span class="sd">            without cancelling anything.</span>
 

@@ -738,7 +738,16 @@
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.RunState.html#phenotypic.sdk_.RunState">[docs]</a>
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">RunState</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;The single answer to &quot;is this run done?&quot; (spec §4.3, §9).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The single answer to &quot;is this run done?&quot; (spec §4.3, §9).</span>
+
+<span class="sd">    ``finalization_digests`` and ``process_only_layer`` are **configuration</span>
+<span class="sd">    the resolver already read**, not demoted evidence: the</span>
+<span class="sd">    ``accepted_finalization_digests`` of ``processing_state.json``&#39;s config</span>
+<span class="sd">    and its ``process_only_layer``, from :func:`resolve_run_state`&#39;s one</span>
+<span class="sd">    config read. They let ``run_finished_with_failures`` judge this state</span>
+<span class="sd">    without a second read that could describe a different instant (#283</span>
+<span class="sd">    PA4, N1). Defaulted, so every existing construction stays valid.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="n">completion</span><span class="p">:</span> <span class="n">Completion</span>
     <span class="n">identity</span><span class="p">:</span> <span class="n">RunIdentity</span>
@@ -746,7 +755,9 @@
     <span class="n">advisories</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
     <span class="n">diagnostics</span><span class="p">:</span> <span class="n">RunDiagnostics</span>
     <span class="n">depth</span><span class="p">:</span> <span class="n">Depth</span>
-    <span class="n">verified_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">verified_at</span><span class="p">:</span> <span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">finalization_digests</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="n">process_only_layer</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 </pre></div>
 

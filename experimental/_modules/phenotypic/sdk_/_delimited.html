@@ -716,14 +716,14 @@
 
 
 
-<span class="c1">#: Tables that stay ``.csv`` beside, or instead of, a ``.tsv``: the GUI&#39;s</span>
-<span class="c1">#: curation write target (spec B9), the GUI-written error table and the user&#39;s</span>
-<span class="c1">#: metadata snapshot. All three live directly in ``deliverables/``, so the</span>
-<span class="c1">#: stale-CSV sweep refuses these names there; the same stem in a split folder</span>
-<span class="c1">#: is an ordinary generated table.</span>
-<span class="n">_KEPT_CSV_STEMS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
-    <span class="p">{</span><span class="s2">&quot;measurements&quot;</span><span class="p">,</span> <span class="s2">&quot;error_analysis&quot;</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">}</span>
-<span class="p">)</span>
+<span class="c1">#: Tables that stay ``.csv`` beside, or instead of, a ``.tsv``: the</span>
+<span class="c1">#: GUI-written error table (D18 defers its TSV) and the user&#39;s metadata</span>
+<span class="c1">#: snapshot, which is byte-exact provenance. Both live directly in</span>
+<span class="c1">#: ``deliverables/``, so the stale-CSV sweep refuses these names there; the</span>
+<span class="c1">#: same stem in a split folder is an ordinary generated table.</span>
+<span class="c1">#: ``measurements`` left this set with PA8 (D1): finalize no longer writes</span>
+<span class="c1">#: ``measurements.csv``, so the sweep retires it after the TSV lands.</span>
+<span class="n">_KEPT_CSV_STEMS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">&quot;error_analysis&quot;</span><span class="p">,</span> <span class="s2">&quot;metadata&quot;</span><span class="p">})</span>
 
 
 <div class="viewcode-block" id="remove_stale_csv_sibling">
@@ -734,10 +734,12 @@
 <span class="sd">    Called only after the ``.tsv`` is on disk, so a failed publication never</span>
 <span class="sd">    costs the older ``.csv``. Refuses (``ValueError``) a path directly in a</span>
 <span class="sd">    ``deliverables/`` folder whose stem names a table that stays CSV:</span>
-<span class="sd">    ``measurements`` (GUI curation writes it, spec B9), ``error_analysis``</span>
-<span class="sd">    (GUI-written) and ``metadata`` (the user&#39;s snapshot). Those files live</span>
-<span class="sd">    only there, so ``measurements_by_feature/metadata.tsv`` is an ordinary</span>
-<span class="sd">    split whose ``.csv`` twin is swept (review M3).</span>
+<span class="sd">    ``error_analysis`` (GUI-written, D18) and ``metadata`` (the user&#39;s</span>
+<span class="sd">    snapshot). Those files live only there, so</span>
+<span class="sd">    ``measurements_by_feature/metadata.tsv`` is an ordinary split whose</span>
+<span class="sd">    ``.csv`` twin is swept (review M3). ``deliverables/measurements.tsv`` is</span>
+<span class="sd">    swept like any other table since PA8 (D1): finalize no longer writes</span>
+<span class="sd">    its ``.csv`` twin.</span>
 
 <span class="sd">    Args:</span>
 <span class="sd">        tsv_path: The published ``.tsv`` file.</span>

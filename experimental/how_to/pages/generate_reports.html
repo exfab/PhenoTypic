@@ -630,10 +630,12 @@ in the output directory:</p>
 <p><strong>Output structure:</strong></p>
 <div class="highlight-python3 notranslate"><div class="highlight"><pre><span></span><span class="n">output</span><span class="o">/</span>
 <span class="err">├──</span> <span class="n">deliverables</span><span class="o">/</span>
-<span class="err">│</span>   <span class="err">└──</span> <span class="n">overlays</span><span class="o">/</span>      <span class="c1"># Detection overlay images (per-dataset subfolders)</span>
-<span class="err">├──</span> <span class="n">measurements</span><span class="o">.</span><span class="n">csv</span>   <span class="c1"># Combined measurements for all plates</span>
-<span class="err">├──</span> <span class="n">summary</span><span class="o">.</span><span class="n">html</span>       <span class="c1"># Processing summary report</span>
-<span class="err">└──</span> <span class="n">checkpoints</span><span class="o">/</span>       <span class="c1"># Resume state</span>
+<span class="err">│</span>   <span class="err">├──</span> <span class="n">measurements</span><span class="o">.</span><span class="n">tsv</span>      <span class="c1"># Combined measurements for all plates (and .parquet)</span>
+<span class="err">│</span>   <span class="err">├──</span> <span class="n">overlays</span><span class="o">/</span>             <span class="c1"># Detection overlay images (per-dataset subfolders)</span>
+<span class="err">│</span>   <span class="err">├──</span> <span class="n">dashboard</span><span class="o">.</span><span class="n">html</span>        <span class="c1"># Run progress dashboard</span>
+<span class="err">│</span>   <span class="err">└──</span> <span class="n">README</span><span class="o">.</span><span class="n">md</span>             <span class="c1"># What each file is</span>
+<span class="err">├──</span> <span class="n">results</span><span class="o">/</span>                  <span class="c1"># One OME-Zarr store per image</span>
+<span class="err">└──</span> <span class="o">.</span><span class="n">phenotypic</span><span class="o">/</span>              <span class="c1"># Resume state</span>
 </pre></div>
 </div>
 </section>

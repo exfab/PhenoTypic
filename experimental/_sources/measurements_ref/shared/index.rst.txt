@@ -8,7 +8,7 @@ Columns that no single operation owns: they sit on every row, or on every table 
 On every measurement row
 ------------------------
 
-Every row of ``deliverables/measurements.csv`` says which colony it describes and where that colony is. The pipeline adds the ten bounding-box columns to every row itself, whether or not :doc:`../measure/MeasureBounds` is in your pipeline; they are documented on that page (:ref:`measurement-info-bbox`). The image bookkeeping columns are on :doc:`../metadata/index`.
+Every row of ``deliverables/measurements.tsv`` says which colony it describes and where that colony is. The pipeline adds the ten bounding-box columns to every row itself, whether or not :doc:`../measure/MeasureBounds` is in your pipeline; they are documented on that page (:ref:`measurement-info-bbox`). The image bookkeeping columns are on :doc:`../metadata/index`.
 
 .. _measurement-info-object:
 

@@ -65,7 +65,7 @@ trusted; the :doc:`tier_system` page explains the badges.
 Reading a measurements table
 ----------------------------
 
-Each row of ``deliverables/measurements.csv`` describes one detected colony. Its columns come in four blocks, always in this order:
+Each row of ``deliverables/measurements.tsv`` describes one detected colony. Its columns come in four blocks, always in this order:
 
 #. **Your experimental metadata**, from the ``--metadata`` file: strain, condition, replicate and the like (``Metadata_Strain``). See :doc:`metadata/index`.
 #. **Measurements**, one block per measurement operation in pipeline order. Every column name starts with its metric family: ``Size_Area`` is in the *Size* family and is written by :doc:`measure/MeasureSize`.
@@ -83,7 +83,7 @@ A CLI run writes these files under its output directory:
    * - File
      - One row per
      - Holds
-   * - ``deliverables/measurements.csv`` (and ``.parquet``)
+   * - ``deliverables/measurements.tsv`` (and ``.parquet``)
      - detected colony
      - every measurement column, with your metadata joined
    * - ``deliverables/measurements_by_feature/<Operation>.csv``

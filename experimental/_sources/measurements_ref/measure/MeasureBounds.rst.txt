@@ -8,7 +8,7 @@ Extract bounding box coordinates and centroids of detected colonies.
 Parameters and usage: :py:class:`MeasureBounds <phenotypic.measure.MeasureBounds>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureBounds.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureBounds.csv``, each with a ``.parquet`` beside it
 - **Columns:** 10
 
 .. _measurement-info-bbox:

@@ -713,6 +713,25 @@ actions while the toolbar or image grid has keyboard focus.</p>
 displayed image — one row per colony, sortable and filterable in place,
 with a Status column carrying each colony’s curation state.</p>
 </section>
+<section id="curating-a-run-with-failed-images">
+<h2>Curating a run with failed images<a class="headerlink" href="#curating-a-run-with-failed-images" title="Link to this heading">#</a></h2>
+<p>When a run finished with failed images, the snapshot badge reads
+<code class="docutils literal notranslate"><span class="pre">Run</span> <span class="pre">complete</span> <span class="pre">·</span> <span class="pre">N</span> <span class="pre">images</span> <span class="pre">failed</span></code> (<code class="docutils literal notranslate"><span class="pre">some</span> <span class="pre">images</span></code> when the count is unknown) and
+the viewer opens with its mutation controls enabled: the run is complete and
+published, and the failed images simply have no measured rows (with
+<code class="docutils literal notranslate"><span class="pre">--metadata</span></code>, their metadata rows remain, flagged <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code>). A run that did not finish,
+or whose publication no longer covers it, still reads <code class="docutils literal notranslate"><span class="pre">Run</span> <span class="pre">failed</span></code> and stays
+read-only. In a standalone viewer the badge adds a restart note, and after a
+re-run changes the files the badge reads <code class="docutils literal notranslate"><span class="pre">changed</span> <span class="pre">on</span> <span class="pre">disk</span></code>.</p>
+<p><strong>Curate after the last re-run.</strong> A CLI re-run or <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> of a run with
+failures re-finalizes and reseeds the mirror without your curation. Your labels
+survive in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/curation_labels.parquet</span></code>, and the viewer re-applies
+them at its next curation write; until then the mirror shows the uncurated
+rows. A complete run’s re-run is a no-op and keeps the curated mirror. Curation
+writes <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> and <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> together.</p>
+<p>Never run the same output from the CLI and the GUI at once.</p>
+<p>Don’t curate an output while a local CLI run is re-running it. If you did, run the same command again once it finishes, then curate once more: your labels are kept.</p>
+</section>
 <section id="memory-note">
 <h2>Memory note<a class="headerlink" href="#memory-note" title="Link to this heading">#</a></h2>
 <p>The viewer loads the master measurements parquet into memory on first
@@ -769,6 +788,7 @@ Run console form exposes (and a few more).</p></li>
     <ul class="visible nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#hub-viewer-empty-state">Hub viewer (empty state)</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#loaded-viewer">Loaded viewer</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#curating-a-run-with-failed-images">Curating a run with failed images</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#memory-note">Memory note</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-to-next">Where to next</a></li>
 </ul>

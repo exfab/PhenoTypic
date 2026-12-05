@@ -8,7 +8,7 @@ Measure colony surface texture using Haralick features from gray-level co-occurr
 Parameters and usage: :py:class:`MeasureTexture <phenotypic.measure.MeasureTexture>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureTexture.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureTexture.csv``, each with a ``.parquet`` beside it
 - **Columns:** 13, each a pattern (see Placeholders)
 
 .. rubric:: Placeholders

@@ -8,7 +8,7 @@ Measure colony radial expansion, symmetry, and canonical radial zones.
 Parameters and usage: :py:class:`MeasureSymZones <phenotypic.measure.MeasureSymZones>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureSymZones.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureSymZones.csv``, each with a ``.parquet`` beside it
 - **Columns:** 10
 
 .. _measurement-info-symmetric-zones:

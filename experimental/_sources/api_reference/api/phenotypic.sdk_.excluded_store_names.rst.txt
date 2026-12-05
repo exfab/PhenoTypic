@@ -1,0 +1,6 @@
+phenotypic.sdk\_.excluded\_store\_names
+=======================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: excluded_store_names

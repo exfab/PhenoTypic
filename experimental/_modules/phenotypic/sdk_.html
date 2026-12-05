@@ -904,6 +904,7 @@
     <span class="n">image_completion_marker_path</span><span class="p">,</span>
     <span class="n">image_record_path</span><span class="p">,</span>
     <span class="n">has_config_suffix</span><span class="p">,</span>
+    <span class="n">is_pipeline_config_path</span><span class="p">,</span>
     <span class="n">job_metadata_path</span><span class="p">,</span>
     <span class="n">load_image_from_store</span><span class="p">,</span>
     <span class="n">logs_dir</span><span class="p">,</span>
@@ -1028,8 +1029,11 @@
     <span class="n">aggregate_proof_is_current</span><span class="p">,</span>
     <span class="n">assert_identity_current</span><span class="p">,</span>
     <span class="n">clear_verification_cache</span><span class="p">,</span>
+    <span class="n">excluded_store_names</span><span class="p">,</span>
     <span class="n">finalization_input_object</span><span class="p">,</span>
+    <span class="n">measurement_deliverable_exists</span><span class="p">,</span>
     <span class="n">resolve_run_state</span><span class="p">,</span>
+    <span class="n">run_finished_with_failures</span><span class="p">,</span>
     <span class="n">run_identity</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">.funcs_</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_binary_mask</span><span class="p">,</span> <span class="n">timed_execution</span>  <span class="c1"># noqa: E402</span>
@@ -1219,8 +1223,15 @@
     <span class="s2">&quot;aggregate_proof_is_current&quot;</span><span class="p">,</span>
     <span class="s2">&quot;assert_identity_current&quot;</span><span class="p">,</span>
     <span class="s2">&quot;clear_verification_cache&quot;</span><span class="p">,</span>
+    <span class="c1"># #283 PA4: the failed-run twin of rule 1, and the excluded-store names</span>
+    <span class="c1"># `_advisories` and `phenotypic-wait` share.</span>
+    <span class="s2">&quot;excluded_store_names&quot;</span><span class="p">,</span>
     <span class="s2">&quot;finalization_input_object&quot;</span><span class="p">,</span>
+    <span class="c1"># review-pa1 Minor 4: the all-failed existence check the verdict and the</span>
+    <span class="c1"># GUI claim gate share.</span>
+    <span class="s2">&quot;measurement_deliverable_exists&quot;</span><span class="p">,</span>
     <span class="s2">&quot;resolve_run_state&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;run_finished_with_failures&quot;</span><span class="p">,</span>
     <span class="s2">&quot;run_identity&quot;</span><span class="p">,</span>
     <span class="c1"># Typing aliases (closed value sets)</span>
     <span class="s2">&quot;InputLayer&quot;</span><span class="p">,</span>
@@ -1401,6 +1412,7 @@
     <span class="s2">&quot;STAGE_STAGE2&quot;</span><span class="p">,</span>
     <span class="s2">&quot;STAGE_STAGE3&quot;</span><span class="p">,</span>
     <span class="s2">&quot;has_config_suffix&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;is_pipeline_config_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;job_metadata_path&quot;</span><span class="p">,</span>
     <span class="s2">&quot;load_image_from_store&quot;</span><span class="p">,</span>
     <span class="s2">&quot;logs_dir&quot;</span><span class="p">,</span>

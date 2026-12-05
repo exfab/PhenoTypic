@@ -125,7 +125,7 @@ What happens:
   refused when a worker loads it (its bytes no longer match the plan); those
   frames are left pending, not failed, and the same command re-plans them.
 - In full mode the table is also the measurement join, so
-  `Metadata_BlankImage` appears in `measurements.csv` and every colony names its
+  `Metadata_BlankImage` appears in `measurements.tsv` and every colony names its
   plate's blank.
 - Each image's provenance journal records the table SHA-256, the blank's name
   and its file digest.
@@ -263,7 +263,7 @@ lands at 0. A difference beyond ±0.5 saturates at 1 or 0.
 - **Third-party OME-Zarr blanks** are identified by their root `zarr.json` only,
   so a change inside a chunk alone does not change the digest.
 - **Digit-only blank names in the join.** The CLI joins `--metadata` onto
-  `measurements.csv` with type inference, so a digit-only `Metadata_BlankImage`
+  `measurements.tsv` with type inference, so a digit-only `Metadata_BlankImage`
   loses its leading zeros there, even though the subtraction used the right file.
 - **Tuning.** `phenotypic-tune` refuses a pipeline that reads reference
   metadata.

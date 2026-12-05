@@ -37,7 +37,7 @@ for i, seed in enumerate((1, 2, 3), start=1):
     encoding="utf-8",
 )
 
-(root / "pipeline.json.pht-pipe").write_text("""{
+(root / "pipeline.pht-pipe.json").write_text("""{
   "version": "0.1.0",
   "name": "gui_tutorial",
   "desc": "Synthetic yeast tutorial pipeline",
@@ -57,9 +57,9 @@ for i, seed in enumerate((1, 2, 3), start=1):
 ```
 
 The metadata schema mirrors the `Metadata_*` prefix convention from real
-PhenoTypic projects so the CSV is a valid input to `phenotypic --metadata`
+PhenoTypic projects so the table is a valid input to `phenotypic --metadata` (a `.csv` or a tab-separated `.tsv`; the pickers list both)
 (a left-join applied at finalize, landing in
-`<output>/deliverables/measurements.csv` after the run finishes; rows matching
+`<output>/deliverables/measurements.tsv` (and `measurements.parquet`) after the run finishes; rows matching
 no detected colony survive there flagged with `QC_MetadataOnly`). Strain
 IDs, mating types, and media values are synthetic placeholders — pick the
 columns that match your own experiment when adapting the snippet.
@@ -73,7 +73,7 @@ gui_tutorial_dataset/
 │   ├── plate_002.tif
 │   └── plate_003.tif
 ├── metadata.csv
-└── pipeline.json.pht-pipe
+└── pipeline.pht-pipe.json
 ```
 
 ## Launch the hub

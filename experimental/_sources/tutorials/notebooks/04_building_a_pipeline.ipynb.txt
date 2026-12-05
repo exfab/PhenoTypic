@@ -160,7 +160,7 @@
    "metadata": {},
    "outputs": [],
    "source": [
-    "pipeline_path = \"my_pipeline.json.pht-pipe\"\n",
+    "pipeline_path = \"my_pipeline.pht-pipe.json\"\n",
     "pipeline.to_json(pipeline_path)"
    ]
   },

@@ -739,6 +739,51 @@
 
 
 
+<span class="c1">#: Every canonical typed config suffix that is not a pipeline&#39;s. Each ends in</span>
+<span class="c1">#: ``.json``, which is also the plain legacy pipeline suffix, so a pipeline</span>
+<span class="c1">#: listing must exclude them explicitly. Their legacy forms (``.json.pht-op``,</span>
+<span class="c1">#: ``.json.pht-cc``, ``.json.pht-tune``) end in no pipeline suffix, so</span>
+<span class="c1">#: :data:`PIPELINE_CONFIG_SUFFIXES` already refuses them.</span>
+<span class="n">_NON_PIPELINE_TYPED_SUFFIXES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">CONFIG_SUFFIXES</span> <span class="o">-</span> <span class="p">{</span><span class="n">CONFIG_SUFFIX_PIPELINE</span><span class="p">}</span>
+<span class="p">)</span>
+
+
+<div class="viewcode-block" id="is_pipeline_config_path">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.is_pipeline_config_path.html#phenotypic.sdk_.is_pipeline_config_path">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_pipeline_config_path</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether ``path`` names a pipeline config, and no other typed config.</span>
+
+<span class="sd">    True when ``path`` ends with one of :data:`PIPELINE_CONFIG_SUFFIXES`</span>
+<span class="sd">    (canonical ``.pht-pipe.json``, legacy ``.json.pht-pipe`` or plain</span>
+<span class="sd">    ``.json``) and is not an operation, colour-checker or tuning config,</span>
+<span class="sd">    canonical or legacy. Matching is case-insensitive.</span>
+
+<span class="sd">    ``x.pht-tune.json`` ends in ``.json``, so a surface filtering by</span>
+<span class="sd">    :data:`PIPELINE_CONFIG_SUFFIXES` alone would offer a tuning spec as a</span>
+<span class="sd">    pipeline; every listing surface asks this instead.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        path: A file name or path.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Whether ``path`` may be offered as a pipeline.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.sdk_ import is_pipeline_config_path</span>
+<span class="sd">        &gt;&gt;&gt; is_pipeline_config_path(&quot;run.pht-pipe.json&quot;)</span>
+<span class="sd">        True</span>
+<span class="sd">        &gt;&gt;&gt; is_pipeline_config_path(&quot;pipeline.json&quot;)</span>
+<span class="sd">        True</span>
+<span class="sd">        &gt;&gt;&gt; is_pipeline_config_path(&quot;search.pht-tune.json&quot;)</span>
+<span class="sd">        False</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">has_config_suffix</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">PIPELINE_CONFIG_SUFFIXES</span><span class="p">)</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_config_suffix</span><span class="p">(</span>
+        <span class="n">path</span><span class="p">,</span> <span class="n">_NON_PIPELINE_TYPED_SUFFIXES</span>
+    <span class="p">)</span></div>
+
+
+
 <div class="viewcode-block" id="ensure_typed_json_suffix">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.ensure_typed_json_suffix.html#phenotypic.sdk_.ensure_typed_json_suffix">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">ensure_typed_json_suffix</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
@@ -1014,26 +1059,27 @@
 <span class="c1">#: **Parquet-only since D8.** ``master_measurements.csv`` is gone, along with</span>
 <span class="c1">#: its path helper, its reader and its entry in the aggregate proof&#39;s</span>
 <span class="c1">#: ``required_outputs``. The un-joined master is no longer the file a human</span>
-<span class="c1">#: opens -- :data:`MEASUREMENTS_CSV`, which carries the metadata join and the</span>
+<span class="c1">#: opens -- :data:`MEASUREMENTS_TSV`, which carries the metadata join and the</span>
 <span class="c1">#: post-applied frame, is -- and the master&#39;s dtypes are exactly what a CSV</span>
 <span class="c1">#: could not preserve.</span>
 <span class="n">MASTER_MEASUREMENTS_PARQUET</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;master_measurements.parquet&quot;</span>
 
-<span class="c1">#: Editable curated CSV mirror seeded by the CLI from the post-applied master</span>
-<span class="c1">#: frame after :func:`_apply_post_to_master`. The</span>
-<span class="c1">#: results viewer rewrites this file in place when the user removes/restores</span>
-<span class="c1">#: colonies. Re-running the CLI overwrites it with a fresh full copy.</span>
+<span class="c1">#: The comma-separated mirror an older release wrote beside the ``.tsv``.</span>
+<span class="c1">#: **Read-only legacy; no writer** (spec PA8, D1): finalize retires it after</span>
+<span class="c1">#: publishing :data:`MEASUREMENTS_TSV`, and a reader of a tree nobody has</span>
+<span class="c1">#: finalized since falls back to it (:func:`measurements_table_path`).</span>
 <span class="n">MEASUREMENTS_CSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.csv&quot;</span>
 
-<span class="c1">#: TSV twin of :data:`MEASUREMENTS_CSV`, written by finalize from the same</span>
-<span class="c1">#: post-applied frame (spec B2/B9). The GUI curates the ``.csv`` and the</span>
-<span class="c1">#: ``.parquet`` but not this file until #283, so after a curation save it still</span>
-<span class="c1">#: holds the frame finalize published.</span>
+<span class="c1">#: The mirror&#39;s text table: the post-applied, metadata-joined frame, seeded by</span>
+<span class="c1">#: finalize after :func:`_apply_post_to_master` (spec B2) and the file a human</span>
+<span class="c1">#: opens. The results viewer rewrites it with :data:`MEASUREMENTS_PARQUET`</span>
+<span class="c1">#: when the user removes/restores colonies; re-running the CLI overwrites both</span>
+<span class="c1">#: with a fresh full copy.</span>
 <span class="n">MEASUREMENTS_TSV</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.tsv&quot;</span>
 
-<span class="c1">#: Editable curated Parquet companion to :data:`MEASUREMENTS_CSV`. The</span>
-<span class="c1">#: parquet is the GUI&#39;s source of truth at boot (CSV is the human-readable</span>
-<span class="c1">#: mirror); both are written atomically together.</span>
+<span class="c1">#: Editable curated Parquet companion to :data:`MEASUREMENTS_TSV`. The</span>
+<span class="c1">#: parquet is the GUI&#39;s source of truth at boot (the TSV is the</span>
+<span class="c1">#: human-readable mirror).</span>
 <span class="n">MEASUREMENTS_PARQUET</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;measurements.parquet&quot;</span>
 
 <span class="c1">#: The run&#39;s byte-exact ``--metadata`` snapshot when the user&#39;s table was a</span>
@@ -2432,7 +2478,11 @@
 <div class="viewcode-block" id="measurements_csv_path">
 <a class="viewcode-back" href="../../../api_reference/api/phenotypic.sdk_.measurements_csv_path.html#phenotypic.sdk_.measurements_csv_path">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">measurements_csv_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/measurements.csv`` (post-applied mirror).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``&lt;output&gt;/deliverables/measurements.csv``, the legacy mirror.</span>
+
+<span class="sd">    Read-only legacy; no writer (spec PA8, D1). Resolve the text mirror with</span>
+<span class="sd">    :func:`measurements_table_path`, which falls back to this name.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
     <span class="k">return</span> <span class="n">deliverables_dir</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span> <span class="o">/</span> <span class="n">MEASUREMENTS_CSV</span></div>
 
 
@@ -2450,14 +2500,10 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">measurements_table_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the mirror&#39;s text table: ``.tsv`` first, then a pre-cutover ``.csv``.</span>
 
-<span class="sd">    A tree finalized before #281 P1 holds only ``measurements.csv``. When</span>
-<span class="sd">    neither exists the ``.tsv`` path is returned, the name a finalize writes.</span>
-
-<span class="sd">    **No CLI reader calls this until #283** (spec B6). The GUI&#39;s curation</span>
-<span class="sd">    rewrites ``measurements.csv`` and ``measurements.parquet`` but never</span>
-<span class="sd">    ``measurements.tsv``, so on a curated tree the ``.tsv`` this prefers is</span>
-<span class="sd">    stale; a reader that wants the curated mirror reads the ``.parquet``.</span>
-<span class="sd">    Keep it unwired until #283 makes curation update the ``.tsv``.</span>
+<span class="sd">    A tree finalized before #281 P1, and not finalized since, holds only</span>
+<span class="sd">    ``measurements.csv``. When neither exists the ``.tsv`` path is returned,</span>
+<span class="sd">    the name a finalize writes. This is how a reader of the text mirror</span>
+<span class="sd">    resolves it (spec PA5): curation and finalize both write the ``.tsv``.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
     <span class="n">tsv</span> <span class="o">=</span> <span class="n">measurements_tsv_path</span><span class="p">(</span><span class="n">output_dir</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">tsv</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
@@ -4432,10 +4478,10 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">mirror_csv</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``measurements.csv`` (post-applied mirror).</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return path to ``measurements.csv``, the legacy mirror.</span>
 
-<span class="sd">        The GUI&#39;s curation write target until #283 (spec B9), so it keeps</span>
-<span class="sd">        naming the ``.csv`` even though finalize also writes :attr:`mirror_tsv`.</span>
+<span class="sd">        Read-only legacy; no writer (spec PA8, D1). Kept so a reader can fall</span>
+<span class="sd">        back to an older tree&#39;s CSV through :meth:`measurements_table_path`.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">deliverables_base</span> <span class="o">/</span> <span class="n">MEASUREMENTS_CSV</span>
 
@@ -4445,8 +4491,6 @@
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the mirror&#39;s text table: ``.tsv``, else a pre-cutover ``.csv``.</span>
 
 <span class="sd">        When neither exists, the ``.tsv`` path (what a finalize would write).</span>
-<span class="sd">        Unwired until #283, for the reason :func:`measurements_table_path`</span>
-<span class="sd">        gives: curation does not update the ``.tsv``.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_tsv</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">mirror_tsv</span>

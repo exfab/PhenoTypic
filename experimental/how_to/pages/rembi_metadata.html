@@ -692,7 +692,7 @@ The row then applies to one grid cell.</p></li>
 </ul>
 <p><strong>Every row of your CSV survives the join.</strong> A row that matches no measured
 object — a strain that failed to grow, or that detection missed — is kept in
-<code class="docutils literal notranslate"><span class="pre">deliverables/measurements.csv</span></code> with its metadata intact, every measurement
+<code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> with its metadata intact, every measurement
 column null, and <code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code> set to <code class="docutils literal notranslate"><span class="pre">true</span></code>. Absence of a colony is data,
 so the sample stays visible instead of silently disappearing. To list what was
 never detected, filter on that column:</p>

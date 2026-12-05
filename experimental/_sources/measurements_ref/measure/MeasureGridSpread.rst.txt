@@ -8,7 +8,7 @@ Quantify within-well colony dispersion using pairwise centroid distances.
 Parameters and usage: :py:class:`MeasureGridSpread <phenotypic.measure.MeasureGridSpread>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureGridSpread.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureGridSpread.csv``, each with a ``.parquet`` beside it
 - **Columns:** 2
 
 .. _measurement-info-grid-spread:

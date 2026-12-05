@@ -8,7 +8,7 @@ Measure the key size magnitudes of each detected colony.
 Parameters and usage: :py:class:`MeasureSize <phenotypic.measure.MeasureSize>`.
 
 - **One row per:** detected colony
-- **Written to:** ``deliverables/measurements.csv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureSize.csv``, each with a ``.parquet`` beside it
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureSize.csv``, each with a ``.parquet`` beside it
 - **Columns:** 14
 
 .. _measurement-info-size:

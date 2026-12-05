@@ -923,8 +923,11 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregate_proof_is_current.html">phenotypic.sdk_.aggregate_proof_is_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.assert_identity_current.html">phenotypic.sdk_.assert_identity_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.clear_verification_cache.html">phenotypic.sdk_.clear_verification_cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.excluded_store_names.html">phenotypic.sdk_.excluded_store_names</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.finalization_input_object.html">phenotypic.sdk_.finalization_input_object</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.measurement_deliverable_exists.html">phenotypic.sdk_.measurement_deliverable_exists</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.resolve_run_state.html">phenotypic.sdk_.resolve_run_state</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_finished_with_failures.html">phenotypic.sdk_.run_finished_with_failures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.run_identity.html">phenotypic.sdk_.run_identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.aggregation_shard_dir.html">phenotypic.sdk_.aggregation_shard_dir</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.analysis_full_parquet_path.html">phenotypic.sdk_.analysis_full_parquet_path</a></li>
@@ -975,6 +978,7 @@
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_provenance.html">phenotypic.sdk_.record_provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.record_rejection.html">phenotypic.sdk_.record_rejection</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.has_config_suffix.html">phenotypic.sdk_.has_config_suffix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.is_pipeline_config_path.html">phenotypic.sdk_.is_pipeline_config_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.job_metadata_path.html">phenotypic.sdk_.job_metadata_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.load_image_from_store.html">phenotypic.sdk_.load_image_from_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.sdk_.logs_dir.html">phenotypic.sdk_.logs_dir</a></li>
@@ -1413,7 +1417,7 @@ that also holds <code class="docutils literal notranslate"><span class="pre">res
 <td><p>Return path to <code class="docutils literal notranslate"><span class="pre">master_measurements.parquet</span></code> in the deliverables base.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.sdk_.BundleLayout.mirror_csv" title="phenotypic.sdk_.BundleLayout.mirror_csv"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mirror_csv</span></code></a></p></td>
-<td><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> (post-applied mirror).</p></td>
+<td><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>, the legacy mirror.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.sdk_.BundleLayout.mirror_parquet" title="phenotypic.sdk_.BundleLayout.mirror_parquet"><code class="xref py py-obj docutils literal notranslate"><span class="pre">mirror_parquet</span></code></a></p></td>
 <td><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> (post-applied mirror).</p></td>
@@ -1557,18 +1561,16 @@ per-image HDF file) would always return <code class="docutils literal notranslat
 <dl class="py property">
 <dt class="sig sig-object py" id="phenotypic.sdk_.BundleLayout.mirror_csv">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">mirror_csv</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></em><a class="headerlink" href="#phenotypic.sdk_.BundleLayout.mirror_csv" title="Link to this definition">#</a></dt>
-<dd><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> (post-applied mirror).</p>
-<p>The GUI’s curation write target until #283 (spec B9), so it keeps
-naming the <code class="docutils literal notranslate"><span class="pre">.csv</span></code> even though finalize also writes <a class="reference internal" href="#phenotypic.sdk_.BundleLayout.mirror_tsv" title="phenotypic.sdk_.BundleLayout.mirror_tsv"><code class="xref py py-attr docutils literal notranslate"><span class="pre">mirror_tsv</span></code></a>.</p>
+<dd><p>Return path to <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code>, the legacy mirror.</p>
+<p>Read-only legacy; no writer (spec PA8, D1). Kept so a reader can fall
+back to an older tree’s CSV through <a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-meth docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="phenotypic.sdk_.BundleLayout.measurements_table_path">
 <span class="sig-name descname"><span class="pre">measurements_table_path</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../../_modules/phenotypic/sdk_/_io_constants.html#BundleLayout.measurements_table_path"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#phenotypic.sdk_.BundleLayout.measurements_table_path" title="Link to this definition">#</a></dt>
 <dd><p>Return the mirror’s text table: <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>, else a pre-cutover <code class="docutils literal notranslate"><span class="pre">.csv</span></code>.</p>
-<p>When neither exists, the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path (what a finalize would write).
-Unwired until #283, for the reason <a class="reference internal" href="phenotypic.sdk_.measurements_table_path.html#phenotypic.sdk_.measurements_table_path" title="phenotypic.sdk_.measurements_table_path"><code class="xref py py-func docutils literal notranslate"><span class="pre">measurements_table_path()</span></code></a>
-gives: curation does not update the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code>.</p>
+<p>When neither exists, the <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> path (what a finalize would write).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Return type<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><em>Path</em></a></p>

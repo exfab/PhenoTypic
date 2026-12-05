@@ -923,8 +923,11 @@
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.aggregate_proof_is_current.html">phenotypic.sdk_.aggregate_proof_is_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.assert_identity_current.html">phenotypic.sdk_.assert_identity_current</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.clear_verification_cache.html">phenotypic.sdk_.clear_verification_cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.excluded_store_names.html">phenotypic.sdk_.excluded_store_names</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.finalization_input_object.html">phenotypic.sdk_.finalization_input_object</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.measurement_deliverable_exists.html">phenotypic.sdk_.measurement_deliverable_exists</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.resolve_run_state.html">phenotypic.sdk_.resolve_run_state</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.run_finished_with_failures.html">phenotypic.sdk_.run_finished_with_failures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.run_identity.html">phenotypic.sdk_.run_identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.aggregation_shard_dir.html">phenotypic.sdk_.aggregation_shard_dir</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.analysis_full_parquet_path.html">phenotypic.sdk_.analysis_full_parquet_path</a></li>
@@ -975,6 +978,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.record_provenance.html">phenotypic.sdk_.record_provenance</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.record_rejection.html">phenotypic.sdk_.record_rejection</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.has_config_suffix.html">phenotypic.sdk_.has_config_suffix</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.is_pipeline_config_path.html">phenotypic.sdk_.is_pipeline_config_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.job_metadata_path.html">phenotypic.sdk_.job_metadata_path</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.load_image_from_store.html">phenotypic.sdk_.load_image_from_store</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/phenotypic.sdk_.logs_dir.html">phenotypic.sdk_.logs_dir</a></li>
@@ -1879,7 +1883,7 @@ are excluded to keep serialization clean.</p>
 <span class="p">)</span>
 
 <span class="c1"># Save to typed pipeline config file</span>
-<span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s1">&#39;my_pipeline.json.pht-pipe&#39;</span><span class="p">)</span>
+<span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s1">&#39;my_pipeline.pht-pipe.json&#39;</span><span class="p">)</span>
 
 <span class="c1"># Get JSON string</span>
 <span class="n">json_str</span> <span class="o">=</span> <span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">()</span>
@@ -1989,7 +1993,7 @@ instantiated with their saved parameters.</p>
 </ul>
 <p><strong>Example:</strong></p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Load from file</span>
-<span class="n">loaded_pipeline</span> <span class="o">=</span> <span class="n">ImagePipeline</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="s1">&#39;my_pipeline.json.pht-pipe&#39;</span><span class="p">)</span>
+<span class="n">loaded_pipeline</span> <span class="o">=</span> <span class="n">ImagePipeline</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="s1">&#39;my_pipeline.pht-pipe.json&#39;</span><span class="p">)</span>
 
 <span class="c1"># Load from string</span>
 <span class="n">json_str</span> <span class="o">=</span> <span class="s1">&#39;{&quot;ops&quot;: {...}, &quot;meas&quot;: {...}}&#39;</span>
@@ -2006,10 +2010,10 @@ instantiated with their saved parameters.</p>
     <span class="n">ops</span><span class="o">=</span><span class="p">[</span><span class="n">BlurGauss</span><span class="p">(</span><span class="n">sigma</span><span class="o">=</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">OtsuDetector</span><span class="p">()],</span>
     <span class="n">meas</span><span class="o">=</span><span class="p">[</span><span class="n">MeasureShape</span><span class="p">()]</span>
 <span class="p">)</span>
-<span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s1">&#39;colony_detection_v1.json.pht-pipe&#39;</span><span class="p">)</span>
+<span class="n">pipeline</span><span class="o">.</span><span class="n">to_json</span><span class="p">(</span><span class="s1">&#39;colony_detection_v1.pht-pipe.json&#39;</span><span class="p">)</span>
 
 <span class="c1"># Researcher 2: Load and apply to new data</span>
-<span class="n">pipeline</span> <span class="o">=</span> <span class="n">ImagePipeline</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="s1">&#39;colony_detection_v1.json.pht-pipe&#39;</span><span class="p">)</span>
+<span class="n">pipeline</span> <span class="o">=</span> <span class="n">ImagePipeline</span><span class="o">.</span><span class="n">from_json</span><span class="p">(</span><span class="s1">&#39;colony_detection_v1.pht-pipe.json&#39;</span><span class="p">)</span>
 <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
 <span class="k">for</span> <span class="n">img_path</span> <span class="ow">in</span> <span class="n">image_list</span><span class="p">:</span>
     <span class="n">img</span> <span class="o">=</span> <span class="n">Image</span><span class="o">.</span><span class="n">imread</span><span class="p">(</span><span class="n">img_path</span><span class="p">)</span>
