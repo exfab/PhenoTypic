@@ -1,0 +1,40 @@
+phenotypic.sdk\_.TableRun
+=========================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoclass:: TableRun
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~TableRun.__init__
+      ~TableRun.embedding_path
+      ~TableRun.measurements_path
+      ~TableRun.metadata_path
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~TableRun.folder
+      ~TableRun.has_measurements
+      ~TableRun.store
+      ~TableRun.run_id
+      ~TableRun.order
+      ~TableRun.pipeline_sha256
+      ~TableRun.descriptor
+   
+   

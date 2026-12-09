@@ -1,0 +1,6 @@
+phenotypic.sdk\_.is\_pipeline\_config\_path
+===========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: is_pipeline_config_path

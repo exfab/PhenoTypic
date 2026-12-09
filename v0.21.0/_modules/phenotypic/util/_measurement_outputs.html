@@ -1,0 +1,1377 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phenotypic.util._measurement_outputs &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sidebar-resize.css?v=bc74e319" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../../../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/phenotypic/util/_measurement_outputs';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'v0.21.0';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/v0.21.0/_modules/phenotypic/util/_measurement_outputs.html" />
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../../../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">phenotypic.util._measurement_outputs</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for phenotypic.util._measurement_outputs</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;Utilities for documenting and splitting measurement output tables.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">functools</span><span class="w"> </span><span class="kn">import</span> <span class="n">lru_cache</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">TypeAlias</span><span class="p">,</span> <span class="n">TypeGuard</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">CATEGORIES</span><span class="p">,</span> <span class="n">UNITS</span><span class="p">,</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">ResolvedUnit</span>
+
+
+<span class="n">MeasurementFrame</span><span class="p">:</span> <span class="n">TypeAlias</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_TableProducer</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;What the registry needs from a producer class: its header and unit.&quot;&quot;&quot;</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_header</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span> <span class="o">...</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_header_placeholders</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span> <span class="o">...</span>
+
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_unit</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedUnit</span><span class="p">:</span> <span class="o">...</span>
+
+
+<div class="viewcode-block" id="MeasurementProducer">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.MeasurementProducer.html#phenotypic.util.MeasurementProducer">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MeasurementProducer</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A public operation that writes a table, and the schemas of its columns.</span>
+
+<span class="sd">    Attributes:</span>
+<span class="sd">        output_key: The producer&#39;s class name; also its file stem under</span>
+<span class="sd">            ``deliverables/measurements_by_feature/``.</span>
+<span class="sd">        producer: The operation class (a ``MeasureFeatures`` or</span>
+<span class="sd">            ``SetAnalyzer`` subclass).</span>
+<span class="sd">        primary_infos: Schemas this producer owns, in declaration order,</span>
+<span class="sd">            including any a parameter switches on (``MeasureColor``&#39;s XYZ).</span>
+<span class="sd">        shared_infos: Schemas every producer of its kind writes alongside its</span>
+<span class="sd">            own (``MODEL_METRICS`` for growth models, ``QUALITY_CHECK`` for</span>
+<span class="sd">            quality checks).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">output_key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">producer</span><span class="p">:</span> <span class="nb">type</span><span class="p">[</span><span class="n">_TableProducer</span><span class="p">]</span>
+    <span class="n">primary_infos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">shared_infos</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">],</span> <span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="p">()</span>
+
+<div class="viewcode-block" id="MeasurementProducer.output_header">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.MeasurementProducer.html#phenotypic.util.MeasurementProducer.output_header">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_header</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the column header the producer writes for *member*.</span>
+
+<span class="sd">        Delegates to the producer class&#39;s ``output_header``. Analyzers whose</span>
+<span class="sd">        headers differ from the enum value (quality checks, growth models,</span>
+<span class="sd">        edge correction) call that same method when they write their columns.</span>
+<span class="sd">        Measurement operations write ``member.value`` or an enum helper</span>
+<span class="sd">        (``TEXTURE.header``) directly, so for them agreement is not structural:</span>
+<span class="sd">        ``tests/unit/util/test_output_headers.py`` runs every producer and</span>
+<span class="sd">        checks the documented names against the columns written.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            member: A member of one of this producer&#39;s schemas.</span>
+<span class="sd">            on: The analyzed column, for producers whose headers embed it;</span>
+<span class="sd">                ``None`` renders a placeholder such as ``&lt;metric&gt;``.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The emitted header.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">producer</span><span class="o">.</span><span class="n">output_header</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MeasurementProducer.output_unit">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.MeasurementProducer.html#phenotypic.util.MeasurementProducer.output_unit">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">output_unit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedUnit</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Return the unit of the column the producer writes for *member*.</span>
+
+<span class="sd">        Delegates to the producer class&#39;s ``output_unit``; every producer</span>
+<span class="sd">        inherits the one default, :func:`resolve_output_unit`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            member: A member of one of this producer&#39;s schemas.</span>
+<span class="sd">            on: The analyzed column. Needed only for a member whose unit is</span>
+<span class="sd">                input-dependent (``UNITS.OF_INPUT`` and its kin).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The concrete unit, with its ``length_power`` filled in.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: *member* has no unit, or its unit depends on *on* and</span>
+<span class="sd">                the unit of *on* is unknown.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">producer</span><span class="o">.</span><span class="n">output_unit</span><span class="p">(</span><span class="n">member</span><span class="p">,</span> <span class="n">on</span><span class="p">)</span></div>
+</div>
+
+
+
+<div class="viewcode-block" id="measurement_producers">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.measurement_producers.html#phenotypic.util.measurement_producers">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">measurement_producers</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">MeasurementProducer</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return every public operation that writes a table of schema columns.</span>
+
+<span class="sd">    Covers the public ``phenotypic.measure`` operations and the public</span>
+<span class="sd">    ``phenotypic.analysis`` analyzers that declare a ``MeasurementInfo``</span>
+<span class="sd">    schema. Analyzers that only remove rows (the outlier removers) declare</span>
+<span class="sd">    none and are not listed. The Measurements reference, the</span>
+<span class="sd">    ``measurements_by_feature/`` split and the deliverables README all read</span>
+<span class="sd">    this registry.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Producers in discovery order: measurement operations, then analyzers,</span>
+<span class="sd">        each alphabetical.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.util import measurement_producers</span>
+<span class="sd">        &gt;&gt;&gt; size = next(p for p in measurement_producers() if p.output_key == &quot;MeasureSize&quot;)</span>
+<span class="sd">        &gt;&gt;&gt; [info.__name__ for info in size.primary_infos]</span>
+<span class="sd">        [&#39;SIZE&#39;]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="n">_discover_measurement_producers</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="split_measurements">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.split_measurements.html#phenotypic.util.split_measurements">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_measurements</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MeasurementFrame</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Split a measurements table into producer-specific data frames.</span>
+
+<span class="sd">    Columns backed by public ``MeasureFeatures`` and ``SetAnalyzer``</span>
+<span class="sd">    ``MeasurementInfo`` enums define each split. Columns that do not belong to</span>
+<span class="sd">    any producer-owned enum are preserved in every split as context columns.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        df: A pandas or polars measurements DataFrame.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Mapping of producer class name to a same-type DataFrame containing all</span>
+<span class="sd">        context columns plus that producer&#39;s recognized measurement columns.</span>
+<span class="sd">        Returns an empty mapping when no producer-owned measurement columns are</span>
+<span class="sd">        present.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If *df* is not a pandas or polars DataFrame.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="n">_columns</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="n">_producer_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">groups</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="n">_split_by_groups</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">_context_columns</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">groups</span><span class="p">),</span> <span class="n">groups</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="split_measurements_by_category">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.split_measurements_by_category.html#phenotypic.util.split_measurements_by_category">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">split_measurements_by_category</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MeasurementFrame</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Split a measurements table into one data frame per measurement category.</span>
+
+<span class="sd">    Context columns are the same as :func:`split_measurements`: every column</span>
+<span class="sd">    not owned by a producer&#39;s ``MeasurementInfo`` (metadata, object label,</span>
+<span class="sd">    grid, joined external metadata). Each category frame holds those context</span>
+<span class="sd">    columns followed by the present columns whose member carries the category</span>
+<span class="sd">    (see :class:`phenotypic.schema.CATEGORIES`), in input order. Measurement</span>
+<span class="sd">    columns outside a category are dropped from its frame. A column in several</span>
+<span class="sd">    categories appears in each.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        df: A pandas or polars measurements DataFrame.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        Mapping of category label (e.g. ``&quot;StartingMetrics&quot;``) to a same-type</span>
+<span class="sd">        DataFrame. Categories with no present columns are omitted.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If *df* is not a pandas or polars DataFrame.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="n">_columns</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+    <span class="n">producer_groups</span> <span class="o">=</span> <span class="n">_producer_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">producer_groups</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+    <span class="n">context</span> <span class="o">=</span> <span class="n">_context_columns</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">producer_groups</span><span class="p">)</span>
+    <span class="n">context_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">context</span><span class="p">)</span>
+    <span class="n">measured</span> <span class="o">=</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">context_set</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">_split_by_groups</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">context</span><span class="p">,</span> <span class="n">_category_column_groups</span><span class="p">(</span><span class="n">measured</span><span class="p">))</span></div>
+
+
+
+<div class="viewcode-block" id="generate_output_key">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.util.generate_output_key.html#phenotypic.util.generate_output_key">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">generate_output_key</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Generate a column-description key for recognized output columns.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        df: A pandas or polars measurements DataFrame.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        A pandas DataFrame with ``column_header`` and ``description`` columns,</span>
+<span class="sd">        preserving input column order and omitting columns not backed by a</span>
+<span class="sd">        public ``MeasurementInfo`` member (in any header scheme).</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        TypeError: If *df* is not a pandas or polars DataFrame.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">records</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;column_header&quot;</span><span class="p">:</span> <span class="n">column</span><span class="p">,</span> <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="n">desc</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">_columns</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">desc</span> <span class="o">:=</span> <span class="n">_describe_column</span><span class="p">(</span><span class="n">column</span><span class="p">))</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="p">]</span>
+    <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span><span class="n">records</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;column_header&quot;</span><span class="p">,</span> <span class="s2">&quot;description&quot;</span><span class="p">])</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_columns</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return DataFrame columns as strings after validating the frame type.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">df</span><span class="o">.</span><span class="n">columns</span><span class="p">]</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+        <span class="s2">&quot;split_measurements(), split_measurements_by_category() and &quot;</span>
+        <span class="s2">&quot;generate_output_key() require a pandas or polars DataFrame, &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">df</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_select_columns</span><span class="p">(</span><span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">,</span> <span class="n">columns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">MeasurementFrame</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Select *columns* while preserving the input DataFrame implementation.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">loc</span><span class="p">[:,</span> <span class="n">columns</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">df</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+        <span class="s2">&quot;split_measurements() requires a pandas or polars DataFrame, &quot;</span>
+        <span class="sa">f</span><span class="s2">&quot;got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">df</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_context_columns</span><span class="p">(</span><span class="n">columns</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Columns not claimed by any producer group, in input order.&quot;&quot;&quot;</span>
+    <span class="n">owned</span> <span class="o">=</span> <span class="p">{</span><span class="n">column</span> <span class="k">for</span> <span class="n">group_columns</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">values</span><span class="p">()</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">group_columns</span><span class="p">}</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">owned</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_split_by_groups</span><span class="p">(</span>
+    <span class="n">df</span><span class="p">:</span> <span class="n">MeasurementFrame</span><span class="p">,</span>
+    <span class="n">context</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">MeasurementFrame</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Select ``context + group`` columns for every group, preserving frame type.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">key</span><span class="p">:</span> <span class="n">_select_columns</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">context</span> <span class="o">+</span> <span class="n">cols</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">cols</span> <span class="ow">in</span> <span class="n">groups</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_category_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map category labels to the *columns* whose member carries that category.</span>
+
+<span class="sd">    Keys follow ``CATEGORIES`` declaration order; values follow *columns* order.</span>
+<span class="sd">    Reads the module-level ``CATEGORIES`` at call time.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">by_category</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="n">CATEGORIES</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span><span class="n">category</span><span class="p">:</span> <span class="p">[]</span> <span class="k">for</span> <span class="n">category</span> <span class="ow">in</span> <span class="n">CATEGORIES</span><span class="p">}</span>
+    <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">columns</span><span class="p">:</span>
+        <span class="n">member</span> <span class="o">=</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">category</span> <span class="ow">in</span> <span class="n">CATEGORIES</span><span class="o">.</span><span class="n">in_order</span><span class="p">(</span><span class="n">member</span><span class="o">.</span><span class="n">categories</span><span class="p">):</span>
+            <span class="n">by_category</span><span class="p">[</span><span class="n">category</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">category</span><span class="o">.</span><span class="n">label</span><span class="p">:</span> <span class="n">cols</span> <span class="k">for</span> <span class="n">category</span><span class="p">,</span> <span class="n">cols</span> <span class="ow">in</span> <span class="n">by_category</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">cols</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_producer_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Map producer class names to their present measurement columns.&quot;&quot;&quot;</span>
+    <span class="n">ordered_columns</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span>
+    <span class="n">groups</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">for</span> <span class="n">producer</span> <span class="ow">in</span> <span class="n">_discover_measurement_producers</span><span class="p">():</span>
+        <span class="n">present_primary</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">column</span>
+            <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">ordered_columns</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">owns_header</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">producer</span><span class="o">.</span><span class="n">primary_infos</span><span class="p">)</span>
+        <span class="p">]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">present_primary</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">producer_headers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">present_primary</span><span class="p">)</span>
+        <span class="n">producer_headers</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">column</span>
+            <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">ordered_columns</span>
+            <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">owns_header</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">producer</span><span class="o">.</span><span class="n">shared_infos</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">groups</span><span class="p">[</span><span class="n">producer</span><span class="o">.</span><span class="n">output_key</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">column</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">ordered_columns</span> <span class="k">if</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">producer_headers</span>
+        <span class="p">]</span>
+
+    <span class="k">return</span> <span class="n">groups</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_discover_measurement_producers</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">MeasurementProducer</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Discover public measurement producers from public modules.&quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">phenotypic.analysis</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">analysis_module</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">phenotypic.measure</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">measure_module</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeasureFeatures</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.analysis.abc_</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelFitter</span><span class="p">,</span> <span class="n">QualityCheck</span><span class="p">,</span> <span class="n">SetAnalyzer</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">MODEL_METRICS</span><span class="p">,</span> <span class="n">QUALITY_CHECK</span>
+
+    <span class="n">producers</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">MeasurementProducer</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">getmembers</span><span class="p">(</span><span class="n">measure_module</span><span class="p">,</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isclass</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">MeasureFeatures</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">cls</span> <span class="ow">is</span> <span class="n">MeasureFeatures</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">infos</span> <span class="o">=</span> <span class="n">_declared_info_classes</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">infos</span><span class="p">:</span>
+            <span class="n">producers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">MeasurementProducer</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">infos</span><span class="p">))</span>
+
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">getmembers</span><span class="p">(</span><span class="n">analysis_module</span><span class="p">,</span> <span class="n">inspect</span><span class="o">.</span><span class="n">isclass</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">&quot;_&quot;</span><span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">SetAnalyzer</span><span class="p">)</span> <span class="ow">or</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="n">SetAnalyzer</span><span class="p">,</span>
+            <span class="n">ModelFitter</span><span class="p">,</span>
+            <span class="n">QualityCheck</span><span class="p">,</span>
+        <span class="p">):</span>
+            <span class="k">continue</span>
+        <span class="n">infos</span> <span class="o">=</span> <span class="n">_declared_info_classes</span><span class="p">(</span><span class="bp">cls</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">infos</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">ModelFitter</span><span class="p">):</span>
+            <span class="n">primary_infos</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">info</span> <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">infos</span> <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">MODEL_METRICS</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">primary_infos</span><span class="p">:</span>
+                <span class="n">producers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="n">MeasurementProducer</span><span class="p">(</span>
+                        <span class="n">name</span><span class="p">,</span>
+                        <span class="bp">cls</span><span class="p">,</span>
+                        <span class="n">primary_infos</span><span class="p">,</span>
+                        <span class="n">shared_infos</span><span class="o">=</span><span class="p">(</span><span class="n">MODEL_METRICS</span><span class="p">,),</span>
+                    <span class="p">)</span>
+                <span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">issubclass</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">QualityCheck</span><span class="p">):</span>
+            <span class="c1"># The shared QC trio is written as QC_&lt;name&gt;_Metric/Flag/Status,</span>
+            <span class="c1"># which QUALITY_CHECK does not own, so it never claims a column</span>
+            <span class="c1"># in split_measurements; it is listed for documentation.</span>
+            <span class="n">producers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">MeasurementProducer</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">infos</span><span class="p">,</span> <span class="n">shared_infos</span><span class="o">=</span><span class="p">(</span><span class="n">QUALITY_CHECK</span><span class="p">,))</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">producers</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">MeasurementProducer</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="bp">cls</span><span class="p">,</span> <span class="n">infos</span><span class="p">))</span>
+
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">producers</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_declared_info_classes</span><span class="p">(</span><span class="bp">cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``MeasurementInfo`` classes declared on a producer class.&quot;&quot;&quot;</span>
+    <span class="n">infos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="n">single</span> <span class="o">=</span> <span class="n">_as_info_class</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+            <span class="s2">&quot;_measurement_infoclass&quot;</span><span class="p">,</span>
+            <span class="nb">getattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;_measurement_infoclass&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">),</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">single</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">infos</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">single</span><span class="p">)</span>
+
+    <span class="n">plural</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__dict__</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+        <span class="s2">&quot;_measurement_infoclasses&quot;</span><span class="p">,</span>
+        <span class="nb">getattr</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="s2">&quot;_measurement_infoclasses&quot;</span><span class="p">,</span> <span class="p">()),</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">plural</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">plural</span><span class="p">:</span>
+            <span class="n">info</span> <span class="o">=</span> <span class="n">_as_info_class</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">info</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">infos</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">info</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">infos</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_as_info_class</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Coerce a class/private-attr value into a ``MeasurementInfo`` class.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">_is_info_class</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">value</span>
+    <span class="n">default</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="s2">&quot;default&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_is_info_class</span><span class="p">(</span><span class="n">default</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">default</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_info_class</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">TypeGuard</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return whether *value* is a concrete ``MeasurementInfo`` subclass.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="nb">issubclass</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">MeasurementInfo</span><span class="p">)</span>
+        <span class="ow">and</span> <span class="n">value</span> <span class="ow">is</span> <span class="ow">not</span> <span class="n">MeasurementInfo</span>
+    <span class="p">)</span>
+
+
+<span class="n">_SANITIZE_TOKEN_RE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;\s+&quot;</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_iter_public_info_classes</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Yield every concrete ``MeasurementInfo`` subclass exported by schema.&quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">schema</span>
+
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="s2">&quot;__all__&quot;</span><span class="p">,</span> <span class="p">()):</span>
+        <span class="n">obj</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">schema</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_is_info_class</span><span class="p">(</span><span class="n">obj</span><span class="p">):</span>
+            <span class="k">yield</span> <span class="n">obj</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_known_families</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;All public schema metric families, sorted longest-first for prefix matching.&quot;&quot;&quot;</span>
+    <span class="n">families</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">obj</span> <span class="ow">in</span> <span class="n">_iter_public_info_classes</span><span class="p">():</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">families</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">obj</span><span class="o">.</span><span class="n">metric_family</span><span class="p">())</span>
+        <span class="k">except</span> <span class="ne">NotImplementedError</span><span class="p">:</span>  <span class="c1"># member-less classification bases</span>
+            <span class="k">continue</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">families</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="nb">len</span><span class="p">,</span> <span class="n">reverse</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sanitize_token</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">_SANITIZE_TOKEN_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">&quot;&quot;</span><span class="p">,</span> <span class="n">token</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">metric_token</span><span class="p">(</span><span class="n">on</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Derive the ``&lt;metric&gt;`` header segment from a fitter&#39;s ``on`` column.</span>
+
+<span class="sd">    Strips the longest known schema **metric family** prefix if present</span>
+<span class="sd">    (``Size_Area`` → ``Area``), else returns the value verbatim</span>
+<span class="sd">    (``x`` → ``x``); then removes whitespace.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">on</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">family</span> <span class="ow">in</span> <span class="n">_known_families</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">family</span> <span class="o">+</span> <span class="s2">&quot;_&quot;</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">_sanitize_token</span><span class="p">(</span><span class="n">value</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">family</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">:])</span>
+    <span class="k">return</span> <span class="n">_sanitize_token</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="nd">@lru_cache</span><span class="p">(</span><span class="n">maxsize</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_public_info_classes</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">type</span><span class="p">[</span><span class="n">MeasurementInfo</span><span class="p">],</span> <span class="o">...</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Public, member-ful ``MeasurementInfo`` subclasses exported by schema.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">obj</span> <span class="k">for</span> <span class="n">obj</span> <span class="ow">in</span> <span class="n">_iter_public_info_classes</span><span class="p">()</span> <span class="k">if</span> <span class="nb">list</span><span class="p">(</span><span class="n">obj</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MeasurementInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *column* to its public schema member across all header schemes.&quot;&quot;&quot;</span>
+    <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">_public_info_classes</span><span class="p">():</span>
+        <span class="n">member</span> <span class="o">=</span> <span class="n">info</span><span class="o">.</span><span class="n">member_for_header</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">member</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_describe_column</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *column* to its member&#39;s ``desc`` across all schemes, or None.&quot;&quot;&quot;</span>
+    <span class="n">member</span> <span class="o">=</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">member</span><span class="o">.</span><span class="n">desc</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="c1">#: ``schema.json``&#39;s own format version (#281 spec C12).</span>
+<span class="n">OUTPUT_SCHEMA_VERSION</span> <span class="o">=</span> <span class="mi">1</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_member_id</span><span class="p">(</span><span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Name *member* as ``&lt;enum class&gt;.&lt;member name&gt;``, e.g. ``SIZE.AREA``.&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">member</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">member</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_table_schema</span><span class="p">(</span><span class="n">table</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return ``column -&gt; dtype`` for a frame or for an already-read schema.&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="p">(</span><span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">LazyFrame</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">collect_schema</span><span class="p">()</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">):</span> <span class="n">dtype</span> <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">table</span><span class="o">.</span><span class="n">dtypes</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">table</span>
+    <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">&quot;expected a DataFrame or a column -&gt; dtype mapping, got </span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">table</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">embedding_vector_member</span><span class="p">(</span><span class="n">producer</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">MeasurementInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The schema member of producer class *producer*&#39;s ``embedding`` column.</span>
+
+<span class="sd">    An embedding table&#39;s vector column is named ``embedding`` in every table</span>
+<span class="sd">    (#281 spec D1), not by its member&#39;s prefixed header, so it is resolved</span>
+<span class="sd">    through the producer that wrote it: the member of the producer&#39;s schemas</span>
+<span class="sd">    whose :meth:`MeasurementProducer.output_header` is ``embedding``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        producer: The producing class&#39;s name, as an embedding entry records</span>
+<span class="sd">            it under ``producer.class`` (``&quot;MeasureDinoEmbedding&quot;``).</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The member, or ``None`` when no public producer of that name declares</span>
+<span class="sd">        one.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.util._measurement_outputs import embedding_vector_member</span>
+<span class="sd">        &gt;&gt;&gt; embedding_vector_member(&quot;MeasureDinoEmbedding&quot;).name</span>
+<span class="sd">        &#39;EMBEDDING&#39;</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">EMBEDDING_COLUMN</span>
+
+    <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="n">_discover_measurement_producers</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">output_key</span> <span class="o">!=</span> <span class="n">producer</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">info</span> <span class="ow">in</span> <span class="n">candidate</span><span class="o">.</span><span class="n">primary_infos</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">member</span> <span class="ow">in</span> <span class="n">info</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">output_header</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="o">==</span> <span class="n">EMBEDDING_COLUMN</span><span class="p">:</span>
+                    <span class="k">return</span> <span class="n">member</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_schema_row</span><span class="p">(</span>
+    <span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">dtype</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">producer</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One ``schema.json`` column row (#281 spec C12).&quot;&quot;&quot;</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">unit</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">column</span><span class="p">,</span>
+        <span class="s2">&quot;dtype&quot;</span><span class="p">:</span> <span class="n">dtype</span><span class="p">,</span>
+        <span class="s2">&quot;unit&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">unit</span><span class="p">)</span> <span class="k">if</span> <span class="n">unit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;producer&quot;</span><span class="p">:</span> <span class="n">producer</span><span class="p">,</span>
+        <span class="s2">&quot;member&quot;</span><span class="p">:</span> <span class="n">_member_id</span><span class="p">(</span><span class="n">member</span><span class="p">)</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">&quot;desc&quot;</span><span class="p">:</span> <span class="n">member</span><span class="o">.</span><span class="n">desc</span> <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="c1">#: ``schema.json``&#39;s ``desc`` of an embedding deliverable&#39;s ``descriptor_index``</span>
+<span class="c1">#: column, which no schema member owns (#281 P4 review Q1).</span>
+<span class="n">DESCRIPTOR_INDEX_DESC</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">&quot;Which model descriptor produced this row&#39;s vector: a 0-based index into &quot;</span>
+    <span class="s2">&quot;this table&#39;s descriptors list in deliverables/embeddings/manifest.json &quot;</span>
+    <span class="s2">&quot;(model id, revision and device, vector length, pooling, producer &quot;</span>
+    <span class="s2">&quot;parameters). &quot;</span>
+    <span class="s2">&quot;0 on every row when all stores share one descriptor; compare vectors &quot;</span>
+    <span class="s2">&quot;only within one index.&quot;</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_embedding_rows</span><span class="p">(</span><span class="n">embedding</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ``schema.json`` rows of one embedding table (#281 spec C12, E5).&quot;&quot;&quot;</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">DESCRIPTOR_INDEX_COLUMN</span><span class="p">,</span> <span class="n">EMBEDDING_COLUMN</span>
+
+    <span class="n">producer</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;producer&quot;</span><span class="p">])</span>
+    <span class="n">columns</span> <span class="o">=</span> <span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;columns&quot;</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">columns</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">)</span>
+    <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">raw_column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">columns</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">column</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">raw_column</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="o">==</span> <span class="n">DESCRIPTOR_INDEX_COLUMN</span><span class="p">:</span>
+            <span class="c1"># Written by finalization, not by the embedder; no member owns it.</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">_schema_row</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+            <span class="n">row</span><span class="p">[</span><span class="s2">&quot;desc&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">DESCRIPTOR_INDEX_DESC</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="k">if</span> <span class="n">column</span> <span class="o">!=</span> <span class="n">EMBEDDING_COLUMN</span><span class="p">:</span>
+            <span class="c1"># A key or identity column: written as a key, not measured.</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_schema_row</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="n">column</span><span class="p">),</span> <span class="kc">None</span><span class="p">))</span>
+            <span class="k">continue</span>
+        <span class="n">row</span> <span class="o">=</span> <span class="n">_schema_row</span><span class="p">(</span>
+            <span class="n">column</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s2">&quot;FixedSizeList&lt;float16&gt;[</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s1">&#39;dim&#39;</span><span class="p">])</span><span class="si">}</span><span class="s2">]&quot;</span><span class="p">,</span>  <span class="c1"># type: ignore[call-overload]</span>
+            <span class="n">embedding_vector_member</span><span class="p">(</span><span class="n">producer</span><span class="p">),</span>
+            <span class="n">producer</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">row</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">embedding</span><span class="p">[</span><span class="s2">&quot;model&quot;</span><span class="p">])</span>
+        <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">row</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">rows</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">build_output_schema</span><span class="p">(</span>
+    <span class="n">tables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">],</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">embedding_tables</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Describe every column of each published table, for ``deliverables/schema.json``.</span>
+
+<span class="sd">    Each column gets its name, its dtype, and -- when a public schema enum</span>
+<span class="sd">    owns the header -- the owning ``MeasurementInfo`` member, that member&#39;s</span>
+<span class="sd">    ``desc`` and unit, and the measurer that produces it. The member is</span>
+<span class="sd">    decoded from the header with the same recognition schemes the</span>
+<span class="sd">    per-feature split uses, and the producer comes from the</span>
+<span class="sd">    :func:`measurement_producers` registry the deliverables README reads, so</span>
+<span class="sd">    the schema, the split and the README cannot disagree about a column.</span>
+
+<span class="sd">    A column no enum owns (a user metadata column, a run&#39;s own bookkeeping)</span>
+<span class="sd">    gets ``member``, ``desc``, ``unit`` and ``producer`` all ``None``. A</span>
+<span class="sd">    column an enum owns but no measurer writes (``Object_Label``, the</span>
+<span class="sd">    ``Metadata_*`` image identity) gets its member with ``producer: None``.</span>
+<span class="sd">    ``unit`` is the member&#39;s own unit, else its enum&#39;s ``default_unit()``,</span>
+<span class="sd">    written as the ``UNITS`` key (``&quot;px2&quot;``); an input-dependent unit is</span>
+<span class="sd">    written unresolved (``&quot;of_input&quot;``), because the column it was computed</span>
+<span class="sd">    on is not recoverable from every header.</span>
+
+<span class="sd">    Columns keep each table&#39;s own order and tables are keyed by name, so a</span>
+<span class="sd">    canonical JSON dump of the result is byte-stable for identical tables.</span>
+
+<span class="sd">    **Embedding tables** (#281 spec E5) come from *embedding_tables*. Their</span>
+<span class="sd">    ``embedding`` column has the same name in every table, so no header</span>
+<span class="sd">    decodes to its member: it is resolved through the producer that wrote it</span>
+<span class="sd">    (:func:`embedding_vector_member`), its dtype is</span>
+<span class="sd">    ``FixedSizeList&lt;float16&gt;[D]``, and its row also carries ``model``, the</span>
+<span class="sd">    model folder. Their key and identity columns resolve as any column does,</span>
+<span class="sd">    with ``producer: None``, because the embedder writes them as keys.</span>
+<span class="sd">    ``descriptor_index`` (``Int16``) has no member; its ``desc`` says it</span>
+<span class="sd">    indexes the manifest&#39;s ``descriptors`` list.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        tables: Table name -&gt; the table, as a polars or pandas frame, or as a</span>
+<span class="sd">            ``column -&gt; dtype`` mapping (a Parquet footer read with</span>
+<span class="sd">            ``pl.read_parquet_schema``). ``dtype`` is rendered with ``str``.</span>
+<span class="sd">        embedding_tables: Table name (``embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;``, the</span>
+<span class="sd">            region ``objects`` or ``grid``, either optionally ``-&lt;name&gt;``) -&gt;</span>
+<span class="sd">            ``{&quot;columns&quot;: {column: dtype}, &quot;dim&quot;, &quot;model&quot;, &quot;producer&quot;}``,</span>
+<span class="sd">            where ``producer`` is the writing class&#39;s name. ``None`` lists</span>
+<span class="sd">            none.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        ``{&quot;schema_version&quot;: 1, &quot;tables&quot;: {name: [{&quot;name&quot;, &quot;dtype&quot;, &quot;unit&quot;,</span>
+<span class="sd">        &quot;producer&quot;, &quot;member&quot;, &quot;desc&quot;}, ...]}}``.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; import polars as pl</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.util._measurement_outputs import build_output_schema</span>
+<span class="sd">        &gt;&gt;&gt; frame = pl.DataFrame({&quot;Size_Area&quot;: [12.0], &quot;Strain&quot;: [&quot;BY4741&quot;]})</span>
+<span class="sd">        &gt;&gt;&gt; area, strain = build_output_schema({&quot;measurements&quot;: frame})[&quot;tables&quot;][&quot;measurements&quot;]</span>
+<span class="sd">        &gt;&gt;&gt; area[&quot;producer&quot;], area[&quot;member&quot;], area[&quot;unit&quot;]</span>
+<span class="sd">        (&#39;MeasureSize&#39;, &#39;SIZE.AREA&#39;, &#39;px2&#39;)</span>
+<span class="sd">        &gt;&gt;&gt; strain[&quot;member&quot;] is None and strain[&quot;producer&quot;] is None</span>
+<span class="sd">        True</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">described</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">table</span> <span class="ow">in</span> <span class="n">tables</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">schema</span> <span class="o">=</span> <span class="n">_table_schema</span><span class="p">(</span><span class="n">table</span><span class="p">)</span>
+        <span class="n">columns</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">schema</span><span class="p">]</span>
+        <span class="n">producer_of</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">producer</span><span class="p">,</span> <span class="n">owned</span> <span class="ow">in</span> <span class="n">_producer_column_groups</span><span class="p">(</span><span class="n">columns</span><span class="p">)</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">owned</span><span class="p">:</span>
+                <span class="n">producer_of</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">column</span><span class="p">,</span> <span class="n">producer</span><span class="p">)</span>
+        <span class="n">described</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">_schema_row</span><span class="p">(</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">dtype</span><span class="p">),</span>
+                <span class="n">_member_for_column</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)),</span>
+                <span class="n">producer_of</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)),</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">column</span><span class="p">,</span> <span class="n">dtype</span> <span class="ow">in</span> <span class="n">schema</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+        <span class="p">]</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">embedding</span> <span class="ow">in</span> <span class="p">(</span><span class="n">embedding_tables</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">described</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)]</span> <span class="o">=</span> <span class="n">_embedding_rows</span><span class="p">(</span><span class="n">embedding</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;schema_version&quot;</span><span class="p">:</span> <span class="n">OUTPUT_SCHEMA_VERSION</span><span class="p">,</span> <span class="s2">&quot;tables&quot;</span><span class="p">:</span> <span class="n">described</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">unit_of_column</span><span class="p">(</span><span class="n">column</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedUnit</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the static unit of a measurement column, or ``None``.</span>
+
+<span class="sd">    The column is decoded to its public schema member in any header scheme</span>
+<span class="sd">    (``Texture_Contrast-deg000-scale05`` is ``TEXTURE.CONTRAST``). A column</span>
+<span class="sd">    that is not a known header has no unit here, and neither has a known</span>
+<span class="sd">    header whose unit is not static: metadata, and the outputs whose own unit</span>
+<span class="sd">    is input-dependent (a fitted rate such as ``v``, ``RMSE``, a QC median).</span>
+<span class="sd">    A statically tagged output keeps its unit: the fitted lag ``lam`` is</span>
+<span class="sd">    ``time`` and ``alpha`` is ``1/time``, whatever column was fitted.</span>
+<span class="sd">    Edge-corrected headers (``EdgeCorrection_NewVal-&lt;column&gt;``) also return</span>
+<span class="sd">    ``None``; they are not resolved recursively through the column they embed</span>
+<span class="sd">    (K0-17). A label or status column returns its static ``NOT_A_QUANTITY``</span>
+<span class="sd">    unit, whose ``length_power`` is ``None``.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        column: An output column header, such as ``&quot;Size_Area&quot;``.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The member&#39;s static unit, resolved, or ``None``.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">member</span> <span class="o">=</span> <span class="n">_member_for_column</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">member</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">unit</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">UNITS</span><span class="p">)</span> <span class="ow">or</span> <span class="n">unit</span><span class="o">.</span><span class="n">is_input_dependent</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">unit</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_output_unit</span><span class="p">(</span>
+    <span class="n">member</span><span class="p">:</span> <span class="n">MeasurementInfo</span><span class="p">,</span> <span class="n">on</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ResolvedUnit</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Resolve *member*&#39;s unit, against the unit of column *on* when it needs one.</span>
+
+<span class="sd">    The single resolver behind every producer&#39;s default ``output_unit``</span>
+<span class="sd">    (``MeasureFeatures`` and ``SetAnalyzer``); no producer overrides it. A</span>
+<span class="sd">    static unit resolves to itself and ignores *on*. An input-dependent unit</span>
+<span class="sd">    (``OF_INPUT``, ``OF_INPUT_SQUARED``, ``OF_INPUT_PER_TIME``, ``PER_INPUT``)</span>
+<span class="sd">    resolves against :func:`unit_of_column` of *on*: ``v`` fitted on</span>
+<span class="sd">    ``Size_RobustMeanRadius`` is ``px/time``, length power 1. It never guesses</span>
+<span class="sd">    a unit for a column it does not know.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        member: The schema member whose column&#39;s unit is wanted.</span>
+<span class="sd">        on: The analyzed column, for an input-dependent unit.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        The concrete unit, with its ``length_power`` filled in.</span>
+
+<span class="sd">    Raises:</span>
+<span class="sd">        ValueError: *member* has no unit; or its unit is input-dependent and</span>
+<span class="sd">            *on* is ``None``, unknown, or has no length power of its own (a</span>
+<span class="sd">            label, metadata, or a column itself in the unit of its input).</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">unit</span> <span class="o">=</span> <span class="n">member</span><span class="o">.</span><span class="n">unit</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">member</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.</span><span class="si">{</span><span class="n">member</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">unit</span><span class="p">,</span> <span class="n">UNITS</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">member</span><span class="si">!s}</span><span class="s2">) has no unit&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">unit</span><span class="o">.</span><span class="n">is_input_dependent</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">unit</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="kc">None</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">on</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> is in UNITS.</span><span class="si">{</span><span class="n">unit</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">, the unit of the column it was &quot;</span>
+            <span class="s2">&quot;computed on; pass on=&lt;that column&gt; to resolve it&quot;</span>
+        <span class="p">)</span>
+    <span class="n">input_unit</span> <span class="o">=</span> <span class="n">unit_of_column</span><span class="p">(</span><span class="n">on</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">input_unit</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">input_unit</span><span class="o">.</span><span class="n">length_power</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;cannot resolve the unit of </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: column </span><span class="si">{</span><span class="nb">str</span><span class="p">(</span><span class="n">on</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> has no unit &quot;</span>
+            <span class="s2">&quot;of its own (it is not a known measurement header, or it is a &quot;</span>
+            <span class="s2">&quot;label, metadata, or itself in the unit of its input)&quot;</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">unit</span><span class="o">.</span><span class="n">resolve</span><span class="p">(</span><span class="n">input_unit</span><span class="p">)</span>
+
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;generate_output_key&quot;</span><span class="p">,</span> <span class="s2">&quot;split_measurements&quot;</span><span class="p">,</span> <span class="s2">&quot;split_measurements_by_category&quot;</span><span class="p">]</span>
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

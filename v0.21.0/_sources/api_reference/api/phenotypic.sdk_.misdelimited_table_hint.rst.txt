@@ -1,0 +1,6 @@
+phenotypic.sdk\_.misdelimited\_table\_hint
+==========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: misdelimited_table_hint

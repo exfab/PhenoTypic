@@ -1,0 +1,6 @@
+phenotypic.sdk\_.read\_embedding\_table
+=======================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: read_embedding_table

@@ -1,0 +1,1597 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>phenotypic.abc_._measure_embedding &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../../../_static/sidebar-resize.css?v=bc74e319" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../../_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="../../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../../../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = '_modules/phenotypic/abc_/_measure_embedding';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'v0.21.0';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/v0.21.0/_modules/phenotypic/abc_/_measure_embedding.html" />
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../../../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../../index.html" class="nav-link">Module code</a></li>
+    
+    
+    <li class="breadcrumb-item"><a href="../abc_.html" class="nav-link">phenotypic.abc_</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">phenotypic.abc_._measure_embedding</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <h1>Source code for phenotypic.abc_._measure_embedding</h1><div class="highlight"><pre>
+<span></span><span class="sd">&quot;&quot;&quot;The ``MeasureEmbedding`` ABC: measurers that embed image regions as vectors.&quot;&quot;&quot;</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">hashlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">ABC</span><span class="p">,</span> <span class="n">abstractmethod</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">replace</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Annotated</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">ClassVar</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">Literal</span><span class="p">,</span> <span class="n">Protocol</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pydantic</span><span class="w"> </span><span class="kn">import</span> <span class="n">field_validator</span><span class="p">,</span> <span class="n">model_validator</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.schema</span><span class="w"> </span><span class="kn">import</span> <span class="n">GRID</span><span class="p">,</span> <span class="n">OBJECT</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_.exceptions_</span><span class="w"> </span><span class="kn">import</span> <span class="n">OperationFailedError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._table_runs</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">OBJECTS_REGION</span><span class="p">,</span>
+    <span class="n">GRID_REGION</span><span class="p">,</span>
+    <span class="n">check_region_name</span><span class="p">,</span>
+    <span class="n">embedding_key</span><span class="p">,</span>
+    <span class="n">embedding_region</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_.funcs_</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_measure_integrity</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_.typing_</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">COMPUTE_DTYPE_DEFAULT</span><span class="p">,</span>
+    <span class="n">EmbeddingLayer</span><span class="p">,</span>
+    <span class="n">EmbeddingRegions</span><span class="p">,</span>
+    <span class="n">OperationField</span><span class="p">,</span>
+    <span class="n">TuneSpec</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._measure_features</span><span class="w"> </span><span class="kn">import</span> <span class="n">MeasureFeatures</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic._core._image</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmbeddingPayload</span>
+
+<span class="c1">#: The key columns of a grid table, in table order (spec D1). The first is the</span>
+<span class="c1">#: entry&#39;s ``key``.</span>
+<span class="n">_GRID_KEY_COLUMNS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="n">GRID</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">ROW_MAJOR_IDX</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">ROW_NUM</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">COL_NUM</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">ROW_INTERVAL_START</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">ROW_INTERVAL_END</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">COL_INTERVAL_START</span><span class="p">,</span>
+    <span class="n">GRID</span><span class="o">.</span><span class="n">COL_INTERVAL_END</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1">#: Fields added to embedders after they were in use (#281 named embedders /</span>
+<span class="c1">#: layer; #282 ``MeasureDinoEmbedding.compute_dtype``), and the default that</span>
+<span class="c1">#: leaves :meth:`MeasureEmbedding._params_sha256` where it was before each</span>
+<span class="c1">#: existed, so a #281 table does not read stale.</span>
+<span class="n">_DIGEST_NEUTRAL_DEFAULTS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">object</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="s2">&quot;layer&quot;</span><span class="p">:</span> <span class="s2">&quot;rgb&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;compute_dtype&quot;</span><span class="p">:</span> <span class="n">COMPUTE_DTYPE_DEFAULT</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="c1">#: Descriptor fields :meth:`MeasureEmbedding.entry_descriptor` must return.</span>
+<span class="n">_ENTRY_DESCRIPTOR_FIELDS</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span><span class="s2">&quot;model&quot;</span><span class="p">,</span> <span class="s2">&quot;dim&quot;</span><span class="p">,</span> <span class="s2">&quot;dtype&quot;</span><span class="p">,</span> <span class="s2">&quot;pooling&quot;</span><span class="p">}</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">is_out_of_memory</span><span class="p">(</span><span class="n">exc</span><span class="p">:</span> <span class="ne">BaseException</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Whether *exc* is a host or GPU out-of-memory error (review M7).</span>
+
+<span class="sd">    ``MemoryError``, or torch&#39;s ``OutOfMemoryError`` (``torch.OutOfMemoryError``,</span>
+<span class="sd">    and ``torch.cuda.OutOfMemoryError`` on a torch that has only that).</span>
+<span class="sd">    torch is looked up in ``sys.modules``, never imported: an error raised</span>
+<span class="sd">    by torch means torch is loaded already. An embedder is the step most</span>
+<span class="sd">    likely to run out of memory, and running out is the node&#39;s state, not</span>
+<span class="sd">    the image&#39;s, so these are re-raised unwrapped: the CLI&#39;s failure tracker</span>
+<span class="sd">    then records no terminal failure, and the next run retries the image.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="ne">MemoryError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">True</span>
+    <span class="n">torch</span> <span class="o">=</span> <span class="n">sys</span><span class="o">.</span><span class="n">modules</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;torch&quot;</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">torch</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">for</span> <span class="n">owner</span> <span class="ow">in</span> <span class="p">(</span><span class="n">torch</span><span class="p">,</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">torch</span><span class="p">,</span> <span class="s2">&quot;cuda&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)):</span>
+        <span class="n">oom</span> <span class="o">=</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="s2">&quot;OutOfMemoryError&quot;</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">oom</span><span class="p">,</span> <span class="nb">type</span><span class="p">)</span> <span class="ow">and</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">oom</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">True</span>
+    <span class="k">return</span> <span class="kc">False</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">GridCellOutsideImageError</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A grid cell is empty or not inside the image (#281 spec E3a).</span>
+
+<span class="sd">    The cell is never clipped: a rig&#39;s grid that does not fit an image means</span>
+<span class="sd">    the image is not the plate the grid was drawn for, so that image fails.</span>
+<span class="sd">    ``MeasureEmbedding.measure`` wraps it in an ``OperationFailedError``</span>
+<span class="sd">    whose ``err_type`` is this class.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">row</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">col</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">rows</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span> <span class="n">cols</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
+        <span class="n">shape</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">col</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span> <span class="o">=</span> <span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">,</span> <span class="n">rows</span><span class="p">,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">shape</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;grid cell (</span><span class="si">{</span><span class="n">row</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">col</span><span class="si">}</span><span class="s2">) spans rows </span><span class="si">{</span><span class="n">rows</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">rows</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> and columns &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">cols</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">cols</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">, which is not inside the image; the image is &quot;</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> x </span><span class="si">{</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">__reduce__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Rebuild from the constructor&#39;s arguments (pickling across workers).&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">),</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">row</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">col</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cols</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+
+
+<div class="viewcode-block" id="BackboneInputs">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.BackboneInputs.html#phenotypic.abc_.BackboneInputs">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">eq</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">BackboneInputs</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;What an encoder runs on: one image&#39;s regions, prepared on the CPU (#282).</span>
+
+<span class="sd">    ``kind`` says what ``arrays`` hold:</span>
+
+<span class="sd">    - ``&quot;crops&quot;``: one ``(N, px, px, 3)`` uint8 array, each region&#39;s crop</span>
+<span class="sd">      already resized to the backbone&#39;s input size;</span>
+<span class="sd">    - ``&quot;tiles&quot;``: one ``(3, h, w)`` float32 array per tile of the plate, the</span>
+<span class="sd">      HF processor&#39;s own ``pixel_values`` (each side a multiple of the patch),</span>
+<span class="sd">      so every encoder normalises a tile exactly as the inline path does;</span>
+<span class="sd">    - ``&quot;boxes&quot;``: the ``(N, 4)`` int64 ``(r0, c0, r1, c1)`` boxes, followed,</span>
+<span class="sd">      for ``regions=&quot;objects&quot;``, by the ``(N,)`` int64 ``Object_Label`` of</span>
+<span class="sd">      each box. For an embedder with no backbone; inline only.</span>
+
+<span class="sd">    ``pooling`` is what an encoder does with the backbone&#39;s tokens:</span>
+<span class="sd">    ``&quot;crop_cls&quot;`` / ``&quot;crop_mean&quot;`` pool each crop to one vector,</span>
+<span class="sd">    ``&quot;patches&quot;`` returns each tile&#39;s patch grid for</span>
+<span class="sd">    :meth:`MeasureEmbedding.vectors_from` to pool under the regions&#39; masks,</span>
+<span class="sd">    and ``&quot;none&quot;`` is the ``&quot;boxes&quot;`` kind&#39;s, which has no tokens.</span>
+
+<span class="sd">    Equality is identity (``eq=False``): an array has no single truth value.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">kind</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;crops&quot;</span><span class="p">,</span> <span class="s2">&quot;tiles&quot;</span><span class="p">,</span> <span class="s2">&quot;boxes&quot;</span><span class="p">]</span>
+    <span class="n">arrays</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span>
+    <span class="n">pooling</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s2">&quot;crop_cls&quot;</span><span class="p">,</span> <span class="s2">&quot;crop_mean&quot;</span><span class="p">,</span> <span class="s2">&quot;patches&quot;</span><span class="p">,</span> <span class="s2">&quot;none&quot;</span><span class="p">]</span></div>
+
+
+
+<div class="viewcode-block" id="PreparedRegions">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.PreparedRegions.html#phenotypic.abc_.PreparedRegions">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">eq</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">PreparedRegions</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;One image&#39;s regions, ready to encode: everything but the vectors (#282).</span>
+
+<span class="sd">    :meth:`MeasureEmbedding.prepare_regions` builds it on the CPU, with no</span>
+<span class="sd">    model loaded, and :meth:`MeasureEmbedding.payload_from` turns it and the</span>
+<span class="sd">    encoder&#39;s vectors into the table&#39;s payload. It pickles, so a DataLoader</span>
+<span class="sd">    worker process can build it for a GPU encoder in another process.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="c1">#: The payload key, ``&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;``</span>
+    <span class="c1">#: (:meth:`MeasureEmbedding.payload_key`).</span>
+    <span class="n">key</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1">#: The table&#39;s key columns, one row per region, in table order</span>
+    <span class="c1">#: (``Object_Label``, or the ``Grid_*`` columns), index ``0..N-1``.</span>
+    <span class="n">keys</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span>
+    <span class="c1">#: The entry&#39;s ``key``: ``Object_Label`` or ``Grid_RowMajorIdx``.</span>
+    <span class="n">key_column</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="c1">#: What the encoder runs on.</span>
+    <span class="n">inputs</span><span class="p">:</span> <span class="n">BackboneInputs</span>
+    <span class="c1">#: The digests binding the vectors to this image (spec D7).</span>
+    <span class="n">binds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="c1">#: The series, level and layer the regions were read from.</span>
+    <span class="nb">input</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+    <span class="c1">#: What :meth:`MeasureEmbedding.vectors_from` needs after the backbone,</span>
+    <span class="c1">#: for an embedder that pools patch grids (tile offsets, the plate&#39;s</span>
+    <span class="c1">#: feature-grid shape, the regions&#39; masks); ``None`` otherwise.</span>
+    <span class="n">pool_plan</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">n_regions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The number of regions, ``N``: the rows the table will have.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">keys</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="RegionEncoder">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">RegionEncoder</span><span class="p">(</span><span class="n">Protocol</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Runs a backbone over :class:`BackboneInputs` (#282).</span>
+
+<span class="sd">    :meth:`MeasureEmbedding.inline_encoder` gives the one the inline path</span>
+<span class="sd">    uses; #282&#39;s Stage 4 brings a batched GPU one. Either is called only for</span>
+<span class="sd">    an image with at least one region.</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+<div class="viewcode-block" id="RegionEncoder.run">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.RegionEncoder.html#phenotypic.abc_.RegionEncoder.run">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">BackboneInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The backbone&#39;s outputs for *inputs*.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            For ``&quot;crops&quot;``, one ``(N, D)`` float32 array, already pooled.</span>
+<span class="sd">            For ``&quot;tiles&quot;``, one ``(h // p, w // p, D)`` float32 patch grid</span>
+<span class="sd">            per tile. For ``&quot;boxes&quot;``, one ``(N, D)`` array.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="o">...</span></div>
+</div>
+
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_InlineBoxEncoder</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;The ABC&#39;s inline :class:`RegionEncoder`: the subclass&#39;s ``_embed_*`` hooks.&quot;&quot;&quot;</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">embedder</span><span class="p">:</span> <span class="n">MeasureEmbedding</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_embedder</span> <span class="o">=</span> <span class="n">embedder</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_image</span> <span class="o">=</span> <span class="n">image</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">:</span> <span class="n">BackboneInputs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">inputs</span><span class="o">.</span><span class="n">kind</span> <span class="o">!=</span> <span class="s2">&quot;boxes&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_embedder</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> prepared </span><span class="si">{</span><span class="n">inputs</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2"> inputs &quot;</span>
+                <span class="s2">&quot;but has no encoder for them; override inline_encoder&quot;</span>
+            <span class="p">)</span>
+        <span class="n">boxes</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">arrays</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">inputs</span><span class="o">.</span><span class="n">arrays</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">vectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_embedder</span><span class="o">.</span><span class="n">_embed_boxes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">vectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_embedder</span><span class="o">.</span><span class="n">_embed_object_boxes</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">inputs</span><span class="o">.</span><span class="n">arrays</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vectors</span><span class="p">)]</span>
+
+
+<div class="viewcode-block" id="MeasureEmbedding">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">MeasureEmbedding</span><span class="p">(</span><span class="n">MeasureFeatures</span><span class="p">,</span> <span class="n">ABC</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Embed detected colonies, or the cells of a fixed grid, as feature vectors.</span>
+
+<span class="sd">    An embedder crops image regions and turns each crop into one vector with</span>
+<span class="sd">    a model (a DINOv2 backbone, say). Unlike every other measurer its output</span>
+<span class="sd">    is not a set of scalar columns in the measurement table: each embedder</span>
+<span class="sd">    writes its own table, ``embeddings/&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;/table.parquet``,</span>
+<span class="sd">    inside the run folder of the pipeline that produced it, keyed</span>
+<span class="sd">    ``&lt;model&gt;/&lt;layer&gt;/&lt;region&gt;``. The layer is ``rgb`` or ``gray``, the</span>
+<span class="sd">    pixels it read. The region is ``objects`` for colonies and ``grid`` for a</span>
+<span class="sd">    grid, or ``objects-&lt;name&gt;`` / ``grid-&lt;name&gt;`` for an embedder given a</span>
+<span class="sd">    ``name``.</span>
+
+<span class="sd">    **Which runs which.** :meth:`ImagePipeline.measure` does **not** run</span>
+<span class="sd">    embedders -- its frame never carries an ``embedding`` column.</span>
+<span class="sd">    :meth:`ImagePipeline.embed` runs them and returns one</span>
+<span class="sd">    :class:`~phenotypic.sdk_._embedding_tables.EmbeddingPayload` per</span>
+<span class="sd">    embedder. Calling :meth:`measure` on an embedder directly returns its</span>
+<span class="sd">    table&#39;s frame, for notebook use.</span>
+
+<span class="sd">    **Regions.** ``regions=&quot;objects&quot;`` embeds each detected colony&#39;s bounding</span>
+<span class="sd">    box and needs a detection to have run (:attr:`requires_objects`);</span>
+<span class="sd">    ``regions=&quot;grid&quot;`` embeds each cell of ``grid``, a</span>
+<span class="sd">    :class:`~phenotypic.grid.ManualGridFinder` whose pixel edges are set per</span>
+<span class="sd">    rig, and needs no objects. A whole-image embedding is a 1 x 1 grid.</span>
+<span class="sd">    Naming an embedder (``name=&quot;wells&quot;``) lets one pipeline hold several</span>
+<span class="sd">    embedders of one model, layer and region -- two grids, or two poolings</span>
+<span class="sd">    of the colonies -- each in its own table. An ``rgb`` and a ``gray`` copy</span>
+<span class="sd">    need no name: the layer is a folder of its own.</span>
+
+<span class="sd">    **Pixels.** :meth:`_layer_pixels` is what an embedder reads:</span>
+<span class="sd">    ``layer=&quot;rgb&quot;`` the colour layer as stored, ``layer=&quot;gray&quot;`` the gray</span>
+<span class="sd">    layer scaled to uint8 and stacked to three identical channels, so a</span>
+<span class="sd">    model that takes RGB embeds either.</span>
+
+<span class="sd">    To implement one, subclass this and define three methods:</span>
+
+<span class="sd">    - :meth:`_embed_boxes` turns ``(N, 4)`` boxes into ``(N, D)`` vectors</span>
+<span class="sd">      (or, for an embedder with a backbone, override the steps below</span>
+<span class="sd">      instead);</span>
+<span class="sd">    - :meth:`model_token` names the model folder (``&quot;dinov2-vitb14&quot;``);</span>
+<span class="sd">    - :meth:`entry_descriptor` describes the model and the vectors.</span>
+
+<span class="sd">    Override :meth:`_embed_object_boxes` as well when a colony&#39;s crop needs</span>
+<span class="sd">    its own pixels (a background mask, a masked pool), and list the fields</span>
+<span class="sd">    that name the model in ``_leading_fields`` to put them before</span>
+<span class="sd">    ``regions``, ``grid``, ``name`` and ``layer`` in the field order.</span>
+
+<span class="sd">    **Three steps.** :meth:`payload` and :meth:`measure` run</span>
+<span class="sd">    :meth:`prepare_regions` (CPU: keys, binds and the backbone&#39;s inputs),</span>
+<span class="sd">    :meth:`encode` (the backbone, through a :class:`RegionEncoder`) and</span>
+<span class="sd">    :meth:`payload_from` (checks, ``float16``, the descriptor). An embedder</span>
+<span class="sd">    with a backbone overrides :meth:`prepare_regions` to cut its crops,</span>
+<span class="sd">    :meth:`inline_encoder` to run them, and :meth:`vectors_from` if it pools</span>
+<span class="sd">    patch grids, so a GPU stage can swap only the encoder.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        regions: ``&quot;objects&quot;`` to embed detected colonies, ``&quot;grid&quot;`` to</span>
+<span class="sd">            embed the cells of ``grid``.</span>
+<span class="sd">        grid: The grid whose cells are embedded, in pixels of the image the</span>
+<span class="sd">            measurer sees. Required with ``regions=&quot;grid&quot;`` and refused</span>
+<span class="sd">            otherwise. A cell outside the image fails that image.</span>
+<span class="sd">        name: Names this embedder&#39;s table, so that one pipeline can hold</span>
+<span class="sd">            several embedders of one model and region: the region becomes</span>
+<span class="sd">            ``objects-&lt;name&gt;`` or ``grid-&lt;name&gt;`` instead of ``objects`` or</span>
+<span class="sd">            ``grid``. A lowercase slug of 1 to 32 characters (``a-z``,</span>
+<span class="sd">            ``0-9`` and ``_``, starting with a letter or digit). ``None``</span>
+<span class="sd">            keeps the plain region.</span>
+<span class="sd">        layer: The pixels embedded: ``&quot;rgb&quot;``, the colour layer as stored,</span>
+<span class="sd">            or ``&quot;gray&quot;``, the gray layer as three identical uint8 channels.</span>
+<span class="sd">            It is the ``&lt;layer&gt;`` folder of the table and its key, and</span>
+<span class="sd">            the entry&#39;s ``input.layer``.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        A toy embedder whose vector is each box&#39;s height and width:</span>
+
+<span class="sd">        &gt;&gt;&gt; import numpy as np</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.abc_ import MeasureEmbedding</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.data import load_synth_yeast_plate</span>
+<span class="sd">        &gt;&gt;&gt; class BoxShape(MeasureEmbedding):</span>
+<span class="sd">        ...     def model_token(self):</span>
+<span class="sd">        ...         return &quot;boxshape-v1&quot;</span>
+<span class="sd">        ...     def entry_descriptor(self):</span>
+<span class="sd">        ...         return {&quot;model&quot;: {&quot;family&quot;: &quot;boxshape&quot;}, &quot;dim&quot;: 2,</span>
+<span class="sd">        ...                 &quot;dtype&quot;: &quot;float16&quot;, &quot;pooling&quot;: &quot;none&quot;}</span>
+<span class="sd">        ...     def _embed_boxes(self, image, boxes):</span>
+<span class="sd">        ...         return np.stack([boxes[:, 2] - boxes[:, 0],</span>
+<span class="sd">        ...                          boxes[:, 3] - boxes[:, 1]], axis=1)</span>
+<span class="sd">        &gt;&gt;&gt; plate = load_synth_yeast_plate()</span>
+<span class="sd">        &gt;&gt;&gt; frame = BoxShape().measure(plate)</span>
+<span class="sd">        &gt;&gt;&gt; list(frame.columns)</span>
+<span class="sd">        [&#39;Object_Label&#39;, &#39;embedding&#39;]</span>
+<span class="sd">        &gt;&gt;&gt; len(frame) == plate.num_objects, frame[&quot;embedding&quot;][0].dtype</span>
+<span class="sd">        (True, dtype(&#39;float16&#39;))</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+
+    <span class="n">regions</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">EmbeddingRegions</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="s2">&quot;objects&quot;</span>
+    <span class="n">grid</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span>  <span class="c1"># type: ignore[valid-type]</span>
+        <span class="n">Union</span><span class="p">[</span><span class="n">OperationField</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">name</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">layer</span><span class="p">:</span> <span class="n">Annotated</span><span class="p">[</span><span class="n">EmbeddingLayer</span><span class="p">,</span> <span class="n">TuneSpec</span><span class="p">(</span><span class="n">tunable</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span> <span class="o">=</span> <span class="s2">&quot;rgb&quot;</span>
+
+    <span class="c1">#: Subclass fields placed before ``regions``, ``grid``, ``name`` and ``layer``, in this order:</span>
+    <span class="c1">#: the ones that name the model (``size``, ``version``, ...), which a</span>
+    <span class="c1">#: reader of a pipeline file looks for first. Empty keeps pydantic&#39;s</span>
+    <span class="c1">#: order, the ABC&#39;s fields first.</span>
+    <span class="n">_leading_fields</span><span class="p">:</span> <span class="n">ClassVar</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">()</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.__pydantic_init_subclass__">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.__pydantic_init_subclass__">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">__pydantic_init_subclass__</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Move ``_leading_fields`` to the front of the subclass&#39;s field order.</span>
+
+<span class="sd">        Pydantic puts inherited fields first, so without this every</span>
+<span class="sd">        embedder&#39;s own model fields would follow ``regions``, ``grid``,</span>
+<span class="sd">        ``name`` and ``layer``.</span>
+<span class="sd">        The same forced-rebuild pattern as the field-append mixins</span>
+<span class="sd">        (``sdk_/mixin/_input_layer_mixin.py``); ``TuneSpec`` metadata and the</span>
+<span class="sd">        docstring descriptions survive it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">__pydantic_init_subclass__</span><span class="p">(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="n">leading</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">_leading_fields</span>
+        <span class="n">fields</span> <span class="o">=</span> <span class="bp">cls</span><span class="o">.</span><span class="n">__pydantic_fields__</span>
+        <span class="n">unknown</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">leading</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">fields</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">unknown</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">._leading_fields names no field </span><span class="si">{</span><span class="n">unknown</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="p">[</span><span class="o">*</span><span class="n">leading</span><span class="p">,</span> <span class="o">*</span><span class="p">(</span><span class="n">name</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">fields</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">leading</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="nb">list</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="o">!=</span> <span class="n">order</span><span class="p">:</span>
+            <span class="n">reordered</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">fields</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">order</span><span class="p">}</span>
+            <span class="n">fields</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span>
+            <span class="n">fields</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">reordered</span><span class="p">)</span>
+            <span class="bp">cls</span><span class="o">.</span><span class="n">model_rebuild</span><span class="p">(</span><span class="n">force</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span></div>
+
+
+    <span class="nd">@field_validator</span><span class="p">(</span><span class="s2">&quot;name&quot;</span><span class="p">)</span>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_name_is_a_slug</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;A name is one lowercase path segment (:func:`check_region_name`).&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">value</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">check_region_name</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+    <span class="nd">@model_validator</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">&quot;after&quot;</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_check_grid_matches_regions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">&quot;MeasureEmbedding&quot;</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``grid`` is required with ``regions=&quot;grid&quot;`` and refused otherwise.&quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;grid&quot;</span><span class="p">:</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.grid</span><span class="w"> </span><span class="kn">import</span> <span class="n">ManualGridFinder</span>
+
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;regions=&#39;grid&#39; needs a grid: pass grid=ManualGridFinder(&quot;</span>
+                    <span class="s2">&quot;row_edges=[...], col_edges=[...]) with the rig&#39;s cell edges&quot;</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="p">,</span> <span class="n">ManualGridFinder</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                    <span class="s2">&quot;grid must be a ManualGridFinder (fixed pixel edges), got &quot;</span>
+                    <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">&quot;</span>
+                <span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">&quot;grid is only used with regions=&#39;grid&#39;; drop it, or set &quot;</span>
+                <span class="s2">&quot;regions=&#39;grid&#39;&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># The subclass contract</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_embed_boxes</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed each box of *image*.</span>
+
+<span class="sd">        The ABC&#39;s inline encoder calls it (through</span>
+<span class="sd">        :meth:`_embed_object_boxes` for objects). Define it, or override</span>
+<span class="sd">        :meth:`prepare_regions` and :meth:`inline_encoder` instead, as an</span>
+<span class="sd">        embedder with a backbone does; one of the two is required.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            image: The image being measured.</span>
+<span class="sd">            boxes: ``(N, 4)`` int64 ``(r0, c0, r1, c1)`` boxes, end-exclusive,</span>
+<span class="sd">                inside the image. ``N &gt;= 1``.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            An ``(N, D)`` float array, ``D == entry_descriptor()[&quot;dim&quot;]``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            NotImplementedError: If the subclass defines neither route.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> defines neither _embed_boxes nor its own &quot;</span>
+            <span class="s2">&quot;prepare_regions and inline_encoder&quot;</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_layer_pixels</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The ``(H, W, 3)`` pixels this embedder reads: its ``layer`` of *image*.</span>
+
+<span class="sd">        ``&quot;rgb&quot;`` is ``image.rgb[:]`` as stored (uint8 or uint16, never</span>
+<span class="sd">        copied). ``&quot;gray&quot;`` is ``image.gray[:]`` scaled to uint8 by its dtype</span>
+<span class="sd">        range, the scaling an RGB crop gets (``[0, 1]`` to ``0..255``), and</span>
+<span class="sd">        stacked to three identical channels, so a model that takes RGB gets</span>
+<span class="sd">        a gray plate unchanged by any colour weighting.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">layer</span> <span class="o">==</span> <span class="s2">&quot;rgb&quot;</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">rgb</span><span class="p">[:])</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.abc_._gpu_detector</span><span class="w"> </span><span class="kn">import</span> <span class="n">_scale_to_uint8</span>
+
+        <span class="n">gray</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">gray</span><span class="p">[:])</span>
+        <span class="n">scaled</span> <span class="o">=</span> <span class="n">gray</span> <span class="k">if</span> <span class="n">gray</span><span class="o">.</span><span class="n">dtype</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">uint8</span> <span class="k">else</span> <span class="n">_scale_to_uint8</span><span class="p">(</span><span class="n">gray</span><span class="p">,</span> <span class="s2">&quot;dtype_range&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">scaled</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="kc">None</span><span class="p">],</span> <span class="mi">3</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_embed_object_boxes</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed each detected object&#39;s box, knowing which object it is.</span>
+
+<span class="sd">        ``regions=&quot;objects&quot;`` calls this; ``regions=&quot;grid&quot;`` calls</span>
+<span class="sd">        :meth:`_embed_boxes`. The default ignores *labels*. Override it when</span>
+<span class="sd">        a crop needs the colony&#39;s own pixels, ``image.objmap[...] == label``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            image: The image being measured.</span>
+<span class="sd">            boxes: As :meth:`_embed_boxes`.</span>
+<span class="sd">            labels: ``(N,)`` int64, the ``Object_Label`` of each box.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            As :meth:`_embed_boxes`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_embed_boxes</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">boxes</span><span class="p">)</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.model_token">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.model_token">[docs]</a>
+    <span class="nd">@abstractmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">model_token</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The model folder name, e.g. ``&quot;dinov2-vitb14&quot;``: one path segment.&quot;&quot;&quot;</span></div>
+
+
+<div class="viewcode-block" id="MeasureEmbedding.entry_descriptor">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.entry_descriptor">[docs]</a>
+    <span class="nd">@abstractmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">entry_descriptor</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The model&#39;s part of the table&#39;s entry (spec D3).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            A dict with at least ``model`` (``{family, hf_id, revision,</span>
+<span class="sd">            patch_size}``, plus ``device``, the device that ran, when the</span>
+<span class="sd">            embedder can resolve one), ``dim`` (the vector length), ``dtype``</span>
+<span class="sd">            (the stored type) and ``pooling`` (the pooling mode).</span>
+<span class="sd">        &quot;&quot;&quot;</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># Derived properties</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">requires_objects</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Whether this embedder needs detected objects: ``regions == &quot;objects&quot;``.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;objects&quot;</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">region</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The table&#39;s region folder: ``objects`` or ``grid``, suffixed ``-&lt;name&gt;`` when named.&quot;&quot;&quot;</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="n">OBJECTS_REGION</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;objects&quot;</span> <span class="k">else</span> <span class="n">GRID_REGION</span>
+        <span class="k">return</span> <span class="n">embedding_region</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.payload_key">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_key">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">payload_key</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``&quot;&lt;model_token()&gt;/&lt;layer&gt;/&lt;region&gt;&quot;``: the entry&#39;s key in its run folder.</span>
+
+<span class="sd">        Two embedders of one pipeline must not share it</span>
+<span class="sd">        (``ImagePipeline`` refuses them), so two embedders of one model,</span>
+<span class="sd">        layer and region need different ``name``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">embedding_key</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model_token</span><span class="p">(),</span> <span class="bp">self</span><span class="o">.</span><span class="n">layer</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">region</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_dim</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_descriptor_dim</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">entry_descriptor</span><span class="p">())</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_descriptor_dim</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">descriptor</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;*descriptor*&#39;s ``dim``, after checking it has every required field.&quot;&quot;&quot;</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="n">_ENTRY_DESCRIPTOR_FIELDS</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">descriptor</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">missing</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">.entry_descriptor() lacks </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">missing</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">descriptor</span><span class="p">[</span><span class="s2">&quot;dim&quot;</span><span class="p">])</span>
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># Measuring</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.measure">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.measure">[docs]</a>
+    <span class="nd">@validate_measure_integrity</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">measure</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">include_meta</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed *image*&#39;s regions and return the embedding table&#39;s frame.</span>
+
+<span class="sd">        This is the notebook entry point. In a pipeline,</span>
+<span class="sd">        :meth:`ImagePipeline.measure` skips embedders and</span>
+<span class="sd">        :meth:`ImagePipeline.embed` runs them, through :meth:`payload`.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            image: The image to embed. With ``regions=&quot;objects&quot;`` it must</span>
+<span class="sd">                carry the objmap of a detection; an image with no objects</span>
+<span class="sd">                gives an empty table.</span>
+<span class="sd">            include_meta: Not supported: an embedding table is never joined</span>
+<span class="sd">                to metadata (spec E5). Must be ``False``.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            For ``regions=&quot;objects&quot;``, ``Object_Label`` and ``embedding``, one</span>
+<span class="sd">            row per object in label order. For ``regions=&quot;grid&quot;``, the</span>
+<span class="sd">            ``Grid_*`` key columns (``RowMajorIdx``, ``RowNum``, ``ColNum``</span>
+<span class="sd">            and the row and column intervals) and ``embedding``, one row per</span>
+<span class="sd">            cell in row-major order. Each ``embedding`` cell is a 1-D</span>
+<span class="sd">            ``numpy.float16`` array of length ``dim``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If *include_meta* is true.</span>
+<span class="sd">            OperationFailedError: If embedding fails, a grid cell falls</span>
+<span class="sd">                outside the image, or the vectors have the wrong shape.</span>
+<span class="sd">            MemoryError: Re-raised unwrapped, as is torch&#39;s</span>
+<span class="sd">                ``OutOfMemoryError`` (:func:`is_out_of_memory`): running out</span>
+<span class="sd">                of memory is the node&#39;s state, not the image&#39;s.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">include_meta</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">&quot;an embedding table carries no metadata (include_meta)&quot;</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_operate</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">is_out_of_memory</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
+                <span class="k">raise</span>
+            <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_image_failure</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_image_failure</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="n">exc</span><span class="p">:</span> <span class="ne">Exception</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">OperationFailedError</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;*exc* as the image&#39;s failure: what :meth:`measure` and :meth:`payload` raise.&quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">OperationFailedError</span><span class="p">(</span>
+            <span class="n">operation</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+            <span class="n">image_name</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="n">err_type</span><span class="o">=</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">),</span>
+            <span class="n">message</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_operate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>  <span class="c1"># type: ignore[override]</span>
+        <span class="n">prepared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_inline</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="n">vectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">inline_encoder</span><span class="p">(</span><span class="n">image</span><span class="p">))</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">(</span>
+            <span class="n">prepared</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stored_vectors</span><span class="p">(</span><span class="n">vectors</span><span class="p">,</span> <span class="n">prepared</span><span class="o">.</span><span class="n">n_regions</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_dim</span><span class="p">())</span>
+        <span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_frame</span><span class="p">(</span><span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedRegions</span><span class="p">,</span> <span class="n">stored</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The table&#39;s frame: *prepared*&#39;s key columns, then ``embedding``.&quot;&quot;&quot;</span>
+        <span class="n">frame</span> <span class="o">=</span> <span class="n">prepared</span><span class="o">.</span><span class="n">keys</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">frame</span><span class="p">[</span><span class="s2">&quot;embedding&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">frame</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_regions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The key columns, the ``(N, 4)`` boxes, and the labels (objects) or ``None``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            GridCellOutsideImageError: As :meth:`_grid_cells`.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">labels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;objects&quot;</span><span class="p">:</span>
+            <span class="n">keys</span><span class="p">,</span> <span class="n">boxes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_object_boxes</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+            <span class="n">labels</span> <span class="o">=</span> <span class="n">keys</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">OBJECT</span><span class="o">.</span><span class="n">LABEL</span><span class="p">)]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">keys</span><span class="p">,</span> <span class="n">boxes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_grid_cells</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">keys</span><span class="o">.</span><span class="n">reset_index</span><span class="p">(</span><span class="n">drop</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">labels</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_object_boxes</span><span class="p">(</span><span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;``Object_Label`` per object, and its end-exclusive bounding box.&quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">skimage.measure</span><span class="w"> </span><span class="kn">import</span> <span class="n">regionprops</span>
+
+        <span class="n">props</span> <span class="o">=</span> <span class="n">regionprops</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">objmap</span><span class="p">[:])</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">prop</span><span class="o">.</span><span class="n">label</span> <span class="k">for</span> <span class="n">prop</span> <span class="ow">in</span> <span class="n">props</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="n">boxes</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">prop</span><span class="o">.</span><span class="n">bbox</span> <span class="k">for</span> <span class="n">prop</span> <span class="ow">in</span> <span class="n">props</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span><span class="nb">str</span><span class="p">(</span><span class="n">OBJECT</span><span class="o">.</span><span class="n">LABEL</span><span class="p">):</span> <span class="n">labels</span><span class="p">}),</span> <span class="n">boxes</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_grid_edges</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+        <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">grid</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">get_row_edges</span><span class="p">(</span><span class="n">image</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">grid</span><span class="o">.</span><span class="n">get_col_edges</span><span class="p">(</span><span class="n">image</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_grid_cells</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The ``Grid_*`` keys of every cell, row-major, and its box.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            GridCellOutsideImageError: Naming the first cell that is empty or</span>
+<span class="sd">                not inside the image, and the image size. It is never clipped</span>
+<span class="sd">                (spec E3a).</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">row_edges</span><span class="p">,</span> <span class="n">col_edges</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_grid_edges</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="n">height</span><span class="p">,</span> <span class="n">width</span> <span class="o">=</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">image</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">2</span><span class="p">])</span>
+        <span class="n">ncols</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">col_edges</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span>
+        <span class="n">rows</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="o">...</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">row</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row_edges</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="n">r0</span><span class="p">,</span> <span class="n">r1</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">row_edges</span><span class="p">[</span><span class="n">row</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">row_edges</span><span class="p">[</span><span class="n">row</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">ncols</span><span class="p">):</span>
+                <span class="n">c0</span><span class="p">,</span> <span class="n">c1</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">col_edges</span><span class="p">[</span><span class="n">col</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">col_edges</span><span class="p">[</span><span class="n">col</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+                <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">r0</span> <span class="o">&lt;</span> <span class="n">r1</span> <span class="o">&lt;=</span> <span class="n">height</span> <span class="ow">and</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">c0</span> <span class="o">&lt;</span> <span class="n">c1</span> <span class="o">&lt;=</span> <span class="n">width</span><span class="p">):</span>
+                    <span class="k">raise</span> <span class="n">GridCellOutsideImageError</span><span class="p">(</span>
+                        <span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">,</span> <span class="p">(</span><span class="n">r0</span><span class="p">,</span> <span class="n">r1</span><span class="p">),</span> <span class="p">(</span><span class="n">c0</span><span class="p">,</span> <span class="n">c1</span><span class="p">),</span> <span class="p">(</span><span class="n">height</span><span class="p">,</span> <span class="n">width</span><span class="p">)</span>
+                    <span class="p">)</span>
+                <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">row</span> <span class="o">*</span> <span class="n">ncols</span> <span class="o">+</span> <span class="n">col</span><span class="p">,</span> <span class="n">row</span><span class="p">,</span> <span class="n">col</span><span class="p">,</span> <span class="n">r0</span><span class="p">,</span> <span class="n">r1</span><span class="p">,</span> <span class="n">c0</span><span class="p">,</span> <span class="n">c1</span><span class="p">))</span>
+        <span class="n">keys</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">_GRID_KEY_COLUMNS</span><span class="p">)),</span>
+            <span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">column</span><span class="p">)</span> <span class="k">for</span> <span class="n">column</span> <span class="ow">in</span> <span class="n">_GRID_KEY_COLUMNS</span><span class="p">],</span>
+        <span class="p">)</span>
+        <span class="n">boxes</span> <span class="o">=</span> <span class="n">keys</span><span class="p">[</span>
+            <span class="p">[</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">GRID</span><span class="o">.</span><span class="n">ROW_INTERVAL_START</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">GRID</span><span class="o">.</span><span class="n">COL_INTERVAL_START</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">GRID</span><span class="o">.</span><span class="n">ROW_INTERVAL_END</span><span class="p">),</span>
+                <span class="nb">str</span><span class="p">(</span><span class="n">GRID</span><span class="o">.</span><span class="n">COL_INTERVAL_END</span><span class="p">),</span>
+            <span class="p">]</span>
+        <span class="p">]</span><span class="o">.</span><span class="n">to_numpy</span><span class="p">(</span><span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">keys</span><span class="p">,</span> <span class="n">boxes</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_stored_vectors</span><span class="p">(</span><span class="n">vectors</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">dim</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;*vectors*, checked to be ``(n, dim)`` and finite, as ``float16``.</span>
+
+<span class="sd">        A zero-row *vectors* (``encode``&#39;s ``(0, 0)``) becomes ``(0, dim)``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            vectors: The encoder&#39;s vectors, region order.</span>
+<span class="sd">            n: The number of regions.</span>
+<span class="sd">            dim: The descriptor&#39;s ``dim``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If the shape is not ``(n, dim)``, or a value is not</span>
+<span class="sd">                finite once stored as ``float16``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">vectors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">vectors</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span> <span class="ow">and</span> <span class="n">vectors</span><span class="o">.</span><span class="n">ndim</span> <span class="o">==</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">vectors</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">vectors</span> <span class="o">=</span> <span class="n">vectors</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">vectors</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">vectors</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dim</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;the encoder returned shape </span><span class="si">{</span><span class="n">vectors</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> regions; &quot;</span>
+                <span class="sa">f</span><span class="s2">&quot;expected (</span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">, dim=</span><span class="si">{</span><span class="n">dim</span><span class="si">}</span><span class="s2">)&quot;</span>
+            <span class="p">)</span>
+        <span class="n">stored</span> <span class="o">=</span> <span class="n">vectors</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">float16</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">&quot;embedding vectors are not finite in float16 (NaN, inf, or &quot;</span>
+                <span class="s2">&quot;beyond +/-65504)&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">stored</span>
+
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+    <span class="c1"># The pipeline seam</span>
+    <span class="c1"># ------------------------------------------------------------------ #</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_params_sha256</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;sha256 of this embedder&#39;s parameters, canonical JSON (``producer.params_sha256``).</span>
+
+<span class="sd">        ``name=None``, ``layer=&quot;rgb&quot;`` and ``compute_dtype=&quot;float32&quot;`` are</span>
+<span class="sd">        left out (:data:`_DIGEST_NEUTRAL_DEFAULTS`), so an unnamed rgb</span>
+<span class="sd">        float32 embedder has the digest it had before those fields existed;</span>
+<span class="sd">        a name, ``layer=&quot;gray&quot;`` or a reduced ``compute_dtype`` is part of it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">model_dump</span><span class="p">(</span><span class="n">mode</span><span class="o">=</span><span class="s2">&quot;json&quot;</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">field</span><span class="p">,</span> <span class="n">neutral</span> <span class="ow">in</span> <span class="n">_DIGEST_NEUTRAL_DEFAULTS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="k">if</span> <span class="n">field</span> <span class="ow">in</span> <span class="n">params</span> <span class="ow">and</span> <span class="n">params</span><span class="p">[</span><span class="n">field</span><span class="p">]</span> <span class="o">==</span> <span class="n">neutral</span><span class="p">:</span>
+                <span class="k">del</span> <span class="n">params</span><span class="p">[</span><span class="n">field</span><span class="p">]</span>
+        <span class="n">canonical</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">params</span><span class="p">,</span> <span class="n">sort_keys</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;,&quot;</span><span class="p">,</span> <span class="s2">&quot;:&quot;</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">canonical</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">()</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.prepare_regions">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.prepare_regions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">prepare_regions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedRegions</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Everything about *image*&#39;s regions an encoder does not compute (#282).</span>
+
+<span class="sd">        The key columns, the inputs, and the descriptor&#39;s ``binds`` and</span>
+<span class="sd">        ``input``, on the CPU and with no model loaded. The ABC&#39;s inputs are</span>
+<span class="sd">        ``&quot;boxes&quot;``: the regions&#39; boxes (and, for objects, their labels), for</span>
+<span class="sd">        :meth:`inline_encoder` to hand to :meth:`_embed_boxes` /</span>
+<span class="sd">        :meth:`_embed_object_boxes`. An embedder with a backbone overrides</span>
+<span class="sd">        this to cut its crops or tiles here, so a GPU stage can run the same</span>
+<span class="sd">        preparation as the inline path.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            image: The image to embed.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The prepared regions, in table order.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            GridCellOutsideImageError: Unwrapped, as :meth:`_grid_cells`</span>
+<span class="sd">                raises it; :meth:`payload` and :meth:`measure` wrap it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="n">keys</span><span class="p">,</span> <span class="n">boxes</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_regions</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+        <span class="n">arrays</span> <span class="o">=</span> <span class="p">(</span><span class="n">boxes</span><span class="p">,)</span> <span class="k">if</span> <span class="n">labels</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">boxes</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepared</span><span class="p">(</span>
+            <span class="n">image</span><span class="p">,</span> <span class="n">keys</span><span class="p">,</span> <span class="n">BackboneInputs</span><span class="p">(</span><span class="n">kind</span><span class="o">=</span><span class="s2">&quot;boxes&quot;</span><span class="p">,</span> <span class="n">arrays</span><span class="o">=</span><span class="n">arrays</span><span class="p">,</span> <span class="n">pooling</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">)</span>
+        <span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepared</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span>
+        <span class="n">keys</span><span class="p">:</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
+        <span class="n">inputs</span><span class="p">:</span> <span class="n">BackboneInputs</span><span class="p">,</span>
+        <span class="n">pool_plan</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedRegions</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;A :class:`PreparedRegions` of *keys* and *inputs*, with *image*&#39;s binds.</span>
+
+<span class="sd">        The descriptor&#39;s ``binds`` are digests of the image the vectors are</span>
+<span class="sd">        computed from, so a writer can tell whether the store it writes still</span>
+<span class="sd">        holds that image (spec D7): for objects the objmap, for a grid the</span>
+<span class="sd">        level-0 array of the series read and the grid edges. ``input`` names</span>
+<span class="sd">        that series and the ``layer`` read; a ``gray`` grid still binds the</span>
+<span class="sd">        primary series&#39; array, the stored pixels gray is computed from, so</span>
+<span class="sd">        staleness tracks the store&#39;s pixels.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._measurement_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">array_digest</span><span class="p">,</span> <span class="n">objmap_digest</span>
+
+        <span class="n">series</span> <span class="o">=</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">primary_series</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">_series_names</span><span class="p">())</span>
+        <span class="n">binds</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;objects&quot;</span><span class="p">:</span>
+            <span class="n">key_column</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">OBJECT</span><span class="o">.</span><span class="n">LABEL</span><span class="p">)</span>
+            <span class="n">binds</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;objmap_path&quot;</span><span class="p">:</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">objmap_path</span><span class="p">(</span><span class="n">series</span><span class="p">),</span>
+                <span class="s2">&quot;objmap_sha256&quot;</span><span class="p">:</span> <span class="n">objmap_digest</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">objmap</span><span class="p">[:]),</span>
+            <span class="p">}</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">key_column</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">GRID</span><span class="o">.</span><span class="n">ROW_MAJOR_IDX</span><span class="p">)</span>
+            <span class="n">row_edges</span><span class="p">,</span> <span class="n">col_edges</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_grid_edges</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+            <span class="n">edges</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span>
+                <span class="p">{</span><span class="s2">&quot;row_edges&quot;</span><span class="p">:</span> <span class="n">row_edges</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="s2">&quot;col_edges&quot;</span><span class="p">:</span> <span class="n">col_edges</span><span class="o">.</span><span class="n">tolist</span><span class="p">()},</span>
+                <span class="n">separators</span><span class="o">=</span><span class="p">(</span><span class="s2">&quot;,&quot;</span><span class="p">,</span> <span class="s2">&quot;:&quot;</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="n">binds</span> <span class="o">=</span> <span class="p">{</span>
+                <span class="s2">&quot;array_sha256&quot;</span><span class="p">:</span> <span class="n">array_digest</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">_store_series_array</span><span class="p">(</span><span class="n">series</span><span class="p">)),</span>
+                <span class="s2">&quot;grid_sha256&quot;</span><span class="p">:</span> <span class="n">hashlib</span><span class="o">.</span><span class="n">sha256</span><span class="p">(</span><span class="n">edges</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">&quot;utf-8&quot;</span><span class="p">))</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span>
+            <span class="p">}</span>
+        <span class="k">return</span> <span class="n">PreparedRegions</span><span class="p">(</span>
+            <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">payload_key</span><span class="p">(),</span>
+            <span class="n">keys</span><span class="o">=</span><span class="n">keys</span><span class="p">,</span>
+            <span class="n">key_column</span><span class="o">=</span><span class="n">key_column</span><span class="p">,</span>
+            <span class="n">inputs</span><span class="o">=</span><span class="n">inputs</span><span class="p">,</span>
+            <span class="n">binds</span><span class="o">=</span><span class="n">binds</span><span class="p">,</span>
+            <span class="nb">input</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;series&quot;</span><span class="p">:</span> <span class="n">series</span><span class="p">,</span> <span class="s2">&quot;level&quot;</span><span class="p">:</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">&quot;layer&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">layer</span><span class="p">},</span>
+            <span class="n">pool_plan</span><span class="o">=</span><span class="n">pool_plan</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare_inline</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">PreparedRegions</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The prepared regions the inline path encodes: :meth:`prepare_regions` (#282 I4).</span>
+
+<span class="sd">        :meth:`measure` and :meth:`payload` prepare through this, never a GPU</span>
+<span class="sd">        stage. An embedder whose inline encoder can cut its inputs a batch at</span>
+<span class="sd">        a time overrides it to defer them, so host memory holds one batch,</span>
+<span class="sd">        not the whole image&#39;s inputs; the bytes must be</span>
+<span class="sd">        :meth:`prepare_regions`&#39;.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">prepare_regions</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_inline_entry_descriptor</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedRegions</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The descriptor :meth:`payload` gives *prepared*&#39;s entry: :meth:`entry_descriptor` (#282).</span>
+
+<span class="sd">        An embedder whose descriptor records how this image&#39;s passes ran (a</span>
+<span class="sd">        ``compute`` block) overrides it.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">entry_descriptor</span><span class="p">()</span>
+
+<div class="viewcode-block" id="MeasureEmbedding.inline_encoder">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.inline_encoder">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">inline_encoder</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">RegionEncoder</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The encoder the inline path uses for *image* (#282).</span>
+
+<span class="sd">        The ABC&#39;s calls :meth:`_embed_object_boxes` (objects) or</span>
+<span class="sd">        :meth:`_embed_boxes` (a grid) on *image*. An embedder whose</span>
+<span class="sd">        :meth:`prepare_regions` cuts crops or tiles overrides this.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">return</span> <span class="n">_InlineBoxEncoder</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MeasureEmbedding.encode">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.encode">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedRegions</span><span class="p">,</span> <span class="n">encoder</span><span class="p">:</span> <span class="n">RegionEncoder</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;*prepared*&#39;s vectors from *encoder*: ``(N, D)``, region order (#282).</span>
+
+<span class="sd">        An image with no regions returns a ``(0, 0)`` float32 array without</span>
+<span class="sd">        calling ``encoder.run`` or :meth:`_dim` (whose descriptor would load a</span>
+<span class="sd">        model); :meth:`payload_from` gives it the descriptor&#39;s ``dim``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">prepared</span><span class="o">.</span><span class="n">n_regions</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">vectors_from</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="n">encoder</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">inputs</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="MeasureEmbedding.vectors_from">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.vectors_from">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">vectors_from</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedRegions</span><span class="p">,</span> <span class="n">outputs</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The ``(N, D)`` vectors, region order, from an encoder&#39;s *outputs* (#282).</span>
+
+<span class="sd">        The ABC&#39;s inputs are pooled by the encoder already, so its one output</span>
+<span class="sd">        is the vectors, returned as they are (no cast: :meth:`payload_from`</span>
+<span class="sd">        casts once, to ``float16``). An embedder whose encoder returns patch</span>
+<span class="sd">        grids (``pooling=&quot;patches&quot;``) overrides this to pool them under the</span>
+<span class="sd">        regions&#39; masks (``prepared.pool_plan``).</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            NotImplementedError: For ``&quot;patches&quot;`` outputs, which need an</span>
+<span class="sd">                override.</span>
+<span class="sd">            ValueError: If there is not exactly one output.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">prepared</span><span class="o">.</span><span class="n">inputs</span><span class="o">.</span><span class="n">pooling</span> <span class="o">==</span> <span class="s2">&quot;patches&quot;</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">NotImplementedError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2"> prepares patch grids; it must override vectors_from&quot;</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">&quot;a </span><span class="si">{</span><span class="n">prepared</span><span class="o">.</span><span class="n">inputs</span><span class="o">.</span><span class="n">kind</span><span class="si">!r}</span><span class="s2"> encoder returns one array, got </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">outputs</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span></div>
+
+
+<div class="viewcode-block" id="MeasureEmbedding.payload_from">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload_from">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">payload_from</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">prepared</span><span class="p">:</span> <span class="n">PreparedRegions</span><span class="p">,</span>
+        <span class="n">vectors</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">descriptor</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmbeddingPayload</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;The payload of *prepared*&#39;s regions and their *vectors* (spec D3, #282).</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            prepared: From :meth:`prepare_regions`.</span>
+<span class="sd">            vectors: From :meth:`encode`, ``(N, descriptor[&quot;dim&quot;])``, or</span>
+<span class="sd">                ``(0, 0)`` for an image with no regions.</span>
+<span class="sd">            descriptor: The model&#39;s part of the entry</span>
+<span class="sd">                (:meth:`entry_descriptor`).</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The payload, keyed :meth:`payload_key`, with ``float16`` vectors</span>
+<span class="sd">            and the descriptor ``{**descriptor, key, input, producer, binds}``.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            ValueError: If *descriptor* lacks a required field, the vectors</span>
+<span class="sd">                are not ``(N, dim)``, or one is not finite in ``float16``.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._embedding_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmbeddingPayload</span>
+
+        <span class="n">dim</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_descriptor_dim</span><span class="p">(</span><span class="n">descriptor</span><span class="p">)</span>
+        <span class="n">stored</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_stored_vectors</span><span class="p">(</span><span class="n">vectors</span><span class="p">,</span> <span class="n">prepared</span><span class="o">.</span><span class="n">n_regions</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
+        <span class="n">entry</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">descriptor</span><span class="p">,</span>
+            <span class="s2">&quot;key&quot;</span><span class="p">:</span> <span class="n">prepared</span><span class="o">.</span><span class="n">key_column</span><span class="p">,</span>
+            <span class="s2">&quot;input&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">input</span><span class="p">),</span>
+            <span class="s2">&quot;producer&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;class&quot;</span><span class="p">:</span> <span class="nb">type</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                <span class="s2">&quot;params_sha256&quot;</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_params_sha256</span><span class="p">(),</span>
+            <span class="p">},</span>
+            <span class="s2">&quot;binds&quot;</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">binds</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="n">EmbeddingPayload</span><span class="p">(</span>
+            <span class="n">key</span><span class="o">=</span><span class="n">prepared</span><span class="o">.</span><span class="n">key</span><span class="p">,</span> <span class="n">frame</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_frame</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="n">stored</span><span class="p">),</span> <span class="n">descriptor</span><span class="o">=</span><span class="n">entry</span>
+        <span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="MeasureEmbedding.payload">
+<a class="viewcode-back" href="../../../api_reference/api/phenotypic.abc_.MeasureEmbedding.html#phenotypic.abc_.MeasureEmbedding.payload">[docs]</a>
+    <span class="nd">@validate_measure_integrity</span><span class="p">()</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">payload</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">image</span><span class="p">:</span> <span class="n">Image</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">export_series</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">EmbeddingPayload</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;Embed *image* and describe the table, for a store writer (spec D3).</span>
+
+<span class="sd">        :meth:`ImagePipeline.embed` calls this for each embedder. It is</span>
+<span class="sd">        :meth:`prepare_regions` (through :meth:`_prepare_inline`), then</span>
+<span class="sd">        :meth:`encode` with :meth:`inline_encoder`, then :meth:`payload_from`</span>
+<span class="sd">        with :meth:`entry_descriptor` (through</span>
+<span class="sd">        :meth:`_inline_entry_descriptor`); see :meth:`_prepared` for the</span>
+<span class="sd">        descriptor&#39;s ``binds`` and ``input``.</span>
+
+<span class="sd">        Args:</span>
+<span class="sd">            image: The image to embed.</span>
+<span class="sd">            export_series: The stored destination series for a process export.</span>
+
+<span class="sd">        Returns:</span>
+<span class="sd">            The payload, keyed :meth:`payload_key`.</span>
+
+<span class="sd">        Raises:</span>
+<span class="sd">            OperationFailedError: As :meth:`measure`.</span>
+<span class="sd">            MemoryError: Re-raised unwrapped, as :meth:`measure` does.</span>
+<span class="sd">        &quot;&quot;&quot;</span>
+        <span class="k">if</span> <span class="n">export_series</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="n">export_series</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">&quot;rgb&quot;</span><span class="p">,</span> <span class="s2">&quot;gray&quot;</span><span class="p">)</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">export_series</span> <span class="o">==</span> <span class="s2">&quot;gray&quot;</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">layer</span> <span class="o">==</span> <span class="s2">&quot;rgb&quot;</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;cannot bind a </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">layer</span><span class="si">}</span><span class="s2"> embedding to the </span><span class="si">{</span><span class="n">export_series</span><span class="si">!r}</span><span class="s2"> series&quot;</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">prepared</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare_inline</span><span class="p">(</span><span class="n">image</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">export_series</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">prepared</span><span class="o">.</span><span class="n">input</span><span class="p">[</span><span class="s2">&quot;series&quot;</span><span class="p">]</span> <span class="o">!=</span> <span class="n">export_series</span><span class="p">:</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_</span><span class="w"> </span><span class="kn">import</span> <span class="n">ngff_</span>
+                <span class="kn">from</span><span class="w"> </span><span class="nn">phenotypic.sdk_._measurement_tables</span><span class="w"> </span><span class="kn">import</span> <span class="n">array_digest</span>
+
+                <span class="n">binds</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">prepared</span><span class="o">.</span><span class="n">binds</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">regions</span> <span class="o">==</span> <span class="s2">&quot;objects&quot;</span><span class="p">:</span>
+                    <span class="n">binds</span><span class="p">[</span><span class="s2">&quot;objmap_path&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">ngff_</span><span class="o">.</span><span class="n">objmap_path</span><span class="p">(</span><span class="n">export_series</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">binds</span><span class="p">[</span><span class="s2">&quot;array_sha256&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">array_digest</span><span class="p">(</span><span class="n">image</span><span class="o">.</span><span class="n">_store_series_array</span><span class="p">(</span><span class="n">export_series</span><span class="p">))</span>
+                <span class="n">prepared</span> <span class="o">=</span> <span class="n">replace</span><span class="p">(</span>
+                    <span class="n">prepared</span><span class="p">,</span> <span class="n">binds</span><span class="o">=</span><span class="n">binds</span><span class="p">,</span> <span class="nb">input</span><span class="o">=</span><span class="p">{</span><span class="o">**</span><span class="n">prepared</span><span class="o">.</span><span class="n">input</span><span class="p">,</span> <span class="s2">&quot;series&quot;</span><span class="p">:</span> <span class="n">export_series</span><span class="p">}</span>
+                <span class="p">)</span>
+            <span class="n">vectors</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">inline_encoder</span><span class="p">(</span><span class="n">image</span><span class="p">))</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">payload_from</span><span class="p">(</span><span class="n">prepared</span><span class="p">,</span> <span class="n">vectors</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_inline_entry_descriptor</span><span class="p">(</span><span class="n">prepared</span><span class="p">))</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">is_out_of_memory</span><span class="p">(</span><span class="n">exc</span><span class="p">):</span>
+                <span class="k">raise</span>
+            <span class="k">raise</span> <span class="bp">self</span><span class="o">.</span><span class="n">_image_failure</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">exc</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span></div>
+</div>
+
+</pre></div>
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

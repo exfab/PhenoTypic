@@ -5,10 +5,15 @@
     "url": "https://exfab.github.io/PhenoTypic/experimental/"
   },
   {
-    "name": "v0.20.2 (stable)",
-    "version": "v0.20.2",
-    "url": "https://exfab.github.io/PhenoTypic/v0.20.2/",
+    "name": "v0.21.0 (stable)",
+    "version": "v0.21.0",
+    "url": "https://exfab.github.io/PhenoTypic/v0.21.0/",
     "preferred": true
+  },
+  {
+    "name": "v0.20.2",
+    "version": "v0.20.2",
+    "url": "https://exfab.github.io/PhenoTypic/v0.20.2/"
   },
   {
     "name": "v0.20.1",

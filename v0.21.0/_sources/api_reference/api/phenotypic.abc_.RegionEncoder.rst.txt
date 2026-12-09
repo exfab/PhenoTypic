@@ -1,0 +1,26 @@
+phenotypic.abc\_.RegionEncoder
+==============================
+
+.. currentmodule:: phenotypic.abc_
+
+.. autoclass:: RegionEncoder
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~RegionEncoder.__init__
+      ~RegionEncoder.run
+   
+   
+
+   
+   
+   

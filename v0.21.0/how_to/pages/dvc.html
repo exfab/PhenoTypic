@@ -1,0 +1,1272 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Track a Run with DVC &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../../_static/sidebar-resize.css?v=bc74e319" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../../_static/documentation_options.js?v=88e4c0c0"></script>
+    <script src="../../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'how_to/pages/dvc';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'v0.21.0';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/v0.21.0/how_to/pages/dvc.html" />
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" />
+    <link rel="next" title="Explanation" href="../../explanation/index.html" />
+    <link rel="prev" title="Generate HTML Processing Reports" href="generate_reports.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.0" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown current active">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal current active"
+             href="../index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown current active">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal current active"
+             href="../index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item">
+      <a class="nav-link nav-internal" href="../../measurements_ref/index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><p aria-level="2" class="caption" role="heading"><span class="caption-text">Correction &amp; Preprocessing</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/correct_grid_rotation.html">How To: Correct Grid Rotation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/enhance_low_contrast.html">How To: Enhance Low-Contrast Images</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/crop_and_pad.html">How To: Crop and Pad Images for Batch Consistency</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/denoise_low_light.html">How To: Denoise Low-Light Images</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Detection &amp; Refinement</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/choose_detection_algorithm.html">How To: Choose a Detection Algorithm</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/refine_noisy_boundaries.html">How To: Refine Noisy Detection Boundaries</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/manual_grid_detection.html">How To: Manual Grid Detection When Automatic Fails</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/combine_detectors.html">How To: Combine Detectors with CompositeDetector</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/merge_fragmented_detections.html">How To: Merge Fragmented Detections</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gpu_detection_setup.html">GPU-Accelerated Colony Detection</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">Measurement &amp; Analysis</span></p>
+<ul class="nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/measure_colony_size_intensity.html">How To: Measure Colony Size and Intensity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/correct_edge_effects.html">How To: Correct Edge Effects in Plate Assays</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/fit_logistic_growth.html">How To: Fit Logistic Growth Models</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../notebooks/assess_image_quality.html">How To: Assess Image Quality Before Pipeline Design</a></li>
+<li class="toctree-l1"><a class="reference internal" href="embeddings.html">Embed colonies on GPUs</a></li>
+</ul>
+<p aria-level="2" class="caption" role="heading"><span class="caption-text">CLI &amp; Infrastructure</span></p>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="rembi_metadata.html">Describe a run’s metadata with REMBI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="slurm_pipelines.html">SLURM Pipelines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="polars_cpu_build.html">Choosing the polars CPU build (lts-cpu vs stock)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tuning.html">Hyperparameter Tuning</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tune_distributed_hpcc.html">Distributed Tuning on HPCC Clusters</a></li>
+<li class="toctree-l1"><a class="reference internal" href="gui_hub.html">GUI hub</a></li>
+<li class="toctree-l1"><a class="reference internal" href="serialize_pipelines.html">Serialize and Share Pipelines</a></li>
+<li class="toctree-l1"><a class="reference internal" href="migrate_ome_zarr.html">Migrate legacy results and provenance</a></li>
+<li class="toctree-l1"><a class="reference internal" href="reference_metadata.html">Subtract a media blank with reference metadata</a></li>
+<li class="toctree-l1"><a class="reference internal" href="zarr_storage.html">Store Results in OME-Zarr</a></li>
+<li class="toctree-l1"><a class="reference internal" href="generate_reports.html">Generate HTML Processing Reports</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Track a Run with DVC</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="../index.html" class="nav-link">How-To Guides</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Track a Run with DVC</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section class="tex2jax_ignore mathjax_ignore" id="track-a-run-with-dvc">
+<h1>Track a Run with DVC<a class="headerlink" href="#track-a-run-with-dvc" title="Link to this heading">#</a></h1>
+<p>Make a PhenoTypic run a <a class="reference external" href="https://dvc.org">DVC</a> pipeline stage, so that the
+inputs, the pipeline parameters, the outputs and the run’s summary metrics are
+versioned together. This page covers a local stage, a SLURM stage, a
+process-mode stage, how to change parameters, and what to do after you curate
+results in the GUI.</p>
+<p>DVC is not a dependency of PhenoTypic and PhenoTypic never imports it. Install
+it in your own environment (for example <code class="docutils literal notranslate"><span class="pre">uvx</span> <span class="pre">--from</span> <span class="pre">'dvc&gt;=3,&lt;4'</span> <span class="pre">dvc</span> <span class="pre">...</span></code>). The
+commands below were checked against DVC 3.67.1.</p>
+<p><strong>Every stage command starts with <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span></code>.</strong> A stage runs with DVC’s own
+environment, and a DVC run through <code class="docutils literal notranslate"><span class="pre">uvx</span></code> puts its own Python first on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>,
+even when your project’s environment is activated. A bare
+<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">phenotypic</span></code> then starts a Python without PhenoTypic
+(<code class="docutils literal notranslate"><span class="pre">No</span> <span class="pre">module</span> <span class="pre">named</span> <span class="pre">'phenotypic'</span></code>). A bare <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> is found only when
+your environment is activated, and even then the <code class="docutils literal notranslate"><span class="pre">python</span></code> it launches after
+<code class="docutils literal notranslate"><span class="pre">--</span></code> is DVC’s. <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span></code> resolves both from the project’s environment, and a
+command <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> launches inherits that <code class="docutils literal notranslate"><span class="pre">PATH</span></code>.
+If you do not use uv, install DVC into the same environment as PhenoTypic and
+drop the <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span></code>.</p>
+<section id="the-three-outputs">
+<h2>The Three Outputs<a class="headerlink" href="#the-three-outputs" title="Link to this heading">#</a></h2>
+<p>A run writes three directories under <code class="docutils literal notranslate"><span class="pre">--output</span></code>, and nothing else at the root
+(process mode differs: see <a class="reference internal" href="#dvc-process-mode"><span class="std std-ref">A Process-Mode Stage</span></a>):</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Out</p></th>
+<th class="head"><p>Holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">out/deliverables</span></code></p></td>
+<td><p>measurements, analysis, dashboards, QC, <code class="docutils literal notranslate"><span class="pre">metrics.json</span></code>, <code class="docutils literal notranslate"><span class="pre">schema.json</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">out/results</span></code></p></td>
+<td><p>one OME-Zarr store per image</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">out/.phenotypic</span></code></p></td>
+<td><p>machine state: progress, failure journal, event log, pipeline copy</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Declare all three with <code class="docutils literal notranslate"><span class="pre">persist:</span> <span class="pre">true</span></code>. Continuation, figure run folders and
+embeddings depend on outputs surviving a re-run, and DVC deletes a stage’s outs
+before running it unless they are persisted. <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code> remains the only
+thing that wipes an output.</p>
+<p>DVC treats a declared out that is missing after the command as a failure:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ERROR: failed to reproduce &#39;run&#39;: output &#39;out/results&#39; does not exist
+</pre></div>
+</div>
+<p>(exit code 255). An existing but empty out only warns
+(<code class="docutils literal notranslate"><span class="pre">WARNING:</span> <span class="pre">'out/results'</span> <span class="pre">is</span> <span class="pre">empty.</span></code>). PhenoTypic creates all three outs in every
+mode except process mode, even when every image fails, so a stage whose images
+all fail ends with the run’s own exit code (see <a class="reference internal" href="#dvc-exit-codes"><span class="std std-ref">Exit Codes</span></a>) and not
+with this error. A process-mode stage declares a different out; see
+<a class="reference internal" href="#dvc-process-mode"><span class="std std-ref">A Process-Mode Stage</span></a>.</p>
+</section>
+<section id="a-local-stage">
+<h2>A Local Stage<a class="headerlink" href="#a-local-stage" title="Link to this heading">#</a></h2>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># dvc.yaml</span>
+<span class="nt">stages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">run</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16</span>
+<span class="w">    </span><span class="nt">deps</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">pipeline.pht-pipe.json</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/deliverables</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/results</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/.phenotypic</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+
+<span class="nt">metrics</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">out/deliverables/metrics.json</span>
+
+<span class="nt">plots</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/deliverables/measurements.tsv</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">x</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Metadata_ImageName</span>
+<span class="w">      </span><span class="nt">y</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Size_Area</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">params:</span> <span class="pre">-</span> <span class="pre">pipeline.pht-pipe.json:</span></code> with no keys tracks every key in the file.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">metrics:</span></code> and <code class="docutils literal notranslate"><span class="pre">plots:</span></code> are top-level sections. They may point inside an out,
+so they do not create overlapping outputs.</p></li>
+<li><p>The plot columns are examples. <code class="docutils literal notranslate"><span class="pre">Metadata_ImageName</span></code> is in every mirror;
+<code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> exists only when the pipeline has a <code class="docutils literal notranslate"><span class="pre">MeasureSize</span></code> measurer. Plot
+a column your own run produced.
+<code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">plots</span></code> reads CSV, TSV, JSON and YAML but not Parquet, so point it at
+the TSV tables.</p></li>
+</ul>
+<p>The tables are TSV, and curation in the GUI rewrites both <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code>
+and <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code>, so a curated edit reaches the TSV you plot. Excel
+opens a <code class="docutils literal notranslate"><span class="pre">.tsv</span></code> through its import dialog (Data &gt; From Text/CSV, or File &gt; Open
+with “All Files”), not by double-click on every platform. Three points follow:</p>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> is retired.</strong> No run or curation writes it. A tree
+written before this change keeps its old <code class="docutils literal notranslate"><span class="pre">measurements.csv</span></code> until its next
+finalize or curation, which unlinks it after the TSV is published.</p></li>
+<li><p><strong>After upgrading, curate once (or re-run) a tree that an older GUI
+curated.</strong> Until then its <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> holds the <strong>uncurated</strong> rows,
+because the older GUI wrote the curation to the CSV and the Parquet only.
+PhenoTypic’s own readers use the Parquet and are unaffected; DVC <code class="docutils literal notranslate"><span class="pre">plots:</span></code> and
+anyone opening the TSV are not.</p></li>
+<li><p><strong>A failed TSV write during finalize keeps the previous text mirror.</strong> The
+run is then not published, so no PhenoTypic reader trusts it, but
+<code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> can still hold rows from an earlier run (possibly another
+pipeline or <code class="docutils literal notranslate"><span class="pre">--metadata</span></code>). The next successful finalize replaces it.</p></li>
+</ul>
+<p>Run it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>repro
+</pre></div>
+</div>
+<section id="metrics-and-the-column-schema">
+<span id="dvc-metrics"></span><h3>Metrics and the column schema<a class="headerlink" href="#metrics-and-the-column-schema" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">deliverables/metrics.json</span></code> is written when the run finalizes. Its keys:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;images&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;accepted&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;failed&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;succeeded&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">2</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;metadata&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;phantoms&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;objects&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">&quot;measured&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">180</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;phenotypic_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;0.21.0&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;pipeline_sha256&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;schema_version&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">pipeline_sha256</span></code> is the digest of the pipeline that produced every aggregated
+table, and it <strong>may be <code class="docutils literal notranslate"><span class="pre">null</span></code></strong>: it is <code class="docutils literal notranslate"><span class="pre">null</span></code> whenever the tables do not all
+record the same pipeline digest or do not record one. Do not rely on a value.
+When an embedding step ran, an <code class="docutils literal notranslate"><span class="pre">embeddings</span></code> block adds <code class="docutils literal notranslate"><span class="pre">{rows,</span> <span class="pre">stale_skipped}</span></code>
+per entry.</p>
+<p>After a <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> run, <code class="docutils literal notranslate"><span class="pre">images.failed</span></code> counts the images whose
+re-measure failed in that run, so it agrees with the exit code <code class="docutils literal notranslate"><span class="pre">3</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">images.succeeded</span></code> leaves them out. A re-measure that fails before it replaces
+the image’s table leaves the store as it was, so that image’s <strong>previous</strong>
+measurements are still in the tables.</p>
+<p><code class="docutils literal notranslate"><span class="pre">deliverables/schema.json</span></code> lists every column of each published table with its
+dtype, producing measurer, and <code class="docutils literal notranslate"><span class="pre">MeasurementInfo</span></code> description.</p>
+<p>Both files are byte-stable: no timestamps, sorted keys, so identical runs give
+identical bytes and <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">metrics</span> <span class="pre">diff</span></code> is meaningful.</p>
+</section>
+</section>
+<section id="a-slurm-stage">
+<h2>A SLURM Stage<a class="headerlink" href="#a-slurm-stage" title="Link to this heading">#</a></h2>
+<p>A SLURM run returns exit code <code class="docutils literal notranslate"><span class="pre">4</span></code> at submission, long before it finishes. DVC
+hashes a stage’s outs the moment its command exits, and it fails a stage whose
+command exits non-zero. So a SLURM stage is one command: <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>
+launches the submission itself, then waits for the run to end.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">stages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">run</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run phenotypic-wait --output out -- python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --slurm slurm_partition=intel --slurm mem_gb=16 --slurm time=240</span>
+<span class="w">    </span><span class="nt">deps</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">pipeline.pht-pipe.json</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/deliverables</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/results</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/.phenotypic</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<p>Everything after <code class="docutils literal notranslate"><span class="pre">--</span></code> is the submit command. <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> runs it as a
+child process (no shell) in its own working directory, environment and
+terminal, so the bare <code class="docutils literal notranslate"><span class="pre">python</span></code> after <code class="docutils literal notranslate"><span class="pre">--</span></code> is the one <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span></code> put first on
+<code class="docutils literal notranslate"><span class="pre">PATH</span></code>. It then acts on the child’s exit code:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">4</span></code> (submitted): it waits for the run, as described below;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">0</span></code> or <code class="docutils literal notranslate"><span class="pre">3</span></code> (the command ran locally and already finished): returned as-is,
+with no waiting;</p></li>
+<li><p>any other code is returned as-is, and nothing is waited for. A submit killed
+by signal N returns <code class="docutils literal notranslate"><span class="pre">128</span> <span class="pre">+</span> <span class="pre">N</span></code>, the shell’s convention; a submit command that
+cannot be found returns <code class="docutils literal notranslate"><span class="pre">127</span></code>.</p></li>
+</ul>
+<p>It refuses to launch, with a usage error (exit <code class="docutils literal notranslate"><span class="pre">2</span></code>), when:</p>
+<ul class="simple">
+<li><p>nothing follows <code class="docutils literal notranslate"><span class="pre">--</span></code>;</p></li>
+<li><p>the submit command names an output (<code class="docutils literal notranslate"><span class="pre">-o</span></code>/<code class="docutils literal notranslate"><span class="pre">--output</span></code>) that resolves to a
+different directory from <code class="docutils literal notranslate"><span class="pre">--output</span></code> (a relative path resolves against the
+current directory, which the child shares);</p></li>
+<li><p>the submit command runs <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">migrate</span></code>.</p></li>
+</ul>
+<p>Only the options after the program <code class="docutils literal notranslate"><span class="pre">phenotypic</span></code> (<code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">-m</span> <span class="pre">phenotypic</span> <span class="pre">…</span></code> or the
+<code class="docutils literal notranslate"><span class="pre">phenotypic</span></code> console script) are read, so a wrapper’s own options before it,
+such as <code class="docutils literal notranslate"><span class="pre">srun</span> <span class="pre">-o</span> <span class="pre">slurm.log</span></code>, are not taken as the run’s. A command that runs no
+<code class="docutils literal notranslate"><span class="pre">phenotypic</span></code> program by name, such as a wrapper script, is launched unchecked.
+<code class="docutils literal notranslate"><span class="pre">--timeout-seconds</span></code> bounds the wait, never the submit.</p>
+<p><strong>If a job of <code class="docutils literal notranslate"><span class="pre">--output</span></code> is already running</strong>, <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> does not launch
+the submit. It prints that it is attaching, names the run’s lifecycle
+generation and active jobs, and waits for that run exactly as after a <code class="docutils literal notranslate"><span class="pre">4</span></code>. Only
+one SLURM run per output can be live, so this is the run the stage started
+earlier. The waiter cannot check that it uses the same pipeline; the message
+names the generation so you can.</p>
+<p>If you submit separately, <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span> <span class="pre">--output</span> <span class="pre">out</span></code> without <code class="docutils literal notranslate"><span class="pre">--</span></code> only
+waits. In a <code class="docutils literal notranslate"><span class="pre">dvc.yaml</span></code> that form needs the submit to count as success, because
+DVC stops a <code class="docutils literal notranslate"><span class="pre">cmd</span></code> list at the first command that exits non-zero:
+<code class="docutils literal notranslate"><span class="pre">cmd:</span> <span class="pre">[&quot;uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">-m</span> <span class="pre">phenotypic</span> <span class="pre">...</span> <span class="pre">--slurm</span> <span class="pre">...;</span> <span class="pre">test</span> <span class="pre">$?</span> <span class="pre">-eq</span> <span class="pre">4&quot;,</span> <span class="pre">&quot;uv</span> <span class="pre">run</span> <span class="pre">phenotypic-wait</span> <span class="pre">--output</span> <span class="pre">out&quot;]</span></code>.</p>
+<p>Once the run is submitted, <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> polls the scheduler and the run
+state every <code class="docutils literal notranslate"><span class="pre">--poll-seconds</span></code> (default 60) and exits with the code the run would
+have returned locally:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">0</span></code> once this submission published and no image failed terminally;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">3</span></code> once it published, some images failed terminally, every accepted
+image has a result (a success or a terminal failure), <strong>and the published
+outputs still cover the run</strong> (see <a class="reference internal" href="#dvc-accept-failures"><span class="std std-ref">Completing a stage that has terminal failures</span></a> to complete the
+stage anyway). A run where every image failed published nothing and is <code class="docutils literal notranslate"><span class="pre">3</span></code>
+as well;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">5</span></code> when no job is alive and the run <strong>ended without finishing</strong>: this
+submission published nothing (a finalizer killed for running out of memory, a
+cancelled run), some images were never attempted (an array task killed
+before its images wrote a result), or it published outputs that <strong>no longer
+cover the run</strong>. The usual cause of the last is a finalize that left out a
+store it could not project; the waiter then names the stores and says to
+re-measure them with <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> (or, for a pipeline that reads reference
+metadata, to re-run them with <code class="docutils literal notranslate"><span class="pre">--restart</span></code>). <strong>Every image failed after a
+<code class="docutils literal notranslate"><span class="pre">--restart</span></code> that kept an earlier run’s results</strong> is a fourth case: the
+finalizer ran, but the earlier master in <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> means the run cannot
+be read as finished, and a plain re-run leaves it so. The waiter says to
+re-run with <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code> until an image verifies, or to start over with
+<code class="docutils literal notranslate"><span class="pre">--overwrite</span></code>. Otherwise re-run the same command;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">6</span></code> after <code class="docutils literal notranslate"><span class="pre">--timeout-seconds</span></code> (default: wait indefinitely). Nothing is
+cancelled;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">1</span></code> when the poll itself fails five times in a row (an unreadable state file,
+a scheduler command that raises); each failure is printed and retried first.
+<code class="docutils literal notranslate"><span class="pre">130</span></code> when the waiter is interrupted. Neither cancels anything, and the run
+goes on.</p></li>
+</ul>
+<p>Details that matter:</p>
+<ul class="simple">
+<li><p><strong>After cancelling a SLURM run and continuing it locally, use the CLI’s own
+exit code, not <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>’s.</strong> The waiter reads the fence on disk at its
+first poll, a local run writes none, and so the waiter keeps following the
+cancelled generation and can exit <code class="docutils literal notranslate"><span class="pre">5</span></code> even though the local run exits <code class="docutils literal notranslate"><span class="pre">3</span></code>.</p></li>
+<li><p>“Published” is bound to <strong>this submission’s lifecycle generation</strong>, read at the
+first poll. A re-submission whose finalizer dies does not read as published
+because an earlier run’s outputs still match.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> resubmission keeps no run state, so its terminal failures
+are counted from the failure journal rows its own jobs wrote. It exits <code class="docutils literal notranslate"><span class="pre">3</span></code>
+when one of its images failed, as a local <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> does.</p></li>
+<li><p>Any live job keeps it waiting. A scheduler that cannot be queried also keeps it
+waiting; it never guesses.</p></li>
+<li><p>It never aggregates, publishes or cancels, and the only thing it submits is
+the command you give it after <code class="docutils literal notranslate"><span class="pre">--</span></code>. Its only write is
+refreshing <code class="docutils literal notranslate"><span class="pre">.phenotypic/verification_cache.json</span></code>, which the run-state check
+already does and which is harmless.</p></li>
+<li><p>Ctrl-C (or DVC’s interrupt) while the submit runs waits for the submit to
+exit, so it can record what it submitted, and returns the submit’s code
+without waiting for the run. Run the same command again to attach to it.</p></li>
+<li><p>It does <strong>not</strong> serve <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">migrate</span></code>.</p></li>
+</ul>
+<section id="run-dvc-repro-itself-inside-a-slurm-job">
+<h3>Run <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> itself inside a Slurm job<a class="headerlink" href="#run-dvc-repro-itself-inside-a-slurm-job" title="Link to this heading">#</a></h3>
+<p>Head nodes kill long-running processes, and the waiter may poll for days. Run the
+whole <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> inside a small, long-walltime job:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sbatch<span class="w"> </span>--partition<span class="o">=</span>intel<span class="w"> </span>--cpus-per-task<span class="o">=</span><span class="m">1</span><span class="w"> </span>--mem<span class="o">=</span>4G<span class="w"> </span>--time<span class="o">=</span><span class="m">7</span>-00:00:00<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output<span class="o">=</span>dvc-repro-%j.log<span class="w"> </span>--wrap<span class="o">=</span><span class="s1">&#39;uvx --from dvc==3.67.1 dvc repro&#39;</span>
+</pre></div>
+</div>
+<p><strong>If that job hits its walltime</strong>, or DVC is killed, the SLURM run keeps going
+without anything waiting for it, and DVC records nothing. Submit the same
+<code class="docutils literal notranslate"><span class="pre">sbatch</span></code> line again. The stage’s <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> finds the run’s jobs still
+active, attaches to that run instead of submitting a second one, and the stage
+completes when the run ends. If the run ended in the meantime, the stage
+launches the submit again, which is an ordinary continuation: with every image
+done it exits <code class="docutils literal notranslate"><span class="pre">0</span></code> or <code class="docutils literal notranslate"><span class="pre">3</span></code> at once, and otherwise it submits only what is left,
+which the waiter then waits for.</p>
+</section>
+</section>
+<section id="a-process-mode-stage">
+<span id="dvc-process-mode"></span><h2>A Process-Mode Stage<a class="headerlink" href="#a-process-mode-stage" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">process</span></code> exports one layer per image and mirrors the input tree. It
+writes no <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> and no <code class="docutils literal notranslate"><span class="pre">results/</span></code>: the exported layers sit under the
+output root itself, beside <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code>. So the out is the whole <code class="docutils literal notranslate"><span class="pre">out</span></code> root:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">stages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">export</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run python -m phenotypic --mode process --layer gray -i data -o out -p pipeline.pht-pipe.json --njobs 16</span>
+<span class="w">    </span><span class="nt">deps</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">pipeline.pht-pipe.json</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<p>(There is no <code class="docutils literal notranslate"><span class="pre">metrics:</span></code> here: process mode produces no <code class="docutils literal notranslate"><span class="pre">metrics.json</span></code>.)</p>
+<p><strong>An in-place process run is not a DVC stage.</strong> When <code class="docutils literal notranslate"><span class="pre">--output</span></code> equals
+<code class="docutils literal notranslate"><span class="pre">--input</span></code>, the input tree would also be the out, and a DVC stage must write new
+stores rather than rewrite its own dependency.</p>
+</section>
+<section id="cache-type">
+<h2>Cache Type<a class="headerlink" href="#cache-type" title="Link to this heading">#</a></h2>
+<p>Keep DVC’s default <code class="docutils literal notranslate"><span class="pre">cache.type</span></code>, <code class="docutils literal notranslate"><span class="pre">reflink,copy</span></code>. Reflinks need Btrfs, XFS or OCFS2,
+so on GPFS this resolves to <strong>a copy</strong>: every out is copied into the cache once,
+and checked out by copy again. That is the cost of the default.</p>
+<p><code class="docutils literal notranslate"><span class="pre">hardlink</span></code> and <code class="docutils literal notranslate"><span class="pre">symlink</span></code> are unsupported. DVC makes linked files read-only, and
+<code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code> holds files appended in place by concurrent writers (the
+failure journal, the event log, the SLURM ledger), as do some files under
+<code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> (the QC database, GUI curation). The run preflight warns
+(<code class="docutils literal notranslate"><span class="pre">PF-DVC-LINKED-CACHE</span></code>) when the enclosing project selects either link type. It
+reads only the project’s <code class="docutils literal notranslate"><span class="pre">.dvc/config</span></code> and <code class="docutils literal notranslate"><span class="pre">.dvc/config.local</span></code>, not the global or
+system DVC config, so set the type in the project.</p>
+</section>
+<section id="should-results-be-cached">
+<h2>Should <code class="docutils literal notranslate"><span class="pre">results/</span></code> Be Cached?<a class="headerlink" href="#should-results-be-cached" title="Link to this heading">#</a></h2>
+<p>A directory out is hashed file by file and copied into the cache. On a large run
+that is the dominant cost. It was measured, not guessed: a bounded subset of a
+real run (303 of 6,657 stores, 17,101 files, 60.16 GB; one cold node, DVC 3.67.1,
+default copy cache) gave:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Step</p></th>
+<th class="head"><p>Measured (303 stores)</p></th>
+<th class="head"><p>Extrapolated to 6,657 stores</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">add</span> <span class="pre">out/results</span></code></p></td>
+<td><p>1,909.7 s</p></td>
+<td><p>about 11.7 h</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">status</span></code>, cold</p></td>
+<td><p>13.7 s</p></td>
+<td><p>about 5.0 min</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">status</span></code>, warm</p></td>
+<td><p>6.1 s</p></td>
+<td><p>about 2.2 min</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">commit</span></code> after one modified file</p></td>
+<td><p>10.4 s</p></td>
+<td><p>about 3.8 min</p></td>
+</tr>
+<tr class="row-even"><td><p>Cache size</p></td>
+<td><p>60.12 GB</p></td>
+<td><p>about 1.32 TB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The extrapolation is linear by store count and assumes uniform stores; the
+<code class="docutils literal notranslate"><span class="pre">status</span></code> and <code class="docutils literal notranslate"><span class="pre">commit</span></code> figures are upper bounds because DVC re-hashes only what
+changed.</p>
+<p>For a tree of this size, set <code class="docutils literal notranslate"><span class="pre">cache:</span> <span class="pre">false</span></code> on <code class="docutils literal notranslate"><span class="pre">out/results</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/deliverables</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/results</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">          </span><span class="nt">cache</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/.phenotypic</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<p>DVC still records the out’s hash in <code class="docutils literal notranslate"><span class="pre">dvc.lock</span></code> and still detects changes, but
+the stores are not copied into the cache, saving about 1.3 TB. <strong>This does not
+make the first hash free.</strong> The split of the measured <code class="docutils literal notranslate"><span class="pre">add</span></code> time between hashing
+and copying was not measured, so <code class="docutils literal notranslate"><span class="pre">cache:</span> <span class="pre">false</span></code> saves the copy only. The first
+hash of a full tree still costs part of that time. Note also that
+<code class="docutils literal notranslate"><span class="pre">cache:</span> <span class="pre">false</span></code> on any out disables DVC’s run cache for the stage, and an
+uncached out cannot be restored by <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">checkout</span></code>. For small runs, keep the
+default. Keep <code class="docutils literal notranslate"><span class="pre">deliverables</span></code> and <code class="docutils literal notranslate"><span class="pre">.phenotypic</span></code> cached either way.</p>
+</section>
+<section id="change-parameters">
+<h2>Change Parameters<a class="headerlink" href="#change-parameters" title="Link to this heading">#</a></h2>
+<p>The pipeline JSON is the params file. Override a single value for one
+experiment with <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">exp</span> <span class="pre">run</span> <span class="pre">-S</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>exp<span class="w"> </span>run<span class="w"> </span>-S<span class="w"> </span><span class="s1">&#39;pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true&#39;</span>
+</pre></div>
+</div>
+<p>The path is <code class="docutils literal notranslate"><span class="pre">pipe_cfgs.&lt;OpKey&gt;.params.&lt;field&gt;</span></code>, where <code class="docutils literal notranslate"><span class="pre">&lt;OpKey&gt;</span></code> is the key the
+operation has in the pipeline’s <code class="docutils literal notranslate"><span class="pre">ops</span></code>. Two caveats:</p>
+<ul class="simple">
+<li><p>An op key that contains a <code class="docutils literal notranslate"><span class="pre">.</span></code> cannot be addressed, because DVC splits the path
+on dots.</p></li>
+<li><p>DVC writes JSON through <code class="docutils literal notranslate"><span class="pre">json.dump</span></code>, and likely rewrites the file as a single
+line. The content is the same; a diff of the file is not readable.</p></li>
+</ul>
+</section>
+<section id="after-curation-in-the-gui">
+<h2>After Curation in the GUI<a class="headerlink" href="#after-curation-in-the-gui" title="Link to this heading">#</a></h2>
+<p>Curating results in the GUI changes files inside <code class="docutils literal notranslate"><span class="pre">out/deliverables</span></code>, so
+<code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">status</span></code> reports that out as modified. That is intended. Record the curated
+state with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>commit
+</pre></div>
+</div>
+<p>Curated edits reach <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code> and <code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code> alike.</p>
+<p><strong>Curate after the last <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code>.</strong> A re-run of a stage whose run has failed
+images re-finalizes and reseeds the mirror <strong>without</strong> your curation. The
+labels survive in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/curation_labels.parquet</span></code>, and the viewer
+re-applies them at its next curation write, but until then the mirror shows the
+uncurated rows. A complete run’s re-run is a no-op and keeps the curated mirror.</p>
+<p><strong>Never run the same output from the CLI and the GUI at once.</strong> Nothing
+records a local CLI run’s liveness, so the GUI cannot see it and may claim an
+output a CLI process is still writing.</p>
+<p>Don’t curate an output while a local CLI run is re-running it. If you did, run
+the same command again once it finishes, then curate once more: your labels are
+kept.</p>
+</section>
+<section id="exit-codes">
+<span id="dvc-exit-codes"></span><h2>Exit Codes<a class="headerlink" href="#exit-codes" title="Link to this heading">#</a></h2>
+<p>The exit code is a contract: a DVC stage acts on it without parsing logs. The
+values are <code class="docutils literal notranslate"><span class="pre">phenotypic.sdk_.RunExitCode</span></code>.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">COMPLETE</span></code></p></td>
+<td><p>finished, no image failed terminally</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">1</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ERROR</span></code></p></td>
+<td><p>a runtime or configuration error</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">2</span></code></p></td>
+<td><p>none</p></td>
+<td><p>a usage error: Click’s own code, for a refused option combination</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">3</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">COMPLETE_WITH_FAILURES</span></code></p></td>
+<td><p>finished, some images failed terminally</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">4</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">SUBMITTED</span></code></p></td>
+<td><p>submitted to SLURM, not finished</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">5</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ENDED_UNPUBLISHED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>: no job is alive, and the run ended without finishing: nothing was published, accepted images were never attempted, or the published outputs no longer cover the run (for example, a store the finalizer could not project was left out); re-run the same command, or re-measure the stores the message names. Every image failed beside an earlier run’s master (after <code class="docutils literal notranslate"><span class="pre">--restart</span></code>): re-run with <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code> until an image verifies, or start over with <code class="docutils literal notranslate"><span class="pre">--overwrite</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">6</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">WAIT_TIMEOUT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> gave up after <code class="docutils literal notranslate"><span class="pre">--timeout-seconds</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span> <span class="pre">--output</span> <span class="pre">out</span> <span class="pre">--</span> <span class="pre">&lt;submit&gt;</span></code> returns the submit’s own code
+whenever the submit does not exit <code class="docutils literal notranslate"><span class="pre">4</span></code>, so any code above can come from it, as
+can <code class="docutils literal notranslate"><span class="pre">128</span> <span class="pre">+</span> <span class="pre">N</span></code> for a submit killed by signal N. <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> itself also
+exits <code class="docutils literal notranslate"><span class="pre">1</span></code> when its polls keep failing and <code class="docutils literal notranslate"><span class="pre">130</span></code> when interrupted.</p>
+<p>DVC treats any non-zero code as a failed stage, so by default <code class="docutils literal notranslate"><span class="pre">3</span></code> fails the
+stage while the outputs of the images that succeeded remain on disk. DVC writes
+no <code class="docutils literal notranslate"><span class="pre">dvc.lock</span></code> entry, and the next <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> runs the stage again, which exits
+<code class="docutils literal notranslate"><span class="pre">3</span></code> again, because a recorded terminal failure is not retried.</p>
+<section id="completing-a-stage-that-has-terminal-failures">
+<span id="dvc-accept-failures"></span><h3>Completing a stage that has terminal failures<a class="headerlink" href="#completing-a-stage-that-has-terminal-failures" title="Link to this heading">#</a></h3>
+<p>A dataset with one plate that cannot be measured, such as an empty plate that
+raises <code class="docutils literal notranslate"><span class="pre">NoObjectsError</span></code>, exits <code class="docutils literal notranslate"><span class="pre">3</span></code> on every run. To let its stage complete, add
+<code class="docutils literal notranslate"><span class="pre">--accept-failures</span></code> to <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run phenotypic-wait --output out --accept-failures -- python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --slurm slurm_partition=intel</span>
+</pre></div>
+</div>
+<p>A final <code class="docutils literal notranslate"><span class="pre">3</span></code> becomes <code class="docutils literal notranslate"><span class="pre">0</span></code>, after the waiter prints how many images failed
+terminally. That holds whether the <code class="docutils literal notranslate"><span class="pre">3</span></code> came from the wait or from a submit that
+ran locally, so the launch form also serves a <strong>local</strong> stage: drop the
+<code class="docutils literal notranslate"><span class="pre">--slurm</span></code> options and keep the rest. No other code changes; <code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">2</span></code>, <code class="docutils literal notranslate"><span class="pre">5</span></code> and
+<code class="docutils literal notranslate"><span class="pre">6</span></code> still fail the stage, including a <code class="docutils literal notranslate"><span class="pre">5</span></code> for a run whose published outputs left
+out an unreadable store.</p>
+<p>What it costs:</p>
+<ul class="simple">
+<li><p><strong>DVC records the run as successful.</strong> <code class="docutils literal notranslate"><span class="pre">dvc.lock</span></code> is written, <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">status</span></code>
+reports the stage up to date, and downstream stages run on the images that
+succeeded. An image that failed in a full run is absent from every table;
+one whose <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> re-measure failed usually keeps its previous
+measurements (see <a class="reference internal" href="#dvc-metrics"><span class="std std-ref">Metrics and the column schema</span></a>).</p></li>
+<li><p><strong>The failures are visible only in the outputs.</strong> <code class="docutils literal notranslate"><span class="pre">metrics.json</span></code>’s
+<code class="docutils literal notranslate"><span class="pre">images.failed</span></code> holds the count, and <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">metrics</span> <span class="pre">diff</span></code> shows it changing.
+The failures themselves are in <code class="docutils literal notranslate"><span class="pre">.phenotypic/terminal_failures.jsonl</span></code>.</p></li>
+<li><p><strong>A clean <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> does not retry them.</strong> The stage is up to date, so
+nothing runs. To retry, add <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code> to the submit command, which
+changes the stage and makes DVC run it.</p></li>
+</ul>
+<p>Without the flag, the exit-code contract is unchanged.</p>
+</section>
+</section>
+<section id="after-dvc-checkout-of-another-revision">
+<h2>After <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">checkout</span></code> of Another Revision<a class="headerlink" href="#after-dvc-checkout-of-another-revision" title="Link to this heading">#</a></h2>
+<p>A <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">checkout</span></code> restores <code class="docutils literal notranslate"><span class="pre">out/.phenotypic</span></code> from that revision along with the
+other outs. What it restores is checked before it is trusted:</p>
+<ul class="simple">
+<li><p>A per-image record names the digests of the store it describes. A record
+restored beside a store it does not describe is rejected, and that image
+runs again. The outcome can be behind, never wrong.</p></li>
+<li><p>The lifecycle fence <code class="docutils literal notranslate"><span class="pre">out/.phenotypic/progress/slurm_lifecycle.json</span></code> may be
+restored as <code class="docutils literal notranslate"><span class="pre">active</span></code>, naming SLURM jobs from that revision’s run. The next
+run asks the scheduler about those jobs rather than trusting the flag, so
+ended jobs do not block it.</p></li>
+</ul>
+<p>That breaks down once SLURM has forgotten the jobs. After its <code class="docutils literal notranslate"><span class="pre">MinJobAge</span></code> and
+<code class="docutils literal notranslate"><span class="pre">PurgeJobAfter</span></code> limits, <code class="docutils literal notranslate"><span class="pre">squeue</span></code> reports <code class="docutils literal notranslate"><span class="pre">Invalid</span> <span class="pre">job</span> <span class="pre">id</span></code> and <code class="docutils literal notranslate"><span class="pre">sacct</span></code> returns
+no rows. PhenoTypic then cannot tell whether a job is running, and it never
+calls an unknown job ended. Every run over that output refuses with
+<code class="docutils literal notranslate"><span class="pre">Ledgered</span> <span class="pre">SLURM</span> <span class="pre">jobs</span> <span class="pre">are</span> <span class="pre">unverified:</span> <span class="pre">&lt;ids&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> waits
+instead of attaching. There is no override flag. To recover by hand:</p>
+<ol class="arabic">
+<li><p>Confirm that none of the listed jobs is running, from a node where
+<code class="docutils literal notranslate"><span class="pre">squeue</span></code> works: <code class="docutils literal notranslate"><span class="pre">squeue</span> <span class="pre">--jobs</span> <span class="pre">&lt;ids&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">sacct</span> <span class="pre">-j</span> <span class="pre">&lt;ids&gt;</span></code>. Then confirm no
+unrecorded submission is queued:
+<code class="docutils literal notranslate"><span class="pre">squeue</span> <span class="pre">--noheader</span> <span class="pre">--format='%i|%k'</span> <span class="pre">|</span> <span class="pre">grep</span> <span class="pre">phenotypic:</span></code>.</p></li>
+<li><p>Mark the restored fence inactive:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;&#39;PY&#39;</span>
+<span class="s">import json, pathlib</span>
+<span class="s">fence = pathlib.Path(&quot;out/.phenotypic/progress/slurm_lifecycle.json&quot;)</span>
+<span class="s">state = json.loads(fence.read_text(encoding=&quot;utf-8&quot;))</span>
+<span class="s">state[&quot;active&quot;] = False</span>
+<span class="s">fence.write_text(json.dumps(state, indent=2), encoding=&quot;utf-8&quot;)</span>
+<span class="s">PY</span>
+</pre></div>
+</div>
+</li>
+</ol>
+<p>Do <strong>not</strong> delete the file instead. Without a fence, every generation in the
+job ledger is checked, so the same unverified jobs still refuse the run. The
+next run replaces the inactive fence with its own.</p>
+</section>
+<section id="reclaim-cache-space">
+<h2>Reclaim Cache Space<a class="headerlink" href="#reclaim-cache-space" title="Link to this heading">#</a></h2>
+<p>Tracking <code class="docutils literal notranslate"><span class="pre">.phenotypic/</span></code> makes the cache grow: it changes on every run. Remove
+cache entries no revision refers to with:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>gc<span class="w"> </span>--workspace
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">--workspace</span></code> keeps only what the current workspace uses; add <code class="docutils literal notranslate"><span class="pre">--all-branches</span></code>
+or <code class="docutils literal notranslate"><span class="pre">--all-tags</span></code> to keep what other revisions need. Read <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">gc</span> <span class="pre">--help</span></code> before
+running it on a shared cache.</p>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#the-three-outputs">The Three Outputs</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-local-stage">A Local Stage</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#metrics-and-the-column-schema">Metrics and the column schema</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-slurm-stage">A SLURM Stage</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#run-dvc-repro-itself-inside-a-slurm-job">Run <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> itself inside a Slurm job</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-process-mode-stage">A Process-Mode Stage</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cache-type">Cache Type</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#should-results-be-cached">Should <code class="docutils literal notranslate"><span class="pre">results/</span></code> Be Cached?</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#change-parameters">Change Parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#after-curation-in-the-gui">After Curation in the GUI</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#exit-codes">Exit Codes</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#completing-a-stage-that-has-terminal-failures">Completing a stage that has terminal failures</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#after-dvc-checkout-of-another-revision">After <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">checkout</span></code> of Another Revision</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reclaim-cache-space">Reclaim Cache Space</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../../_sources/how_to/pages/dvc.md.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

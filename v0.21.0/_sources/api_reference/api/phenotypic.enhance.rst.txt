@@ -1,0 +1,70 @@
+﻿phenotypic.enhance
+==================
+
+.. automodule:: phenotypic.enhance
+   :no-index:
+
+   
+   
+   
+
+   
+   
+   
+
+   
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+      :toctree:
+      :template: class.rst
+      :nosignatures:
+   
+      DenoiseBayesShrink
+      LocalEdgeDenoise
+      EnhanceBlockMatch
+      EnhanceLocalContrast
+      StructureSmoothing
+      ContrastStretching
+      ContrastGamma
+      ContrastLog
+      ContrastSigmoid
+      FocusEdgeFrangi
+      BlurGauss
+      SubtractGaussian
+      SubtractBlank
+      GrayOpening
+      FocusEdgeHessian
+      FlattenIllumination
+      InvertImage
+      FocusEdgeLaplace
+      MedianFilter
+      FocusEdgeMeijering
+      FocusBlobLoG
+      DenoiseNonLocalMeans
+      SubtractOpening
+      FocusEdgePhase
+      FocusEdgeMonogenicPhase
+      FocusEdgeTwoKPhase
+      FocusEdgeColorPhase
+      EnhanceRankMedian
+      SubtractRollingBall
+      SubtractPolySurface
+      FocusEdgeSato
+      FocusEdgeSobel
+      SharpenEdgeGauss
+      DenoiseVisuShrink
+      WhiteTophatEnhance
+      SubtractWhiteTophat
+      SetDetectMode
+      CompositeEnhance
+   
+   
+
+   
+   
+   
+
+
+

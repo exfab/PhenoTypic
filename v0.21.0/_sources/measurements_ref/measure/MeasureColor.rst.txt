@@ -1,0 +1,245 @@
+.. _measurement-op-measurecolor:
+
+MeasureColor
+============
+
+Measure robust colorimetric statistics for each colony.
+
+Parameters and usage: :py:class:`MeasureColor <phenotypic.measure.MeasureColor>`.
+
+- **One row per:** detected colony
+- **Written to:** ``deliverables/measurements.tsv`` (every operation, with your metadata joined) and ``deliverables/measurements_by_feature/MeasureColor.csv``, each with a ``.parquet`` beside it
+- **Columns:** 55
+
+.. _measurement-info-colorlab:
+
+:doc:`ColorLab </api_reference/api/phenotypic.schema.ColorLab>`
+---------------------------------------------------------------
+
+.. list-table:: Metric family: **ColorLab**
+   :header-rows: 1
+   :class: phenotypic-measurement-table
+
+   * - Column
+     - Description
+     - Type
+     - Categories
+   * - ``ColorLab_L*GeoMedian``
+     - Lightness (CIE L*, from 0 for black to 100 for white) of the colony's geometric-median color: the L*a*b* point with the smallest total distance (ΔE76) to the colony's pixels.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_a*GeoMedian``
+     - Green-red coordinate (CIE a*: negative is green, positive is red) of the colony's geometric-median color: the L*a*b* point with the smallest total distance (ΔE76) to the colony's pixels.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_b*GeoMedian``
+     - Blue-yellow coordinate (CIE b*: negative is blue, positive is yellow) of the colony's geometric-median color: the L*a*b* point with the smallest total distance (ΔE76) to the colony's pixels.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_L*Medoid``
+     - Lightness (CIE L*, from 0 for black to 100 for white) of the colony's medoid color: the colony pixel with the smallest total ΔE2000 color difference to all the colony's pixels. Found deterministically (no random sampling): the candidates are the object pixels nearest a tightly converged L*a*b* geometric median, each scored against every object pixel, which recovers the exhaustive medoid on a unimodal colour cloud. That candidate centre is computed separately and more tightly than the reported ``*GeoMedian`` columns, so it need not equal them. Only the object's own pixels are used, never a neighbouring object's.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - :bdg-ref-info-line:`Starting Metrics <measurement-category-startingmetrics>`
+   * - ``ColorLab_a*Medoid``
+     - Green-red coordinate (CIE a*: negative is green, positive is red) of the colony's medoid color: the colony pixel with the smallest total ΔE2000 color difference to all the colony's pixels. Found deterministically (no random sampling): the candidates are the object pixels nearest a tightly converged L*a*b* geometric median, each scored against every object pixel, which recovers the exhaustive medoid on a unimodal colour cloud. That candidate centre is computed separately and more tightly than the reported ``*GeoMedian`` columns, so it need not equal them. Only the object's own pixels are used, never a neighbouring object's.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - :bdg-ref-info-line:`Starting Metrics <measurement-category-startingmetrics>`
+   * - ``ColorLab_b*Medoid``
+     - Blue-yellow coordinate (CIE b*: negative is blue, positive is yellow) of the colony's medoid color: the colony pixel with the smallest total ΔE2000 color difference to all the colony's pixels. Found deterministically (no random sampling): the candidates are the object pixels nearest a tightly converged L*a*b* geometric median, each scored against every object pixel, which recovers the exhaustive medoid on a unimodal colour cloud. That candidate centre is computed separately and more tightly than the reported ``*GeoMedian`` columns, so it need not equal them. Only the object's own pixels are used, never a neighbouring object's.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - :bdg-ref-info-line:`Starting Metrics <measurement-category-startingmetrics>`
+   * - ``ColorLab_DeltaE2000MedianFromMedoid``
+     - Median color difference (ΔE2000) between the colony's pixels and its medoid color (robust perceptual MAD).
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_DeltaE2000MeanFromMedoid``
+     - Mean color difference (ΔE2000) between the colony's pixels and its medoid color (color-uniformity standard).
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_DeltaE2000P95FromMedoid``
+     - 95th percentile of the color difference (ΔE2000) between the colony's pixels and its medoid color (worst-case / sectoring flag).
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_LabTotalVariance``
+     - How spread out the colony's pixel colors are around their average color, as the sum of the variances of L*, a* and b*. It is the trace of the 3x3 L*a*b* covariance (var L* + var a* + var b*); mean-squared ΔE76 spread about the arithmetic mean (NOT about the reported GeoMedian/Medoid center).
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+   * - ``ColorLab_MedoidColorHex``
+     - sRGB hex string of the ΔE2000 medoid color; for plot visualization only (not a numeric measurement)
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+     - 
+
+.. _measurement-info-colorhsv:
+
+:doc:`ColorHSV </api_reference/api/phenotypic.schema.ColorHSV>`
+---------------------------------------------------------------
+
+.. list-table:: Metric family: **ColorHSV**
+   :header-rows: 1
+   :class: phenotypic-measurement-table
+
+   * - Column
+     - Description
+     - Type
+   * - ``ColorHSV_HueRobustMean``
+     - Hue of the colony's robust center color, as a fraction of a full turn around the color wheel. It is the hue of the cone-embedded geometric-median robust center (circular-correct): the geometric median of the pixels at (S·V·cos 2πH, S·V·sin 2πH, V), which handles the wrap-around of hue at red.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+   * - ``ColorHSV_SaturationRobustMean``
+     - Saturation of the colony's robust center color, from 0 for gray to 1 for a fully saturated color. It is the saturation of the cone-embedded geometric-median robust center.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+   * - ``ColorHSV_ValueRobustMean``
+     - Brightness (HSV value, from 0 to 1) of the colony's robust center color. It is the value of the cone-embedded geometric-median robust center.
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+   * - ``ColorHSV_HSVConeVariance``
+     - How spread out the colony's pixel colors are in the HSV cone, as the sum of the variances of the three cone coordinates. It is the trace of the HSV cone-Cartesian covariance (single 3D HSV spread scalar); spread about the arithmetic mean of the cone coordinates (NOT about the reported RobustMean center).
+     - :bdg-ref-primary:`Tier 2 · Descriptive trait <measurement-tiers>`
+
+.. _measurement-info-colorxyz:
+
+:doc:`ColorXYZ </api_reference/api/phenotypic.schema.ColorXYZ>`
+---------------------------------------------------------------
+
+Written only when ``include_XYZ=True``.
+
+.. list-table:: Metric family: **ColorXYZ**
+   :header-rows: 1
+   :class: phenotypic-measurement-table
+
+   * - Column
+     - Description
+     - Type
+   * - ``ColorXYZ_CieXMin``
+     - Lowest CIE 1931 X tristimulus value among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXQ1``
+     - CIE 1931 X tristimulus value that about a quarter of the colony's pixels are at or below. It is the 25th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXMean``
+     - Average CIE 1931 X tristimulus value of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXMedian``
+     - Median CIE 1931 X tristimulus value of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXQ3``
+     - CIE 1931 X tristimulus value that about three quarters of the colony's pixels are at or below. It is the 75th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXMax``
+     - Highest CIE 1931 X tristimulus value among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXStdDev``
+     - How much the CIE 1931 X tristimulus value varies across the colony's pixels, as its population standard deviation.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieXCoeffVar``
+     - How much the CIE 1931 X tristimulus value varies across the colony's pixels relative to its mean, as the standard deviation divided by the mean. The ratio is then multiplied by (1 + 1/n), where n is the colony's pixel count.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYMin``
+     - Lowest CIE 1931 Y tristimulus value (relative luminance) among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYQ1``
+     - CIE 1931 Y tristimulus value (relative luminance) that about a quarter of the colony's pixels are at or below. It is the 25th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYMean``
+     - Average CIE 1931 Y tristimulus value (relative luminance) of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYMedian``
+     - Median CIE 1931 Y tristimulus value (relative luminance) of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYQ3``
+     - CIE 1931 Y tristimulus value (relative luminance) that about three quarters of the colony's pixels are at or below. It is the 75th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYMax``
+     - Highest CIE 1931 Y tristimulus value (relative luminance) among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYStdDev``
+     - How much the CIE 1931 Y tristimulus value (relative luminance) varies across the colony's pixels, as its population standard deviation.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieYCoeffVar``
+     - How much the CIE 1931 Y tristimulus value (relative luminance) varies across the colony's pixels relative to its mean, as the standard deviation divided by the mean. The ratio is then multiplied by (1 + 1/n), where n is the colony's pixel count.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZMin``
+     - Lowest CIE 1931 Z tristimulus value among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZQ1``
+     - CIE 1931 Z tristimulus value that about a quarter of the colony's pixels are at or below. It is the 25th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZMean``
+     - Average CIE 1931 Z tristimulus value of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZMedian``
+     - Median CIE 1931 Z tristimulus value of the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZQ3``
+     - CIE 1931 Z tristimulus value that about three quarters of the colony's pixels are at or below. It is the 75th percentile, linearly interpolated.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZMax``
+     - Highest CIE 1931 Z tristimulus value among the colony's pixels.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZStdDev``
+     - How much the CIE 1931 Z tristimulus value varies across the colony's pixels, as its population standard deviation.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``ColorXYZ_CieZCoeffVar``
+     - How much the CIE 1931 Z tristimulus value varies across the colony's pixels relative to its mean, as the standard deviation divided by the mean. The ratio is then multiplied by (1 + 1/n), where n is the colony's pixel count.
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+
+.. _measurement-info-colorxy:
+
+:doc:`Colorxy </api_reference/api/phenotypic.schema.Colorxy>`
+-------------------------------------------------------------
+
+Written only when ``include_xy=True``.
+
+.. list-table:: Metric family: **Colorxy**
+   :header-rows: 1
+   :class: phenotypic-measurement-table
+
+   * - Column
+     - Description
+     - Type
+   * - ``Colorxy_xMin``
+     - Lowest CIE x chromaticity coordinate among the colony's pixels. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xQ1``
+     - CIE x chromaticity coordinate that about a quarter of the colony's pixels are at or below. It is the 25th percentile, linearly interpolated. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xMean``
+     - Average CIE x chromaticity coordinate of the colony's pixels. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xMedian``
+     - Median CIE x chromaticity coordinate of the colony's pixels. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xQ3``
+     - CIE x chromaticity coordinate that about three quarters of the colony's pixels are at or below. It is the 75th percentile, linearly interpolated. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xMax``
+     - Highest CIE x chromaticity coordinate among the colony's pixels. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xStdDev``
+     - How much the CIE x chromaticity coordinate varies across the colony's pixels, as its population standard deviation. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_xCoeffVar``
+     - How much the CIE x chromaticity coordinate varies across the colony's pixels relative to its mean, as the standard deviation divided by the mean. The ratio is then multiplied by (1 + 1/n), where n is the colony's pixel count. Each pixel's x is X / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yMin``
+     - Lowest CIE y chromaticity coordinate among the colony's pixels. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yQ1``
+     - CIE y chromaticity coordinate that about a quarter of the colony's pixels are at or below. It is the 25th percentile, linearly interpolated. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yMean``
+     - Average CIE y chromaticity coordinate of the colony's pixels. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yMedian``
+     - Median CIE y chromaticity coordinate of the colony's pixels. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yQ3``
+     - CIE y chromaticity coordinate that about three quarters of the colony's pixels are at or below. It is the 75th percentile, linearly interpolated. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yMax``
+     - Highest CIE y chromaticity coordinate among the colony's pixels. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yStdDev``
+     - How much the CIE y chromaticity coordinate varies across the colony's pixels, as its population standard deviation. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`
+   * - ``Colorxy_yCoeffVar``
+     - How much the CIE y chromaticity coordinate varies across the colony's pixels relative to its mean, as the standard deviation divided by the mean. The ratio is then multiplied by (1 + 1/n), where n is the colony's pixel count. Each pixel's y is Y / (X + Y + Z).
+     - :bdg-ref-warning:`Tier 3 · Discriminative feature <measurement-tiers>`

@@ -1,0 +1,47 @@
+phenotypic.sdk\_.RunExitCode
+============================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoclass:: RunExitCode
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~RunExitCode.conjugate
+      ~RunExitCode.bit_length
+      ~RunExitCode.bit_count
+      ~RunExitCode.to_bytes
+      ~RunExitCode.from_bytes
+      ~RunExitCode.as_integer_ratio
+      ~RunExitCode.is_integer
+      ~RunExitCode.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~RunExitCode.real
+      ~RunExitCode.imag
+      ~RunExitCode.numerator
+      ~RunExitCode.denominator
+      ~RunExitCode.COMPLETE
+      ~RunExitCode.ERROR
+      ~RunExitCode.COMPLETE_WITH_FAILURES
+      ~RunExitCode.SUBMITTED
+      ~RunExitCode.ENDED_UNPUBLISHED
+      ~RunExitCode.WAIT_TIMEOUT
+   
+   

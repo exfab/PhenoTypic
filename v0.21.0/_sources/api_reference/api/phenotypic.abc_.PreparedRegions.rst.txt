@@ -1,0 +1,38 @@
+phenotypic.abc\_.PreparedRegions
+================================
+
+.. currentmodule:: phenotypic.abc_
+
+.. autoclass:: PreparedRegions
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~PreparedRegions.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~PreparedRegions.n_regions
+      ~PreparedRegions.pool_plan
+      ~PreparedRegions.key
+      ~PreparedRegions.keys
+      ~PreparedRegions.key_column
+      ~PreparedRegions.inputs
+      ~PreparedRegions.binds
+      ~PreparedRegions.input
+   
+   

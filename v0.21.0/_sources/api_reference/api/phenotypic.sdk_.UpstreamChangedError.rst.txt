@@ -1,0 +1,6 @@
+phenotypic.sdk\_.UpstreamChangedError
+=====================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoexception:: UpstreamChangedError

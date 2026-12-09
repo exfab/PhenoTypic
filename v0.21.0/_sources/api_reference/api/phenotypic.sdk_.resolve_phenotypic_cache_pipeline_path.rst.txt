@@ -1,0 +1,6 @@
+phenotypic.sdk\_.resolve\_phenotypic\_cache\_pipeline\_path
+===========================================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: resolve_phenotypic_cache_pipeline_path

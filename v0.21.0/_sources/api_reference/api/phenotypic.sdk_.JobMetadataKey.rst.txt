@@ -1,0 +1,57 @@
+phenotypic.sdk\_.JobMetadataKey
+===============================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoclass:: JobMetadataKey
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~JobMetadataKey.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~JobMetadataKey.BIT_DEPTH
+      ~JobMetadataKey.CHUNK_JOB_IDS
+      ~JobMetadataKey.CHUNK_SCRIPTS
+      ~JobMetadataKey.DATASETS
+      ~JobMetadataKey.DETECT_MODE
+      ~JobMetadataKey.EMBED_REVISIONS
+      ~JobMetadataKey.EMBED_STAGE
+      ~JobMetadataKey.EXECUTION_MODE
+      ~JobMetadataKey.FIGURES_RUN_DATE
+      ~JobMetadataKey.GUI_RECORD_GENERATION
+      ~JobMetadataKey.IMAGE_TASK_MAPPING
+      ~JobMetadataKey.IMAGE_TYPE
+      ~JobMetadataKey.INCLUDE_DATASET_COLUMN
+      ~JobMetadataKey.INITIATED_AT_UTC
+      ~JobMetadataKey.INITIATED_PID
+      ~JobMetadataKey.INPUT_PATH
+      ~JobMetadataKey.METADATA_CSV
+      ~JobMetadataKey.NCOLS
+      ~JobMetadataKey.NO_QC
+      ~JobMetadataKey.NROWS
+      ~JobMetadataKey.ORCHESTRATION_EPOCH
+      ~JobMetadataKey.PIPELINE_PATH
+      ~JobMetadataKey.PROCESSING_GENERATION
+      ~JobMetadataKey.RUN_MODE
+      ~JobMetadataKey.SLURM_JOB_IDS
+      ~JobMetadataKey.START_TIME
+      ~JobMetadataKey.STUDY_YAML
+   
+   

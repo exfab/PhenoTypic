@@ -1,0 +1,6 @@
+phenotypic.sdk\_.declared\_measurement\_table\_path
+===================================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: declared_measurement_table_path

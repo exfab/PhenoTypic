@@ -1,0 +1,6 @@
+phenotypic.sdk\_.run\_finished\_with\_failures
+==============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: run_finished_with_failures

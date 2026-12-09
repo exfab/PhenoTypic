@@ -1,0 +1,6 @@
+phenotypic.sdk\_.EmbeddingTableUnreadableError
+==============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autoexception:: EmbeddingTableUnreadableError

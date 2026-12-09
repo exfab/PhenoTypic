@@ -1,0 +1,95 @@
+phenotypic.measure.MeasureDinoEmbedding
+=======================================
+
+.. currentmodule:: phenotypic.measure
+
+.. autoclass:: MeasureDinoEmbedding
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~MeasureDinoEmbedding.__init__
+      ~MeasureDinoEmbedding.backbone_key
+      ~MeasureDinoEmbedding.construct
+      ~MeasureDinoEmbedding.copy
+      ~MeasureDinoEmbedding.crop_geometry
+      ~MeasureDinoEmbedding.dict
+      ~MeasureDinoEmbedding.encode
+      ~MeasureDinoEmbedding.entry_descriptor
+      ~MeasureDinoEmbedding.entry_descriptor_for
+      ~MeasureDinoEmbedding.from_json
+      ~MeasureDinoEmbedding.from_orm
+      ~MeasureDinoEmbedding.get_measurement_infoclasses
+      ~MeasureDinoEmbedding.inline_encoder
+      ~MeasureDinoEmbedding.json
+      ~MeasureDinoEmbedding.measure
+      ~MeasureDinoEmbedding.model_construct
+      ~MeasureDinoEmbedding.model_copy
+      ~MeasureDinoEmbedding.model_dump
+      ~MeasureDinoEmbedding.model_dump_json
+      ~MeasureDinoEmbedding.model_json_schema
+      ~MeasureDinoEmbedding.model_parametrized_name
+      ~MeasureDinoEmbedding.model_post_init
+      ~MeasureDinoEmbedding.model_rebuild
+      ~MeasureDinoEmbedding.model_token
+      ~MeasureDinoEmbedding.model_validate
+      ~MeasureDinoEmbedding.model_validate_json
+      ~MeasureDinoEmbedding.model_validate_strings
+      ~MeasureDinoEmbedding.output_header
+      ~MeasureDinoEmbedding.output_header_placeholders
+      ~MeasureDinoEmbedding.output_unit
+      ~MeasureDinoEmbedding.parse_file
+      ~MeasureDinoEmbedding.parse_obj
+      ~MeasureDinoEmbedding.parse_raw
+      ~MeasureDinoEmbedding.payload
+      ~MeasureDinoEmbedding.payload_from
+      ~MeasureDinoEmbedding.payload_key
+      ~MeasureDinoEmbedding.preflight_requirements
+      ~MeasureDinoEmbedding.prepare_regions
+      ~MeasureDinoEmbedding.schema
+      ~MeasureDinoEmbedding.schema_json
+      ~MeasureDinoEmbedding.to_json
+      ~MeasureDinoEmbedding.update_forward_refs
+      ~MeasureDinoEmbedding.validate
+      ~MeasureDinoEmbedding.vectors_from
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MeasureDinoEmbedding.model_computed_fields
+      ~MeasureDinoEmbedding.model_config
+      ~MeasureDinoEmbedding.model_extra
+      ~MeasureDinoEmbedding.model_fields
+      ~MeasureDinoEmbedding.model_fields_set
+      ~MeasureDinoEmbedding.region
+      ~MeasureDinoEmbedding.requires_objects
+      ~MeasureDinoEmbedding.size
+      ~MeasureDinoEmbedding.version
+      ~MeasureDinoEmbedding.revision
+      ~MeasureDinoEmbedding.pooling
+      ~MeasureDinoEmbedding.crop_px
+      ~MeasureDinoEmbedding.crop_pad_frac
+      ~MeasureDinoEmbedding.mask_background
+      ~MeasureDinoEmbedding.dtype
+      ~MeasureDinoEmbedding.compute_dtype
+      ~MeasureDinoEmbedding.batch_size
+      ~MeasureDinoEmbedding.device
+      ~MeasureDinoEmbedding.regions
+      ~MeasureDinoEmbedding.grid
+      ~MeasureDinoEmbedding.name
+      ~MeasureDinoEmbedding.layer
+   
+   

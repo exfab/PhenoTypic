@@ -1,0 +1,6 @@
+phenotypic.sdk\_.journal\_table\_run
+====================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: journal_table_run

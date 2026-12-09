@@ -1,0 +1,6 @@
+phenotypic.sdk\_.embeddings\_manifest\_path
+===========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: embeddings_manifest_path

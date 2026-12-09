@@ -1,0 +1,6 @@
+phenotypic.sdk\_.resolve\_metadata\_snapshot\_path
+==================================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: resolve_metadata_snapshot_path

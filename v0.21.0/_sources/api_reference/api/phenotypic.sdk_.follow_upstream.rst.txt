@@ -1,0 +1,6 @@
+phenotypic.sdk\_.follow\_upstream
+=================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: follow_upstream

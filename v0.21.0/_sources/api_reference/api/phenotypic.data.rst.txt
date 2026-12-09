@@ -1,0 +1,49 @@
+﻿phenotypic.data
+===============
+
+.. automodule:: phenotypic.data
+   :no-index:
+
+   
+   
+   
+
+   
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+      :toctree:
+      :nosignatures:
+   
+      load_synth_yeast_plate
+      make_synthetic_colony
+      make_synthetic_plate
+      make_synthetic_filamentous_plate
+      make_synthetic_window_series
+      load_plate_12hr
+      load_plate_72hr
+      load_early_colony
+      load_faint_early_colony
+      load_colony
+      load_yeast_plate
+      load_fungi_plate
+      load_yeast_plate_full
+      load_fungi_plate_full
+      load_bacteria_plate_full
+      load_example_metadata
+      load_example_measurements
+      load_example_images
+   
+   
+
+   
+   
+   
+
+   
+   
+   
+
+
+
