@@ -1,57 +1,82 @@
- name: Publish to PyPI
+name: Publish to PyPI
 
- on:
-   release:
-     types:
-       - published
+# Uploads the package to PyPI when a *version* release is published.
+#
+# Not every release here is a version release: sample-data releases
+# (e.g. `data-v2`) are published on the same repository. Before the tag
+# filter below, publishing one uploaded whatever `__version__` main
+# carried at the time -- `data-v2` (2026-11-20) took the 0.21.0 file
+# names with code 166 commits older than the real v0.21.0, and PyPI never
+# accepts a file name twice, so the real release then failed with 400.
+#
+# For a `release` event GitHub runs this file from the *tagged* commit, so
+# the guard only protects releases whose target contains it.
 
- jobs:
-   deploy:
-     # Only run on the original repo, not on forks
-     if: github.repository == 'exfab/PhenoTypic' && github.event_name == 'release' && github.event.action == 'published'
-     runs-on: ubuntu-latest
-     environment: push_to_pypi
-     steps:
-       - uses: actions/checkout@v3
-      
-       - name: Set up Python 3.11
-         uses: actions/setup-python@v4
-         with:
-           python-version: '3.11'
-      
-       - name: Verify Python version
-         run: |
-           python --version
-      
-       - name: Install system dependencies
-         run: |
-           sudo apt-get update
+on:
+  release:
+    types:
+      - published
 
-       - name: Install dependencies
-         run: |
-           python -m pip install --upgrade pip
-           pip install build twine pytest pytest-cov
-           pip install --config-settings="group=dev" .
+jobs:
+  deploy:
+    # Only run on the original repo (not forks), and only for `v*` tags.
+    if: github.repository == 'exfab/PhenoTypic' && github.event_name == 'release' && github.event.action == 'published' && startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    environment: push_to_pypi
+    steps:
+      - uses: actions/checkout@v3
 
-       - name: Check release version
-         id: check_version
-         run: |
-           VERSION=$(pip show phenotypic | grep ^Version | awk '{print$2}')
-           echo "Detected version: $VERSION"
-           if [[ "$VERSION" != "dev" ]]; then
-            echo "match=true" >> $GITHUB_OUTPUT
-           else
-            echo "match=false" >> $GITHUB_OUTPUT
-           fi
-      
-       - name: Build package
-         run: python -m build
-      
-       - name: Publish to PyPI
-         if: steps.check_version.outputs.match=='true'
-         env:
-           TWINE_USERNAME: __token__
-           TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-         run: |
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Verify Python version
+        run: |
+          python --version
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install build twine pytest pytest-cov
+          pip install --config-settings="group=dev" .
+
+      - name: Check release version
+        id: check_version
+        run: |
+          VERSION=$(pip show phenotypic | grep ^Version | awk '{print$2}')
+          echo "Detected version: $VERSION"
+          if [[ "$VERSION" != "dev" ]]; then
+           echo "match=true" >> $GITHUB_OUTPUT
+          else
+           echo "match=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Require the release tag to match the package version
+        # The tag arrives through env, never as a ${{ }} expression inside
+        # `run:`, so a crafted tag name cannot inject shell.
+        env:
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(pip show phenotypic | grep ^Version | awk '{print $2}')
+          if [[ "$TAG_NAME" != "v${VERSION}" ]]; then
+            echo "::error::Release tag '${TAG_NAME}' does not match package version '${VERSION}' (expected 'v${VERSION}'). Refusing to upload."
+            exit 1
+          fi
+          echo "Release tag ${TAG_NAME} matches package version ${VERSION}"
+
+      - name: Build package
+        run: python -m build
+
+      - name: Publish to PyPI
+        if: steps.check_version.outputs.match=='true'
+        env:
+          TWINE_USERNAME: __token__
+          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
+        run: |
           echo "phenotypic!=dev detected. Proceeding..."
           twine upload dist/*
