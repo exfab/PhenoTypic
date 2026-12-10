@@ -1,0 +1,6 @@
+phenotypic.sdk\_.reference\_snapshot\_path
+==========================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: reference_snapshot_path

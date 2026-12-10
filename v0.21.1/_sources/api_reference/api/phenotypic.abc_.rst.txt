@@ -1,0 +1,81 @@
+﻿phenotypic.abc\_
+================
+
+.. automodule:: phenotypic.abc_
+   :no-index:
+
+   
+   
+   
+
+   
+   
+   .. rubric:: Functions
+
+   .. autosummary::
+      :toctree:
+      :nosignatures:
+   
+      register_detection_mode
+   
+   
+
+   
+   
+   .. rubric:: Classes
+
+   .. autosummary::
+      :toctree:
+      :template: class.rst
+      :nosignatures:
+   
+      MeasureFeatures
+      MeasureEmbedding
+      BackboneInputs
+      PreparedRegions
+      RegionEncoder
+      ImageOperation
+      ImageEnhancer
+      ImageDenoiser
+      FocusEdge
+      FocusBlob
+      Smoothing
+      BackgroundSubtraction
+      MorphologicalFiltering
+      ContrastAdjustment
+      ImageCorrector
+      ObjectDetector
+      ObjectRefiner
+      ThresholdDetector
+      GpuDetector
+      GridOperation
+      GridFinder
+      GridCorrector
+      GridObjectRefiner
+      GridMeasureFeatures
+      BaseOperation
+      MeasurementInfo
+      GridObjectDetector
+      PrefabPipeline
+      FootprintMixin
+      PostMeasurement
+      RefMetadata
+      OperationRequirements
+      WeightRequirement
+      DetectionMode
+   
+   
+
+   
+   
+   .. rubric:: Exceptions
+
+   .. autosummary::
+      :toctree:
+   
+      DetectionClearedWarning
+   
+   
+
+
+

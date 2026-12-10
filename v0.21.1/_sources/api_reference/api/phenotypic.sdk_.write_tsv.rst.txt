@@ -1,0 +1,6 @@
+phenotypic.sdk\_.write\_tsv
+===========================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: write_tsv

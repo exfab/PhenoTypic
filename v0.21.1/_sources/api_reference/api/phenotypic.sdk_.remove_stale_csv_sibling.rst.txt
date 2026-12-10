@@ -1,0 +1,6 @@
+phenotypic.sdk\_.remove\_stale\_csv\_sibling
+============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: remove_stale_csv_sibling

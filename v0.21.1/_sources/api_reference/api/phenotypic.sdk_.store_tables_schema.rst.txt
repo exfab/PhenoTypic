@@ -1,0 +1,6 @@
+phenotypic.sdk\_.store\_tables\_schema
+======================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: store_tables_schema

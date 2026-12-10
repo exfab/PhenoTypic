@@ -1,0 +1,6 @@
+phenotypic.sdk\_.read\_delimited
+================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: read_delimited

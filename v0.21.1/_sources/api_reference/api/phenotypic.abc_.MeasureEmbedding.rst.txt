@@ -1,0 +1,81 @@
+phenotypic.abc\_.MeasureEmbedding
+=================================
+
+.. currentmodule:: phenotypic.abc_
+
+.. autoclass:: MeasureEmbedding
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :member-order: bysource
+
+   
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+      :nosignatures:
+   
+      ~MeasureEmbedding.__init__
+      ~MeasureEmbedding.construct
+      ~MeasureEmbedding.copy
+      ~MeasureEmbedding.dict
+      ~MeasureEmbedding.encode
+      ~MeasureEmbedding.entry_descriptor
+      ~MeasureEmbedding.from_json
+      ~MeasureEmbedding.from_orm
+      ~MeasureEmbedding.get_measurement_infoclasses
+      ~MeasureEmbedding.inline_encoder
+      ~MeasureEmbedding.json
+      ~MeasureEmbedding.measure
+      ~MeasureEmbedding.model_construct
+      ~MeasureEmbedding.model_copy
+      ~MeasureEmbedding.model_dump
+      ~MeasureEmbedding.model_dump_json
+      ~MeasureEmbedding.model_json_schema
+      ~MeasureEmbedding.model_parametrized_name
+      ~MeasureEmbedding.model_post_init
+      ~MeasureEmbedding.model_rebuild
+      ~MeasureEmbedding.model_token
+      ~MeasureEmbedding.model_validate
+      ~MeasureEmbedding.model_validate_json
+      ~MeasureEmbedding.model_validate_strings
+      ~MeasureEmbedding.output_header
+      ~MeasureEmbedding.output_header_placeholders
+      ~MeasureEmbedding.output_unit
+      ~MeasureEmbedding.parse_file
+      ~MeasureEmbedding.parse_obj
+      ~MeasureEmbedding.parse_raw
+      ~MeasureEmbedding.payload
+      ~MeasureEmbedding.payload_from
+      ~MeasureEmbedding.payload_key
+      ~MeasureEmbedding.preflight_requirements
+      ~MeasureEmbedding.prepare_regions
+      ~MeasureEmbedding.schema
+      ~MeasureEmbedding.schema_json
+      ~MeasureEmbedding.to_json
+      ~MeasureEmbedding.update_forward_refs
+      ~MeasureEmbedding.validate
+      ~MeasureEmbedding.vectors_from
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~MeasureEmbedding.model_computed_fields
+      ~MeasureEmbedding.model_config
+      ~MeasureEmbedding.model_extra
+      ~MeasureEmbedding.model_fields
+      ~MeasureEmbedding.model_fields_set
+      ~MeasureEmbedding.region
+      ~MeasureEmbedding.requires_objects
+      ~MeasureEmbedding.regions
+      ~MeasureEmbedding.grid
+      ~MeasureEmbedding.name
+      ~MeasureEmbedding.layer
+   
+   

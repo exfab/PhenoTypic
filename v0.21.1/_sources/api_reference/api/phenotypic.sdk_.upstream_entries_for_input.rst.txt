@@ -1,0 +1,6 @@
+phenotypic.sdk\_.upstream\_entries\_for\_input
+==============================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: upstream_entries_for_input

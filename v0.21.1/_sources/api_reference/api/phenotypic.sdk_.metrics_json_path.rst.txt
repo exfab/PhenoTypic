@@ -1,0 +1,6 @@
+phenotypic.sdk\_.metrics\_json\_path
+====================================
+
+.. currentmodule:: phenotypic.sdk_
+
+.. autofunction:: metrics_json_path
