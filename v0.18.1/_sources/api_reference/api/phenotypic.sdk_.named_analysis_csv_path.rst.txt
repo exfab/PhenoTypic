@@ -1,6 +1,0 @@
-phenotypic.sdk\_.named\_analysis\_csv\_path
-===========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: named_analysis_csv_path

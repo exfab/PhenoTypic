@@ -1,6 +1,0 @@
-phenotypic.sdk\_.canonical\_metadata\_order
-===========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: canonical_metadata_order

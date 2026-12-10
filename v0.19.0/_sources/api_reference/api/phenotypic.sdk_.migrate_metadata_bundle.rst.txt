@@ -1,6 +1,0 @@
-phenotypic.sdk\_.migrate\_metadata\_bundle
-==========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: migrate_metadata_bundle

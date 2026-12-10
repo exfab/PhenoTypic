@@ -1,6 +1,0 @@
-phenotypic.sdk\_.bytes\_fingerprint
-===================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: bytes_fingerprint

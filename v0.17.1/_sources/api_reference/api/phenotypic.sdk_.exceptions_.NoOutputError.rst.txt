@@ -1,6 +1,0 @@
-phenotypic.sdk\_.exceptions\_.NoOutputError
-===========================================
-
-.. currentmodule:: phenotypic.sdk_.exceptions_
-
-.. autoexception:: NoOutputError

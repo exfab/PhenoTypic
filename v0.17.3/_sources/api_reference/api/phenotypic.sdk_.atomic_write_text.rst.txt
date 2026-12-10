@@ -1,6 +1,0 @@
-phenotypic.sdk\_.atomic\_write\_text
-====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: atomic_write_text

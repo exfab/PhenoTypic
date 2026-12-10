@@ -1,6 +1,0 @@
-phenotypic.sdk\_.metadata\_migration\_authority
-===============================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: metadata_migration_authority

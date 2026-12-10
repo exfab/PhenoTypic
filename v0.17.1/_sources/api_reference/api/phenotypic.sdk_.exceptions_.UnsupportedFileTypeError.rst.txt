@@ -1,6 +1,0 @@
-phenotypic.sdk\_.exceptions\_.UnsupportedFileTypeError
-======================================================
-
-.. currentmodule:: phenotypic.sdk_.exceptions_
-
-.. autoexception:: UnsupportedFileTypeError

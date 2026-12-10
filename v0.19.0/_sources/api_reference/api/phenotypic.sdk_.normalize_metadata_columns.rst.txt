@@ -1,6 +1,0 @@
-phenotypic.sdk\_.normalize\_metadata\_columns
-=============================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: normalize_metadata_columns

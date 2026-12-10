@@ -1,6 +1,0 @@
-phenotypic.sdk\_.pipeline\_publication\_lock\_path
-==================================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: pipeline_publication_lock_path

@@ -1,6 +1,0 @@
-phenotypic.sdk\_.chunk\_parquet\_path
-=====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: chunk_parquet_path

@@ -1,6 +1,0 @@
-phenotypic.sdk\_.colourspace.encode\_srgb
-=========================================
-
-.. currentmodule:: phenotypic.sdk_.colourspace
-
-.. autofunction:: encode_srgb

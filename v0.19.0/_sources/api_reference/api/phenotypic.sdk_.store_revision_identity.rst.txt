@@ -1,6 +1,0 @@
-phenotypic.sdk\_.store\_revision\_identity
-==========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: store_revision_identity

@@ -1,6 +1,0 @@
-phenotypic.sdk\_.plots\_dir
-===========================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: plots_dir

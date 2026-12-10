@@ -1,6 +1,0 @@
-phenotypic.sdk\_.read\_run\_manifest
-====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: read_run_manifest

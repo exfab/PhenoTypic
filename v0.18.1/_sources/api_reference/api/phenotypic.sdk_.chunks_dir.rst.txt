@@ -1,6 +1,0 @@
-phenotypic.sdk\_.chunks\_dir
-============================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: chunks_dir

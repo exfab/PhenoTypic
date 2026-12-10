@@ -1,6 +1,0 @@
-phenotypic.sdk\_.source\_image\_stem
-====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: source_image_stem

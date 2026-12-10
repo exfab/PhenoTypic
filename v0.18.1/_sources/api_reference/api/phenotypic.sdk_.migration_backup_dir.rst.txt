@@ -1,6 +1,0 @@
-phenotypic.sdk\_.migration\_backup\_dir
-=======================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: migration_backup_dir

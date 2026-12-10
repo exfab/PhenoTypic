@@ -1,6 +1,0 @@
-phenotypic.sdk\_.pareto\_importance\_path
-=========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: pareto_importance_path

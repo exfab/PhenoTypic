@@ -1,6 +1,0 @@
-phenotypic.sdk\_.generalization\_path
-=====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: generalization_path

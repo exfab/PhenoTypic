@@ -1,6 +1,0 @@
-phenotypic.sdk\_.run\_identity
-==============================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: run_identity

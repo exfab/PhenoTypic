@@ -1,6 +1,0 @@
-phenotypic.sdk\_.shard\_parquet\_filename
-=========================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: shard_parquet_filename

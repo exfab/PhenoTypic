@@ -1,6 +1,0 @@
-phenotypic.sdk\_.datasets\_needing\_migration
-=============================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: datasets_needing_migration

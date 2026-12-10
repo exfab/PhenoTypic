@@ -1,6 +1,0 @@
-phenotypic.sdk\_.manifest\_json\_path
-=====================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: manifest_json_path

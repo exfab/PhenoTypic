@@ -1,6 +1,0 @@
-phenotypic.sdk\_.task\_status\_path
-===================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: task_status_path

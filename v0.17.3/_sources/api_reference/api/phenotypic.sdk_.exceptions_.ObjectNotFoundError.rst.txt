@@ -1,6 +1,0 @@
-phenotypic.sdk\_.exceptions\_.ObjectNotFoundError
-=================================================
-
-.. currentmodule:: phenotypic.sdk_.exceptions_
-
-.. autoexception:: ObjectNotFoundError

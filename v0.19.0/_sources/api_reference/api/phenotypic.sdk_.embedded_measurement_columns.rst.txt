@@ -1,6 +1,0 @@
-phenotypic.sdk\_.embedded\_measurement\_columns
-===============================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: embedded_measurement_columns

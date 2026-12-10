@@ -1,6 +1,0 @@
-phenotypic.sdk\_.promote\_store
-===============================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: promote_store

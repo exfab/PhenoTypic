@@ -1,6 +1,0 @@
-phenotypic.sdk\_.exceptions\_.NoArrayError
-==========================================
-
-.. currentmodule:: phenotypic.sdk_.exceptions_
-
-.. autoexception:: NoArrayError

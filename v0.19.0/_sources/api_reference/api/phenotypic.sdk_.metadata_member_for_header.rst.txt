@@ -1,6 +1,0 @@
-phenotypic.sdk\_.metadata\_member\_for\_header
-==============================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: metadata_member_for_header

@@ -1,6 +1,0 @@
-phenotypic.sdk\_.slurm.with\_default\_gpu\_request
-==================================================
-
-.. currentmodule:: phenotypic.sdk_.slurm
-
-.. autofunction:: with_default_gpu_request

@@ -1,6 +1,0 @@
-phenotypic.sdk\_.write\_metadata\_table
-=======================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: write_metadata_table

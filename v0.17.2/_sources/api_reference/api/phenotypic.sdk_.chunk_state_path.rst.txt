@@ -1,6 +1,0 @@
-phenotypic.sdk\_.chunk\_state\_path
-===================================
-
-.. currentmodule:: phenotypic.sdk_
-
-.. autofunction:: chunk_state_path
