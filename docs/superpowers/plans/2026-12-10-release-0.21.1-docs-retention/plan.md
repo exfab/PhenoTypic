@@ -135,3 +135,51 @@ Not done here, and why:
 - PR, cleanup and release: the `gh` token on this machine is invalid, so no API calls.
   The branch itself was pushed over SSH (`~/.ssh/github_agent`), workflow changes
   included: the `workflow` scope applies only to OAuth/PAT pushes, not to SSH keys.
+
+### 2026-12-10 (macOS workstation, worktree of `release/0.21.1-docs-retention` at `43e0a8779`)
+
+Decision closed: the maintainer confirmed that **`experimental` stays live in addition
+to the 3 stable releases** and does not count toward them. That is what
+`select_slots_to_archive` already does, so no code changed.
+
+Done, in order:
+
+- Local checks re-run: 40 passed; ruff clean; `uvx --from actionlint-py actionlint`
+  reported only the existing `checkout@v3` / `setup-python@v4` warnings.
+- Live refs matched the handoff: `main` and `v0.21.0` at `9b4ec15e`, gh-pages at
+  `af950f87`, no `docs-archive`.
+- PR exfab/PhenoTypic#289 opened. The maintainer asked for an admin merge, done with
+  `gh pr merge --admin --merge` while PR CI was still pending, at merge commit
+  `01262c851e49d1f93d47b874128a936af84e637f`. `lock_branch` did not block it. CI on
+  main afterwards: `run-pytest` 48452904822 success, `docs` 48452904823 success.
+- Cleanup dry run printed exactly the expected archive/keep sets, with an estimated 1.86 GB
+  of uncompressed files in the kept slots. With the maintainer's approval, `--execute`:
+  `docs-archive` created at `e9c7e2307118615189f583ca45ef7ac68d4e7498` (29 archived
+  paths verified at their original SHAs); gh-pages moved `af950f87` → `3a241311`.
+- Both API questions came out as hoped: `sha: null` deleted nested `<slot>/.doctrees`
+  (none left in the 4 kept slots, checked through the contents API), and
+  `legacy-root/<name>` entries created the subfolder (21 entries).
+- "pages build and deployment" 48452700790 succeeded, the first success since 2026-10-01.
+  **Measured artifact: 0.675 GB** (compressed `github-pages` artifact). The ~2 GB guess
+  was too high, because `.doctrees` was most of each slot and the artifact is compressed.
+- The main `docs` run's archive step ran with nothing to archive and pushed gh-pages;
+  Pages run 48460448062 succeeded.
+- Release `v0.21.1` created on `01262c85` with the user token. Publish to PyPI
+  48460577389: "Release tag v0.21.1 matches package version 0.21.1"; uploaded
+  `phenotypic-0.21.1-py3-none-any.whl` and `phenotypic-0.21.1.tar.gz`; both appear in
+  `https://pypi.org/pypi/phenotypic/0.21.1/json`.
+- Tag `docs` run 48460576968: "Archiving to docs-archive: v0.20.1" (tree `256ef5ba`).
+  The workflow's `GITHUB_TOKEN` can write `docs-archive`, and `docs-archive` now also
+  holds `v0.20.1`. Pages run 48467669113 succeeded, with an artifact of 0.678 GB.
+- Live `versions.json`: `experimental`, `v0.21.1` (preferred), `v0.21.0`, `v0.20.2`.
+
+Differences from the plan:
+
+- Work happened in a separate git worktree, because the main checkout had unrelated
+  uncommitted changes.
+- The merge was an admin merge requested by the maintainer, not a reviewed approval.
+- `~/.claude/tools/render_md_artifact.py` is not on this machine, so
+  `plan.html` was **not** re-rendered and is now behind this log.
+
+The "Not yet verified" list above is resolved except for the gh-pages history note:
+old blobs remain in gh-pages history, so full clones stay large.
