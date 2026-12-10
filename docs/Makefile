@@ -37,4 +37,8 @@ html: apidoc
 	# must be cleared explicitly for the build to self-heal.
 	rm -rf source/api_reference/api/
 	make clean
-	sphinx-build -n -b html source build/html
+	# Keep Sphinx's pickled build cache out of the HTML output. With plain `-b`
+	# it lands in build/html/.doctrees, which the docs workflow then deploys to
+	# gh-pages: ~60% of every version slot, never served, and the reason the
+	# site outgrew GitHub Pages' 10 GB limit. `make clean` still wipes build/.
+	sphinx-build -n -b html -d build/doctrees source build/html

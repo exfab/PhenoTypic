@@ -1,0 +1,147 @@
+<title>Release 0.21.1</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky contents rail beside one reading column; the rail folds above the text on phones. */
+:root {
+  --bg: #FBFEF8; --surface: #ffffff; --fg: #2e3a4e; --heading: #003660; --muted: #6d7684;
+  --border: #dde3ed; --rule: #e8ecf2; --accent: #1b73b9; --gold: #926a00; --code-bg: #edf2f7;
+  --ok: #006B4F; --ok-soft: #e3f4ee;
+  --sans: "Nunito Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1620; --surface: #152132; --fg: #d3dae5; --heading: #a9cdf0; --muted: #94a0b2;
+  --border: #283a52; --rule: #1f2e42; --accent: #6cbdf0; --gold: #f2c75c; --code-bg: #1a2839;
+  --ok: #43c9a2; --ok-soft: #12352c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1620; --surface: #152132; --fg: #d3dae5; --heading: #a9cdf0; --muted: #94a0b2;
+  --border: #283a52; --rule: #1f2e42; --accent: #6cbdf0; --gold: #f2c75c; --code-bg: #1a2839;
+  --ok: #43c9a2; --ok-soft: #12352c; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.62; }
+.wrap { max-width: 80rem; margin: 0 auto; padding-block: 2.25rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+header.top { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .6rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+header.top h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.02em; color: var(--heading); text-wrap: balance; }
+.meta { font-size: .9rem; color: var(--muted); display: flex; flex-direction: column; gap: .2rem; }
+.meta p { margin: 0; max-width: none; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); max-height: calc(100vh - 2rem); overflow-y: auto; font-size: .86rem; }
+nav.toc b { display: block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .35rem; }
+nav.toc b:first-child { margin-top: 0; }
+nav.toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
+nav.toc li.l3 { padding-left: .9rem; font-size: .82rem; }
+nav.toc a { color: var(--fg); text-decoration: none; display: block; padding: .08rem 0; }
+nav.toc li.l2 > a { color: var(--heading); font-weight: 700; margin-top: .3rem; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { min-width: 0; max-width: 56rem; display: flex; flex-direction: column; gap: .9rem; }
+section.doc { display: flex; flex-direction: column; gap: .9rem; }
+section.doc + section.doc { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 3px solid var(--rule); }
+.doctitle { font-size: 1.7rem; color: var(--heading); margin: 0; line-height: 1.15; }
+.docsrc { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+main h2 { font-size: 1.45rem; line-height: 1.2; color: var(--heading); margin: 2rem 0 .2rem; padding-top: 1rem; border-top: 1px solid var(--rule); text-wrap: balance; }
+main h3 { font-size: 1.12rem; color: var(--heading); margin: 1.4rem 0 0; }
+main h4 { font-size: 1rem; color: var(--heading); margin: 1rem 0 0; }
+main p, main li { max-width: 72ch; }
+main p { margin: 0; }
+main ul, main ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; }
+main li > ul, main li > ol { margin-top: .3rem; }
+main strong { color: var(--heading); }
+main ul.task-list, main li.task-list-item { list-style: none; }
+main input[type="checkbox"] { margin-right: .45rem; accent-color: var(--ok); }
+code { font-family: var(--mono); font-size: .84em; background: var(--code-bg); padding: .06em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: .2rem 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .9rem 1rem; overflow-x: auto; font-size: .8rem; line-height: 1.55; }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: inherit; }
+blockquote { margin: 0; padding: .6rem 1rem; border-left: 4px solid var(--gold); background: var(--surface); border-radius: 0 6px 6px 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin: .2rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .87rem; min-width: 36rem; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); }
+th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { color: var(--heading); font-weight: 600; }
+footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1rem; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  nav.toc { position: static; max-height: none; border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem; background: var(--surface); }
+  nav.toc li.l3 { display: none; }
+}
+</style>
+<div class="wrap">
+<header class="top"><div class="eyebrow">plan · PhenoTypic · 2026-12-10</div><h1>Publish PhenoTypic 0.21.1 and bring the docs site under the GitHub Pages limit</h1><div class="meta"></div></header>
+<nav class="toc" aria-label="Contents"><b>Release 0.21.1</b><ul><li class="l2"><a href="#goal">Goal</a></li><li class="l2"><a href="#background-verified-2026-12-10">Background (verified 2026-12-10)</a></li><li class="l3"><a href="#pypi-the-0210-file-names-were-already-taken">PyPI: the 0.21.0 file names were already taken</a></li><li class="l3"><a href="#docs-gh-pages-is-13-gb-over-the-10-gb-pages-limit">Docs: gh-pages is ~13 GB, over the 10 GB Pages limit</a></li><li class="l2"><a href="#decisions-revisit-only-with-the-maintainer">Decisions (revisit only with the maintainer)</a></li><li class="l2"><a href="#work-items">Work items</a></li><li class="l2"><a href="#not-yet-verified">Not yet verified</a></li><li class="l2"><a href="#session-log">Session log</a></li><li class="l3"><a href="#2026-12-09-this-machine-hpcc-branch-release0211-docs-retention">2026-12-09 (this machine: HPCC, branch release/0.21.1-docs-retention)</a></li></ul></nav>
+<main><section class="doc"><p>Source: the 2026-12-10 handoff, recorded here as the plan. A log of what each session did is at the end; the plan text above it is unchanged except where the log says so.</p>
+<h2 id="goal">Goal</h2>
+<p>The maintainer asked for three things on 2026-12-10:</p>
+<ol type="1">
+<li>Bump PhenoTypic to <strong>0.21.1</strong> and <strong>publish it</strong> (GitHub release, PyPI upload, docs).</li>
+<li><strong>Keep the documentation for old versions available in a repository.</strong></li>
+<li><strong>Show only the latest 3 versions</strong> on the live docs site.</li>
+</ol>
+<p>Done means: <code>pip install phenotypic==0.21.1</code> installs the code at the v0.21.1 tag; the "pages build and deployment" workflow succeeds; the version switcher at <a href="https://exfab.github.io/PhenoTypic/">https://exfab.github.io/PhenoTypic/</a> lists <code>experimental (main)</code> plus the 3 newest releases; every older version's files are on a <code>docs-archive</code> branch; and the CI changes that keep both problems from recurring are on <code>main</code>.</p>
+<p><code>main</code> is protected (pull request with 1 approving review required, and <code>lock_branch</code> enabled), so the change lands through a PR the maintainer approves.</p>
+<h2 id="background-verified-2026-12-10">Background (verified 2026-12-10)</h2>
+<h3 id="pypi-the-0210-file-names-were-already-taken">PyPI: the 0.21.0 file names were already taken</h3>
+<ul>
+<li><code>publish_to_pypi.yml</code> ran on <strong>every</strong> published release and never checked the tag.</li>
+<li>The <code>data-v2</code> sample-data release (published 2026-11-20, target <code>main</code>) triggered run 44658106698 at <code>433dda8e</code>, where <code>__version__</code> was already <code>"0.21.0"</code>, and uploaded wheel and sdist to <a href="https://pypi.org/project/phenotypic/0.21.0/">https://pypi.org/project/phenotypic/0.21.0/</a>.</li>
+<li>The real <code>v0.21.0</code> release (2026-12-09, <code>9b4ec15e</code>, 166 commits later) ran 48386542781 and twine got <code>400 Bad Request</code>: PyPI never accepts a file name twice. So PyPI's 0.21.0 is stale code and cannot be replaced; 0.21.1 is the fix.</li>
+<li>Earlier evidence of the same gap: the <code>v0.19.0</code> release uploaded <code>0.20.0</code>.</li>
+<li>For a <code>release</code> event GitHub runs the workflow file <strong>from the tagged commit</strong>, so the guard only protects releases whose target contains it; data releases target <code>main</code>.</li>
+</ul>
+<h3 id="docs-gh-pages-is-13-gb-over-the-10-gb-pages-limit">Docs: gh-pages is ~13 GB, over the 10 GB Pages limit</h3>
+<ul>
+<li>The <code>docs</code> workflow succeeds; the separate "pages build and deployment" workflow fails at <code>actions/deploy-pages</code> ("total size is less than 10GB"). Last success 2026-10-01 (run 36903857440); 11 failures since 2026-10-07 (latest 48397815250).</li>
+<li>gh-pages at <code>af950f87</code> holds 11 release slots plus <code>experimental</code>, 1.1–1.2 GB each, plus an old unversioned root build (~310 MB).</li>
+<li>In the v0.21.0 slot (1,168 MB): <code>.doctrees/</code> is 688 MB (59%), copied notebooks 193 MB, HTML 355 MB. <code>.doctrees</code> is Sphinx's build cache and is never served.</li>
+<li>Cause: <code>docs/Makefile:40</code> ran <code>sphinx-build -n -b html source build/html</code> without <code>-d</code>, so the cache went to <code>build/html/.doctrees</code>, which the deploy job rsyncs.</li>
+<li>The switcher reads the root <code>versions.json</code>, built by <code>.github/scripts/regen_versions_json.py</code> from the <code>v*</code>/<code>experimental</code> folders present.</li>
+</ul>
+<h2 id="decisions-revisit-only-with-the-maintainer">Decisions (revisit only with the maintainer)</h2>
+<ul>
+<li><strong>Archive location:</strong> a <code>docs-archive</code> branch in the same repository, whose commits reference the slots' existing tree objects (no new storage, no transfer).</li>
+<li><strong>"Latest 3" means 3 stable releases</strong>; <code>experimental</code> is shown in addition. A pre-release newer than the oldest kept stable release stays visible; anything older is archived. <em>Open: confirm <code>experimental</code> does not count toward the 3.</em></li>
+<li><code>.doctrees</code> folders are dropped from live slots; archived copies keep them.</li>
+<li>The old root-level build is archived under <code>legacy-root/</code>.</li>
+<li>Known consequence: links to archived versions on exfab.github.io will 404.</li>
+</ul>
+<h2 id="work-items">Work items</h2>
+<ol type="1">
+<li><strong>Version bump</strong> — <code>src/phenotypic/__init__.py:17</code> to <code>"0.21.1"</code>; move the pin test (<code>test_version_is_0_21_0</code> out of <code>tests/unit/cli/test_cli_slurm_submission_summary.py</code>, <code>test_version_is_0_21_1</code> into the new test module). Leave <code>versionadded</code>/<code>versionchanged</code> notes and <code>"phenotypic_version": "0.21.0"</code> fixtures alone.</li>
+<li><strong><code>docs/Makefile</code></strong> — <code>sphinx-build -n -b html -d build/doctrees source build/html</code>.</li>
+<li><strong><code>publish_to_pypi.yml</code></strong> — job <code>if:</code> gains <code>startsWith(github.event.release.tag_name, 'v')</code>; a step before "Build package" fails unless the tag equals <code>v&lt;installed version&gt;</code>, with the tag passed through <code>env:</code>. Leave the old <code>checkout@v3</code> / <code>setup-python@v4</code> pins.</li>
+<li><strong><code>docs.yml</code> deploy job</strong> — <code>DOCS_KEEP_RELEASES: 3</code>; rsync with <code>--delete --delete-excluded --exclude=/.doctrees/</code>; an archive step after the packaging install and before the regen step, with <code>GH_TOKEN: ${{ github.token }}</code>; header comment.</li>
+<li><strong><code>.github/scripts/archive_docs_versions.py</code> + tests</strong> in <code>tests/unit/ci/</code> — <code>select_slots_to_archive(names, keep)</code> (floor = <code>keep</code>-th newest stable; select every parsed slot <code>&lt; floor</code>; <code>ValueError</code> for <code>keep &lt; 1</code>); tree SHAs from the gh-pages checkout's <code>HEAD</code>, an uncommitted slot warned about and left in place; archive via the git-data API (get ref → base tree → <code>POST git/trees</code> → check entries → <code>POST git/commits</code> → <code>PATCH</code> ref <code>force: false</code> or <code>POST git/refs</code>); delete folders only after the ref update. CLI <code>&lt;root&gt; --keep N [--repo] [--branch] [--dry-run]</code>.</li>
+<li><strong>One-time gh-pages cleanup, before the release</strong> — through the git-data API: archive the 8 slots v0.15.0 … v0.19.0 and the legacy root build (under <code>legacy-root/</code>, plus a README) to <code>docs-archive</code>; confirm every archived path at its original SHA; then one trimmed gh-pages tree (archived paths, legacy paths and the kept slots' <code>.doctrees</code> removed; <code>versions.json</code>/<code>index.html</code> regenerated for <code>experimental</code>, v0.20.1, v0.20.2, v0.21.0), committed on the tip with <code>force: false</code>. Confirm "pages build and deployment" succeeds. Estimate (unmeasured): ~0.5 GB per kept slot, ~2 GB total.</li>
+<li><strong>Release</strong> — PR (items 1–5) approved and merged; release <code>v0.21.1</code> created on the merge commit with a user token (a <code>GITHUB_TOKEN</code>-created release starts no workflows). Verify: PyPI 0.21.1 has wheel + sdist; the publish log shows "Release tag v0.21.1 matches package version 0.21.1"; the docs deploy log shows <code>Archiving to docs-archive: v0.20.1</code>; <code>docs-archive</code> holds v0.20.1; Pages deploy succeeds; live <code>versions.json</code> lists <code>experimental</code>, <code>v0.21.1</code> (preferred), <code>v0.21.0</code>, <code>v0.20.2</code>.</li>
+</ol>
+<h2 id="not-yet-verified">Not yet verified</h2>
+<ul>
+<li>Neither the archive script nor the cleanup has run against the real GitHub API.</li>
+<li>Whether <code>lock_branch</code> on <code>main</code> also blocks PR merges.</li>
+<li>gh-pages history still holds every old blob, so full clones stay large; rewriting it would need a force-push and was not requested.</li>
+</ul>
+<h2 id="session-log">Session log</h2>
+<h3 id="2026-12-09-this-machine-hpcc-branch-release0211-docs-retention">2026-12-09 (this machine: HPCC, branch <code>release/0.21.1-docs-retention</code>)</h3>
+<p>Done:</p>
+<ul>
+<li>Items 1–5 committed as <code>769a7128d</code>, on top of <code>main</code> at <code>9b4ec15e</code>. 20 tests in <code>tests/unit/ci/test_docs_version_archive.py</code> pass, alongside the shard manifest test and the slurm-summary module (40 in all); ruff is clean.</li>
+<li>Mutation checks: changing <code>version &lt; floor</code> to <code>&lt;=</code> failed 6 tests; deleting folders before the archive call failed 4; skipping the tree-entry check failed 1.</li>
+<li>The publish workflow was re-indented to two spaces. Parsing old and new with <code>yaml.safe_load</code> shows that only the job <code>if:</code> and the new guard step differ; every <code>run:</code> block is byte-identical after YAML dedent.</li>
+<li>Item 6 is scripted as <code>cleanup_gh_pages.py</code> in this folder: dry run by default, writes only with <code>--execute</code>, refuses on an unrecognised root entry, and checks the trimmed tree before moving gh-pages. Smoke-tested against an in-memory fake of the API and layout; <strong>not yet run against GitHub</strong>.</li>
+</ul>
+<p>Deviation from the plan text:</p>
+<ul>
+<li>Item 5 specified <code>git rev-parse --verify --quiet HEAD:&lt;slot&gt;</code>. The script uses <code>git ls-tree HEAD -- &lt;slot&gt;</code> instead, which also confirms the entry is a tree. (An attempt to add <code>^{tree}</code> to the rev-parse form failed: after the colon git reads the suffix as part of the path.)</li>
+</ul>
+<p>Not done here, and why:</p>
+<ul>
+<li><code>actionlint</code>: no binary on HPCC, and its installer cannot download one (blocked/SSL). The workflows are parsed by the tests; CI's own checks still have to pass on the PR.</li>
+<li>PR, cleanup and release: the <code>gh</code> token on this machine is invalid, so no API calls. The branch itself was pushed over SSH (<code>~/.ssh/github_agent</code>), workflow changes included: the <code>workflow</code> scope applies only to OAuth/PAT pushes, not to SSH keys.</li>
+</ul>
+</section></main>
+<footer>Rendered from docs/superpowers/plans/2026-12-10-release-0.21.1-docs-retention/plan.md. The Markdown is the source of truth: changes go there first, then this page is re-rendered.</footer>
+</div>

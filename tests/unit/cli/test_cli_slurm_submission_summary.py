@@ -48,13 +48,6 @@ _SQUEUE_LINE = "squeue -u $USER --array"
 _POINTER = 'Follow the jobs with the "Monitor progress" commands above.'
 
 
-def test_version_is_0_21_0() -> None:
-    """0.21.0 is the release that removed ``--wait`` and the automatic report."""
-    import phenotypic
-
-    assert phenotypic.__version__ == "0.21.0"
-
-
 def _run_args(pipeline: Path, input_root: Path, output: Path) -> list[str]:
     return [
         "--pipeline",
