@@ -1213,11 +1213,11 @@ def _build_table_page(
         # A header-only list-table is a docutils ERROR; the build still exits 0.
         raise RuntimeError(f"The {table} table has no rows")
     title = _TABLE_TITLES[table]
+    # The "On this page" column is hidden by CSS (measurements-table.css), not
+    # removed with ``:html_theme.sidebar_secondary.remove:``. Removing it leaves
+    # Bootstrap's ScrollSpy without its target, so it scans every link on the
+    # page and throws on ``outputs.html#family=SIZE`` ("not a valid selector").
     out = [
-        # pydata-sphinx-theme drops the "On this page" column for this page, so
-        # the wide table gets the width. File-wide metadata must come first.
-        ":html_theme.sidebar_secondary.remove:",
-        "",
         f".. _measurements-{table}:",
         "",
         *_heading(title, "="),

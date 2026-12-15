@@ -923,18 +923,23 @@ def test_table_columns_are_in_spec_order(
         assert len(_row_cells(row)) == len(header), row[:60]
 
 
-#: pydata-sphinx-theme's per-page switch, read from file-wide metadata.
+#: pydata-sphinx-theme's per-page switch, which no generated page may carry.
 _NO_SECONDARY_SIDEBAR = ":html_theme.sidebar_secondary.remove:"
 
 
-def test_table_pages_drop_the_secondary_sidebar_and_the_overview_keeps_it(
-    reference: dict[str, str],
-) -> None:
-    # The right-hand "On this page" column squeezes the wide tables; the
-    # metadata field must be the document's first element to count.
-    for docname in _TABLE_PAGES:
-        assert reference[docname].startswith(f"{_NO_SECONDARY_SIDEBAR}\n\n"), docname
-    assert _NO_SECONDARY_SIDEBAR not in reference["index"]
+def test_no_page_removes_the_secondary_sidebar(reference: dict[str, str]) -> None:
+    # Removing it leaves Bootstrap's ScrollSpy (pydata-sphinx-theme) without a
+    # target, so it scans every link and throws a pageerror on the
+    # ``#family=SIZE`` links. The table pages hide it with CSS instead.
+    for docname, text in reference.items():
+        assert _NO_SECONDARY_SIDEBAR not in text, docname
+
+
+def test_the_css_hides_the_secondary_sidebar_on_table_pages_only() -> None:
+    css = (_REPO_ROOT / "docs" / "source" / "_static" / "measurements-table.css").read_text()
+    assert re.search(
+        r"body:has\(table\.pht-coltable\) \.bd-sidebar-secondary[^{]*\{[^}]*display:\s*none", css
+    )
 
 
 def test_table_pages_carry_their_labels_and_titles(reference: dict[str, str]) -> None:
@@ -944,7 +949,7 @@ def test_table_pages_carry_their_labels_and_titles(reference: dict[str, str]) ->
         "metadata": ("measurements-metadata", "Metadata"),
     }.items():
         assert reference[docname].startswith(
-            f"{_NO_SECONDARY_SIDEBAR}\n\n.. _{label}:\n\n{title}\n{'=' * len(title)}\n"
+            f".. _{label}:\n\n{title}\n{'=' * len(title)}\n"
         )
     assert ":doc:`/explanation/metadata_namespace`" in reference["metadata"]
 

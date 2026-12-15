@@ -138,6 +138,15 @@ body:has(table.pht-coltable) .bd-page-width {
   max-width: none;
 }
 
+/* The "On this page" column is hidden here rather than removed with
+ * html_theme.sidebar_secondary.remove: without it Bootstrap's ScrollSpy loses
+ * its target, scans every link and throws on "#family=SIZE". Its drag handle
+ * (sidebar-resize.js) goes with it. */
+body:has(table.pht-coltable) .bd-sidebar-secondary,
+body:has(table.pht-coltable) .ptx-resize-handle--secondary {
+  display: none;
+}
+
 .bd-main .bd-content .bd-article-container:has(table.pht-coltable) {
   max-width: none;
 }
