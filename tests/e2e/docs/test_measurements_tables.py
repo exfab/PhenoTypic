@@ -424,6 +424,35 @@ def test_family_link_crosses_pages(page, errors, docs_url, docs_root):
     assert errors == []
 
 
+def test_family_link_replaces_filters_on_the_same_page(
+    page, errors, docs_url, docs_root
+):
+    outputs = _page_data(docs_root, "outputs")["columns"]
+    expected = {
+        header for header, column in outputs.items() if column["schema"] == "SIZE"
+    }
+    assert len(expected) == SIZE_FAMILY_ROWS
+
+    _open(page, docs_url, PAGES["outputs"])
+    chip = page.get_by_role("button", name="Growth models", exact=True)
+    search = page.locator(".pht-search")
+    operation = page.locator('.pht-select[data-filter="op"]')
+    chip.click()
+    search.fill("LogGrowthModel")
+    operation.select_option("LogGrowthModel")
+    link = page.locator("tr.pht-row:not([hidden]) a.pht-family").first
+    assert link.text_content() == "Size family"
+    link.click()
+    page.wait_for_url(re.compile(r"/measurements_ref/outputs\.html#family=SIZE$"))
+    page.locator(".pht-count", has_text="family: Size").wait_for()
+
+    assert set(_visible(page)) == expected
+    assert chip.get_attribute("aria-pressed") == "false"
+    assert search.input_value() == ""
+    assert operation.input_value() == ""
+    assert errors == []
+
+
 def test_category_link_filters_outputs(page, errors, docs_url, docs_root):
     outputs = _page_data(docs_root, "outputs")["columns"]
     expected = [
@@ -477,6 +506,15 @@ def test_bad_hash_is_ignored(page, errors, docs_url, docs_root, bad):
         _set_hash(page, other)
         assert len(_visible(page)) == total, other
         assert not _drawer_open(page), other
+
+    # An invalid destination also drops a previously valid URL filter and drawer.
+    _set_hash(page, "#family=SIZE")
+    assert _count(page)[0] == SIZE_FAMILY_ROWS
+    _row(page, "Size_Area").locator("td.pht-cell-unit").click()
+    assert _drawer_open(page)
+    _set_hash(page, bad)
+    assert _count(page)[:2] == (total, total)
+    assert not _drawer_open(page)
     assert errors == []
 
 

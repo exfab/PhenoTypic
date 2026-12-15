@@ -504,12 +504,16 @@
       });
     }
 
-    function clearAll() {
+    function resetFilters() {
       state.q = "";
       search.value = "";
       Object.keys(selects).forEach(function (n) { selects[n].value = ""; state.selects[n] = ""; });
       Object.keys(state.chips).forEach(function (n) { state.chips[n].clear(); });
       chipButtons.forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+    }
+
+    function clearAll() {
+      resetFilters();
       state.sort = null;
       if (state.hash) {
         state.hash = null;
@@ -853,45 +857,50 @@
     }
 
     function filterByHash(kind, display, test) {
+      // Following a link on this page should show the same rows as arriving
+      // from another page. The source filters may hide every destination row.
+      resetFilters();
       state.hash = { kind: kind, display: display, test: test };
-      closeDrawer();
       render();
+      closeDrawer();
     }
 
-    function applyHash(fromEvent) {
+    function applyHash() {
       var raw = window.location.hash.replace(/^#/, "");
-      if (!raw) {
-        if (fromEvent) {
-          if (state.hash) { state.hash = null; render(); }
-          closeDrawer();
-        }
+      var category = /^category=(.*)$/.exec(raw);
+      var cat = category && categoryOf(decode(category[1]) || "");
+      if (cat) {
+        filterByHash("category", camelWords(cat), function (row) { return row.categories.indexOf(cat) >= 0; });
         return;
       }
-      var m;
+      var family = /^family=(.*)$/.exec(raw);
+      var fam = family && familyOf(decode(family[1]) || "");
+      if (fam) {
+        filterByHash("family", fam, function (row) { return row.family === fam; });
+        return;
+      }
+
+      if (state.hash) {
+        state.hash = null;
+        render();
+      }
       if (raw.indexOf("col-") === 0) {
         var enc = raw.slice(4);
         var header = decode(enc);
         var r = (header !== null && byHeader.get(header)) || byHeader.get(enc);
-        if (!r) return;
-        if (r.tr.hidden) clearAll();
-        if (typeof r.tr.scrollIntoView === "function") r.tr.scrollIntoView({ block: "center" });
-        showColumn(r);
-        return;
+        if (r) {
+          if (r.tr.hidden) clearAll();
+          if (typeof r.tr.scrollIntoView === "function") r.tr.scrollIntoView({ block: "center" });
+          showColumn(r);
+          return;
+        }
       }
-      if ((m = /^category=(.*)$/.exec(raw))) {
-        var cat = categoryOf(decode(m[1]) || "");
-        if (cat) filterByHash("category", camelWords(cat), function (row) { return row.categories.indexOf(cat) >= 0; });
-        return;
-      }
-      if ((m = /^family=(.*)$/.exec(raw))) {
-        var fam = familyOf(decode(m[1]) || "");
-        if (fam) filterByHash("family", fam, function (row) { return row.family === fam; });
-      }
+      closeDrawer();
     }
 
     render();
-    applyHash(false);
-    window.addEventListener("hashchange", function () { applyHash(true); });
+    applyHash();
+    window.addEventListener("hashchange", applyHash);
   }
 
   function init() {
