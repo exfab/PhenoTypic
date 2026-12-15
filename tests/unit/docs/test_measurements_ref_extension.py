@@ -923,13 +923,29 @@ def test_table_columns_are_in_spec_order(
         assert len(_row_cells(row)) == len(header), row[:60]
 
 
+#: pydata-sphinx-theme's per-page switch, read from file-wide metadata.
+_NO_SECONDARY_SIDEBAR = ":html_theme.sidebar_secondary.remove:"
+
+
+def test_table_pages_drop_the_secondary_sidebar_and_the_overview_keeps_it(
+    reference: dict[str, str],
+) -> None:
+    # The right-hand "On this page" column squeezes the wide tables; the
+    # metadata field must be the document's first element to count.
+    for docname in _TABLE_PAGES:
+        assert reference[docname].startswith(f"{_NO_SECONDARY_SIDEBAR}\n\n"), docname
+    assert _NO_SECONDARY_SIDEBAR not in reference["index"]
+
+
 def test_table_pages_carry_their_labels_and_titles(reference: dict[str, str]) -> None:
     for docname, (label, title) in {
         "outputs": ("measurements-outputs", "Measurement outputs"),
         "quality_control": ("measurements-quality-control", "Quality control"),
         "metadata": ("measurements-metadata", "Metadata"),
     }.items():
-        assert reference[docname].startswith(f".. _{label}:\n\n{title}\n{'=' * len(title)}\n")
+        assert reference[docname].startswith(
+            f"{_NO_SECONDARY_SIDEBAR}\n\n.. _{label}:\n\n{title}\n{'=' * len(title)}\n"
+        )
     assert ":doc:`/explanation/metadata_namespace`" in reference["metadata"]
 
 
