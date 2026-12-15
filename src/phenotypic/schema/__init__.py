@@ -23,6 +23,8 @@ from ._base._measurement_info import (
     MeasurementInfo,
     parse_qualified_header,
     qualified_header,
+    rst_cell_block,
+    rst_cell_text,
 )
 from ._base._rembi import (
     REMBI_MODULE as REMBI_MODULE,
@@ -104,6 +106,8 @@ __all__ = [
     "MetadataInfo",
     "parse_qualified_header",
     "qualified_header",
+    "rst_cell_text",
+    "rst_cell_block",
     "REMBI_MODULE",
     "header_to_module",
     "METADATA_MATCH",

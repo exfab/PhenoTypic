@@ -188,12 +188,23 @@ _SAFE_RST_ROLES: Final = frozenset({"math", "sub", "sup"})
 _RST_ROLE_RE: Final = re.compile(r":([a-zA-Z0-9_.:]+):`([^`]+)`")
 
 
-def _rst_cell_text(text: str) -> str:
-    """Escape RST that parses poorly in a list-table cell.
+def rst_cell_text(text: str) -> str:
+    r"""Escape RST that parses poorly in a list-table cell.
 
     Cross-reference roles are flattened to inline literals; content roles in
     :data:`_SAFE_RST_ROLES` (``:math:`` and friends) are preserved so formulas
     still render. Literal pipe characters are escaped.
+
+    Args:
+        text: A member's ``desc`` or ``bio_desc``.
+
+    Returns:
+        str: The text, safe to place in a list-table cell.
+
+    Examples:
+        >>> from phenotypic.schema import rst_cell_text
+        >>> print(rst_cell_text("From :class:`MeasureShape`, as |x|."))
+        From ``MeasureShape``, as \|x\|.
     """
 
     def _flatten(match: "re.Match[str]") -> str:
@@ -211,15 +222,34 @@ _CELL_INDENT: Final = " " * 7
 _TABLE_CLASS: Final = "phenotypic-measurement-table"
 
 
-def _cell_block(text: str) -> str:
-    """Lay out a multi-line cell as one paragraph at the cell's column.
+def rst_cell_block(text: str, indent: str) -> list[str]:
+    r"""Lay out a multi-line cell as one paragraph at column *indent*.
 
     Descriptions are triple-quoted with source indentation. Left as is, the
     continuation lines sit deeper than the first line and docutils reads the
     cell as a definition list (first line bold, the rest indented), so dedent
-    them and re-indent to the cell column.
+    them and re-indent every line, the first included, to *indent*.
+
+    Args:
+        text: Cell text, usually already passed through :func:`rst_cell_text`.
+        indent: The whitespace the cell's content starts at.
+
+    Returns:
+        list[str]: One line per line of the dedented text, each starting with
+        *indent*. A caller whose first line follows a ``- `` marker replaces
+        that line's indent with the marker.
+
+    Examples:
+        >>> from phenotypic.schema import rst_cell_block
+        >>> rst_cell_block("First line,\n    continued.", "  ")
+        ['  First line,', '  continued.']
     """
-    return inspect.cleandoc(text).replace("\n", "\n" + _CELL_INDENT)
+    return [indent + line for line in inspect.cleandoc(text).split("\n")]
+
+
+def _cell_lines(text: str) -> str:
+    """A list-table cell's text after its ``     - `` marker (:data:`_CELL_INDENT` wide)."""
+    return "\n".join(rst_cell_block(rst_cell_text(text), _CELL_INDENT))[len(_CELL_INDENT) :]
 
 
 #: One list-table row; both ``_render_info_table`` callers must build it via ``_info_row``.
@@ -280,13 +310,13 @@ def _render_info_table(
 
     for name, desc, bio, img, use, cats in rows:
         lines.append(f"   * - ``{name}``")
-        lines.append(f"     - {_cell_block(_rst_cell_text(desc))}")
+        lines.append(f"     - {_cell_lines(desc)}")
         if has_use:
             lines.append(f"     - {use}")
         if has_cat:
             lines.append(f"     - {cats}")
         if has_bio:
-            lines.append(f"     - {_cell_block(_rst_cell_text(bio))}")
+            lines.append(f"     - {_cell_lines(bio)}")
         if has_img:
             if img:
                 lines.append(f"     - .. image:: {_ASSET_URL_PREFIX}/{img}")

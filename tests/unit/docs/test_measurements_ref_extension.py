@@ -113,6 +113,9 @@ def test_one_page_per_table_producer_plus_the_section_pages(
         "categories/index",
         "shared/index",
         "metadata/index",
+        "outputs",
+        "quality_control",
+        "metadata",
     }
 
 
@@ -350,17 +353,6 @@ def test_every_placeholder_on_a_page_is_defined_there(reference: dict[str, str])
         used = {token for cell in _name_cells(text) for token in re.findall(r"<[a-z]+>", cell)}
         defined = set(re.findall(r"^``(<[a-z]+>)``$", text, flags=re.MULTILINE))
         assert used == defined, name
-
-
-def test_texture_scale_placeholder_is_defined_with_its_default(
-    reference: dict[str, str],
-) -> None:
-    text = reference["measure/MeasureTexture"]
-    assert "``Texture_Contrast-<direction>-scale<x>``" in text
-    definition = text.split("``<x>``\n", 1)[1].split("\n\n", 1)[0]
-    assert "``scale``" in definition
-    assert "``scale05``" in definition
-    assert "``avg``" in text.split("``<direction>``\n", 1)[1]
 
 
 def test_parameter_switched_schemas_say_which_parameter(reference: dict[str, str]) -> None:
@@ -938,3 +930,294 @@ def test_json_prose_escapes_and_codes(ext: Any) -> None:
 )
 def test_json_prose_strips_roles_to_their_text(ext: Any, rst: str, html: str) -> None:
     assert ext._json_prose(rst) == html
+
+
+# --------------------------------------------------------------------------- #
+# The three column-table pages (spec §8)
+# --------------------------------------------------------------------------- #
+
+_TABLE_PAGES = ("outputs", "quality_control", "metadata")
+_JSON_BLOCK = re.compile(
+    r'<script type="application/json" class="pht-coltable-data">(.*?)</script>', re.DOTALL
+)
+
+
+def _page_json(text: str) -> dict[str, Any]:
+    import json
+
+    (payload,) = _JSON_BLOCK.findall(text)
+    return json.loads(payload)
+
+
+def _coltable(text: str) -> str:
+    """The page's column list-table, from its directive to the next section."""
+    start = text.index(".. list-table::\n   :header-rows: 1\n   :class: pht-coltable")
+    end = text.find("\nChange notes\n", start)
+    return text[start : end if end > 0 else len(text)]
+
+
+def _header_cells(table: str) -> list[str]:
+    head = table.split("   * - ", 2)[1]
+    return [line.strip().removeprefix("- ") for line in head.strip().splitlines()]
+
+
+def _body_rows(table: str) -> list[str]:
+    """Each body row's RST, from its ``* -`` marker to the next."""
+    return table.split("\n   * - ")[2:]
+
+
+def _row_cells(row: str) -> list[str]:
+    """Split one row into its cells' text (continuation lines kept, dedented)."""
+    cells: list[str] = []
+    for line in ("     - " + row).splitlines():
+        if line.startswith("     - ") or line == "     -":
+            cells.append(line[7:])
+        else:
+            cells[-1] += "\n" + line[7:]
+    return [cell.strip() for cell in cells]
+
+
+def _page_row(text: str, header: str) -> list[str]:
+    (row,) = [r for r in _body_rows(_coltable(text)) if r.startswith(f"``{header}``\n")]
+    return _row_cells(row)
+
+
+@pytest.mark.parametrize(
+    "docname, header",
+    [
+        ("outputs", ["Column", "Description", "Unit", "Operation", "Derived from", "Tier"]),
+        ("quality_control", ["Column", "Description", "Unit", "Operation", "Derived from", "Stage"]),
+        ("metadata", ["Column", "Description", "Group", "Written by", "REMBI module"]),
+    ],
+)
+def test_table_columns_are_in_spec_order(
+    reference: dict[str, str], docname: str, header: list[str]
+) -> None:
+    table = _coltable(reference[docname])
+    assert _header_cells(table) == header
+    for row in _body_rows(table):
+        assert len(_row_cells(row)) == len(header), row[:60]
+
+
+def test_table_pages_carry_their_labels_and_titles(reference: dict[str, str]) -> None:
+    for docname, (label, title) in {
+        "outputs": ("measurements-outputs", "Measurement outputs"),
+        "quality_control": ("measurements-quality-control", "Quality control"),
+        "metadata": ("measurements-metadata", "Metadata"),
+    }.items():
+        assert reference[docname].startswith(f".. _{label}:\n\n{title}\n{'=' * len(title)}\n")
+    assert ":doc:`/explanation/metadata_namespace`" in reference["metadata"]
+
+
+def test_table_class_names_survive_docutils(reference: dict[str, str]) -> None:
+    from docutils.parsers.rst import directives
+
+    for docname in _TABLE_PAGES:
+        (value,) = re.findall(r"^   :class: (pht-coltable.*)$", reference[docname], re.MULTILINE)
+        assert " ".join(directives.class_option(value)) == value
+        key = _page_json(reference[docname])["table"]
+        assert value == f"pht-coltable pht-coltable-{key}"
+
+
+def test_json_keys_equal_the_table_rows(
+    reference: dict[str, str], rows: tuple[Any, ...], ext: Any
+) -> None:
+    for table, docname in ext._TABLE_DOCNAMES.items():
+        text = reference[docname]
+        cells = _name_cells(_coltable(text))
+        data = _page_json(text)
+        assert data["table"] == table
+        assert list(data["columns"]) == cells
+        assert cells == [row.header for row in rows if row.table == table]
+
+
+def test_no_line_exceeds_the_docutils_line_length_limit(reference: dict[str, str]) -> None:
+    # docutils drops a whole document with a line over 10 000 characters.
+    for docname, text in reference.items():
+        assert max(map(len, text.splitlines())) < 10_000, docname
+
+
+def test_json_never_closes_its_script(reference: dict[str, str]) -> None:
+    for docname in _TABLE_PAGES:
+        (payload,) = _JSON_BLOCK.findall(reference[docname])
+        assert "</" not in payload
+        assert "<!--" not in payload
+
+
+def test_column_json_has_the_contract_keys(reference: dict[str, str]) -> None:
+    keys = {
+        "label", "schema", "stage", "kind", "tier", "derivation", "derives_from", "family",
+        "categories", "operations", "placeholders", "note_id", "group", "written_by", "rembi",
+    }
+    op_keys = {"group", "group_caption", "summary", "params", "facts", "columns"}
+    for docname in _TABLE_PAGES:
+        data = _page_json(reference[docname])
+        for header, column in data["columns"].items():
+            assert set(column) == keys, header
+            for name in column["operations"]:
+                assert header in data["operations"][name]["columns"]
+        for name, op in data["operations"].items():
+            assert set(op) == op_keys, name
+    size = _page_json(reference["outputs"])
+    area = size["columns"]["Size_Area"]
+    assert (area["schema"], area["stage"], area["kind"], area["tier"]) == (
+        "SIZE", "Object measurements", "primary", 1,
+    )
+    assert area["family"] == "Size"
+    assert area["categories"] == ["StartingMetrics"]
+    assert size["operations"]["MeasureSize"]["group"] == "measure"
+    image = _page_json(reference["metadata"])["columns"]["Metadata_ImageName"]
+    assert (image["group"], image["written_by"], image["stage"]) == ("Image", "PhenoTypic", "")
+
+
+def test_each_page_carries_only_its_own_operations(reference: dict[str, str]) -> None:
+    assert "ICC" not in _page_json(reference["outputs"])["operations"]
+    assert "MeasureSize" not in _page_json(reference["quality_control"])["operations"]
+    assert _page_json(reference["metadata"])["operations"] == {}
+
+
+def test_rows_show_written_headers(reference: dict[str, str]) -> None:
+    qc = reference["quality_control"]
+    assert "QC_<name>_Metric" in _name_cells(_coltable(qc))
+    assert "``QC_Metric``" not in qc
+    outputs = reference["outputs"]
+    assert "``LogGrowthModel_<metric>_r``" in outputs
+    assert "``LogGrowthModel_r``" not in outputs
+    assert "``EdgeCorrection_NewVal-<column>``" in qc
+
+
+def test_operation_cell_links_to_the_api_page(reference: dict[str, str]) -> None:
+    outputs = reference["outputs"]
+    assert _page_row(outputs, "Size_Area")[3] == (
+        ":py:class:`MeasureSize <phenotypic.measure.MeasureSize>`"
+    )
+    assert _page_row(reference["quality_control"], "QC_<name>_Flag")[3] == "Every quality check"
+    assert _page_row(outputs, "Object_Label")[3] == "Every row"
+    icc = _page_row(reference["quality_control"], "QC_ICC_NumSubjects")[3]
+    assert icc == ":py:class:`ICC <phenotypic.analysis.ICC>`"
+
+
+def test_every_pattern_token_is_defined(reference: dict[str, str]) -> None:
+    seen = set()
+    for docname in _TABLE_PAGES:
+        for header, column in _page_json(reference[docname])["columns"].items():
+            tokens = set(re.findall(r"<[^<>]+>", header))
+            assert set(column["placeholders"]) == tokens, header
+            assert all(column["placeholders"].values()), header
+            seen |= tokens
+    assert seen == {"<name>", "<metric>", "<column>", "<direction>", "<x>"}
+
+
+def test_texture_scale_placeholder_is_defined_with_its_default(reference: dict[str, str]) -> None:
+    columns = _page_json(reference["outputs"])["columns"]
+    texture = next(c for h, c in columns.items() if h.startswith("Texture_Contrast-"))
+    assert "<code>scale</code>" in texture["placeholders"]["<x>"]
+    assert "<code>scale05</code>" in texture["placeholders"]["<x>"]
+    assert "<code>avg</code>" in texture["placeholders"]["<direction>"]
+    assert "``" not in str(texture["placeholders"])
+
+
+def test_shared_notes_and_switches_are_on_the_page(reference: dict[str, str]) -> None:
+    outputs, qc = reference["outputs"], reference["quality_control"]
+    assert "GridImage" in _page_row(outputs, "Grid_RowNum")[1]
+    assert "--metadata" in _page_row(qc, "QC_MetadataOnly")[1]
+    bbox = _page_row(outputs, "Bbox_CenterRR")[1]
+    assert ".. container:: pht-extra" in bbox
+    assert "every row itself" in bbox
+    assert "Written only when ``include_XYZ=True``." in outputs
+    assert "Written only when ``include_xy=True``." in outputs
+    assert "Written only when ``include_diagnostics=True``." in outputs
+    flag = _page_row(qc, "QC_<name>_Flag")[1]
+    assert "``<name>`` is the check's ``name``" in flag
+    assert "``<metric>`` is the fitted column" in _page_row(outputs, "ModelMetrics_<metric>_R2")[1]
+    # A column with nothing extra has no empty container.
+    assert ".. container::" not in _page_row(outputs, "Size_Perimeter")[1]
+
+
+def test_change_notes_render_on_the_page(reference: dict[str, str]) -> None:
+    outputs = reference["outputs"]
+    notes = outputs[outputs.index("\nChange notes\n------------\n") :]
+    for name in ("SIZE", "INTENSITY", "SHAPE", "TEXTURE"):
+        target = f".. _pht-note-{name.lower()}:\n\n.. container:: pht-note\n"
+        assert notes.count(target) == 1, name
+    assert ".. versionchanged:: 0.20.0" in notes
+    assert notes.index("Change notes") < notes.index(".. raw:: html")
+    columns = _page_json(outputs)["columns"]
+    assert columns["Size_Area"]["note_id"] == "pht-note-size"
+    assert columns["Bbox_CenterRR"]["note_id"] is None
+    for docname in _TABLE_PAGES:
+        page = reference[docname]
+        for column in _page_json(page)["columns"].values():
+            if column["note_id"]:
+                assert f".. _{column['note_id']}:\n" in page
+
+
+def test_every_schema_on_a_page_is_linked_from_it(reference: dict[str, str]) -> None:
+    for docname in _TABLE_PAGES:
+        page = reference[docname]
+        for schema_name in {c["schema"] for c in _page_json(page)["columns"].values()}:
+            assert f":py:class:`{schema_name} <phenotypic.schema.{schema_name}>`" in page
+
+
+def test_bio_desc_and_image_are_on_the_page(reference: dict[str, str]) -> None:
+    area = _page_row(reference["outputs"], "Size_Area")[1]
+    extra = area[area.index(".. container:: pht-extra") :]
+    first = " ".join(schema.SIZE.AREA.bio_desc.split())[:60]
+    assert first in " ".join(extra.split())
+    assert f".. image:: /_static/measurements/{schema.SIZE.AREA.image}" in extra
+
+
+def test_rembi_is_per_member(reference: dict[str, str]) -> None:
+    metadata = reference["metadata"]
+    assert _page_row(metadata, "Metadata_Time")[4] == "Biosample"
+    assert schema.CULTURE.rembi_module().value != "Biosample"
+    assert _page_json(metadata)["columns"]["Metadata_Time"]["rembi"] == "Biosample"
+    assert _page_row(metadata, "Metadata_ImageName")[2:4] == ["Image", "PhenoTypic"]
+
+
+def test_derived_from_reads_size_family(reference: dict[str, str]) -> None:
+    derived = []
+    for docname in ("outputs", "quality_control"):
+        page = reference[docname]
+        columns = _page_json(page)["columns"]
+        for header, column in columns.items():
+            cell = _page_row(page, header)[4]
+            if column["derives_from"]:
+                assert column["derives_from"] == "SIZE"
+                assert cell == "`Size family <outputs.html#family=SIZE>`__"
+                derived.append(header)
+            else:
+                assert cell == ""
+    assert len(derived) == 16
+
+
+def test_unit_display_covers_every_unit(ext: Any) -> None:
+    from phenotypic.schema import UNITS
+
+    for unit in UNITS:
+        assert ext._unit_display(unit), unit
+    assert ext._unit_display(UNITS.UNITLESS) == "unitless"
+    assert ext._unit_display(UNITS.NOT_A_QUANTITY) == "—"
+    assert ext._unit_display(UNITS.PX2) == "px²"
+
+
+def test_family_display_uses_the_metric_family(ext: Any) -> None:
+    assert ext._family_display("SIZE") == "Size family"
+    assert ext._family_display("LINEAR_LAG_MODEL") == (
+        f"{schema.LINEAR_LAG_MODEL.metric_family()} family"
+    )
+
+
+def test_descriptions_escape_rst_markup(reference: dict[str, str]) -> None:
+    combined = "\n".join(reference[docname] for docname in _TABLE_PAGES)
+    assert ":meth:`" not in combined
+    assert ":mod:`" not in reference["metadata"]
+    assert r"\|mean\|" in combined
+    assert ":math:`" in combined
+
+
+def test_no_header_only_list_table(reference: dict[str, str]) -> None:
+    for docname, text in reference.items():
+        for table in re.split(r"\n(?=\.\. list-table::)", text)[1:]:
+            body = table.split("\n\n", 1)[1] if "\n\n" in table else ""
+            assert body.count("   * - ") >= 2, (docname, table[:80])

@@ -37,6 +37,7 @@ import inspect
 import os
 import re
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -1022,6 +1023,283 @@ def _operation_records(pages: tuple[_OperationPage, ...]) -> dict[str, _Operatio
 
 
 # --------------------------------------------------------------------------- #
+# The column-table pages
+# --------------------------------------------------------------------------- #
+
+#: Body columns of each table, after Column and Description (spec §8.1).
+_TABLE_COLUMNS: dict[str, tuple[str, ...]] = {
+    "outputs": ("Unit", "Operation", "Derived from", "Tier"),
+    "quality-control": ("Unit", "Operation", "Derived from", "Stage"),
+    "metadata": ("Group", "Written by", "REMBI module"),
+}
+
+#: Each table's lede. The Metadata lede is :data:`_METADATA_INTRO`, set below.
+_TABLE_LEDES = {
+    "outputs": (
+        "One row per column that PhenoTypic measures or fits. Click a row for its "
+        "full description and the operation that writes it, with that operation's "
+        "parameters. Filters combine; the search matches the column name, the "
+        "measurement name and the description."
+    ),
+    "quality-control": (
+        "Columns that tell you whether to trust a row or a plate, rather than "
+        "measure the colony. Quality checks write a flag, a metric and a status "
+        "per check; plate correction writes corrected values beside the originals."
+    ),
+}
+
+#: Display of the two units whose symbol is empty.
+_EMPTY_SYMBOL_UNITS = {"unitless": "unitless", "not_a_quantity": "—"}
+
+#: A list-table cell's content column (``"     - "``), and a container's inside it.
+_CELL = " " * 7
+_EXTRA = " " * 10
+
+
+def _unit_display(unit: Any) -> str:
+    """A unit as the Unit cell shows it: its symbol, or a word for an empty one."""
+    if unit is None:
+        return "—"
+    return unit.symbol or _EMPTY_SYMBOL_UNITS.get(unit.value, "—")
+
+
+def _family_display(token: str) -> str:
+    """The Derived-from text for a ``derives_from`` token: ``SIZE`` → ``Size family``."""
+    import phenotypic.schema as schema
+
+    return f"{getattr(schema, token).metric_family()} family"
+
+
+def _note_id(info: type) -> str:
+    """The id of a schema's change note on its table page (a docutils-safe name)."""
+    return "pht-note-" + info.__name__.lower().replace("_", "-")
+
+
+def _schema_link(info: type) -> str:
+    return f":py:class:`{info.__name__} <phenotypic.schema.{info.__name__}>`"
+
+
+def _written_by(info: type) -> str:
+    """The Metadata table's Written-by value for a metadata schema."""
+    import phenotypic.schema as schema
+
+    return "PhenoTypic" if info is schema.IMAGE else "Your metadata table"
+
+
+def _row_extras(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> list[list[str]]:
+    """The ``pht-extra`` paragraphs of a row, each as unindented RST lines.
+
+    The shared or schema note, the switch sentence, then ``bio_desc`` and the
+    member image: real page content, so search and the no-JS page keep it.
+    """
+    from phenotypic.schema import rst_cell_block, rst_cell_text
+
+    member = row.member
+    extras: list[list[str]] = []
+    if row.note:
+        extras.append(rst_cell_block(row.note, ""))
+    switches = dict.fromkeys(
+        ops[name].switches[row.info] for name in row.operations if row.info in ops[name].switches
+    )
+    extras.extend([f"Written only when ``{switch}=True``."] for switch in switches)
+    if member.bio_desc:
+        lines = rst_cell_block(rst_cell_text(member.bio_desc), "")
+        extras.append([f"**Biology.** {lines[0]}", *lines[1:]])
+    if member.image:
+        extras.append(
+            [
+                f".. image:: /_static/measurements/{member.image}",
+                "   :width: 160px",
+                f"   :alt: {member.label}",
+            ]
+        )
+    return extras
+
+
+def _description_cell(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> list[str]:
+    """The Description cell: the escaped ``desc``, then a ``pht-extra`` container."""
+    from phenotypic.schema import rst_cell_block, rst_cell_text
+
+    lines = rst_cell_block(rst_cell_text(row.member.desc), _CELL)
+    extras = _row_extras(row, ops)
+    if extras:
+        lines.extend(["", f"{_CELL}.. container:: pht-extra", ""])
+        for paragraph in extras:
+            lines.extend(f"{_EXTRA}{line}" if line else "" for line in paragraph)
+            lines.append("")
+        lines.pop()
+    return lines
+
+
+def _operation_cell(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> str:
+    """Links to each producer's API page, or the shared wording."""
+    if row.shared_wording:
+        return row.shared_wording
+    return ", ".join(f":py:class:`{name} <{ops[name].api}>`" for name in row.operations)
+
+
+def _body_cells(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> list[str]:
+    """The one-line cells after Description, in :data:`_TABLE_COLUMNS` order."""
+    member = row.member
+    if row.table == "metadata":
+        return [row.group, _written_by(row.info), member.resolved_rembi_module.value]
+    token = member.derives_from
+    derived = f"`{_family_display(token)} <outputs.html#family={token}>`__" if token else ""
+    last = member.use_badge if row.table == "outputs" else row.stage
+    return [_unit_display(member.unit), _operation_cell(row, ops), derived, last]
+
+
+def _list_table_row(cells: list[list[str]]) -> list[str]:
+    """One list-table row from cells whose lines all start at :data:`_CELL`."""
+    out = []
+    for index, cell in enumerate(cells):
+        marker = "   * - " if index == 0 else "     - "
+        out.append((marker + cell[0][len(_CELL) :]).rstrip())
+        out.extend(line.rstrip() for line in cell[1:])
+    return out
+
+
+def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str, Any]:
+    """The facts the detail drawer needs about one row (the markup contract)."""
+    from phenotypic.schema import CATEGORIES
+
+    member = row.member
+    try:
+        kind, tier = member.resolved_kind, member.resolved_tier
+    except ValueError:
+        kind, tier = "", None
+    defined: dict[str, str] = {}
+    for name in row.operations:
+        defined.update(ops[name].placeholders)
+    tokens = dict.fromkeys(re.findall(r"<[^<>]+>", row.header))
+    metadata = row.table == "metadata"
+    return {
+        "label": member.label,
+        "schema": row.info.__name__,
+        "stage": row.stage,
+        "kind": kind,
+        "tier": tier,
+        "derivation": member.derivation_type or "",
+        "derives_from": member.derives_from or "",
+        "family": row.info.metric_family(),
+        "categories": [category.label for category in CATEGORIES.in_order(member.categories)],
+        "operations": list(row.operations),
+        "placeholders": {t: _json_prose(defined[t]) for t in tokens if t in defined},
+        "note_id": _note_id(row.info) if row.info.change_note() else None,
+        "group": row.group,
+        "written_by": _written_by(row.info) if metadata else "",
+        "rembi": member.resolved_rembi_module.value if metadata else "",
+    }
+
+
+def _operation_json(record: _OperationRecord, columns: list[str]) -> dict[str, Any]:
+    return {
+        "group": record.group_slug,
+        "group_caption": record.group_caption,
+        "summary": record.summary,
+        "params": list(record.params),
+        "facts": [list(fact) for fact in record.facts],
+        "columns": columns,
+    }
+
+
+def _json_block(payload: dict[str, Any]) -> list[str]:
+    """A ``raw:: html`` script block; ``</`` and ``<!--`` can never end it.
+
+    The JSON is indented, one value per line: docutils refuses a whole
+    document with any line over its ``line_length_limit`` (10 000 characters),
+    which a one-line payload exceeds.
+    """
+    import json
+
+    text = json.dumps(payload, ensure_ascii=False, indent=1)
+    text = text.replace("</", "<\\/").replace("<!--", "\\u003c!--")
+    return [
+        ".. raw:: html",
+        "",
+        '   <script type="application/json" class="pht-coltable-data">',
+        *(f"   {line}" for line in text.splitlines()),
+        "   </script>",
+        "",
+    ]
+
+
+def _change_notes(infos: list[type]) -> list[str]:
+    """One ``pht-note`` container per schema with a change note, each with a target."""
+    noted = [info for info in infos if info.change_note()]
+    if not noted:
+        return []
+    out = [*_heading("Change notes", "-")]
+    for info in noted:
+        out.extend(
+            [
+                f".. _{_note_id(info)}:",
+                "",
+                ".. container:: pht-note",
+                "",
+                f"   **{info.metric_family()}** ({_schema_link(info)})",
+                "",
+                *(f"   {line}" if line else "" for line in info.change_note().splitlines()),
+                "",
+            ]
+        )
+    return out
+
+
+def _build_table_page(
+    table: str, rows: Sequence[_ColumnRow], ops: dict[str, _OperationRecord]
+) -> str:
+    """One column-table page: title, lede, the table, change notes, schemas, JSON."""
+    mine = [row for row in rows if row.table == table]
+    if not mine:
+        # A header-only list-table is a docutils ERROR; the build still exits 0.
+        raise RuntimeError(f"The {table} table has no rows")
+    title = _TABLE_TITLES[table]
+    out = [
+        f".. _measurements-{table}:",
+        "",
+        *_heading(title, "="),
+        _TABLE_LEDES.get(table, _METADATA_INTRO),
+        "",
+        ".. list-table::",
+        "   :header-rows: 1",
+        f"   :class: pht-coltable pht-coltable-{table}",
+        "",
+        *_list_table_row([[_CELL + name] for name in ("Column", "Description", *_TABLE_COLUMNS[table])]),
+    ]
+    for row in mine:
+        cells = [[f"{_CELL}``{row.header}``"], _description_cell(row, ops)]
+        cells.extend([_CELL + cell] for cell in _body_cells(row, ops))
+        out.extend(_list_table_row(cells))
+    out.append("")
+
+    infos = list(dict.fromkeys(row.info for row in mine))
+    out.extend(_change_notes(infos))
+    out.extend(
+        [
+            *_heading("Schemas", "-"),
+            "The columns on this page come from these schemas: "
+            + ", ".join(_schema_link(info) for info in infos)
+            + ".",
+            "",
+        ]
+    )
+    names = list(dict.fromkeys(name for row in mine for name in row.operations))
+    payload = {
+        "table": table,
+        "columns": {row.header: _column_json(row, ops) for row in mine},
+        "operations": {
+            name: _operation_json(
+                ops[name], [row.header for row in mine if name in row.operations]
+            )
+            for name in names
+        },
+    }
+    out.extend(_json_block(payload))
+    return "\n".join(out)
+
+
+# --------------------------------------------------------------------------- #
 # Overview, Shared columns, Metadata, Categories
 # --------------------------------------------------------------------------- #
 
@@ -1345,7 +1623,15 @@ def _check_coverage(
 
 #: Top-level entries under ``measurements_ref/`` the generator writes, besides
 #: one folder per stage in :data:`_GROUP_SPECS`.
-_GENERATED_ENTRIES = frozenset({"index.rst", "categories", "shared", "metadata"})
+_GENERATED_ENTRIES = frozenset(
+    {
+        "index.rst",
+        "categories",
+        "shared",
+        "metadata",
+        *(f"{docname}.rst" for docname in _TABLE_DOCNAMES.values()),
+    }
+)
 
 #: Entries earlier layouts wrote, removed so stale pages never reach Sphinx.
 #: ``measurements`` held the single all-schemas page before 2026-09.
@@ -1411,6 +1697,10 @@ def _build_pages(srcdir: str) -> None:
         output_dir / "categories" / "index.rst",
         _build_categories_page(_documented_members(canonical), _written_headers(pages)),
     )
+    rows = _column_rows(pages)
+    ops = _operation_records(pages)
+    for table in _TABLES:
+        _write(output_dir / f"{_TABLE_DOCNAMES[table]}.rst", _build_table_page(table, rows, ops))
 
 
 def _generate(app, _config):
