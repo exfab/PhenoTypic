@@ -329,7 +329,7 @@
       // not a plain primary measurement (Derived, Quality, Identity).
       if (json.tier !== null && json.tier !== undefined && json.tier !== "") r.tags.push("Tier " + json.tier);
       if (json.kind && json.kind !== "primary") r.tags.push(capitalise(json.kind));
-      r.unit = r.cells.unit ? text(r.cells.unit) : "";
+      r.unit = text(r.cells.unit);
 
       // Copy button.
       cells[0].classList.add("pht-colname");
@@ -362,25 +362,36 @@
 
     var state = { q: "", selects: {}, chips: {}, hash: null, sort: null };
 
+    // Every distinct value of a row field, a string or an array of strings.
+    function valuesOf(field) {
+      return uniq([].concat.apply([], rows.map(function (r) { return r[field]; })));
+    }
+
+    // A select on a one-value field; its options are sorted.
+    function selectOn(field, label, all) {
+      return { label: label, all: all,
+        values: function () { return valuesOf(field).sort(compareText); },
+        test: function (r, v) { return r[field] === v; } };
+    }
+
+    // Chips on a one-value field; they keep row order.
+    function chipsOn(field, label) {
+      return { label: label,
+        values: function () { return valuesOf(field); },
+        test: function (r, set) { return set.has(r[field]); } };
+    }
+
     var FILTERS = {
       op: { label: "Operation", all: "All operations",
-        values: function () { return uniq([].concat.apply([], rows.map(function (r) { return r.ops; }))).sort(compareText); },
+        values: function () { return valuesOf("ops").sort(compareText); },
         test: function (r, v) { return r.ops.indexOf(v) >= 0; } },
-      unit: { label: "Unit", all: "All units",
-        values: function () { return uniq(rows.map(function (r) { return r.unit; })).sort(compareText); },
-        test: function (r, v) { return r.unit === v; } },
-      rembi: { label: "REMBI module", all: "All REMBI modules",
-        values: function () { return uniq(rows.map(function (r) { return r.rembi; })).sort(compareText); },
-        test: function (r, v) { return r.rembi === v; } },
-      stage: { label: "Stage",
-        values: function () { return uniq(rows.map(function (r) { return r.stage; })); },
-        test: function (r, set) { return set.has(r.stage); } },
-      group: { label: "Group",
-        values: function () { return uniq(rows.map(function (r) { return r.group; })); },
-        test: function (r, set) { return set.has(r.group); } },
+      unit: selectOn("unit", "Unit", "All units"),
+      rembi: selectOn("rembi", "REMBI module", "All REMBI modules"),
+      stage: chipsOn("stage", "Stage"),
+      group: chipsOn("group", "Group"),
       tier: { label: "Tier",
         values: function () {
-          var all = uniq([].concat.apply([], rows.map(function (r) { return r.tags; })));
+          var all = valuesOf("tags");
           var tiers = all.filter(function (t) { return /^Tier /.test(t); }).sort(compareText);
           return tiers.concat(all.filter(function (t) { return !/^Tier /.test(t); }));
         },
@@ -689,7 +700,7 @@
 
     function writtenBy(r) {
       if (!r.ops.length) {
-        var wording = r.cells.op ? text(r.cells.op) : "";
+        var wording = text(r.cells.op);
         return [h("h3", { text: "Written by" }),
           h("p", { text: wording ? "No single operation: " + wording.charAt(0).toLowerCase() + wording.slice(1) + "." : "No single operation." })];
       }
@@ -719,9 +730,9 @@
         nodes.push(facts([
           ["Measurement", j.label],
           ["Schema", schema],
-          ["Group", j.group || (r.cells.group ? text(r.cells.group) : "")],
-          ["Written by", j.written_by || (r.cells.writtenby ? text(r.cells.writtenby) : "")],
-          ["REMBI module", j.rembi || (r.cells.rembi ? text(r.cells.rembi) : "") || "—"],
+          ["Group", j.group || text(r.cells.group)],
+          ["Written by", j.written_by || text(r.cells.writtenby)],
+          ["REMBI module", j.rembi || text(r.cells.rembi) || "—"],
         ]));
       } else {
         var badge = r.cells.tier && (r.cells.tier.querySelector("p > *") || r.cells.tier.firstElementChild);
@@ -835,10 +846,16 @@
 
     function categoryOf(label) {
       var norm = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, ""); };
-      var all = uniq([].concat.apply([], rows.map(function (r) { return r.categories; })));
+      var all = valuesOf("categories");
       if (all.indexOf(label) >= 0) return label;
       var n = norm(label);
       return all.filter(function (c) { return norm(c) === n; })[0] || null;
+    }
+
+    function filterByHash(kind, display, test) {
+      state.hash = { kind: kind, display: display, test: test };
+      closeDrawer();
+      render();
     }
 
     function applyHash(fromEvent) {
@@ -863,20 +880,12 @@
       }
       if ((m = /^category=(.*)$/.exec(raw))) {
         var cat = categoryOf(decode(m[1]) || "");
-        if (!cat) return;
-        state.hash = { kind: "category", display: camelWords(cat),
-          test: function (row) { return row.categories.indexOf(cat) >= 0; } };
-        closeDrawer();
-        render();
+        if (cat) filterByHash("category", camelWords(cat), function (row) { return row.categories.indexOf(cat) >= 0; });
         return;
       }
       if ((m = /^family=(.*)$/.exec(raw))) {
         var fam = familyOf(decode(m[1]) || "");
-        if (!fam) return;
-        state.hash = { kind: "family", display: fam,
-          test: function (row) { return row.family === fam; } };
-        closeDrawer();
-        render();
+        if (fam) filterByHash("family", fam, function (row) { return row.family === fam; });
       }
     }
 

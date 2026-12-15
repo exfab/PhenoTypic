@@ -266,7 +266,6 @@ def _path_names() -> dict[str, str]:
         DIR_DELIVERABLES,
         DIR_ERRORS,
         DIR_QC,
-        MEASUREMENTS_TSV,
     )
 
     return {
@@ -274,7 +273,6 @@ def _path_names() -> dict[str, str]:
         "qc": DIR_QC,
         "errors": DIR_ERRORS,
         "curation_labels": CURATION_LABELS_PARQUET,
-        "measurements": MEASUREMENTS_TSV,
     }
 
 
@@ -351,6 +349,17 @@ def _stage_sections(pages: tuple[_OperationPage, ...]) -> list[_SharedSection]:
     return sections
 
 
+def _metadata_infos() -> list[type]:
+    """The public metadata schemas, in export order."""
+    import phenotypic.schema as schema
+
+    return [
+        info
+        for info in _public_measurement_info_classes()
+        if issubclass(info, schema.MetadataInfo)
+    ]
+
+
 def _documented_infos(pages: tuple[_OperationPage, ...]) -> tuple[type, ...]:
     """Every schema the reference documents, each once.
 
@@ -359,15 +368,9 @@ def _documented_infos(pages: tuple[_OperationPage, ...]) -> tuple[type, ...]:
     :func:`_column_rows` writes rows for. :func:`_check_coverage` compares it
     with the public schemas.
     """
-    import phenotypic.schema as schema
-
     infos = list(_owners(pages))
     infos.extend(entry.info for section in _shared_layout(pages) for entry in section.entries)
-    infos.extend(
-        info
-        for info in _public_measurement_info_classes()
-        if issubclass(info, schema.MetadataInfo)
-    )
+    infos.extend(_metadata_infos())
     return tuple(dict.fromkeys(infos))
 
 
@@ -573,8 +576,6 @@ def _column_rows(pages: tuple[_OperationPage, ...]) -> tuple[_ColumnRow, ...]:
         RuntimeError: A group or section has no placement, or a schema
             several operations declare spans two tables.
     """
-    import phenotypic.schema as schema
-
     headers = _written_headers(pages)
     owners = _owners(pages)
     nouns = {group.slug: group.noun for group in _groups()}
@@ -643,9 +644,8 @@ def _column_rows(pages: tuple[_OperationPage, ...]) -> tuple[_ColumnRow, ...]:
                     entry.note or "",
                 )
 
-    for info in _public_measurement_info_classes():
-        if issubclass(info, schema.MetadataInfo):
-            add(info, ("metadata", ""), _metadata_group(info), (), "", "")
+    for info in _metadata_infos():
+        add(info, ("metadata", ""), _metadata_group(info), (), "", "")
 
     def position(row: _ColumnRow) -> tuple[int, int]:
         stages = _STAGES[row.table]
@@ -748,6 +748,8 @@ _DIRECTIVE = re.compile(r"\.\.[ \t]+[\w-]+::[ \t]*")
 _CODE_SPAN = re.compile(r"(<code>.*?</code>)", re.DOTALL)
 #: ``title <target>`` inside a role, after HTML escaping.
 _ROLE_TARGET = re.compile(r"^(.*?)\s*&lt;[^`]*&gt;$", re.DOTALL)
+#: A ``<token>`` placeholder in a written header.
+_PLACEHOLDER = re.compile(r"<[^<>]+>")
 
 
 def _role_text(match: re.Match[str]) -> str:
@@ -1056,6 +1058,19 @@ def _list_table_row(cells: list[list[str]]) -> list[str]:
     return out
 
 
+def _plain_row(cells: Sequence[str]) -> list[str]:
+    """One list-table row of one-line cells."""
+    return _list_table_row([[_CELL + cell] for cell in cells])
+
+
+def _list_table(header: Sequence[str], css_class: str = "") -> list[str]:
+    """A ``list-table`` directive and its header row; the body rows follow it."""
+    out = [".. list-table::", "   :header-rows: 1"]
+    if css_class:
+        out.append(f"   :class: {css_class}")
+    return [*out, "", *_plain_row(header)]
+
+
 def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str, Any]:
     """The facts the detail drawer needs about one row (the markup contract)."""
     from phenotypic.schema import CATEGORIES
@@ -1064,7 +1079,7 @@ def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str,
     defined: dict[str, str] = {}
     for name in row.operations:
         defined.update(ops[name].placeholders)
-    tokens = dict.fromkeys(re.findall(r"<[^<>]+>", row.header))
+    tokens = dict.fromkeys(_PLACEHOLDER.findall(row.header))
     metadata = row.table == "metadata"
     return {
         "label": member.label,
@@ -1165,7 +1180,7 @@ def _operation_sections(
             token
             for row in rows
             if name in row.operations
-            for token in re.findall(r"<[^<>]+>", row.header)
+            for token in _PLACEHOLDER.findall(row.header)
         )
         out.extend(
             [
@@ -1208,12 +1223,9 @@ def _build_table_page(
         *_heading(title, "="),
         _TABLE_LEDES.get(table, _METADATA_INTRO),
         "",
-        ".. list-table::",
-        "   :header-rows: 1",
-        f"   :class: pht-coltable pht-coltable-{table}",
-        "",
-        *_list_table_row(
-            [[_CELL + name] for name in ("Column", "Description", *_TABLE_COLUMNS[table])]
+        *_list_table(
+            ("Column", "Description", *_TABLE_COLUMNS[table]),
+            f"pht-coltable pht-coltable-{table}",
         ),
     ]
     for row in mine:
@@ -1327,23 +1339,14 @@ def _cards(counts: dict[str, int]) -> list[str]:
 
 def _sources_table(rows: Sequence[_ColumnRow]) -> list[str]:
     """Columns per table and stage. An empty stage gets no row (spec §7.3)."""
-    out = [
-        ".. list-table::",
-        "   :header-rows: 1",
-        "",
-        "   * - Table",
-        "     - Stage",
-        "     - Columns",
-    ]
+    out = _list_table(("Table", "Stage", "Columns"))
     for table in _TABLES:
         link = f":doc:`{_TABLE_TITLES[table]} <{_TABLE_DOCNAMES[table]}>`"
         stages = _STAGES[table] or ("",)
         for stage in stages:
             count = sum(1 for row in rows if row.table == table and row.stage == stage)
             if count:
-                out.extend(
-                    [f"   * - {link}", f"     - {stage or 'every group'}", f"     - {count}"]
-                )
+                out.extend(_plain_row((link, stage or "every group", str(count))))
     out.append("")
     return out
 
@@ -1365,12 +1368,7 @@ def _files_table() -> list[str]:
     return [
         "A CLI run writes these files under its output directory:",
         "",
-        ".. list-table::",
-        "   :header-rows: 1",
-        "",
-        "   * - File",
-        "     - One row per",
-        "     - Holds",
+        *_list_table(("File", "One row per", "Holds")),
         f"   * - ``{d}/{MEASUREMENTS_TSV}`` (and ``.parquet``)",
         "     - detected colony",
         "     - every measurement column, with your metadata joined",
@@ -1491,16 +1489,14 @@ def _documented_members(infos: Sequence[type]) -> set[Any]:
     return {member for info in infos for member in _emitted_members(info)}
 
 
-def _check_coverage(
-    infos: Sequence[type], pages: tuple[_OperationPage, ...] | None = None
-) -> None:
+def _check_coverage(infos: Sequence[type], pages: tuple[_OperationPage, ...]) -> None:
     """Fail the build when a public schema has no place in the reference.
 
     Every public schema must be documented (declared by an operation, listed in
     :data:`_SHARED_ONLY`, or metadata) or excluded in
     :data:`_NOT_IN_OUTPUT_TABLES`, never both; every name in
-    :data:`_OMITTED_MEMBERS` must still be a member. Given *pages*, every group
-    and shared section must also have a table in :data:`_PLACEMENT`, and a
+    :data:`_OMITTED_MEMBERS` must still be a member. Every group and shared
+    section must also have a table in :data:`_PLACEMENT`, and a
     schema several operations declare must not span two tables. Without this,
     a new schema would drop out of the reference silently.
 
@@ -1539,9 +1535,8 @@ def _check_coverage(
         for name in _SCHEMA_NOTES
         if not isinstance(getattr(schema, name, None), type)
     )
-    if pages is not None:
-        problems.extend(_placement_problems(pages))
-    if pages is not None and not problems:
+    problems.extend(_placement_problems(pages))
+    if not problems:
         # The Overview's category links filter Measurement outputs only.
         problems.extend(
             f"{row.header} carries a category but sits in the {row.table} table; the "
