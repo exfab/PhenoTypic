@@ -796,3 +796,145 @@ def test_a_several_schema_in_one_table_takes_its_producers_stage(monkeypatch: Mo
     assert (area.table, area.stage) == ("outputs", "Object measurements")
     assert area.operations == ("MeasureSize", "MeasureSizeTwin")
     assert area.note == ""
+
+
+# --------------------------------------------------------------------------- #
+# Operation records for the detail drawer
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture(scope="module")
+def records(ext: Any) -> dict[str, Any]:
+    return ext._operation_records(ext._operation_pages())
+
+
+def _qc_check_names() -> list[str]:
+    return [
+        p.output_key for p in measurement_producers() if schema.QUALITY_CHECK in p.shared_infos
+    ]
+
+
+def test_measure_size_record(records: dict[str, Any]) -> None:
+    rec = records["MeasureSize"]
+    p = {r["name"]: r for r in rec.params}
+    assert p["angular_bins"] == {
+        **p["angular_bins"],
+        "type": "integer",
+        "default": "360",
+        "required": False,
+    }
+    assert set(p["angular_bins"]) == {"name", "type", "default", "required", "desc"}
+    assert p["angular_bins"]["desc"]
+    assert rec.api == "phenotypic.measure.MeasureSize"
+    assert rec.summary == "Measure the key size magnitudes of each detected colony."
+    assert (rec.name, rec.group_slug, rec.group_caption) == (
+        "MeasureSize",
+        "measure",
+        "Object measurements",
+    )
+
+
+def test_default_factory_fields_are_not_required(records: dict[str, Any]) -> None:
+    names = _qc_check_names()
+    assert len(names) == 8
+    for name in names:
+        unmatched = {r["name"]: r for r in records[name].params}["unmatched_groups"]
+        assert unmatched["required"] is False
+        assert unmatched["default"] == "[]"
+
+
+def test_required_fields_have_no_default(ext: Any) -> None:
+    from pydantic import BaseModel
+
+    class _Needs(BaseModel):
+        on: str
+        bins: int = 4
+
+    p = {r["name"]: r for r in ext._param_rows(_Needs)}
+    assert (p["on"]["required"], p["on"]["default"], p["on"]["type"]) == (True, "", "string")
+    assert (p["bins"]["required"], p["bins"]["default"]) == (False, "4")
+
+
+def test_oneof_and_untyped_fields_get_a_type(records: dict[str, Any]) -> None:
+    metadata = {r["name"]: r for r in records["ExpectedVsDetectedCount"].params}["metadata"]
+    assert metadata["type"] == "string | object | null"
+    for model in ("LinearLagModel", "LinearCapAndLagModel"):
+        s0_prior = {r["name"]: r for r in records[model].params}["s0_prior"]
+        assert s0_prior["type"] == "any"
+    for record in records.values():
+        assert all(row["type"] for row in record.params), record.name
+
+
+def test_enum_fields_list_their_values(ext: Any) -> None:
+    from typing import Literal
+
+    from pydantic import BaseModel
+
+    class _Pick(BaseModel):
+        mode: Literal["mean", "median"] = "mean"
+
+    assert ext._param_rows(_Pick)[0]["type"] == "mean | median"
+
+
+def test_every_operation_has_a_record(ext: Any, records: dict[str, Any]) -> None:
+    names = [page.name for page in ext._operation_pages()]
+    assert list(records) == names
+    assert len(names) == 24
+
+
+def test_group_base_placeholders_are_included(records: dict[str, Any]) -> None:
+    for name in _qc_check_names():
+        assert "<name>" in records[name].placeholders
+    assert "<metric>" in records["LogGrowthModel"].placeholders
+    texture = records["MeasureTexture"].placeholders
+    assert texture and "<name>" not in texture
+    # Raw RST, converted only when the page writes its JSON.
+    assert "``" in records["ICC"].placeholders["<name>"]
+
+
+def test_switches_are_found(records: dict[str, Any]) -> None:
+    color = {info.__name__: param for info, param in records["MeasureColor"].switches.items()}
+    assert color == {"ColorXYZ": "include_XYZ", "Colorxy": "include_xy"}
+    zones = set(records["MeasureOrientationZones"].switches.values())
+    assert zones == {"include_diagnostics"}
+    assert records["MeasureSize"].switches == {}
+
+
+def test_facts_say_edge_correction_is_not_written_by_the_cli(records: dict[str, Any]) -> None:
+    facts = dict(records["EdgeCorrector"].facts)
+    assert "a CLI run does not write it to a file" in facts["Written to"]
+    assert "<code>analyze()</code>" in facts["Written to"]
+    assert "``" not in str(records["MeasureSize"].facts)
+
+
+def test_facts_name_the_tsv_files_the_cli_writes(records: dict[str, Any]) -> None:
+    size = dict(records["MeasureSize"].facts)["Written to"]
+    assert "measurements_by_feature/MeasureSize.tsv" in size
+    model = dict(records["LogGrowthModel"].facts)["Written to"]
+    assert "LogGrowthModel.tsv" in model
+    assert ".csv" not in size + model
+
+
+def test_summaries_are_json_prose(records: dict[str, Any]) -> None:
+    for record in records.values():
+        assert "``" not in record.summary, record.name
+    assert "<code>" in records["ICC"].summary
+
+
+def test_json_prose_escapes_and_codes(ext: Any) -> None:
+    assert ext._json_prose("a ``x<y`` and :class:`Foo`") == "a <code>x&lt;y</code> and Foo"
+
+
+@pytest.mark.parametrize(
+    "rst, html",
+    [
+        (":py:class:`Size <phenotypic.schema.SIZE>`", "Size"),
+        (":class:`~phenotypic.measure.MeasureSize`", "MeasureSize"),
+        (":math:`\\sigma^2`", "\\sigma^2"),
+        ("``a`` & ``b``", "<code>a</code> &amp; <code>b</code>"),
+        ("x </script>", "x &lt;/script&gt;"),
+        ("plain", "plain"),
+    ],
+)
+def test_json_prose_strips_roles_to_their_text(ext: Any, rst: str, html: str) -> None:
+    assert ext._json_prose(rst) == html

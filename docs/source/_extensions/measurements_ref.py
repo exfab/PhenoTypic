@@ -32,8 +32,10 @@ extension. The one hand-written page, ``tier_system.md``, is kept across builds
 """
 
 
+import html
 import inspect
 import os
+import re
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
@@ -752,6 +754,7 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
         DIR_QC,
         MEASUREMENTS_TSV,
         QC_DUCKDB,
+        TSV_SUFFIX,
     )
 
     name = page.name
@@ -763,7 +766,7 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
                 "Written to",
                 f"``{DIR_DELIVERABLES}/{MEASUREMENTS_TSV}`` (every operation, with "
                 f"your metadata joined) and ``{DIR_DELIVERABLES}/"
-                f"{DIR_MEASUREMENTS_BY_FEATURE}/{name}.csv``, each with a "
+                f"{DIR_MEASUREMENTS_BY_FEATURE}/{name}{TSV_SUFFIX}``, each with a "
                 "``.parquet`` beside it",
             ),
         ]
@@ -781,7 +784,7 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
             (
                 "Written to",
                 f"the frame ``analyze()`` returns; when it is the pipeline's model, "
-                f"a CLI run writes ``{DIR_DELIVERABLES}/{name}.csv`` and ``.parquet``",
+                f"a CLI run writes ``{DIR_DELIVERABLES}/{name}{TSV_SUFFIX}`` and ``.parquet``",
             ),
         ]
     return [
@@ -874,6 +877,148 @@ def _operation_page(page: _OperationPage, canonical: dict[type, str]) -> str:
             )
         )
     return "\n".join(out)
+
+
+# --------------------------------------------------------------------------- #
+# Operation records for the detail drawer
+# --------------------------------------------------------------------------- #
+
+#: An RST interpreted-text role with its text: ``:py:class:`Foo <a.Foo>```.
+_ROLE = re.compile(r":[A-Za-z][\w.+-]*(?::[A-Za-z][\w.+-]*)*:`([^`]*)`")
+_INLINE_LITERAL = re.compile(r"``(.+?)``")
+#: ``title <target>`` inside a role, after HTML escaping.
+_ROLE_TARGET = re.compile(r"^(.*?)\s*&lt;[^`]*&gt;$", re.DOTALL)
+
+
+def _role_text(match: re.Match[str]) -> str:
+    """The text a role shows: its title, else its target's last segment."""
+    text = match.group(1)
+    titled = _ROLE_TARGET.match(text)
+    if titled and titled.group(1):
+        return titled.group(1)
+    text = text.lstrip("!")
+    if text.startswith("~"):
+        return text[1:].rsplit(".", 1)[-1]
+    return text
+
+
+def _json_prose(text: str) -> str:
+    """Turn RST prose into the HTML the detail drawer shows.
+
+    JSON is never processed by docutils, so every prose string it carries goes
+    through here: escape the HTML, turn ````x```` into ``<code>x</code>``, then
+    strip any other ``:role:`` down to the text it shows. The result never
+    contains ``</`` from the input, so it is safe inside a ``<script>`` block.
+    """
+    escaped = html.escape(text, quote=False)
+    coded = _INLINE_LITERAL.sub(r"<code>\1</code>", escaped)
+    return _ROLE.sub(_role_text, coded)
+
+
+def _schema_type(prop: dict[str, Any], defs: dict[str, Any]) -> str:
+    """A short type name for one JSON-schema property: ``integer``, ``a | b``.
+
+    Falls back through ``type`` → ``anyOf`` → ``oneOf`` → ``enum`` → ``"any"``,
+    following ``$ref`` into *defs*, except that an ``enum`` is checked first:
+    pydantic writes ``"type": "string"`` beside a ``Literal``'s or ``Enum``'s
+    values, and the values are what a reader needs.
+    """
+    ref = prop.get("$ref")
+    if isinstance(ref, str) and ref.rsplit("/", 1)[-1] in defs:
+        return _schema_type(defs[ref.rsplit("/", 1)[-1]], defs)
+    if prop.get("enum"):
+        return " | ".join(str(value) for value in prop["enum"])
+    kind = prop.get("type")
+    if isinstance(kind, str):
+        return kind
+    if isinstance(kind, list) and kind:
+        return " | ".join(str(k) for k in kind)
+    for key in ("anyOf", "oneOf"):
+        options = prop.get(key)
+        if options:
+            names = [_schema_type(option, defs) for option in options]
+            parts = [part for name in names for part in name.split(" | ")]
+            return " | ".join(dict.fromkeys(parts))
+    if "const" in prop:
+        return str(prop["const"])
+    return "any"
+
+
+def _param_rows(cls: type) -> tuple[dict[str, Any], ...]:
+    """The parameter table of an operation, one dict per pydantic field.
+
+    Keys: ``name``; ``type`` (:func:`_schema_type`); ``default``, the
+    ``repr`` of the default (a ``default_factory`` is called) or ``""`` when
+    required; ``required``; ``desc``, the schema description as
+    :func:`_json_prose` HTML.
+    """
+    schema = cls.model_json_schema()
+    properties = schema.get("properties", {})
+    defs = schema.get("$defs", {})
+    rows = []
+    for name, field in cls.model_fields.items():
+        prop = properties.get(field.alias or name, {})
+        required = field.is_required()
+        rows.append(
+            {
+                "name": name,
+                "type": _schema_type(prop, defs),
+                "default": "" if required else repr(field.get_default(call_default_factory=True)),
+                "required": required,
+                "desc": _json_prose(prop.get("description") or field.description or ""),
+            }
+        )
+    return tuple(rows)
+
+
+@dataclass(frozen=True)
+class _OperationRecord:
+    """What the detail drawer shows about one operation.
+
+    Attributes:
+        name: The operation's class name (``MeasureSize``).
+        group_slug: Its :data:`_GROUP_SPECS` slug (``measure``).
+        group_caption: That group's caption (``Object measurements``).
+        summary: The docstring's first paragraph, as :func:`_json_prose` HTML.
+        api: The public dotted path, for ``:py:class:`` links.
+        params: :func:`_param_rows`.
+        switches: Schemas a boolean parameter switches on, mapped to it.
+        placeholders: ``<token>`` → definition, from the producer and its
+            group's base class, as **raw RST** (the page writer converts).
+        facts: ``(label, html)`` pairs from :func:`_group_facts`.
+    """
+
+    name: str
+    group_slug: str
+    group_caption: str
+    summary: str
+    api: str
+    params: tuple[dict[str, Any], ...]
+    switches: dict[type, str]
+    placeholders: dict[str, str]
+    facts: tuple[tuple[str, str], ...]
+
+
+def _operation_records(pages: tuple[_OperationPage, ...]) -> dict[str, _OperationRecord]:
+    """One record per table-producing operation, keyed by name, in page order."""
+    records: dict[str, _OperationRecord] = {}
+    for page in pages:
+        cls = page.producer.producer
+        records[page.name] = _OperationRecord(
+            name=page.name,
+            group_slug=page.group.slug,
+            group_caption=page.group.caption,
+            summary=_json_prose(_summary(cls)),
+            api=_public_path(cls),
+            params=_param_rows(cls),
+            switches=_optional_switches(cls),
+            placeholders={
+                **page.group.base.output_header_placeholders(),
+                **cls.output_header_placeholders(),
+            },
+            facts=tuple((label, _json_prose(text)) for label, text in _group_facts(page)),
+        )
+    return records
 
 
 # --------------------------------------------------------------------------- #
