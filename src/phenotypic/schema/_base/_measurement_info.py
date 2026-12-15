@@ -36,9 +36,10 @@ _USE_LABELS: Final[dict[tuple[int | None, str], str]] = {
     (2, "derived"): "Descriptive trait (Tier 2)",
 }
 
-#: MyST ``(label)=`` anchors in ``docs/source/measurements_ref/tier_system.md``.
-#: Tier badges deep-link to the trust-contract table; kind-only badges (Quality /
-#: Identity / normalization-Derived) link to the page top.
+#: Labels on the generated Measurements Overview (``measurements_ref/index.rst``,
+#: written by ``docs/source/_extensions/measurements_ref.py``). Tier badges
+#: deep-link to the tier table; kind-only badges (Quality / Identity /
+#: normalization-Derived) link to the Tiers section.
 _ANCHOR_TIERS: Final = "measurement-tiers"
 _ANCHOR_PAGE: Final = "measurement-classification"
 
@@ -67,7 +68,7 @@ _BADGE_SPECS: Final[dict[tuple[int | None, str], tuple[str, str, str]]] = {
 #: Category badges render as *outline* pills (``:bdg-ref-{color}-line:``) so
 #: they read as a separate axis from the solid Type pills. A sphinx-design
 #: semantic color (asserted in test_classification). Each links to the
-#: category's section on the generated Categories page. Not ``dark``:
+#: category's section on the generated Measurements Overview. Not ``dark``:
 #: pydata-sphinx-theme maps it to one fixed near-black with no dark-mode
 #: variant, so an outline ``dark`` pill vanishes on the dark theme. ``info``
 #: is mode-aware, and the outline style keeps it distinct from the solid
@@ -583,7 +584,8 @@ class MeasurementInfo(str, Enum):
         """Return an RST change-note block rendered above this enum's table.
 
         Rendered by :meth:`append_rst_to_doc` (measurer class docs and the
-        enum's own docstring) and by the Measurements reference page. Empty
+        enum's own docstring) and under Change notes on the Measurements
+        reference table that lists the enum's columns. Empty
         by default; an enum overrides it when a release changes its public
         columns. Keep the text in ``phenotypic.schema._base._change_notes``.
 
@@ -739,7 +741,7 @@ class MeasurementInfo(str, Enum):
 
     @property
     def category_badges(self) -> str:
-        """RST outline badges, one per category, linking to the Categories page.
+        """RST outline badges, one per category, linking to its Overview section.
 
         Empty when the member has no category.
         """
@@ -802,12 +804,11 @@ class MeasurementInfo(str, Enum):
             use_headers: Name cell shows the prefixed value (``Size_Area``)
                 instead of the bare label (``Area``).
             members: The members to list, in the order given; defaults to
-                every member. The Measurements reference passes only the
-                members that appear in output tables.
+                every member.
             header_for: Name-cell text for a member, overriding
-                ``use_headers``. The Measurements reference passes the
-                producer's ``output_header`` so the table shows the header
-                actually written (``QC_ICC_Metric``, not ``QC_Metric``).
+                ``use_headers``; pass a producer's ``output_header`` to show
+                the header actually written (``QC_ICC_Metric``, not
+                ``QC_Metric``).
         """
         title = title or cls.metric_family()
         name_header, desc_header = header

@@ -4,19 +4,20 @@ At ``config-inited`` time, before Sphinx discovers source files, this extension
 writes the Measurements section of the docs::
 
     measurements_ref/
-      index.rst                Overview; the section root
-      tier_system.md           Tier System (hand-written and tracked; never touched)
-      categories/index.rst     one section per ``CATEGORIES`` member
-      shared/index.rst         columns no single operation owns
-      metadata/index.rst       ``IMAGE`` and the experimental tags
-      <group>/<Operation>.rst  one page per operation that writes a table
+      index.rst            Overview: counts, tiers, categories, units
+      outputs.rst          Measurement outputs: one row per column
+      quality_control.rst  Quality control: one row per column
+      metadata.rst         Metadata: ``IMAGE`` and the experimental tags
+      _overview_prose.md   hand-written prose the Overview includes (tracked)
 
-The section sidebar lists Overview, Tier System, Categories, Shared columns and
-Metadata, then one captioned group of operation pages per stage: object
-measurements, quality control, growth models, plate correction. The operations
+The sidebar lists exactly those four pages. Each table page is a real
+``list-table`` (so search and the no-JS page keep every row), followed by its
+schemas' change notes and a JSON block the enhancer
+``_static/measurements-table.js`` reads for the detail drawer. The operations
 come from :func:`phenotypic.util.measurement_producers`, the registry that also
 drives ``deliverables/measurements_by_feature/``, so a new public measurer or
-analyzer gets a page without any change here.
+analyzer gets its rows without any change here; :data:`_PLACEMENT` decides
+which table they join.
 
 The reference documents only columns that appear in output tables, under the
 header actually written. Each column name comes from the producer's
@@ -27,8 +28,10 @@ operation or CLI stage writes are listed in :data:`_NOT_IN_OUTPUT_TABLES` and
 
 Pages are regenerated on every build, so they never drift from the code. Do not
 edit generated pages by hand; edit the schema enums, the producers, or this
-extension. The one hand-written page, ``tier_system.md``, is kept across builds
-(see :data:`_HAND_WRITTEN_PAGES`) and re-included in ``.gitignore``.
+extension. The one hand-written file, ``_overview_prose.md``, is kept across
+builds (see :data:`_HAND_WRITTEN_PAGES`) and re-included in ``.gitignore``. It
+holds body prose only: every heading and label of the Overview is generated,
+because a label inside a ``:parser:`` include never becomes a Sphinx label.
 """
 
 
@@ -44,7 +47,7 @@ from typing import Any, Callable
 
 #: Files under ``measurements_ref/`` that are written by hand and tracked in git.
 #: The generator deletes everything else in the directory before each build.
-_HAND_WRITTEN_PAGES = frozenset({"tier_system.md"})
+_HAND_WRITTEN_PAGES = frozenset({"_overview_prose.md"})
 
 #: Schemas whose columns no operation or CLI stage writes, with the reason. They
 #: stay public for code that reads them, but the reference omits them. Source:
@@ -72,9 +75,9 @@ _OMITTED_MEMBERS: dict[str, frozenset[str]] = {
 }
 
 #: Schemas that no producer declares but that appear on output rows, as
-#: ``(schema, section key, note)``. Each is documented once, on the Shared
-#: columns page, in the section of :data:`_SHARED_SECTIONS` its key names. Notes
-#: are ``str.format`` templates over :func:`_path_names`.
+#: ``(schema, section key, note)``. The key names a :data:`_SHARED_SECTIONS`
+#: entry, which :data:`_PLACEMENT` puts in a table. Notes are RST
+#: ``str.format`` templates over :func:`_path_names`, shown with each row.
 _SHARED_ONLY: tuple[tuple[str, str, str], ...] = (
     ("OBJECT", "rows", ""),
     ("GRID", "rows", "Written on rows from a ``GridImage`` only."),
@@ -93,29 +96,20 @@ _SHARED_ONLY: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
-#: Sections of the Shared columns page, in order, as ``(key, heading, intro)``.
-#: ``stages`` expands to one section per stage whose producers share a schema
-#: (every quality check writes ``QUALITY_CHECK``); ``several`` holds schemas two
-#: or more operations declare as their own. Intros are templates like the notes.
-_SHARED_SECTIONS: tuple[tuple[str, str, str], ...] = (
-    (
-        "rows",
-        "On every measurement row",
-        "Every row of ``{d}/{measurements}`` says which colony it describes and "
-        "where that colony is. The pipeline adds the ten bounding-box columns to "
-        "every row itself, whether or not :doc:`../measure/MeasureBounds` is in "
-        "your pipeline; they are documented on that page "
-        "(:ref:`measurement-info-bbox`). The image bookkeeping columns are on "
-        ":doc:`../metadata/index`.",
-    ),
-    ("metadata", "With a metadata file", ""),
-    ("stages", "", ""),
-    ("several", "Written by several operations", ""),
-    ("curation", "After curation", ""),
+#: Kinds of shared column, in order, as ``(key, heading)``. ``stages`` expands
+#: to one section per stage whose producers share a schema (every quality check
+#: writes ``QUALITY_CHECK``); ``several`` holds schemas two or more operations
+#: declare as their own.
+_SHARED_SECTIONS: tuple[tuple[str, str], ...] = (
+    ("rows", "On every measurement row"),
+    ("metadata", "With a metadata file"),
+    ("stages", ""),
+    ("several", "Written by several operations"),
+    ("curation", "After curation"),
 )
 
-#: Stages that group the operation pages, in sidebar order. ``base`` is resolved
-#: lazily so the extension imports nothing heavy at module load.
+#: The stages operations belong to, as ``(slug, caption, noun, base)``. ``base``
+#: is resolved lazily so the extension imports nothing heavy at module load.
 _GROUP_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("measure", "Object measurements", "measurement operation", "phenotypic.abc_:MeasureFeatures"),
     ("qc", "Quality control", "quality check", "phenotypic.analysis.abc_:QualityCheck"),
@@ -126,7 +120,7 @@ _GROUP_SPECS: tuple[tuple[str, str, str, str], ...] = (
 
 @dataclass(frozen=True)
 class _Group:
-    """One captioned group of operation pages."""
+    """One stage of operations: object measurements, quality checks, …"""
 
     slug: str
     caption: str
@@ -136,7 +130,11 @@ class _Group:
 
 @dataclass(frozen=True)
 class _OperationPage:
-    """One operation that writes a table, and where its page lives."""
+    """One operation that writes a table, and its group.
+
+    The name is historical: operations no longer get a page, but a row in a
+    table and a record in its detail drawer.
+    """
 
     producer: Any  # phenotypic.util.MeasurementProducer
     group: _Group
@@ -144,10 +142,6 @@ class _OperationPage:
     @property
     def name(self) -> str:
         return self.producer.output_key
-
-    @property
-    def docname(self) -> str:
-        return f"{self.group.slug}/{self.name}"
 
 
 # --------------------------------------------------------------------------- #
@@ -160,67 +154,10 @@ def _heading(title: str, underline: str) -> list[str]:
     return [title, underline * len(title), ""]
 
 
-def _section_label(info_cls: type[Any]) -> str:
-    """Return the stable cross-reference label for one schema section."""
-    slug = info_cls.__name__.lower().replace("_", "-")
-    return f"measurement-info-{slug}"
-
-
-def _operation_label(name: str) -> str:
-    """Return the stable cross-reference label for one operation page."""
-    return f"measurement-op-{name.lower()}"
-
-
-def _linked_class_heading(info_cls: type[Any]) -> str:
-    """A schema heading that links to the class's API page."""
-    class_name = info_cls.__name__
-    return f":doc:`{class_name} </api_reference/api/phenotypic.schema.{class_name}>`"
-
-
 def _emitted_members(info_cls: type[Any]) -> list[Any]:
     """The members of *info_cls* that appear in output tables, in declaration order."""
     omitted = _OMITTED_MEMBERS.get(info_cls.__name__, frozenset())
     return [member for member in info_cls if member.name not in omitted]
-
-
-def _class_section(
-    info_cls: type[Any],
-    *,
-    header_for: Callable[[Any], str] | None = None,
-    label: bool = True,
-    note: str | None = None,
-    underline: str = "-",
-) -> str:
-    """Render one schema: optional anchor, linked heading, change note, note, table.
-
-    Args:
-        info_cls: The schema to render.
-        header_for: The producer's ``output_header``; ``None`` shows each
-            member's value, which is right for schemas written as declared.
-        label: Whether this is the schema's one canonical section, which
-            carries the ``measurement-info-*`` anchor.
-        note: A sentence placed above the table (a switch, a placeholder).
-        underline: Heading underline character, for nesting.
-    """
-    out = [f".. _{_section_label(info_cls)}:", ""] if label else []
-    out.extend(_heading(_linked_class_heading(info_cls), underline))
-    change_note = info_cls.change_note()
-    if change_note:
-        out.extend([change_note, ""])
-    if note:
-        out.extend([note, ""])
-    out.extend(
-        [
-            info_cls.rst_table(
-                header=("Column", "Description"),
-                use_headers=True,
-                members=_emitted_members(info_cls),
-                header_for=header_for,
-            ),
-            "",
-        ]
-    )
-    return "\n".join(out)
 
 
 def _write(path: Path, contents: str) -> None:
@@ -295,7 +232,7 @@ def _operation_pages() -> tuple[_OperationPage, ...]:
 
 @dataclass(frozen=True)
 class _SharedEntry:
-    """One schema on the Shared columns page and how to name its columns."""
+    """One shared schema, how to name its columns, and the note on its rows."""
 
     info: type
     header_for: Callable[[Any], str] | None
@@ -304,7 +241,7 @@ class _SharedEntry:
 
 @dataclass(frozen=True)
 class _SharedSection:
-    """One section of the Shared columns page.
+    """One kind of shared column.
 
     ``key`` is its :data:`_SHARED_SECTIONS` key, and ``group_slug`` the
     :data:`_GROUP_SPECS` slug of a ``stages`` section (``None`` otherwise);
@@ -312,14 +249,13 @@ class _SharedSection:
     """
 
     heading: str
-    intro: str
     entries: tuple[_SharedEntry, ...]
     key: str
     group_slug: str | None = None
 
 
 def _path_names() -> dict[str, str]:
-    """Output path names the Shared page's templates refer to."""
+    """Output path names the shared notes' templates refer to."""
     from phenotypic.sdk_ import (
         CURATION_LABELS_PARQUET,
         DIR_DELIVERABLES,
@@ -347,11 +283,12 @@ def _owners(pages: tuple[_OperationPage, ...]) -> dict[type, list[_OperationPage
 
 
 def _shared_layout(pages: tuple[_OperationPage, ...]) -> tuple[_SharedSection, ...]:
-    """Every section of the Shared columns page, derived from the producers.
+    """Every kind of shared column, derived from the producers.
 
-    The single description of that page: :func:`_canonical_docnames` anchors
-    each schema listed here on it, :func:`_build_shared_page` renders it, and
-    :func:`_written_headers` names its columns, so the three cannot disagree.
+    The single description of the columns no one operation owns:
+    :func:`_documented_infos` counts each schema listed here as documented,
+    :func:`_column_rows` places its rows, and :func:`_written_headers` names
+    its columns, so the three cannot disagree.
     """
     import phenotypic.schema as schema
 
@@ -363,26 +300,21 @@ def _shared_layout(pages: tuple[_OperationPage, ...]) -> tuple[_SharedSection, .
         )
 
     sections: list[_SharedSection] = []
-    for key, heading, intro in _SHARED_SECTIONS:
+    for key, heading in _SHARED_SECTIONS:
         if key == "stages":
             sections.extend(_stage_sections(pages))
             continue
         if key == "several":
+            # The Operation cell names the producers, so no note is needed.
             entries = tuple(
-                _SharedEntry(
-                    info,
-                    owners[0].producer.output_header,
-                    "Written by "
-                    + ", ".join(f":doc:`../{page.docname}`" for page in owners)
-                    + ".",
-                )
+                _SharedEntry(info, owners[0].producer.output_header, None)
                 for info, owners in _owners(pages).items()
                 if len(owners) > 1
             )
         else:
             entries = tuple(by_key.get(key, ()))
         if entries:
-            sections.append(_SharedSection(heading, intro.format(**paths), entries, key))
+            sections.append(_SharedSection(heading, entries, key))
     return tuple(sections)
 
 
@@ -400,41 +332,42 @@ def _stage_sections(pages: tuple[_OperationPage, ...]) -> list[_SharedSection]:
         )
         if not infos:
             continue
-        note = _placeholder_sentence(group.base) or None
-        entries = tuple(_SharedEntry(info, group.base.output_header, note) for info in infos)
+        # The row note defines the group's placeholders for the no-JS page.
+        note = " ".join(
+            f"``{placeholder}`` is {definition}"
+            for placeholder, definition in group.base.output_header_placeholders().items()
+        )
+        entries = tuple(
+            _SharedEntry(info, group.base.output_header, note or None) for info in infos
+        )
         sections.append(
-            _SharedSection(f"On every {group.noun} table", "", entries, "stages", group.slug)
+            _SharedSection(f"On every {group.noun} table", entries, "stages", group.slug)
         )
     return sections
 
 
-def _canonical_docnames(pages: tuple[_OperationPage, ...]) -> dict[type, str]:
-    """Map each schema to the one page that carries its anchor.
+def _documented_infos(pages: tuple[_OperationPage, ...]) -> tuple[type, ...]:
+    """Every schema the reference documents, each once.
 
-    A schema that exactly one operation declares as its own is anchored on
-    that operation's page. Every schema in :func:`_shared_layout` (declared by
-    no operation, shared by a stage, or declared by several operations) is
-    anchored on the Shared columns page, and metadata schemas on the Metadata
-    page.
+    The schemas operations declare as their own, then those in
+    :func:`_shared_layout`, then the metadata schemas: exactly the schemas
+    :func:`_column_rows` writes rows for. :func:`_check_coverage` compares it
+    with the public schemas.
     """
     import phenotypic.schema as schema
 
-    canonical = {
-        info: owners[0].docname
-        for info, owners in _owners(pages).items()
-        if len(owners) == 1
-    }
-    for section in _shared_layout(pages):
-        for entry in section.entries:
-            canonical[entry.info] = "shared/index"
-    for info in _public_measurement_info_classes():
-        if issubclass(info, schema.MetadataInfo):
-            canonical[info] = "metadata/index"
-    return canonical
+    infos = list(_owners(pages))
+    infos.extend(entry.info for section in _shared_layout(pages) for entry in section.entries)
+    infos.extend(
+        info
+        for info in _public_measurement_info_classes()
+        if issubclass(info, schema.MetadataInfo)
+    )
+    return tuple(dict.fromkeys(infos))
 
 
 def _written_headers(pages: tuple[_OperationPage, ...]) -> dict[Any, str]:
-    """The header each documented member is written under, as its page shows it."""
+    """The header each documented member is written under, as its row shows it."""
     headers: dict[Any, str] = {}
     for page in pages:
         for info in page.producer.primary_infos:
@@ -677,8 +610,6 @@ def _column_rows(pages: tuple[_OperationPage, ...]) -> tuple[_ColumnRow, ...]:
     for section in layout:
         for entry in section.entries:
             if section.key == "several":
-                # The Operation cell names the producers; the entry's note
-                # repeats them as links to the retired operation pages.
                 declared_by = owners[entry.info]
                 place = _several_placement(entry.info, declared_by)
                 add(entry.info, place, "", tuple(p.name for p in declared_by), "", "")
@@ -743,12 +674,12 @@ def _placement_problems(pages: tuple[_OperationPage, ...]) -> list[str]:
 
 
 # --------------------------------------------------------------------------- #
-# Operation pages
+# Operation facts
 # --------------------------------------------------------------------------- #
 
 
 def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
-    """The facts every page of a group shares: rows, destination, header form."""
+    """The output facts every operation of a group shares: rows and destination."""
     from phenotypic.sdk_ import (
         DIR_DELIVERABLES,
         DIR_MEASUREMENTS_BY_FEATURE,
@@ -794,90 +725,6 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
             "the frame ``analyze()`` returns only; a CLI run does not write it to a file",
         ),
     ]
-
-
-def _placeholder_block(placeholders: dict[str, str]) -> list[str]:
-    """Define each placeholder a page's column patterns use.
-
-    The definitions come from the producer's ``output_header_placeholders``,
-    written next to the code that fills the placeholders in.
-    """
-    if not placeholders:
-        return []
-    out = [
-        ".. rubric:: Placeholders",
-        "",
-        "Some column names depend on how you run the operation. They are shown "
-        "as patterns, with these placeholders:",
-        "",
-    ]
-    for placeholder, definition in placeholders.items():
-        out.extend([f"``{placeholder}``", f"   {definition[0].upper()}{definition[1:]}", ""])
-    return out
-
-
-def _placeholder_sentence(producer_cls: type) -> str:
-    """One sentence per placeholder, for a note above a shared table."""
-    return " ".join(
-        f"``{placeholder}`` is {definition}"
-        for placeholder, definition in producer_cls.output_header_placeholders().items()
-    )
-
-
-def _field_list(facts: list[tuple[str, str]]) -> list[str]:
-    # A bullet list, not an RST field list: pydata-sphinx-theme sets field
-    # names in a narrow column that breaks "One row per" one letter per line.
-    return [*(f"- **{key}:** {value}" for key, value in facts), ""]
-
-
-def _operation_page(page: _OperationPage, canonical: dict[type, str]) -> str:
-    """One operation: summary, output facts, then each schema it writes."""
-    producer = page.producer
-    cls = producer.producer
-    columns = sum(
-        len(_emitted_members(info))
-        for info in (*producer.primary_infos, *producer.shared_infos)
-    )
-    placeholders = cls.output_header_placeholders()
-    count = f"{columns}, each a pattern (see Placeholders)" if placeholders else str(columns)
-    facts = [*_group_facts(page), ("Columns", count)]
-
-    out = [
-        f".. _{_operation_label(page.name)}:",
-        "",
-        *_heading(page.name, "="),
-        _summary(cls),
-        "",
-        f"Parameters and usage: :py:class:`{page.name} <{_public_path(cls)}>`.",
-        "",
-        *_field_list(facts),
-        *_placeholder_block(placeholders),
-    ]
-    switches = _optional_switches(cls)
-    # Always-written schemas first, then the ones a parameter switches on.
-    for info in sorted(producer.primary_infos, key=lambda info: info in switches):
-        switch = switches.get(info)
-        out.append(
-            _class_section(
-                info,
-                header_for=producer.output_header,
-                label=canonical.get(info) == page.docname,
-                note=f"Written only when ``{switch}=True``." if switch else None,
-            )
-        )
-    for info in producer.shared_infos:
-        out.append(
-            _class_section(
-                info,
-                header_for=producer.output_header,
-                label=False,
-                note=(
-                    f"Every {page.group.noun} writes these columns; "
-                    "see :ref:`measurement-shared-columns`."
-                ),
-            )
-        )
-    return "\n".join(out)
 
 
 # --------------------------------------------------------------------------- #
@@ -1300,40 +1147,104 @@ def _build_table_page(
 
 
 # --------------------------------------------------------------------------- #
-# Overview, Shared columns, Metadata, Categories
+# Overview
 # --------------------------------------------------------------------------- #
 
-_OVERVIEW_INTRO = """\
-PhenoTypic writes its results as tables. This reference documents every column
-that appears in them, grouped by the operation that writes it: one page per
-measurement operation and per analyzer, listed in the sidebar by stage. Each
-column carries a **Type** badge that says how far a single value can be
-trusted; the :doc:`tier_system` page explains the badges."""
+#: The tracked prose file the Overview includes, under ``measurements_ref/``.
+_PROSE_FILE = "_overview_prose.md"
+
+#: Each table's Overview card text (spec §7.2), after its live column count.
+_CARD_TEXT = {
+    "outputs": (
+        "What PhenoTypic measures on each colony (size, shape, colour, texture, "
+        "zones), the growth models fitted to those measurements, and the identity "
+        "columns on every row."
+    ),
+    "quality-control": (
+        "Columns that tell you whether to trust a row or a plate: quality checks, "
+        "plate (edge) correction, and curation flags."
+    ),
+    "metadata": (
+        "Columns that describe the image and the experiment: written by "
+        "PhenoTypic, or read from your ``--metadata`` table."
+    ),
+}
+
+_CATEGORIES_TEXT = (
+    "Every measurement column begins with its metric family: ``Size_Area`` is in "
+    "the **Size** family. A **category** is a separate, curated list of columns "
+    "for a common task, cutting across families; one column can belong to "
+    "several. A category tells you where to look first, not how far to trust a "
+    "single value, which is the job of the tier. Every run that measures "
+    "objects writes one table per category that has a column in the run, "
+    "under ``{deliverables}/{split_dir}/``, holding the metadata and position "
+    "columns plus that category's columns."
+)
 
 
-def _overview_toctrees(pages: tuple[_OperationPage, ...]) -> list[str]:
-    out = [
+def _prose_include(block: str) -> list[str]:
+    """The ``.. include::`` lines for one body-only block of :data:`_PROSE_FILE`."""
+    return [
+        f".. include:: {_PROSE_FILE}",
+        "   :parser: myst_parser.sphinx_",
+        f"   :start-after: <!-- {block}:start -->",
+        f"   :end-before: <!-- {block}:end -->",
+        "",
+    ]
+
+
+def _overview_toctree() -> list[str]:
+    """The section's one sidebar: the Overview and the three tables."""
+    return [
         ".. toctree::",
         "   :hidden:",
         "",
         "   Overview <self>",
-        "   Tier System <tier_system>",
-        "   Categories <categories/index>",
-        "   Shared columns <shared/index>",
-        "   Metadata <metadata/index>",
+        *(f"   {_TABLE_DOCNAMES[table]}" for table in _TABLES),
         "",
     ]
-    for group in _groups():
-        members = [page for page in pages if page.group == group]
-        if not members:
-            continue
-        out.extend([".. toctree::", "   :hidden:", f"   :caption: {group.caption}", ""])
-        out.extend(f"   {page.docname}" for page in members)
-        out.append("")
+
+
+def _cards(counts: dict[str, int]) -> list[str]:
+    """Three sphinx-design cards, one per table page, with its live count."""
+    out = [".. grid:: 1 1 3 3", "   :gutter: 3", ""]
+    for table in _TABLES:
+        out.extend(
+            [
+                f"   .. grid-item-card:: {_TABLE_TITLES[table]}",
+                f"      :link: {_TABLE_DOCNAMES[table]}",
+                "      :link-type: doc",
+                "",
+                f"      **{counts[table]} columns.** {_CARD_TEXT[table]}",
+                "",
+            ]
+        )
     return out
 
 
-def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
+def _sources_table(rows: Sequence[_ColumnRow]) -> list[str]:
+    """Columns per table and stage. An empty stage gets no row (spec §7.3)."""
+    out = [
+        ".. list-table::",
+        "   :header-rows: 1",
+        "",
+        "   * - Table",
+        "     - Stage",
+        "     - Columns",
+    ]
+    for table in _TABLES:
+        link = f":doc:`{_TABLE_TITLES[table]} <{_TABLE_DOCNAMES[table]}>`"
+        stages = _STAGES[table] or ("",)
+        for stage in stages:
+            count = sum(1 for row in rows if row.table == table and row.stage == stage)
+            if count:
+                out.extend([f"   * - {link}", f"     - {stage or 'every group'}", f"     - {count}"])
+    out.append("")
+    return out
+
+
+def _files_table() -> list[str]:
+    """Where a CLI run writes its tables, named from the ``phenotypic.sdk_`` constants."""
     from phenotypic.sdk_ import (
         CURATION_LABELS_PARQUET,
         DIR_DELIVERABLES,
@@ -1342,31 +1253,11 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         DIR_QC,
         MEASUREMENTS_TSV,
         QC_DUCKDB,
+        TSV_SUFFIX,
     )
 
     d = DIR_DELIVERABLES
-    out = [
-        ".. _measurements-overview:",
-        "",
-        *_heading("Measurements", "="),
-        *_overview_toctrees(pages),
-        _OVERVIEW_INTRO,
-        "",
-        *_heading("Reading a measurements table", "-"),
-        f"Each row of ``{d}/{MEASUREMENTS_TSV}`` describes one detected colony. Its "
-        "columns come in four blocks, always in this order:",
-        "",
-        "#. **Your experimental metadata**, from the ``--metadata`` file: strain, "
-        "condition, replicate and the like (``Metadata_Strain``). See :doc:`metadata/index`.",
-        "#. **Measurements**, one block per measurement operation in pipeline order. "
-        "Every column name starts with its metric family: ``Size_Area`` is in the "
-        "*Size* family and is written by :doc:`measure/MeasureSize`.",
-        "#. **Image bookkeeping**: the image each colony came from "
-        "(``Metadata_ImageName``, ``Metadata_BitDepth``).",
-        "#. **Where the colony is**: ``Object_Label``, its bounding box (``Bbox_*``) "
-        "and, on gridded plates, its well (``Grid_*``). See :doc:`shared/index`.",
-        "",
-        *_heading("Where tables are written", "-"),
+    return [
         "A CLI run writes these files under its output directory:",
         "",
         ".. list-table::",
@@ -1378,17 +1269,17 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         f"   * - ``{d}/{MEASUREMENTS_TSV}`` (and ``.parquet``)",
         "     - detected colony",
         "     - every measurement column, with your metadata joined",
-        f"   * - ``{d}/{DIR_MEASUREMENTS_BY_FEATURE}/<Operation>.csv``",
+        f"   * - ``{d}/{DIR_MEASUREMENTS_BY_FEATURE}/<Operation>{TSV_SUFFIX}`` (and ``.parquet``)",
         "     - detected colony",
         "     - one measurement operation's columns, plus the metadata and position columns",
-        f"   * - ``{d}/{DIR_MEASUREMENTS_BY_CATEGORY}/<Category>.csv``",
+        f"   * - ``{d}/{DIR_MEASUREMENTS_BY_CATEGORY}/<Category>{TSV_SUFFIX}`` (and ``.parquet``)",
         "     - detected colony",
-        "     - one :doc:`category <categories/index>`'s columns, plus the metadata and "
-        "position columns",
+        "     - one category's columns (see :ref:`measurement-categories`), plus the "
+        "metadata and position columns",
         f"   * - ``{d}/{DIR_QC}/{QC_DUCKDB}``",
         "     - one table per quality check",
-        "     - each check's columns; see *Quality control* in the sidebar",
-        f"   * - ``{d}/<Model>.csv`` (and ``.parquet``)",
+        "     - each check's columns; see :doc:`quality_control`",
+        f"   * - ``{d}/<Model>{TSV_SUFFIX}`` (and ``.parquet``)",
         "     - fitted group",
         "     - the pipeline's growth-model parameters and fit metrics",
         f"   * - ``{d}/{DIR_QC}/{CURATION_LABELS_PARQUET}``",
@@ -1397,58 +1288,79 @@ def _build_overview_page(pages: tuple[_OperationPage, ...]) -> str:
         "",
         "Analyzers you run yourself return the same columns from ``analyze()``.",
         "",
-        *_heading("Reading an operation page", "-"),
-        "Every operation page has the same parts:",
-        "",
-        "#. A one-line summary of what the operation measures, and a link to its "
-        "parameters.",
-        "#. The table's facts: what one row describes, where the table is written, and "
-        "how many columns the operation adds.",
-        "#. One column table per schema, listing each column exactly as it is written. "
-        "Where a header embeds the analyzed column, the page shows a placeholder "
-        "(``<metric>``) and an example.",
-        "",
-        *_heading("Operations", "-"),
-        ".. list-table::",
-        "   :header-rows: 1",
-        "   :widths: 30 20 50",
-        "",
-        "   * - Operation",
-        "     - Stage",
-        "     - What it writes",
     ]
-    for page in pages:
-        out.extend(
-            [
-                f"   * - :doc:`{page.name} <{page.docname}>`",
-                f"     - {page.group.caption}",
-                f"     - {_summary(page.producer.producer)}",
-            ]
-        )
-    out.append("")
-    return "\n".join(out)
 
 
-def _build_shared_page(pages: tuple[_OperationPage, ...]) -> str:
-    """Columns no single operation owns, each documented once."""
+def _category_lines(category: Any, count: int) -> list[str]:
+    """One category: anchor, heading, verbatim desc, count, file and filter link.
+
+    Args:
+        category: A ``CATEGORIES`` member.
+        count: Its documented columns. With none, a sentence says so, never
+            an empty table or a link to an empty filter.
+    """
+    from phenotypic.sdk_ import DIR_DELIVERABLES, DIR_MEASUREMENTS_BY_CATEGORY, TSV_SUFFIX
+
+    out = [f".. _{category.anchor}:", "", *_heading(category.display_name, "~"), category.desc, ""]
+    if not count:
+        out.extend(["No columns carry this category yet.", ""])
+        return out
+    path = f"{DIR_DELIVERABLES}/{DIR_MEASUREMENTS_BY_CATEGORY}/{category.label}{TSV_SUFFIX}"
+    out.extend(
+        [
+            f"{count} columns, written to ``{path}`` (and ``.parquet``). "
+            f"`Show them in Measurement outputs <outputs.html#category={category.label}>`__.",
+            "",
+        ]
+    )
+    return out
+
+
+def _build_overview_page(rows: Sequence[_ColumnRow]) -> str:
+    """The Overview, in spec §7 order. Every heading and label is generated here."""
+    from phenotypic.schema import CATEGORIES
+    from phenotypic.sdk_ import DIR_DELIVERABLES, DIR_MEASUREMENTS_BY_CATEGORY, MEASUREMENTS_TSV
+
+    counts = {table: sum(1 for row in rows if row.table == table) for table in _TABLES}
     out = [
-        ".. _measurement-shared-columns:",
+        ".. _measurements-overview:",
         "",
-        *_heading("Shared columns", "="),
-        "Columns that no single operation owns: they sit on every row, or on every "
-        "table of one kind. Each is documented once, here.",
+        *_heading("Measurements", "="),
+        *_overview_toctree(),
+        f"Every column PhenoTypic writes to ``{DIR_DELIVERABLES}/{MEASUREMENTS_TSV}`` and "
+        "its companion tables, in three searchable tables. Search by name or meaning, "
+        "filter, click a row for its full description and the operation that writes it, "
+        "and copy the exact header to use in your analysis.",
+        "",
+        *_cards(counts),
+        *_heading("Where the columns come from", "-"),
+        *_sources_table(rows),
+        *_heading("Reading a measurements table", "-"),
+        *_prose_include("reading"),
+        *_heading("Where tables are written", "-"),
+        *_files_table(),
+        ".. _measurement-classification:",
+        "",
+        *_heading("Tiers", "-"),
+        *_prose_include("tiers-intro"),
+        # The label sits right before the include whose first node is the
+        # tier table, so docutils' PropagateTargets attaches it there (B1).
+        ".. _measurement-tiers:",
+        "",
+        *_prose_include("tiers-table"),
+        *_prose_include("tiers-derived"),
+        ".. _measurement-categories:",
+        "",
+        *_heading("Categories", "-"),
+        _CATEGORIES_TEXT.format(
+            deliverables=DIR_DELIVERABLES, split_dir=DIR_MEASUREMENTS_BY_CATEGORY
+        ),
         "",
     ]
-    for section in _shared_layout(pages):
-        out.extend(_heading(section.heading, "-"))
-        if section.intro:
-            out.extend([section.intro, ""])
-        out.extend(
-            _class_section(
-                entry.info, header_for=entry.header_for, note=entry.note, underline="~"
-            )
-            for entry in section.entries
-        )
+    for category in CATEGORIES:
+        count = sum(1 for row in rows if category in row.member.categories)
+        out.extend(_category_lines(category, count))
+    out.extend([*_heading("Units", "-"), *_prose_include("units")])
     return "\n".join(out)
 
 
@@ -1460,120 +1372,18 @@ label is recognized as that tag, and any other column is kept as
 ``Metadata_<Label>`` (see :doc:`/explanation/metadata_namespace`)."""
 
 
-def _build_metadata_page() -> str:
-    import phenotypic.schema as schema
-
-    infos = [
-        info
-        for info in _public_measurement_info_classes()
-        if issubclass(info, schema.MetadataInfo)
-    ]
-    out = [*_heading("Metadata", "="), _METADATA_INTRO, ""]
-    out.extend(_class_section(info) for info in infos)
-    return "\n".join(out)
-
-
-_CATEGORIES_INTRO = """\
-.. _measurement-categories:
-
-Every measurement column begins with its metric family: ``Size_Area`` belongs to
-the **Size** family, which says only which schema the column comes from. A
-**category** is a separate, curated grouping that cuts across families: one
-category can gather size, shape, intensity and colour columns that four
-different schemas produce, and one column can belong to several categories.
-
-A category tells you where to look first, not how far to trust a single value;
-that is the job of the Type badge (see :doc:`../tier_system`).
-
-Every run that measures objects writes one spreadsheet per category that has at
-least one column in the run, under ``{deliverables}/{split_dir}/``, holding the
-metadata and position columns plus that category's columns."""
-
-
-def _category_section(
-    category: Any,
-    documented: set[Any] | None = None,
-    headers: dict[Any, str] | None = None,
-) -> str:
-    """Render one category: anchor, heading, verbatim desc, output file, column table.
-
-    Args:
-        category: A ``CATEGORIES`` member.
-        documented: Members the reference documents; others are left out so
-            every row links to a real section. ``None`` keeps every member.
-        headers: The header each member is written under (``QC_ICC_Metric``,
-            not the ``QC_Metric`` value); a member missing from it shows its
-            value.
-    """
-    from phenotypic.sdk_ import DIR_MEASUREMENTS_BY_CATEGORY
-
-    out = [
-        f".. _{category.anchor}:",
-        "",
-        *_heading(category.display_name, "-"),
-        category.desc,
-        "",
-        f"Written to ``deliverables/{DIR_MEASUREMENTS_BY_CATEGORY}/{category.label}.csv`` "
-        "(and ``.parquet``).",
-        "",
-    ]
-    members = [
-        member
-        for member in category.members()
-        if documented is None or member in documented
-    ]
-    if not members:
-        # A header-only list-table is a docutils ERROR; say so in prose instead.
-        out.extend(["No columns carry this category yet.", ""])
-        return "\n".join(out)
-    out.extend(
-        [
-            ".. list-table::",
-            "   :header-rows: 1",
-            "",
-            "   * - Column",
-            "     - Metric family",
-            "     - Type",
-        ]
-    )
-    for member in members:
-        info_cls = type(member)
-        out.extend(
-            [
-                f"   * - ``{(headers or {}).get(member, member.value)}``",
-                f"     - :ref:`{info_cls.metric_family()} <{_section_label(info_cls)}>`",
-                f"     - {member.use_badge}",
-            ]
-        )
-    out.append("")
-    return "\n".join(out)
-
-
-def _build_categories_page(documented: set[Any], headers: dict[Any, str]) -> str:
-    """Build the generated Categories page, one section per CATEGORIES member."""
-    from phenotypic.schema import CATEGORIES
-    from phenotypic.sdk_ import DIR_DELIVERABLES, DIR_MEASUREMENTS_BY_CATEGORY
-
-    intro = _CATEGORIES_INTRO.format(
-        deliverables=DIR_DELIVERABLES, split_dir=DIR_MEASUREMENTS_BY_CATEGORY
-    )
-    out = [*_heading("Categories", "="), intro, ""]
-    out.extend(_category_section(category, documented, headers) for category in CATEGORIES)
-    return "\n".join(out)
-
-
 # --------------------------------------------------------------------------- #
 # Build
 # --------------------------------------------------------------------------- #
 
 
-def _documented_members(canonical: dict[type, str]) -> set[Any]:
+def _documented_members(infos: Sequence[type]) -> set[Any]:
     """Every member the reference documents somewhere."""
-    return {member for info in canonical for member in _emitted_members(info)}
+    return {member for info in infos for member in _emitted_members(info)}
 
 
 def _check_coverage(
-    canonical: dict[type, str], pages: tuple[_OperationPage, ...] | None = None
+    infos: Sequence[type], pages: tuple[_OperationPage, ...] | None = None
 ) -> None:
     """Fail the build when a public schema has no place in the reference.
 
@@ -1590,7 +1400,7 @@ def _check_coverage(
     """
     import phenotypic.schema as schema
 
-    documented = {info.__name__ for info in canonical}
+    documented = {info.__name__ for info in infos}
     problems = [
         f"{info.__name__} is public but has no place in the reference: set "
         "_measurement_infoclass on the operation that writes it, or add it to "
@@ -1603,7 +1413,7 @@ def _check_coverage(
         for name in _NOT_IN_OUTPUT_TABLES
         if name in documented
     )
-    known_sections = {key for key, _heading_text, _intro in _SHARED_SECTIONS}
+    known_sections = {key for key, _heading_text in _SHARED_SECTIONS}
     problems.extend(
         f"_SHARED_ONLY puts {name} in section {key!r}, which _SHARED_SECTIONS lacks"
         for name, key, _note in _SHARED_ONLY
@@ -1621,21 +1431,27 @@ def _check_coverage(
         raise RuntimeError("Measurements reference coverage:\n  " + "\n  ".join(problems))
 
 
-#: Top-level entries under ``measurements_ref/`` the generator writes, besides
-#: one folder per stage in :data:`_GROUP_SPECS`.
-_GENERATED_ENTRIES = frozenset(
-    {
-        "index.rst",
-        "categories",
-        "shared",
-        "metadata",
-        *(f"{docname}.rst" for docname in _TABLE_DOCNAMES.values()),
-    }
-)
+#: Top-level entries under ``measurements_ref/`` the generator writes.
+_GENERATED_ENTRIES = frozenset({"index.rst", "outputs.rst", "quality_control.rst", "metadata.rst"})
 
 #: Entries earlier layouts wrote, removed so stale pages never reach Sphinx.
-#: ``measurements`` held the single all-schemas page before 2026-09.
-_RETIRED_ENTRIES = frozenset({"measurements"})
+#: ``measurements`` held the single all-schemas page before 2026-09; the
+#: per-operation folders, ``shared``, ``categories``, ``metadata`` (a folder,
+#: now ``metadata.rst``) and the hand-written ``tier_system.md`` were the
+#: layout before the column tables (2026-12).
+_RETIRED_ENTRIES = frozenset(
+    {
+        "measurements",
+        "measure",
+        "qc",
+        "models",
+        "correction",
+        "shared",
+        "categories",
+        "metadata",
+        "tier_system.md",
+    }
+)
 
 
 def _clean_generated(output_dir: Path) -> None:
@@ -1650,7 +1466,7 @@ def _clean_generated(output_dir: Path) -> None:
 
     if not output_dir.exists():
         return
-    owned = _GENERATED_ENTRIES | _RETIRED_ENTRIES | {spec[0] for spec in _GROUP_SPECS}
+    owned = _GENERATED_ENTRIES | _RETIRED_ENTRIES
     for path in output_dir.iterdir():
         if path.name in owned:
             if path.is_dir():
@@ -1686,19 +1502,10 @@ def _build_pages(srcdir: str) -> None:
     _clean_generated(output_dir)
 
     pages = _operation_pages()
-    canonical = _canonical_docnames(pages)
-    _check_coverage(canonical, pages)
-    _write(output_dir / "index.rst", _build_overview_page(pages))
-    for page in pages:
-        _write(output_dir / f"{page.docname}.rst", _operation_page(page, canonical))
-    _write(output_dir / "shared" / "index.rst", _build_shared_page(pages))
-    _write(output_dir / "metadata" / "index.rst", _build_metadata_page())
-    _write(
-        output_dir / "categories" / "index.rst",
-        _build_categories_page(_documented_members(canonical), _written_headers(pages)),
-    )
+    _check_coverage(_documented_infos(pages), pages)
     rows = _column_rows(pages)
     ops = _operation_records(pages)
+    _write(output_dir / "index.rst", _build_overview_page(rows))
     for table in _TABLES:
         _write(output_dir / f"{_TABLE_DOCNAMES[table]}.rst", _build_table_page(table, rows, ops))
 

@@ -22,10 +22,9 @@ _EXTENSION_PATH = (
 _API_INDEX_PATH = (
     _REPO_ROOT / "docs" / "source" / "api_reference" / "index.rst"
 )
-_TIER_SYSTEM_PATH = (
-    _REPO_ROOT / "docs" / "source" / "measurements_ref" / "tier_system.md"
-)
-_GROUP_ORDER = ("measure", "qc", "models", "correction")
+_REF_ROOT = _REPO_ROOT / "docs" / "source" / "measurements_ref"
+_PROSE_PATH = _REF_ROOT / "_overview_prose.md"
+_PROSE_BLOCKS = ("reading", "tiers-intro", "tiers-table", "tiers-derived", "units")
 
 
 def _load_extension(monkeypatch: MonkeyPatch) -> Any:
@@ -74,17 +73,6 @@ def _all_pages(docs_root: Path) -> dict[str, str]:
     }
 
 
-def _class_heading(class_name: str) -> str:
-    return (
-        f":doc:`{class_name} "
-        f"</api_reference/api/phenotypic.schema.{class_name}>`"
-    )
-
-
-def _anchor(info_cls: type) -> str:
-    return f".. _measurement-info-{info_cls.__name__.lower().replace('_', '-')}:"
-
-
 @pytest.fixture(scope="module")
 def reference(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
     """The generated reference, built once for the read-only tests."""
@@ -99,66 +87,32 @@ def reference(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
 # --------------------------------------------------------------------------- #
 
 
-def test_one_page_per_table_producer_plus_the_section_pages(
-    reference: dict[str, str],
-) -> None:
-    operation_pages = {
-        name for name in reference if name.split("/")[0] in _GROUP_ORDER
-    }
-    assert {name.split("/")[1] for name in operation_pages} == {
-        producer.output_key for producer in measurement_producers()
-    }
-    assert set(reference) - operation_pages == {
-        "index",
-        "categories/index",
-        "shared/index",
-        "metadata/index",
-        "outputs",
-        "quality_control",
-        "metadata",
-    }
+def test_the_section_is_the_overview_and_three_tables(reference: dict[str, str]) -> None:
+    assert set(reference) == {"index", "outputs", "quality_control", "metadata"}
+
+
+def test_sidebar_is_exactly_the_four_pages(reference: dict[str, str]) -> None:
+    overview = reference["index"]
+    assert overview.count(".. toctree::") == 1
+    assert (
+        ".. toctree::\n   :hidden:\n\n"
+        "   Overview <self>\n"
+        "   outputs\n"
+        "   quality_control\n"
+        "   metadata\n\n"
+    ) in overview
+    for name in ("outputs", "quality_control", "metadata"):
+        assert ".. toctree::" not in reference[name], name
 
 
 def test_outlier_removers_have_no_page(reference: dict[str, str]) -> None:
     # They drop rows and add no columns, so there is nothing to document.
-    names = {name.split("/")[-1] for name in reference}
-    assert "MADOutlierRemover" not in names
-    assert "TukeyOutlierRemover" not in names
+    combined = "\n".join(reference.values())
+    assert "MADOutlierRemover" not in combined
+    assert "TukeyOutlierRemover" not in combined
 
 
-def test_sidebar_is_overview_block_then_one_captioned_group_per_stage(
-    reference: dict[str, str],
-) -> None:
-    overview = reference["index"]
-    assert (
-        ".. toctree::\n   :hidden:\n\n"
-        "   Overview <self>\n"
-        "   Tier System <tier_system>\n"
-        "   Categories <categories/index>\n"
-        "   Shared columns <shared/index>\n"
-        "   Metadata <metadata/index>\n"
-    ) in overview
-    captions = re.findall(r":caption: (.+)", overview)
-    assert captions == [
-        "Object measurements",
-        "Quality control",
-        "Growth models",
-        "Plate correction",
-    ]
-    for slug, caption in zip(_GROUP_ORDER, captions, strict=True):
-        block = overview.split(f":caption: {caption}\n\n", 1)[1].split("\n\n", 1)[0]
-        entries = [line.strip() for line in block.splitlines()]
-        assert entries, caption
-        assert all(entry.startswith(f"{slug}/") for entry in entries)
-
-
-def test_only_the_overview_carries_toctrees(reference: dict[str, str]) -> None:
-    for name, text in reference.items():
-        if name != "index":
-            assert ".. toctree::" not in text, name
-
-
-def test_setup_generates_pages_before_sphinx_source_discovery(
+def test_setup_generates_the_new_pages_before_source_discovery(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
 ) -> None:
@@ -176,73 +130,230 @@ def test_setup_generates_pages_before_sphinx_source_discovery(
     assert set(callbacks) == {"config-inited"}
     callbacks["config-inited"](FakeApp(), object())
     docs_root = tmp_path / "measurements_ref"
-    for page in ("index", "shared/index", "metadata/index", "categories/index"):
-        assert (docs_root / f"{page}.rst").is_file()
+    assert sorted(path.name for path in docs_root.iterdir()) == [
+        "index.rst",
+        "metadata.rst",
+        "outputs.rst",
+        "quality_control.rst",
+    ]
 
 
-def test_rebuild_keeps_the_hand_written_tier_page_and_drops_stale_pages(
+def test_rebuild_removes_retired_entries_and_keeps_the_prose(
     tmp_path: Path,
     monkeypatch: MonkeyPatch,
 ) -> None:
     docs_root = tmp_path / "measurements_ref"
-    (docs_root / "measurements").mkdir(parents=True)
-    (docs_root / "measurements" / "index.rst").write_text("stale")
-    (docs_root / "tier_system.md").write_text("hand-written")
+    for folder in ("measure", "qc", "models", "correction", "shared", "categories", "metadata", "measurements"):
+        (docs_root / folder).mkdir(parents=True)
+        (docs_root / folder / "index.rst").write_text("stale")
+    (docs_root / "tier_system.md").write_text("retired")
+    (docs_root / "_overview_prose.md").write_text("hand-written")
 
     _build_reference_tree(tmp_path, monkeypatch)
 
-    assert (docs_root / "tier_system.md").read_text() == "hand-written"
-    assert not (docs_root / "measurements").exists()
+    assert (docs_root / "_overview_prose.md").read_text() == "hand-written"
+    assert sorted(path.name for path in docs_root.iterdir()) == [
+        "_overview_prose.md",
+        "index.rst",
+        "metadata.rst",
+        "outputs.rst",
+        "quality_control.rst",
+    ]
 
 
-def test_tier_page_is_tracked_and_carries_the_badge_anchors() -> None:
-    text = _TIER_SYSTEM_PATH.read_text(encoding="utf-8")
-    assert text.startswith("(measurement-classification)=\n\n# Tier System")
-    assert "(measurement-tiers)=" in text
+def test_prose_is_tracked_and_the_tier_page_is_not() -> None:
     gitignore = (_REPO_ROOT / ".gitignore").read_text()
-    assert "!docs/source/measurements_ref/tier_system.md" in gitignore
+    assert "!docs/source/measurements_ref/_overview_prose.md" in gitignore
+    assert "tier_system.md" not in gitignore
+    assert not (_REF_ROOT / "tier_system.md").exists()
+    conf = (_REPO_ROOT / "docs" / "source" / "conf.py").read_text()
+    assert '"measurements_ref/_*.md"' in conf
+
+
+# --------------------------------------------------------------------------- #
+# Overview (spec §7)
+# --------------------------------------------------------------------------- #
+
+
+def _prose_block(text: str, block: str) -> str:
+    start, end = f"<!-- {block}:start -->", f"<!-- {block}:end -->"
+    assert text.count(start) == 1, block
+    assert text.count(end) == 1, block
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
+def _include(block: str) -> str:
+    return (
+        ".. include:: _overview_prose.md\n"
+        "   :parser: myst_parser.sphinx_\n"
+        f"   :start-after: <!-- {block}:start -->\n"
+        f"   :end-before: <!-- {block}:end -->\n"
+    )
+
+
+def test_tier_labels_are_in_the_generated_rst(reference: dict[str, str]) -> None:
+    # B1: a label inside a :parser: include never becomes a Sphinx label.
+    overview = reference["index"]
+    assert ".. _measurement-classification:\n\nTiers\n-----\n" in overview
+    assert re.search(r"\.\. _measurement-tiers:\n\n\.\. include:: _overview_prose\.md", overview)
+    assert f".. _measurement-tiers:\n\n{_include('tiers-table')}" in overview
+    tiers = overview.index(".. _measurement-classification:")
+    assert tiers < overview.index(_include("tiers-intro")) < overview.index(".. _measurement-tiers:")
+    assert overview.index(_include("tiers-table")) < overview.index(_include("tiers-derived"))
+
+
+def test_prose_has_no_headings_or_labels() -> None:
+    text = _PROSE_PATH.read_text(encoding="utf-8")
+    assert not [line for line in text.splitlines() if line.startswith("#")]
+    assert not re.search(r"^\(.+\)=", text, re.MULTILINE)
+    assert "{eval-rst}" not in text
+
+
+def test_every_prose_block_exists_and_is_included(reference: dict[str, str]) -> None:
+    text = _PROSE_PATH.read_text(encoding="utf-8")
+    overview = reference["index"]
+    for block in _PROSE_BLOCKS:
+        assert _prose_block(text, block).strip(), block
+        assert overview.count(_include(block)) == 1, block
+    assert set(re.findall(r"<!-- ([a-z-]+):start -->", text)) == set(_PROSE_BLOCKS)
+    # The tiers-table block starts with the table, so the label lands on it.
+    assert _prose_block(text, "tiers-table").strip().startswith("| Tier |")
+
+
+def test_overview_sections_are_in_spec_order(reference: dict[str, str]) -> None:
+    overview = reference["index"]
+    headings = re.findall(r"^(.+)\n([=-])\2+\n", overview, re.MULTILINE)
+    assert [title for title, _rule in headings] == [
+        "Measurements",
+        "Where the columns come from",
+        "Reading a measurements table",
+        "Where tables are written",
+        "Tiers",
+        "Categories",
+        "Units",
+    ]
+    assert overview.index(".. grid::") < overview.index("Where the columns come from")
+    assert overview.index("Reading a measurements table") < overview.index(_include("reading"))
+    assert overview.index("\nUnits\n") < overview.index(_include("units"))
+
+
+def test_cards_and_counts_match_the_rows(reference: dict[str, str], rows: tuple[Any, ...]) -> None:
+    from collections import Counter
+
+    overview = reference["index"]
+    counts = Counter(row.table for row in rows)
+    for docname, title, table in (
+        ("outputs", "Measurement outputs", "outputs"),
+        ("quality_control", "Quality control", "quality-control"),
+        ("metadata", "Metadata", "metadata"),
+    ):
+        card = overview.split(f".. grid-item-card:: {title}\n", 1)[1].split("\n\n   .. ", 1)[0]
+        assert f":link: {docname}\n" in card
+        assert f"**{counts[table]} columns.**" in card
+    by_stage = Counter((row.table, row.stage) for row in rows)
+    where = overview.split("Where the columns come from", 1)[1].split("Reading a", 1)[0]
+    for (table, stage), count in by_stage.items():
+        if stage:
+            assert f"     - {stage}\n     - {count}\n" in where, (table, stage)
+    assert f"     - {counts['metadata']}\n" in where
+    assert sum(by_stage.values()) == 373
+
+
+def test_category_anchors_and_links(reference: dict[str, str], rows: tuple[Any, ...]) -> None:
+    from phenotypic.schema import CATEGORIES
+
+    overview = reference["index"]
+    section = overview.split(".. _measurement-categories:\n\nCategories\n", 1)[1]
+    section = section.split("\nUnits\n", 1)[0]
+    for category in CATEGORIES:
+        assert section.count(f".. _{category.anchor}:\n") == 1
+        assert category.display_name in section
+        assert category.desc in section
+        count = sum(1 for row in rows if category in row.member.categories)
+        assert f"{count} columns" in section
+        assert f"<outputs.html#category={category.label}>`__" in section
+        assert f"measurements_by_category/{category.label}.tsv" in section
+    starting = sum(1 for row in rows if CATEGORIES.STARTING_METRICS in row.member.categories)
+    assert starting == 8
+    # Every category badge the API reference renders resolves on the Overview.
+    anchors = {
+        anchor
+        for info in _canonical_public_classes()
+        for anchor in re.findall(r"<(measurement-category-[a-z0-9]+)>", info.rst_table())
+    }
+    assert anchors
+    for anchor in anchors:
+        assert f".. _{anchor}:" in overview
+
+
+def test_a_category_without_members_says_so_in_a_sentence(ext: Any) -> None:
+    class _EmptyCategory:
+        anchor = "measurement-category-empty"
+        display_name = "Empty"
+        desc = "A category nothing is tagged with yet."
+        label = "Empty"
+
+    text = "\n".join(ext._category_lines(_EmptyCategory(), 0))
+    assert ".. _measurement-category-empty:" in text
+    assert "A category nothing is tagged with yet." in text
+    assert "No columns carry this category yet." in text
+    assert "outputs.html#category=" not in text
+    assert ".. list-table::" not in text
+
+
+def test_file_table_uses_tsv_names(reference: dict[str, str]) -> None:
+    overview = reference["index"]
+    files = overview.split("Where tables are written", 1)[1].split("\nTiers\n", 1)[0]
+    assert "``deliverables/measurements.tsv``" in files
+    assert "``deliverables/measurements_by_feature/<Operation>.tsv``" in files
+    assert "``deliverables/measurements_by_category/<Category>.tsv``" in files
+    assert "``deliverables/<Model>.tsv``" in files
+    assert ".csv" not in files
+    assert "categories/index" not in overview
+
+
+def test_badge_anchors_are_the_overview_labels() -> None:
+    # The Type badges in the API reference link to these two labels.
+    badges = " ".join(member.use_badge for info in _canonical_public_classes() for member in info)
+    assert set(re.findall(r"<(measurement-[a-z]+)>", badges)) == {
+        "measurement-tiers",
+        "measurement-classification",
+    }
+
+
+_RETIRED_REFERENCES = (
+    "measurement-op-",
+    "measurement-info-",
+    "measurement-shared-columns",
+    "measurements_ref/tier_system",
+    "measurements_ref/categories",
+    "measurements_ref/shared",
+    "measurements_ref/metadata/index",
+    "measurements_ref/measure/",
+)
+
+
+def test_no_file_references_a_retired_label_or_path() -> None:
+    roots = (_REPO_ROOT / "docs" / "source", _REPO_ROOT / "src")
+    hits = []
+    for root in roots:
+        for path in root.rglob("*"):
+            relative = path.relative_to(_REPO_ROOT).as_posix()
+            if (
+                not path.is_file()
+                or "/_build/" in f"/{relative}/"
+                or relative.startswith("docs/source/measurements_ref/")
+                or path.suffix not in {".py", ".md", ".rst", ".html", ".txt", ".js", ".css", ".yaml", ".yml"}
+            ):
+                continue
+            text = path.read_text(encoding="utf-8", errors="replace")
+            hits.extend(f"{relative}: {needle}" for needle in _RETIRED_REFERENCES if needle in text)
+    assert hits == []
 
 
 # --------------------------------------------------------------------------- #
 # Every schema documented once, and only what appears in output tables
 # --------------------------------------------------------------------------- #
-
-
-def test_every_documented_schema_has_exactly_one_anchor(
-    reference: dict[str, str], monkeypatch: MonkeyPatch
-) -> None:
-    extension = _load_extension(monkeypatch)
-    combined = "\n".join(reference.values())
-    for info_cls in _canonical_public_classes():
-        count = combined.count(_anchor(info_cls) + "\n")
-        if info_cls.__name__ in extension._NOT_IN_OUTPUT_TABLES:
-            assert count == 0, info_cls.__name__
-            assert _class_heading(info_cls.__name__) not in combined
-        else:
-            assert count == 1, info_cls.__name__
-
-
-def test_schema_anchors_sit_on_the_owning_page(reference: dict[str, str]) -> None:
-    assert _anchor(schema.SIZE) in reference["measure/MeasureSize"]
-    assert _anchor(schema.BBOX) in reference["measure/MeasureBounds"]
-    assert _anchor(schema.QUALITY_ICC) in reference["qc/ICC"]
-    for shared in (schema.OBJECT, schema.GRID, schema.QUALITY_CHECK, schema.MODEL_METRICS):
-        assert _anchor(shared) in reference["shared/index"], shared.__name__
-    for info_cls in _canonical_public_classes():
-        if issubclass(info_cls, MetadataInfo):
-            assert _anchor(info_cls) in reference["metadata/index"]
-
-
-def test_shared_schemas_repeat_on_each_producer_page_without_an_anchor(
-    reference: dict[str, str],
-) -> None:
-    for producer in measurement_producers():
-        for info_cls in producer.shared_infos:
-            text = next(
-                body for name, body in reference.items() if name.endswith(f"/{producer.output_key}")
-            )
-            assert _class_heading(info_cls.__name__) in text
-            assert _anchor(info_cls) not in text
 
 
 def test_members_never_written_are_left_out(reference: dict[str, str]) -> None:
@@ -262,8 +373,9 @@ def test_compatibility_alias_is_deduplicated_to_canonical_class(
     reference: dict[str, str],
 ) -> None:
     combined = "\n".join(reference.values())
-    assert combined.count(_class_heading("ORIENTATION_ZONE_DIAGNOSTIC")) == 1
-    assert _class_heading("ORIENTATION_ZONES") not in combined
+    assert combined.count(":py:class:`ORIENTATION_ZONE_DIAGNOSTIC <") == 1
+    assert "phenotypic.schema.ORIENTATION_ZONES>" not in combined
+    assert '"schema": "ORIENTATION_ZONES"' not in combined
 
 
 def test_an_undeclared_public_schema_fails_the_build(
@@ -289,13 +401,14 @@ def test_a_future_metadata_owner_is_documented_automatically(
     monkeypatch: MonkeyPatch,
 ) -> None:
     class FUTURE_METADATA(MetadataInfo):
-        VALUE = Entry("Value", "A future metadata value.")
+        FUTURE_VALUE = Entry("FutureValue", "A future metadata value.")
 
     monkeypatch.setattr(schema, "FUTURE_METADATA", FUTURE_METADATA, raising=False)
     monkeypatch.setattr(schema, "__all__", [*schema.__all__, "FUTURE_METADATA"])
 
-    pages = _all_pages(_build_reference_tree(tmp_path, monkeypatch))
-    assert _class_heading("FUTURE_METADATA") in pages["metadata/index"]
+    metadata = _all_pages(_build_reference_tree(tmp_path, monkeypatch))["metadata"]
+    assert "   * - ``Metadata_FutureValue``\n" in metadata
+    assert ":py:class:`FUTURE_METADATA <phenotypic.schema.FUTURE_METADATA>`" in metadata
 
 
 def test_omitted_member_names_must_exist(
@@ -319,83 +432,24 @@ def _name_cells(text: str) -> list[str]:
     return re.findall(r"^   \* - ``([^`]+)``$", text, flags=re.MULTILINE)
 
 
-def test_operation_pages_show_each_producers_emitted_header(
+def test_tables_show_each_producers_emitted_header(
     reference: dict[str, str], monkeypatch: MonkeyPatch
 ) -> None:
     extension = _load_extension(monkeypatch)
-    for producer in measurement_producers():
-        text = next(
-            body for name, body in reference.items() if name.endswith(f"/{producer.output_key}")
-        )
-        cells = set(_name_cells(text))
-        for info_cls in (*producer.primary_infos, *producer.shared_infos):
+    cells = {
+        cell
+        for docname in ("outputs", "quality_control")
+        for cell in _name_cells(reference[docname])
+    }
+    for page in extension._operation_pages():
+        producer = page.producer
+        for info_cls in producer.primary_infos:
             for member in extension._emitted_members(info_cls):
                 assert producer.output_header(member) in cells, (producer.output_key, member)
-
-
-def test_analyzer_pages_never_show_enum_values_that_are_not_written(
-    reference: dict[str, str],
-) -> None:
-    icc = reference["qc/ICC"]
-    assert "``QC_ICC_Metric``" in icc
-    assert "``QC_Metric``" not in icc
-    model = reference["models/LogGrowthModel"]
-    assert "``LogGrowthModel_<metric>_r``" in model
-    assert "``LogGrowthModel_r``" not in model
-    edge = reference["correction/EdgeCorrector"]
-    assert "``EdgeCorrection_NewVal-<column>``" in edge
-
-
-def test_every_placeholder_on_a_page_is_defined_there(reference: dict[str, str]) -> None:
-    for name, text in reference.items():
-        if name.split("/")[0] not in _GROUP_ORDER:
-            continue
-        used = {token for cell in _name_cells(text) for token in re.findall(r"<[a-z]+>", cell)}
-        defined = set(re.findall(r"^``(<[a-z]+>)``$", text, flags=re.MULTILINE))
-        assert used == defined, name
-
-
-def test_parameter_switched_schemas_say_which_parameter(reference: dict[str, str]) -> None:
-    color = reference["measure/MeasureColor"]
-    assert "Written only when ``include_XYZ=True``." in color
-    assert "Written only when ``include_xy=True``." in color
-    assert color.index(_class_heading("ColorLab")) < color.index(_class_heading("ColorXYZ"))
-    zones = reference["measure/MeasureOrientationZones"]
-    assert "Written only when ``include_diagnostics=True``." in zones
-
-
-def test_shared_page_defines_its_placeholders(reference: dict[str, str]) -> None:
-    shared = reference["shared/index"]
-    assert "``QC_<name>_Metric``" in shared
-    assert "``<name>`` is the check's ``name``: ``ICC`` writes ``QC_ICC_Metric``" in shared
-    assert "``ModelMetrics_<metric>_R2``" in shared
-    assert "``<metric>`` is the fitted column" in shared
-
-
-# --------------------------------------------------------------------------- #
-# Tables, change notes, escaping
-# --------------------------------------------------------------------------- #
-
-
-def test_class_section_renders_the_change_note_above_the_table(monkeypatch: MonkeyPatch):
-    """Mutation: drop the change_note() line from _class_section -> fails."""
-    extension = _load_extension(monkeypatch)
-    section = extension._class_section(schema.SIZE)
-    marker = ".. versionchanged:: 0.20.0"
-    assert marker in section
-    assert section.index(marker) < section.index(".. list-table::")
-    # TEXTURE carries the single-channel note too; BBOX carries none.
-    assert marker not in extension._class_section(schema.BBOX)
-
-
-def test_generated_tables_escape_rst_markup(reference: dict[str, str]) -> None:
-    combined = "\n".join(reference.values())
-    # Roles, not the list-table ``:class:`` option the tables carry.
-    assert ":mod:`" not in reference["metadata/index"]
-    assert ":class:`" not in reference["metadata/index"]
-    assert ":meth:`" not in combined
-    assert "   :class: phenotypic-measurement-table" in combined
-    assert r"\|mean\|" in combined
+        # A stage-shared schema is one row per stage, as the group's pattern.
+        for info_cls in producer.shared_infos:
+            for member in extension._emitted_members(info_cls):
+                assert page.group.base.output_header(member) in cells, (producer.output_key, member)
 
 
 def test_schema_is_included_in_api_reference_autosummary() -> None:
@@ -405,108 +459,7 @@ def test_schema_is_included_in_api_reference_autosummary() -> None:
 
 
 # --------------------------------------------------------------------------- #
-# Categories
-# --------------------------------------------------------------------------- #
-
-
-def _category_sections(rst: str) -> dict[str, str]:
-    """Split the Categories page into one text block per category anchor.
-
-    The parameter is not called ``page``: the CI shard guard
-    (``tests/unit/ci/test_pytest_shard_manifest.py``) reads a function
-    parameter of that name as Playwright's fixture and would demand a browser
-    shard for this module.
-    """
-    from phenotypic.schema import CATEGORIES
-
-    starts = sorted((rst.index(f".. _{c.anchor}:"), c.anchor) for c in CATEGORIES)
-    ends = [start for start, _anchor in starts[1:]] + [len(rst)]
-    return {
-        anchor: rst[start:end]
-        for (start, anchor), end in zip(starts, ends, strict=True)
-    }
-
-
-def test_categories_page_has_one_section_per_category_with_verbatim_desc(
-    reference: dict[str, str],
-) -> None:
-    from phenotypic.schema import CATEGORIES
-
-    text = reference["categories/index"]
-    assert text.count(".. _measurement-categories:") == 1
-    for category in CATEGORIES:
-        assert text.count(f".. _{category.anchor}:") == 1
-        assert category.display_name in text
-        assert category.desc in text
-        assert f"measurements_by_category/{category.label}.csv" in text
-    assert "``Size_Area``" in text
-    assert ":ref:`Size <measurement-info-size>`" in text
-
-
-def test_categories_page_lists_every_documented_member_once_with_its_type_badge(
-    reference: dict[str, str],
-) -> None:
-    from phenotypic.schema import CATEGORIES
-
-    sections = _category_sections(reference["categories/index"])
-    for category in CATEGORIES:
-        section = sections[category.anchor]
-        members = category.members()
-        assert members, f"{category.label} has no members"
-        assert section.count("   * - ``") == len(members)
-        for member in members:
-            row = f"   * - ``{member.value}``\n"
-            assert section.count(row) == 1
-            row_block = section[section.index(row) :].split("   * - ", 2)[1]
-            assert member.use_badge in row_block
-
-
-def test_every_category_row_links_to_a_real_schema_anchor(
-    reference: dict[str, str],
-) -> None:
-    combined = "\n".join(reference.values())
-    for target in re.findall(r"<(measurement-info-[a-z0-9-]+)>", reference["categories/index"]):
-        assert f".. _{target}:" in combined
-
-
-def test_every_badge_anchor_resolves_on_the_categories_page(
-    reference: dict[str, str],
-) -> None:
-    anchors = {
-        match
-        for info_cls in _canonical_public_classes()
-        for match in re.findall(r"<(measurement-category-[a-z0-9]+)>", info_cls.rst_table())
-    }
-    assert anchors, "no category badge rendered anywhere"
-    for anchor in anchors:
-        assert f".. _{anchor}:" in reference["categories/index"]
-
-
-def test_category_without_members_renders_a_sentence_not_an_empty_table(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    # A header-only list-table is a docutils ERROR that drops the section's
-    # table while the build still exits 0; an empty category must not emit one.
-    extension = _load_extension(monkeypatch)
-
-    class _EmptyCategory:
-        anchor = "measurement-category-empty"
-        display_name = "Empty"
-        desc = "A category nothing is tagged with yet."
-        label = "Empty"
-
-        def members(self) -> tuple[()]:
-            return ()
-
-    section = extension._category_section(_EmptyCategory())
-    assert ".. _measurement-category-empty:" in section
-    assert "A category nothing is tagged with yet." in section
-    assert "No columns carry this category yet." in section
-    assert ".. list-table::" not in section
-
-
-# --------------------------------------------------------------------------- #
-# Navbar and sidebar resizing
+# Navbar, sidebar resizing and the table assets
 # --------------------------------------------------------------------------- #
 
 
@@ -528,43 +481,15 @@ def test_sidebar_resize_assets_are_registered_and_match_theme_breakpoints() -> N
     assert "@media (min-width: 1200px)" in css
 
 
+def test_table_assets_are_registered() -> None:
+    conf = (_REPO_ROOT / "docs" / "source" / "conf.py").read_text()
+    assert '"measurements-table.css"' in conf
+    assert '("measurements-table.js", {"defer": "defer"})' in conf
+
+
 # --------------------------------------------------------------------------- #
-# Shared page, categories and cleanup follow the data, not a fixed list
+# Cleanup follows the data, not a fixed list
 # --------------------------------------------------------------------------- #
-
-
-def test_a_schema_several_operations_declare_is_anchored_once_on_the_shared_page(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    import dataclasses
-
-    extension = _load_extension(monkeypatch)
-    pages = extension._operation_pages()
-    size = next(page for page in pages if page.name == "MeasureSize")
-    twin = dataclasses.replace(
-        size, producer=dataclasses.replace(size.producer, output_key="MeasureSizeTwin")
-    )
-    pages = (*pages, twin)
-
-    assert extension._canonical_docnames(pages)[schema.SIZE] == "shared/index"
-    shared = extension._build_shared_page(pages)
-    assert shared.count(_anchor(schema.SIZE) + "\n") == 1
-    assert "Written by several operations" in shared
-    assert ":doc:`../measure/MeasureSize`, :doc:`../measure/MeasureSizeTwin`" in shared
-    extension._check_coverage(extension._canonical_docnames(pages))
-    assert _anchor(schema.SIZE) not in extension._operation_page(
-        size, extension._canonical_docnames(pages)
-    )
-
-
-def test_every_shared_page_section_comes_from_the_layout(monkeypatch: MonkeyPatch) -> None:
-    extension = _load_extension(monkeypatch)
-    pages = extension._operation_pages()
-    shared = extension._build_shared_page(pages)
-    for section in extension._shared_layout(pages):
-        assert f"{section.heading}\n{'-' * len(section.heading)}" in shared
-        for entry in section.entries:
-            assert shared.count(_anchor(entry.info) + "\n") == 1
 
 
 def test_a_shared_only_entry_in_an_unknown_section_fails_the_build(
@@ -577,30 +502,6 @@ def test_a_shared_only_entry_in_an_unknown_section_fails_the_build(
     )
     with pytest.raises(RuntimeError, match="section 'nowhere'"):
         extension._build_pages(str(tmp_path))
-
-
-def test_category_rows_show_the_written_header_not_the_enum_value(
-    monkeypatch: MonkeyPatch,
-) -> None:
-    extension = _load_extension(monkeypatch)
-    headers = extension._written_headers(extension._operation_pages())
-
-    class _QcCategory:
-        anchor = "measurement-category-qc"
-        display_name = "Qc"
-        desc = "A category holding the shared QC metric."
-        label = "Qc"
-
-        def members(self) -> tuple[Any, ...]:
-            return (schema.QUALITY_CHECK.METRIC, schema.LOG_GROWTH_MODEL.GROWTH_RATE)
-
-    rate = schema.LOG_GROWTH_MODEL.GROWTH_RATE
-
-    section = extension._category_section(_QcCategory(), headers=headers)
-    assert "``QC_<name>_Metric``" in section
-    assert f"``LogGrowthModel_<metric>_{rate.label}``" in section
-    assert "``QC_Metric``" not in section
-    assert f"``{rate.value}``" not in section
 
 
 def test_rebuild_keeps_and_warns_about_an_unregistered_hand_written_page(
@@ -648,7 +549,7 @@ def test_every_documented_member_has_exactly_one_row(ext: Any, rows: tuple[Any, 
     pages = ext._operation_pages()
     documented = {
         _member_key(member)
-        for member in ext._documented_members(ext._canonical_docnames(pages))
+        for member in ext._documented_members(ext._documented_infos(pages))
     }
     keys = [_member_key(row.member) for row in rows]
     assert len(keys) == len(set(keys))
@@ -769,7 +670,7 @@ def test_a_several_schema_spanning_both_tables_fails_the_build(monkeypatch: Monk
     )
     pages = tuple(claims_size if page is icc else page for page in pages)
     with pytest.raises(RuntimeError, match="SIZE"):
-        extension._check_coverage(extension._canonical_docnames(pages), pages)
+        extension._check_coverage(extension._documented_infos(pages), pages)
     with pytest.raises(RuntimeError, match="SIZE"):
         extension._column_rows(pages)
 

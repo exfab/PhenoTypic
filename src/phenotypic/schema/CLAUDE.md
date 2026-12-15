@@ -24,10 +24,12 @@ schema/
                    and goes away with those aliases
 ```
 
-The folders mirror the groups of the Measurements reference sidebar, but they
-do not drive it: the docs generator groups pages by *operation*, from each
-operation's declared schemas, so a file's folder never changes what the docs
-show. Put a new schema in the folder of the stage that emits it.
+The folders mirror the stages of the Measurements reference tables, but they
+do not drive them: the docs generator places each column by the *operation*
+that declares its schema (`_PLACEMENT` in
+`docs/source/_extensions/measurements_ref.py`), so a file's folder never
+changes what the docs show. Put a new schema in the folder of the stage that
+emits it.
 
 - `MeasurementInfo` (`_base/_measurement_info.py`) — `str, Enum` base. Subclasses
   declare members as `Entry(label, desc, *, bio_desc="", image=None, tier=None,
@@ -106,7 +108,7 @@ Exceptions, and only these:
 
 1. **Imports inside this package** (`from .._base._tiers import …`) are normal.
 2. **A test that pins a private helper the package does not export** (`_classify`,
-   `_BADGE_SPECS`, `_CATEGORY_BADGE_COLOR`, `_rst_cell_text`, `_VALID_KINDS`,
+   `_BADGE_SPECS`, `_CATEGORY_BADGE_COLOR`, `_VALID_KINDS`,
    `_CAMEL_BOUNDARY_RE`) may import that helper from its module. Only the helper:
    any public class the same test uses still comes from `phenotypic.schema`.
 3. **A test whose subject is a private path**, such as
@@ -138,10 +140,12 @@ Every member resolves to a coarse **kind** and, for primary/derived measurements
 a trust **tier**. `_classify(member) -> (kind, tier)` in `_base/_measurement_info.py` is
 the single resolver; members expose it via `.resolved_kind` (`"identity"` |
 `"quality"` | `"primary"` | `"derived"`) and `.resolved_tier` (`1` | `2` | `3` |
-`None`). The four kinds and the three primary tiers are explained for users on
-the Tier System page, `docs/source/measurements_ref/tier_system.md` (hand-written,
-tracked, and the one page in `measurements_ref/` the generator does not
-overwrite) — keep that page and this section consistent.
+`None`). The four kinds and the three primary tiers are explained for users in
+the Tiers section of the Measurements Overview, whose prose is the
+`tiers-intro`, `tiers-table` and `tiers-derived` blocks of
+`docs/source/measurements_ref/_overview_prose.md` (hand-written, tracked, and the
+one file in `measurements_ref/` the generator does not overwrite) — keep those
+blocks and this section consistent.
 
 An enum declares its classification **structurally**, by subclassing a member-less
 base in `_base/_tiers.py` instead of `MeasurementInfo` directly (all exported from the
@@ -178,9 +182,11 @@ their diagnostic members carry no tier.
 ## Classification badges in the docs
 
 `rst_table()` renders a **"Type"** column whose cells are sphinx-design
-`:bdg-ref-{color}:` pills (one per member) linking to the Tier System page —
-this is how the classification surfaces in the Measurements reference (the
-Sphinx extension `docs/source/_extensions/measurements_ref.py` calls `rst_table`).
+`:bdg-ref-{color}:` pills (one per member) linking to the Tiers section of the
+Measurements Overview — this is how the classification surfaces in the API
+reference. The Measurements reference shows the same `use_badge` in its Tier
+column; it does not call `rst_table`, but it escapes descriptions with the same
+public helpers, `rst_cell_text` and `rst_cell_block`.
 
 - `.use_label` → plain text (e.g. `"Direct phenotype (Tier 1)"`); a **frozen
   contract** (asserted in tests). Empty for non-tiered kinds. **Do not change
@@ -192,27 +198,30 @@ Sphinx extension `docs/source/_extensions/measurements_ref.py` calls `rst_table`
   are sphinx-design semantic names (Tier1=`success`, Tier2=`primary`,
   Tier3=`warning`, Quality=`secondary`, Identity=`muted`, Derived=`info`). A
   `test_classification.py` unit test asserts every color is a real sphinx-design
-  `SEMANTIC_COLORS`, so a typo'd color fails fast. The two anchor targets are MyST
-  `(label)=` anchors in `tier_system.md` (`measurement-tiers` for tier badges,
-  `measurement-classification` for the rest); badge xrefs use `reftype="any"`, so
-  a typo'd **anchor** only warns at build time and the CI docs build
-  (`uv run make html`, no `-W`) won't fail on it — a broken anchor would ship as a
-  dead link, so verify anchor names against the md by hand when editing either.
+  `SEMANTIC_COLORS`, so a typo'd color fails fast. The two anchor targets are RST
+  labels the generator writes on the Overview (`measurement-tiers` on the tier
+  table, `measurement-classification` on the Tiers heading). They must stay in the
+  generated RST: a MyST `(label)=` inside the included prose never becomes a Sphinx
+  label. Badge xrefs use `reftype="any"`, so a typo'd **anchor** only warns at
+  build time and the CI docs build (`uv run make html`, no `-W`) won't fail on it
+  — a broken anchor would ship as a dead link, so verify anchor names against
+  `_build_overview_page` by hand when editing either.
 
 Gotchas: keep the tier rows of `_USE_LABELS` and `_BADGE_SPECS` in sync (both
 encode the same `(tier, kind)` taxonomy). Badge cells are inserted into the
-list-table **unescaped** (they bypass `_rst_cell_text`) so the role renders — the
+list-table **unescaped** (they bypass `rst_cell_text`) so the role renders — the
 badge text must stay free of literal `|`. When adding a new tier/kind, update
-`_base/_tiers.py`, both badge maps, and the Tier System page together.
+`_base/_tiers.py`, both badge maps, and the Overview's tiers prose together.
 
 ## Measurement categories
 
 A **category** is a curated, many-to-many grouping of columns that cuts across
 metric families (`Size_Area` is in the **Size** family and in the *Starting
 Metrics* category). Unlike kind/tier it makes **no trust claim**. Users read about
-it in the intro of the generated Categories page (`measurement-categories` anchor,
-`_CATEGORIES_INTRO` in `docs/source/_extensions/measurements_ref.py`). Keep that
-intro and this section consistent.
+it in the Categories section of the generated Measurements Overview
+(`measurement-categories` anchor, `_CATEGORIES_TEXT` in
+`docs/source/_extensions/measurements_ref.py`). Keep that text and this section
+consistent.
 
 - `CATEGORIES` (`_base/_categories.py`) is a closed, repo-defined `str` enum of
   `CategoryEntry(label, desc)`, and value == label. Members expose `.label`,
@@ -237,13 +246,15 @@ intro and this section consistent.
   technical `desc`. Agents may write the `desc`, unlike an `Entry`'s `bio_desc`.
   Then tag the members and update the pin test in
   `tests/unit/schema/test_categories.py`. Three things follow automatically:
-  the generated Categories docs page (`measurements_ref/categories/index.rst`,
-  written by `docs/source/_extensions/measurements_ref.py`), the README
-  section, and `deliverables/measurements_by_category/<label>.{tsv,parquet}`.
+  the category's section on the generated Measurements Overview
+  (`measurements_ref/index.rst`, written by
+  `docs/source/_extensions/measurements_ref.py`, with a link that filters the
+  Measurement outputs table to it), the README section, and
+  `deliverables/measurements_by_category/<label>.{tsv,parquet}`.
 - Badges: `member.category_badges` renders one
   `:bdg-ref-{_CATEGORY_BADGE_COLOR}-line:` outline pill per category, in
-  `in_order` order, and each links to `CATEGORIES.X.anchor` on the Categories
-  page. `rst_table()` gives them a "Categories" column after "Type", shown only
+  `in_order` order, and each links to `CATEGORIES.X.anchor` on the Measurements
+  Overview. `rst_table()` gives them a "Categories" column after "Type", shown only
   when some member of the enum is categorized. `_CATEGORY_BADGE_COLOR = "info"`
   (the outline variant, so it reads as distinct from the solid Derived `info`
   Type pill). `dark` was rejected because pydata renders it `#222832` in both
@@ -369,8 +380,9 @@ share one formatter. Overrides today: `QualityCheck` (`QUALITY_CHECK.header`,
 without `name` raises), `ModelFitter`
 (`qualified_header`, `<metric>`), `EdgeCorrector` (`<value>-<column>`), `MeasureTexture`
 (`TEXTURE.header`, `<direction>` and `<x>` for the scale). Placeholders are `<lowercase>`
-tokens; each maps to an RST sentence, with an example, printed under **Placeholders** on
-the operation's page. The registry is `phenotypic.util.measurement_producers()`, and
+tokens; each maps to an RST sentence, with an example, shown in the detail drawer of
+every table row whose header uses it (from the producer's and its group base class's
+`output_header_placeholders()`). The registry is `phenotypic.util.measurement_producers()`, and
 `tests/unit/util/test_output_headers.py` runs the producers to prove the documented
 names are the written ones. The generator
 (`docs/source/_extensions/measurements_ref.py`) fails the build for a public schema that
@@ -387,8 +399,8 @@ no producer declares and that is not listed in its `_SHARED_ONLY` or
    is inherited.
 4. In the producer, name columns via the helper and declare
    `_measurement_infoclass = <enum>` — that one attribute wires
-   split/output-key/recognition, CLI README documentation and a page in the
-   Measurements reference. When parameters
+   split/output-key/recognition, CLI README documentation and the schema's rows in
+   the Measurements reference tables. When parameters
    enable or disable individual schemas, override
    `MeasureFeatures.get_measurement_infoclasses()` to return the active subset
    (the reference finds the enabling boolean parameter by construction).
