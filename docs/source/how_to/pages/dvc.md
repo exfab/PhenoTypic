@@ -3,7 +3,7 @@
 Make a PhenoTypic run a [DVC](https://dvc.org) pipeline stage, so that the
 inputs, the pipeline parameters, the outputs and the run's summary metrics are
 versioned together. This page covers a local stage, a SLURM stage, a
-process-mode stage, how to change parameters, and what to do after you curate
+process-mode stage, how to change parameters and the pipeline, and what to do after you curate
 results in the GUI.
 
 DVC is not a dependency of PhenoTypic and PhenoTypic never imports it. Install
@@ -50,6 +50,7 @@ all fail ends with the run's own exit code (see {ref}`dvc-exit-codes`) and not
 with this error. A process-mode stage declares a different out; see
 {ref}`dvc-process-mode`.
 
+(dvc-local-stage)=
 ## A Local Stage
 
 ```yaml
@@ -144,6 +145,25 @@ dtype, producing measurer, and `MeasurementInfo` description.
 
 Both files are byte-stable: no timestamps, sorted keys, so identical runs give
 identical bytes and `dvc metrics diff` is meaningful.
+
+**Point a downstream stage at files, not at an out.** The published tables
+(`measurements.parquet`, `measurements.tsv`, the splits, the analysis tables),
+`metrics.json` and `schema.json` are byte-stable, so a downstream stage that
+lists them in `deps` re-runs only when their content changes. `README.md` and
+`dashboard.html` carry the time they were written, and the stores under
+`results/` record wall-clock times in their journals, so a dependency on the
+whole `out/deliverables` or on `out/results` changes with every re-run that
+rewrites them:
+
+```yaml
+  stats:
+    cmd: uv run python analysis/fit.py out/deliverables/measurements.parquet stats/
+    deps:
+      - analysis/fit.py
+      - out/deliverables/measurements.parquet
+    outs:
+      - stats
+```
 
 ## A SLURM Stage
 
@@ -260,6 +280,7 @@ Details that matter:
   without waiting for the run. Run the same command again to attach to it.
 - It does **not** serve `--mode migrate`.
 
+(dvc-slurm-repro-job)=
 ### Run `dvc repro` itself inside a Slurm job
 
 Head nodes kill long-running processes, and the waiter may poll for days. Run the
@@ -360,7 +381,7 @@ hash of a full tree still costs part of that time. Note also that
 uncached out cannot be restored by `dvc checkout`. For small runs, keep the
 default. Keep `deliverables` and `.phenotypic` cached either way.
 
-## Change Parameters
+## Change the Pipeline
 
 The pipeline JSON is the params file. Override a single value for one
 experiment with `dvc exp run -S`:
@@ -376,6 +397,98 @@ operation has in the pipeline's `ops`. Two caveats:
   on dots.
 - DVC writes JSON through `json.dump`, and likely rewrites the file as a single
   line. The content is the same; a diff of the file is not readable.
+
+(dvc-pipeline-change)=
+### A changed pipeline needs `--restart`
+
+**With the stage from {ref}`A Local Stage <dvc-local-stage>` as written, that
+command fails.** The outs are persisted, so the stage re-runs over an output
+that already holds the old pipeline's run, and a run continues only with the
+pipeline it started with:
+
+```text
+Error: Cannot continue - Pipeline contents changed since the original run
+ERROR: failed to reproduce 'run': failed to run: uv run python -m phenotypic ..., exited with 1
+```
+
+Any change to the file's bytes counts, formatting included: DVC's one-line
+rewrite makes the file a different pipeline even when you set a value back.
+`--restart` is what starts the new pipeline over the same output. It clears
+the machine state under `out/.phenotypic/` and keeps `deliverables/` and
+`results/`. Every store keeps the earlier pipeline's measurements in its own
+`tables/<n>-<sha12>/` folder and gains a folder for the new one; the
+deliverables describe the run that finished last. Images that failed terminally
+stay failed, as on any run, unless you add `--retry-failures`.
+
+**Restart on demand (recommended).** Put the flag in a parameter that is
+empty by default, and set it only for the experiment that changes the
+pipeline:
+
+```yaml
+# params.yaml
+run:
+  restart: ""
+```
+
+```yaml
+# dvc.yaml
+stages:
+  run:
+    cmd: uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16 ${run.restart}
+    deps:
+      - data
+    params:
+      - pipeline.pht-pipe.json:
+      - run.restart
+    outs:
+      - out/deliverables:
+          persist: true
+      - out/results:
+          persist: true
+      - out/.phenotypic:
+          persist: true
+```
+
+```bash
+dvc exp run -S 'pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true' \
+            -S 'run.restart=--restart'
+dvc exp run -S 'run.restart=""'
+```
+
+The second command puts the flag back. Its run is an ordinary continuation of
+the run the first one finished, so it ends without re-processing anything.
+Leaving the flag set is what to avoid, for the reasons below. The same
+parameter works after `--` in a `phenotypic-wait` stage.
+
+**Always restart.** Adding `--restart` to the `cmd` itself also works, and
+needs no parameter, but then **every** re-run of the stage starts over and
+re-processes every image, not only a re-run for a new pipeline:
+
+- adding images to `data/` re-processes the whole input, where a plain stage
+  processes only the new images;
+- a re-run after exit `3` re-processes every image that succeeded;
+- in a SLURM stage, re-launching the submit after the `dvc repro` job died
+  (see {ref}`dvc-slurm-repro-job`) re-processes a run that had finished,
+  where a plain submit would only have collected it. A run whose jobs are
+  still alive is unaffected: `phenotypic-wait` attaches to it without
+  launching the submit.
+
+Use it only for an input that never grows and a pipeline you change often.
+
+### `--mode measure` and `--mode recompile` are not stages of their own
+
+Both write into the same `out/` as the stage that made it, and DVC refuses two
+stages that declare the same out:
+
+```text
+ERROR: output 'out/deliverables' is specified in:
+	- remeasure
+	- run
+```
+
+Run them outside DVC, on the stage's output, then record the result with
+`dvc commit`, as after curation in the GUI. On SLURM, wrap the command in
+`phenotypic-wait` as usual, so the commit happens after the run has finished.
 
 ## After Curation in the GUI
 
