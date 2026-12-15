@@ -229,8 +229,20 @@ open where the include sits (review B1, reproduced with docutils). In order:
   module.
 
 Under the table, a **Change notes** section renders each schema's `change_note()` once,
-as RST, in a container with id `note-<Schema>` (SIZE, INTENSITY, SHAPE and TEXTURE carry
-one today). The drawer clones the right one.
+as RST, in a container with id `pht-note-<schema>`, the schema name lowercased with `_`
+turned into `-` (SIZE, INTENSITY, SHAPE and TEXTURE carry one today). The drawer clones
+the right one.
+
+After it, an **Operations** section holds one container per operation on the page
+(id `pht-op-<name>`), with these as RST:
+- its summary;
+- its output facts;
+- the definitions of the placeholders in its headers.
+
+This keeps all of them in the HTML and the search index, per the §3 anti-goal. The
+drawer may show them from the JSON or by cloning this section. A **Schemas** line then
+links every schema on the page to its API page, for the drawer to clone. Each row's
+`pht-extra` also names the categories the column belongs to.
 
 ### 8.2 Search, filters, sort
 
@@ -307,9 +319,11 @@ the drawer on that column. This is how other pages link to one column (§9).
 ### 8.4 Without JavaScript
 
 The page shows the full Sphinx table with every row, the descriptions unclamped,
-every `pht-extra` block, and the Change notes section. The parameter tables and the
-placeholder definitions live only in the drawer. Each Operation cell is a plain link to
-the operation's API page, which documents both.
+every `pht-extra` block, and the Change notes, Operations and Schemas sections. Only the
+parameter tables live solely in the drawer. Each Operation cell is a plain link to the
+operation's API page, which documents the parameters. (Revised after the implementation
+review's M-1. The earlier wording here, which kept placeholder definitions JSON-only,
+contradicted the §3 anti-goal, and the anti-goal governs.)
 
 ## 9. Links in and out
 
