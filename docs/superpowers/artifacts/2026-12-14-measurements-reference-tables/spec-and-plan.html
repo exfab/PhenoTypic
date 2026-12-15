@@ -295,7 +295,14 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <li><p><strong>Stage</strong> (QC) and <strong>Group</strong> (Metadata) come from §6.</p></li>
 <li><p><strong>Written by</strong> (Metadata) is "PhenoTypic" for <code>IMAGE</code> and "Your metadata table" for the experimental tags. <strong>REMBI module</strong> is per member: <code>member.resolved_rembi_module</code>. Four <code>CULTURE</code> members override their schema's module.</p></li>
 </ul>
-<p>Under the table, a <strong>Change notes</strong> section renders each schema's <code>change_note()</code> once, as RST, in a container with id <code>note-&lt;Schema&gt;</code> (SIZE, INTENSITY, SHAPE and TEXTURE carry one today). The drawer clones the right one.</p>
+<p>Under the table, a <strong>Change notes</strong> section renders each schema's <code>change_note()</code> once, as RST, in a container with id <code>pht-note-&lt;schema&gt;</code>, the schema name lowercased with <code>_</code> turned into <code>-</code> (SIZE, INTENSITY, SHAPE and TEXTURE carry one today). The drawer clones the right one.</p>
+<p>After it, an <strong>Operations</strong> section holds one container per operation on the page (id <code>pht-op-&lt;name&gt;</code>), with these as RST:</p>
+<ul>
+<li>its summary;</li>
+<li>its output facts;</li>
+<li>the definitions of the placeholders in its headers.</li>
+</ul>
+<p>This keeps all of them in the HTML and the search index, per the §3 anti-goal. The drawer may show them from the JSON or by cloning this section. A <strong>Schemas</strong> line then links every schema on the page to its API page, for the drawer to clone. Each row's <code>pht-extra</code> also names the categories the column belongs to.</p>
 <h3 id="d0-82-search-filters-sort">8.2 Search, filters, sort</h3>
 <div class="scroll"><table>
 <thead>
@@ -369,7 +376,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <p>JSON never carries rendered markup. Every prose string in it (summaries, parameter descriptions, placeholder definitions, facts) goes through one converter. The converter escapes the HTML, turns <code>``x``</code> into <code>&lt;code&gt;</code>, and strips the other RST roles to their text. Links in the drawer are clones of the Sphinx-resolved <code>&lt;a&gt;</code> elements on the page, never hand-built URLs.</p>
 <p>Each row carries an <code>id</code> (<code>col-&lt;encoded header&gt;</code>). Loading a page with that hash opens the drawer on that column. This is how other pages link to one column (§9).</p>
 <h3 id="d0-84-without-javascript">8.4 Without JavaScript</h3>
-<p>The page shows the full Sphinx table with every row, the descriptions unclamped, every <code>pht-extra</code> block, and the Change notes section. The parameter tables and the placeholder definitions live only in the drawer. Each Operation cell is a plain link to the operation's API page, which documents both.</p>
+<p>The page shows the full Sphinx table with every row, the descriptions unclamped, every <code>pht-extra</code> block, and the Change notes, Operations and Schemas sections. Only the parameter tables live solely in the drawer. Each Operation cell is a plain link to the operation's API page, which documents the parameters. (Revised after the implementation review's M-1. The earlier wording here, which kept placeholder definitions JSON-only, contradicted the §3 anti-goal, and the anti-goal governs.)</p>
 <h2 id="d0-9-links-in-and-out">9. Links in and out</h2>
 <div class="scroll"><table>
 <thead>
@@ -561,7 +568,7 @@ footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top
 <h2 id="d1-dependency-graph">Dependency graph</h2>
 <pre><code>T1 rows ─┬─&gt; T3 table pages ─&gt; T4 overview + cleanup ─┐
 T2 ops ──┘                                            ├─&gt; T6 build + e2e ─&gt; T7 regression
-T5 JS/CSS (needs only the markup contract) ───────────┘</code></pre>
+T5 JS/CSS (markup contract only; new files only) ─────┘   (T5 runs alongside A and B)</code></pre>
 <h3 id="d1-markup-contract-t3-t5-t6">Markup contract (T3, T5, T6)</h3>
 <ul>
 <li><strong>Table.</strong> <code>.. list-table::</code> with <code>:class: pht-coltable pht-coltable-{key}</code>, where <code>{key}</code> is <code>outputs</code>, <code>quality-control</code> or <code>metadata</code>. These names are fixed points of <code>docutils.parsers.rst.directives.class_option</code> (H1). The JS keys off <code>pht-coltable</code> and reads the page's table key from the JSON <code>"table"</code> field.</li>
@@ -768,7 +775,7 @@ T5 JS/CSS (needs only the markup contract) ───────────┘<
 <ul>
 <li>Modify: <code>docs/source/_extensions/measurements_ref.py</code> (<code>_build_overview_page</code>, <code>_overview_toctrees</code>, the cleanup lists, <code>_build_pages</code>). Delete the dead builders and helpers: <code>_operation_page</code>, <code>_build_shared_page</code>, <code>_build_metadata_page</code>, <code>_build_categories_page</code>, <code>_category_section</code>, <code>_class_section</code>, <code>_linked_class_heading</code>, <code>_section_label</code>, <code>_operation_label</code>, <code>_placeholder_block</code>, <code>_placeholder_sentence</code>, <code>_field_list</code>, <code>_OVERVIEW_INTRO</code>, <code>_CATEGORIES_INTRO</code>, and <code>_canonical_docnames</code>' docname strings (keep it, or its replacement, as the "documented" source for coverage) (L2).</li>
 <li>Create: <code>docs/source/measurements_ref/_overview_prose.md</code>. Run <code>git rm docs/source/measurements_ref/tier_system.md</code>.</li>
-<li>Modify: <code>docs/source/conf.py</code>, <code>.gitignore</code>, and every file in spec §9, plus that section's comment and guide list (L1).</li>
+<li>Modify: <code>docs/source/conf.py</code> (the <code>exclude_patterns</code> entry, plus registering Task 5's assets: append <code>"measurements-table.css"</code> to <code>html_css_files</code> and <code>("measurements-table.js", {"defer": "defer"})</code> to <code>html_js_files</code> at <code>:191-199</code>), <code>.gitignore</code>, and every file in spec §9, plus that section's comment and guide list (L1).</li>
 </ul>
 <p><strong>Interfaces:</strong></p>
 <ul>
@@ -835,8 +842,7 @@ T5 JS/CSS (needs only the markup contract) ───────────┘<
 <h3 id="d1-task-5-enhancer-js-and-css">Task 5: Enhancer JS and CSS</h3>
 <p><strong>Files:</strong></p>
 <ul>
-<li>Create: <code>docs/source/_static/measurements-table.js</code>, <code>docs/source/_static/measurements-table.css</code>.</li>
-<li>Modify: <code>docs/source/conf.py:191-199</code>. Append to <code>html_css_files</code>, and append <code>("measurements-table.js", {"defer": "defer"})</code> to <code>html_js_files</code>.</li>
+<li>Create: <code>docs/source/_static/measurements-table.js</code>, <code>docs/source/_static/measurements-table.css</code>. Only these two files. Task 4 registers them in <code>conf.py</code>, so this task shares no file with any other and runs in parallel.</li>
 </ul>
 <p><strong>Interfaces:</strong></p>
 <ul>
@@ -919,21 +925,21 @@ T5 JS/CSS (needs only the markup contract) ───────────┘<
 <tbody>
 <tr class="odd">
 <td>A</td>
-<td>T1 → T2 (same file, one agent)</td>
+<td>T1 → T2 (same file, one agent; Keystone)</td>
 <td>Opus</td>
-<td>spec-adherence review against §6 and §8.3</td>
+<td>light: diff + focused tests</td>
 </tr>
 <tr class="even">
 <td>B</td>
-<td>T3 → T4 (same file, one agent)</td>
+<td>T3 → T4 (same file, one agent; Keystone + the anchor Seam)</td>
 <td>Opus</td>
-<td>review: anchors (B1), class names (H1), notes (H2), links, CLAUDE.md wording</td>
+<td>light, then deep <code>implementation-test-reviewer</code> over A+B: anchors (B1), class names (H1), notes (H2), links, CLAUDE.md wording</td>
 </tr>
 <tr class="odd">
 <td>C</td>
-<td>T5 (in parallel with B; contract only)</td>
+<td>T5 (in parallel with A and B; it touches only its two new files)</td>
 <td>Opus</td>
-<td>review against the prototype and §8</td>
+<td>review against the prototype and §8, including a jsdom run on a contract fixture</td>
 </tr>
 <tr class="even">
 <td>D</td>
