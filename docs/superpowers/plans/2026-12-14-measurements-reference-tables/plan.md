@@ -77,7 +77,7 @@ change a step.
 ```
 T1 rows ─┬─> T3 table pages ─> T4 overview + cleanup ─┐
 T2 ops ──┘                                            ├─> T6 build + e2e ─> T7 regression
-T5 JS/CSS (needs only the markup contract) ───────────┘
+T5 JS/CSS (markup contract only; new files only) ─────┘   (T5 runs alongside A and B)
 ```
 
 ### Markup contract (T3, T5, T6)
@@ -265,7 +265,7 @@ docnames are now `index`, `outputs`, `quality_control` and `metadata`.
 **Files:**
 - Modify: `docs/source/_extensions/measurements_ref.py` (`_build_overview_page`, `_overview_toctrees`, the cleanup lists, `_build_pages`). Delete the dead builders and helpers: `_operation_page`, `_build_shared_page`, `_build_metadata_page`, `_build_categories_page`, `_category_section`, `_class_section`, `_linked_class_heading`, `_section_label`, `_operation_label`, `_placeholder_block`, `_placeholder_sentence`, `_field_list`, `_OVERVIEW_INTRO`, `_CATEGORIES_INTRO`, and `_canonical_docnames`' docname strings (keep it, or its replacement, as the "documented" source for coverage) (L2).
 - Create: `docs/source/measurements_ref/_overview_prose.md`. Run `git rm docs/source/measurements_ref/tier_system.md`.
-- Modify: `docs/source/conf.py`, `.gitignore`, and every file in spec §9, plus that section's comment and guide list (L1).
+- Modify: `docs/source/conf.py` (the `exclude_patterns` entry, plus registering Task 5's assets: append `"measurements-table.css"` to `html_css_files` and `("measurements-table.js", {"defer": "defer"})` to `html_js_files` at `:191-199`), `.gitignore`, and every file in spec §9, plus that section's comment and guide list (L1).
 
 **Interfaces:**
 - Produces:
@@ -326,8 +326,7 @@ Keep the others, and re-point them at the new pages where they read page text.
 ### Task 5: Enhancer JS and CSS
 
 **Files:**
-- Create: `docs/source/_static/measurements-table.js`, `docs/source/_static/measurements-table.css`.
-- Modify: `docs/source/conf.py:191-199`. Append to `html_css_files`, and append `("measurements-table.js", {"defer": "defer"})` to `html_js_files`.
+- Create: `docs/source/_static/measurements-table.js`, `docs/source/_static/measurements-table.css`. Only these two files. Task 4 registers them in `conf.py`, so this task shares no file with any other and runs in parallel.
 
 **Interfaces:**
 - Consumes: the markup contract only.
@@ -387,9 +386,9 @@ def test_api_badge_resolves_to_overview_tiers()          # api_reference/api/phe
 
 | Cluster | Tasks | Model | Gate after |
 |---|---|---|---|
-| A | T1 → T2 (same file, one agent) | Opus | spec-adherence review against §6 and §8.3 |
-| B | T3 → T4 (same file, one agent) | Opus | review: anchors (B1), class names (H1), notes (H2), links, CLAUDE.md wording |
-| C | T5 (in parallel with B; contract only) | Opus | review against the prototype and §8 |
+| A | T1 → T2 (same file, one agent; Keystone) | Opus | light: diff + focused tests |
+| B | T3 → T4 (same file, one agent; Keystone + the anchor Seam) | Opus | light, then deep `implementation-test-reviewer` over A+B: anchors (B1), class names (H1), notes (H2), links, CLAUDE.md wording |
+| C | T5 (in parallel with A and B; it touches only its two new files) | Opus | review against the prototype and §8, including a jsdom run on a contract fixture |
 | D | T6 + T7 | the orchestrator runs the Slurm jobs; one agent writes the e2e | final whole-branch review, then simplify, then a focused re-run |
 
 Each reviewer writes its report to
