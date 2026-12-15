@@ -623,3 +623,176 @@ def test_rebuild_keeps_and_warns_about_an_unregistered_hand_written_page(
         _build_reference_tree(tmp_path, monkeypatch)
 
     assert (docs_root / "faq.md").read_text() == "hand-written, not registered"
+
+
+# --------------------------------------------------------------------------- #
+# Column rows and table placement (spec §6)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.fixture(scope="module")
+def ext() -> Any:
+    """The extension module, loaded once for the read-only record tests."""
+    return _load_extension(MonkeyPatch())
+
+
+def _member_key(member: Any) -> tuple[str, str]:
+    # Members are str enums that compare by value, so key them by schema and name.
+    return (type(member).__name__, member.name)
+
+
+@pytest.fixture(scope="module")
+def rows(ext: Any) -> tuple[Any, ...]:
+    return ext._column_rows(ext._operation_pages())
+
+
+def _row(rows: tuple[Any, ...], header: str) -> Any:
+    matches = [row for row in rows if row.header == header]
+    assert len(matches) == 1, f"{header}: {len(matches)} rows"
+    return matches[0]
+
+
+def test_every_documented_member_has_exactly_one_row(ext: Any, rows: tuple[Any, ...]) -> None:
+    pages = ext._operation_pages()
+    documented = {
+        _member_key(member)
+        for member in ext._documented_members(ext._canonical_docnames(pages))
+    }
+    keys = [_member_key(row.member) for row in rows]
+    assert len(keys) == len(set(keys))
+    assert set(keys) == documented
+
+
+@pytest.mark.parametrize(
+    "header, table, stage",
+    [
+        ("Size_Area", "outputs", "Object measurements"),
+        ("Bbox_CenterRR", "outputs", "Object measurements"),
+        ("ModelMetrics_<metric>_R2", "outputs", "Growth models"),
+        ("Object_Label", "outputs", "Identity"),
+        ("Grid_RowNum", "outputs", "Identity"),
+        ("QC_<name>_Flag", "quality-control", "Quality checks"),
+        ("EdgeCorrection_NewVal-<column>", "quality-control", "Plate correction"),
+        ("Curation_Category", "quality-control", "Curation"),
+        ("QC_MetadataOnly", "quality-control", "Curation"),
+    ],
+)
+def test_column_goes_in_the_spec_table(
+    rows: tuple[Any, ...], header: str, table: str, stage: str
+) -> None:
+    row = _row(rows, header)
+    assert (row.table, row.stage, row.group) == (table, stage, "")
+
+
+def test_metadata_rows_carry_their_group(rows: tuple[Any, ...]) -> None:
+    row = _row(rows, "Metadata_ImageName")
+    assert (row.table, row.stage, row.group) == ("metadata", "", "Image")
+    assert row.info is schema.IMAGE
+    assert {row.group for row in rows if row.table == "metadata"} >= {"Image", "Culture"}
+    assert all(row.group == "" for row in rows if row.table != "metadata")
+
+
+def test_table_sizes_at_0_21_1(rows: tuple[Any, ...]) -> None:
+    from collections import Counter
+
+    assert Counter(row.table for row in rows) == {
+        "outputs": 265,
+        "quality-control": 38,
+        "metadata": 70,
+    }
+
+
+def test_rows_are_ordered_by_table_then_stage(ext: Any, rows: tuple[Any, ...]) -> None:
+    order = [
+        (ext._TABLES.index(row.table), ext._STAGES[row.table].index(row.stage) if row.stage else 0)
+        for row in rows
+    ]
+    assert order == sorted(order)
+    assert all(row.stage in ext._STAGES[row.table] or row.table == "metadata" for row in rows)
+
+
+def test_stage_shared_rows_list_every_sharing_producer(rows: tuple[Any, ...]) -> None:
+    qc_checks = tuple(
+        p.output_key for p in measurement_producers() if schema.QUALITY_CHECK in p.shared_infos
+    )
+    assert len(qc_checks) == 8
+    flag = _row(rows, "QC_<name>_Flag")
+    assert flag.operations == qc_checks
+    assert flag.shared_wording == "Every quality check"
+    r2 = _row(rows, "ModelMetrics_<metric>_R2")
+    assert len(r2.operations) == 3
+    assert r2.shared_wording == "Every growth model"
+    assert _row(rows, "Object_Label").shared_wording == "Every row"
+    assert _row(rows, "QC_MetadataOnly").shared_wording == "With a metadata file"
+    assert _row(rows, "Curation_Category").shared_wording == "After curation"
+    size = _row(rows, "Size_Area")
+    assert size.operations == ("MeasureSize",)
+    assert size.shared_wording == ""
+
+
+def test_shared_notes_are_carried(rows: tuple[Any, ...]) -> None:
+    assert "GridImage" in _row(rows, "Grid_RowNum").note
+    assert "--metadata" in _row(rows, "QC_MetadataOnly").note
+    assert "curation_labels.parquet" in _row(rows, "Curation_Category").note
+    bbox = [row for row in rows if row.info is schema.BBOX]
+    assert len(bbox) == 10
+    for row in bbox:
+        assert "every row" in row.note
+        assert "MeasureBounds" in row.note
+    assert _row(rows, "Size_Area").note == ""
+    # Notes land on a different page from the shared one, so no relative :doc: links.
+    assert not any(":doc:`.." in row.note for row in rows)
+
+
+def test_header_falls_back_to_the_member_value(rows: tuple[Any, ...]) -> None:
+    for header in ("Object_Label", "Grid_RowNum", "QC_MetadataOnly", "Curation_Category"):
+        row = _row(rows, header)
+        assert row.header == row.member.value
+
+
+def test_an_unplaced_group_or_section_fails_the_build(
+    tmp_path: Path, monkeypatch: MonkeyPatch
+) -> None:
+    extension = _load_extension(monkeypatch)
+    placement = dict(extension._PLACEMENT)
+    del placement[("group", "correction")]
+    del placement[("stages", "qc")]
+    monkeypatch.setattr(extension, "_PLACEMENT", placement)
+    with pytest.raises(RuntimeError, match=r"\('group', 'correction'\)") as excinfo:
+        extension._build_pages(str(tmp_path))
+    assert "('stages', 'qc')" in str(excinfo.value)
+
+
+def test_a_several_schema_spanning_both_tables_fails_the_build(monkeypatch: MonkeyPatch) -> None:
+    import dataclasses
+
+    extension = _load_extension(monkeypatch)
+    pages = extension._operation_pages()
+    icc = next(page for page in pages if page.name == "ICC")
+    claims_size = dataclasses.replace(
+        icc,
+        producer=dataclasses.replace(
+            icc.producer, primary_infos=(*icc.producer.primary_infos, schema.SIZE)
+        ),
+    )
+    pages = tuple(claims_size if page is icc else page for page in pages)
+    with pytest.raises(RuntimeError, match="SIZE"):
+        extension._check_coverage(extension._canonical_docnames(pages), pages)
+    with pytest.raises(RuntimeError, match="SIZE"):
+        extension._column_rows(pages)
+
+
+def test_a_several_schema_in_one_table_takes_its_producers_stage(monkeypatch: MonkeyPatch) -> None:
+    import dataclasses
+
+    extension = _load_extension(monkeypatch)
+    pages = extension._operation_pages()
+    size = next(page for page in pages if page.name == "MeasureSize")
+    twin = dataclasses.replace(
+        size, producer=dataclasses.replace(size.producer, output_key="MeasureSizeTwin")
+    )
+    rows = extension._column_rows((*pages, twin))
+    area = _row(rows, "Size_Area")
+    assert (area.table, area.stage) == ("outputs", "Object measurements")
+    assert area.operations == ("MeasureSize", "MeasureSizeTwin")
+    assert area.note == ""

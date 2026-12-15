@@ -301,9 +301,18 @@ class _SharedEntry:
 
 @dataclass(frozen=True)
 class _SharedSection:
+    """One section of the Shared columns page.
+
+    ``key`` is its :data:`_SHARED_SECTIONS` key, and ``group_slug`` the
+    :data:`_GROUP_SPECS` slug of a ``stages`` section (``None`` otherwise);
+    :data:`_PLACEMENT` is keyed on the pair, never on the heading.
+    """
+
     heading: str
     intro: str
     entries: tuple[_SharedEntry, ...]
+    key: str
+    group_slug: str | None = None
 
 
 def _path_names() -> dict[str, str]:
@@ -370,7 +379,7 @@ def _shared_layout(pages: tuple[_OperationPage, ...]) -> tuple[_SharedSection, .
         else:
             entries = tuple(by_key.get(key, ()))
         if entries:
-            sections.append(_SharedSection(heading, intro.format(**paths), entries))
+            sections.append(_SharedSection(heading, intro.format(**paths), entries, key))
     return tuple(sections)
 
 
@@ -390,7 +399,9 @@ def _stage_sections(pages: tuple[_OperationPage, ...]) -> list[_SharedSection]:
             continue
         note = _placeholder_sentence(group.base) or None
         entries = tuple(_SharedEntry(info, group.base.output_header, note) for info in infos)
-        sections.append(_SharedSection(f"On every {group.noun} table", "", entries))
+        sections.append(
+            _SharedSection(f"On every {group.noun} table", "", entries, "stages", group.slug)
+        )
     return sections
 
 
@@ -478,6 +489,254 @@ def _summary(producer_cls: type) -> str:
     doc = inspect.getdoc(producer_cls) or ""
     paragraph = doc.strip().split("\n\n", 1)[0]
     return " ".join(line.strip() for line in paragraph.splitlines())
+
+
+# --------------------------------------------------------------------------- #
+# Column rows and table placement
+# --------------------------------------------------------------------------- #
+
+#: The three column tables, in sidebar order.
+_TABLES = ("outputs", "quality-control", "metadata")
+
+_TABLE_TITLES = {
+    "outputs": "Measurement outputs",
+    "quality-control": "Quality control",
+    "metadata": "Metadata",
+}
+
+#: Each table's page, relative to ``measurements_ref/``.
+_TABLE_DOCNAMES = {
+    "outputs": "outputs",
+    "quality-control": "quality_control",
+    "metadata": "metadata",
+}
+
+#: Stages within each table, in display order. Metadata rows have a group instead.
+_STAGES: dict[str, tuple[str, ...]] = {
+    "outputs": ("Object measurements", "Growth models", "Identity"),
+    "quality-control": ("Quality checks", "Plate correction", "Curation"),
+    "metadata": (),
+}
+
+#: Where each source of columns goes, as ``(table, stage)`` (spec §6). Keys are
+#: ``("group", <_GROUP_SPECS slug>)`` for an operation's own schemas, and
+#: ``(<_SHARED_SECTIONS key>, <group slug or None>)`` for a shared section. A
+#: ``several`` schema takes its producers' placement, so it has no key here.
+#: :func:`_check_coverage` fails the build when a group or section is missing.
+_PLACEMENT: dict[tuple[str, str | None], tuple[str, str]] = {
+    ("group", "measure"): ("outputs", "Object measurements"),
+    ("group", "models"): ("outputs", "Growth models"),
+    ("stages", "models"): ("outputs", "Growth models"),
+    ("rows", None): ("outputs", "Identity"),
+    ("group", "qc"): ("quality-control", "Quality checks"),
+    ("stages", "qc"): ("quality-control", "Quality checks"),
+    ("group", "correction"): ("quality-control", "Plate correction"),
+    ("metadata", None): ("quality-control", "Curation"),
+    ("curation", None): ("quality-control", "Curation"),
+}
+
+#: The Operation-cell wording of a shared section that no single producer owns.
+#: ``stages`` sections read "Every <group noun>" instead.
+_SHARED_WORDING = {
+    "rows": "Every row",
+    "metadata": "With a metadata file",
+    "curation": "After curation",
+}
+
+#: Notes on a producer-owned schema whose columns are written beyond that
+#: producer, by schema name. Shown with each of its rows.
+_SCHEMA_NOTES: dict[str, str] = {
+    "BBOX": (
+        "The pipeline adds this column to every row itself, whether or not "
+        ":py:class:`MeasureBounds <phenotypic.measure.MeasureBounds>` is in your "
+        "pipeline."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class _ColumnRow:
+    """One written column: a row of one of the three tables.
+
+    Attributes:
+        header: The header as written (:func:`_written_headers`), else the
+            member's value (shared-only and metadata members).
+        member: The schema member.
+        info: The member's schema.
+        table: One of :data:`_TABLES`.
+        stage: One of ``_STAGES[table]``; ``""`` for metadata rows.
+        group: The metadata group (``"Image"``); ``""`` for other rows.
+        operations: Every producer that writes the column. For a stage-shared
+            schema, every producer listing it in ``shared_infos``.
+        shared_wording: The Operation-cell wording for a shared schema
+            ("Every quality check", "Every row"), or ``""``.
+        note: RST shown with the row: the shared entry's note, or a
+            :data:`_SCHEMA_NOTES` note, or ``""``.
+    """
+
+    header: str
+    member: Any
+    info: type
+    table: str
+    stage: str
+    group: str
+    operations: tuple[str, ...]
+    shared_wording: str
+    note: str
+
+
+def _placed(key: tuple[str, str | None]) -> tuple[str, str]:
+    """The ``(table, stage)`` of a group or shared section.
+
+    Raises:
+        RuntimeError: *key* has no entry in :data:`_PLACEMENT`.
+    """
+    try:
+        return _PLACEMENT[key]
+    except KeyError:
+        raise RuntimeError(
+            f"{key!r} has no table: add it to _PLACEMENT in "
+            "docs/source/_extensions/measurements_ref.py"
+        ) from None
+
+
+def _several_placement(info: type, owners: list[_OperationPage]) -> tuple[str, str]:
+    """The placement of a schema several operations declare: their group's.
+
+    Raises:
+        RuntimeError: The owners' groups are unplaced or span two tables.
+    """
+    places = list(dict.fromkeys(_placed(("group", page.group.slug)) for page in owners))
+    tables = sorted({table for table, _stage in places})
+    if len(tables) > 1:
+        names = ", ".join(page.name for page in owners)
+        raise RuntimeError(
+            f"{info.__name__} is declared by {names}, whose groups span the tables "
+            f"{tables}; give it a rule in docs/source/_extensions/measurements_ref.py"
+        )
+    return places[0]
+
+
+def _metadata_group(info: type) -> str:
+    """The Metadata-table group of a metadata schema: ``IMAGE`` → ``Image``."""
+    return info.__name__.replace("_", " ").capitalize()
+
+
+def _column_rows(pages: tuple[_OperationPage, ...]) -> tuple[_ColumnRow, ...]:
+    """Every documented column, placed per spec §6.
+
+    Ordered by table, then stage, then declaration: operations in page order,
+    then the shared sections in layout order, then the metadata schemas.
+
+    Raises:
+        RuntimeError: A group or section has no placement, or a schema
+            several operations declare spans two tables.
+    """
+    import phenotypic.schema as schema
+
+    headers = _written_headers(pages)
+    owners = _owners(pages)
+    nouns = {group.slug: group.noun for group in _groups()}
+    layout = _shared_layout(pages)
+    in_layout = {entry.info for section in layout for entry in section.entries}
+    rows: list[_ColumnRow] = []
+
+    def add(
+        info: type,
+        place: tuple[str, str],
+        group: str,
+        operations: tuple[str, ...],
+        wording: str,
+        note: str,
+    ) -> None:
+        table, stage = place
+        rows.extend(
+            _ColumnRow(
+                header=headers.get(member, member.value),
+                member=member,
+                info=info,
+                table=table,
+                stage=stage,
+                group=group,
+                operations=operations,
+                shared_wording=wording,
+                note=note,
+            )
+            for member in _emitted_members(info)
+        )
+
+    for page in pages:
+        place = _placed(("group", page.group.slug))
+        for info in page.producer.primary_infos:
+            if info not in in_layout:
+                add(info, place, "", (page.name,), "", _SCHEMA_NOTES.get(info.__name__, ""))
+
+    for section in layout:
+        for entry in section.entries:
+            if section.key == "several":
+                # The Operation cell names the producers; the entry's note
+                # repeats them as links to the retired operation pages.
+                declared_by = owners[entry.info]
+                place = _several_placement(entry.info, declared_by)
+                add(entry.info, place, "", tuple(p.name for p in declared_by), "", "")
+            elif section.key == "stages":
+                sharing = tuple(
+                    page.name
+                    for page in pages
+                    if page.group.slug == section.group_slug
+                    and entry.info in page.producer.shared_infos
+                )
+                add(
+                    entry.info,
+                    _placed(("stages", section.group_slug)),
+                    "",
+                    sharing,
+                    f"Every {nouns[section.group_slug]}",
+                    entry.note or "",
+                )
+            else:
+                add(
+                    entry.info,
+                    _placed((section.key, None)),
+                    "",
+                    (),
+                    _SHARED_WORDING.get(section.key, section.heading),
+                    entry.note or "",
+                )
+
+    for info in _public_measurement_info_classes():
+        if issubclass(info, schema.MetadataInfo):
+            add(info, ("metadata", ""), _metadata_group(info), (), "", "")
+
+    def position(row: _ColumnRow) -> tuple[int, int]:
+        stages = _STAGES[row.table]
+        return (_TABLES.index(row.table), stages.index(row.stage) if row.stage else 0)
+
+    return tuple(sorted(rows, key=position))
+
+
+def _placement_problems(pages: tuple[_OperationPage, ...]) -> list[str]:
+    """Every group or shared section that cannot be placed in a table."""
+    problems = [
+        f"_PLACEMENT puts {key!r} in ({table!r}, {stage!r}), which is not a table stage"
+        for key, (table, stage) in _PLACEMENT.items()
+        if table not in _STAGES or stage not in _STAGES[table]
+    ]
+    keys: list[tuple[str, str | None]] = [("group", spec[0]) for spec in _GROUP_SPECS]
+    owners = _owners(pages)
+    for section in _shared_layout(pages):
+        if section.key != "several":
+            keys.append((section.key, section.group_slug))
+            continue
+        for entry in section.entries:
+            try:
+                _several_placement(entry.info, owners[entry.info])
+            except RuntimeError as error:
+                problems.append(str(error))
+    problems.extend(
+        f"{key!r} has no table: add it to _PLACEMENT" for key in keys if key not in _PLACEMENT
+    )
+    return problems
 
 
 # --------------------------------------------------------------------------- #
@@ -890,14 +1149,18 @@ def _documented_members(canonical: dict[type, str]) -> set[Any]:
     return {member for info in canonical for member in _emitted_members(info)}
 
 
-def _check_coverage(canonical: dict[type, str]) -> None:
+def _check_coverage(
+    canonical: dict[type, str], pages: tuple[_OperationPage, ...] | None = None
+) -> None:
     """Fail the build when a public schema has no place in the reference.
 
     Every public schema must be documented (declared by an operation, listed in
     :data:`_SHARED_ONLY`, or metadata) or excluded in
     :data:`_NOT_IN_OUTPUT_TABLES`, never both; every name in
-    :data:`_OMITTED_MEMBERS` must still be a member. Without this, a new schema
-    would drop out of the reference silently.
+    :data:`_OMITTED_MEMBERS` must still be a member. Given *pages*, every group
+    and shared section must also have a table in :data:`_PLACEMENT`, and a
+    schema several operations declare must not span two tables. Without this,
+    a new schema would drop out of the reference silently.
 
     Raises:
         RuntimeError: Naming each schema or member out of place.
@@ -929,6 +1192,8 @@ def _check_coverage(canonical: dict[type, str]) -> None:
             f"_OMITTED_MEMBERS names {name}.{member}, which is not a member"
             for member in sorted(members - known)
         )
+    if pages is not None:
+        problems.extend(_placement_problems(pages))
     if problems:
         raise RuntimeError("Measurements reference coverage:\n  " + "\n  ".join(problems))
 
@@ -991,7 +1256,7 @@ def _build_pages(srcdir: str) -> None:
 
     pages = _operation_pages()
     canonical = _canonical_docnames(pages)
-    _check_coverage(canonical)
+    _check_coverage(canonical, pages)
     _write(output_dir / "index.rst", _build_overview_page(pages))
     for page in pages:
         _write(output_dir / f"{page.docname}.rst", _operation_page(page, canonical))
