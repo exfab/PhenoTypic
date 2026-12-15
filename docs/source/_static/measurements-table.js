@@ -159,6 +159,47 @@
     });
   }
 
+  // Line-break opportunities in a header: after "_" and "-", before "<", and
+  // at a lower-to-upper camel-case boundary. Long pattern headers then wrap
+  // at word joints instead of forcing a wide Column cell.
+  function breakAfter(full, i) {
+    var c = full.charAt(i);
+    var next = full.charAt(i + 1);
+    if (!next) return false;
+    return c === "_" || c === "-" || next === "<" || (/[a-z0-9>]/.test(c) && /[A-Z]/.test(next));
+  }
+
+  function appendBreakable(parent, full, start, end) {
+    var buf = "";
+    for (var i = start; i < end; i++) {
+      buf += full.charAt(i);
+      if (breakAfter(full, i)) {
+        parent.appendChild(document.createTextNode(buf));
+        parent.appendChild(document.createElement("wbr"));
+        buf = "";
+      }
+    }
+    if (buf) parent.appendChild(document.createTextNode(buf));
+  }
+
+  // Rewrite a header <code>: break opportunities, plus <mark> on every match
+  // of `q` (which may span a break). Its textContent stays the header.
+  function renderHeader(code, header, q) {
+    code.textContent = "";
+    var lower = header.toLowerCase();
+    var at = 0;
+    var i = q ? lower.indexOf(q) : -1;
+    while (i >= 0) {
+      appendBreakable(code, header, at, i);
+      var m = h("mark", { className: "pht-hl" });
+      appendBreakable(m, header, i, i + q.length);
+      code.appendChild(m);
+      at = i + q.length;
+      i = lower.indexOf(q, at);
+    }
+    appendBreakable(code, header, at, header.length);
+  }
+
   // A deep clone safe to put elsewhere on the page: no duplicate ids, no
   // search marks, no copy buttons.
   function cloneClean(node) {
@@ -227,7 +268,7 @@
       if (!header) return;
       var json = Object.prototype.hasOwnProperty.call(data.columns, header) ? data.columns[header] : {};
       var r = {
-        tr: tr, header: header, json: json, cells: {}, code: code || cells[0],
+        tr: tr, header: header, json: json, cells: {}, code: code,
         label: json.label || "", ops: asArray(json.operations).slice(),
         stage: json.stage || "", group: json.group || "", rembi: json.rembi || "",
         family: json.family || "", schema: json.schema || "",
@@ -436,12 +477,9 @@
         var ok = matches(r);
         r.tr.hidden = !ok;
         if (ok) shown++;
-        unmark(r.code);
+        if (r.code) renderHeader(r.code, r.header, ok ? state.q : "");
         if (r.clip) unmark(r.clip);
-        if (ok && state.q) {
-          highlight(r.code, state.q);
-          if (r.clip) highlight(r.clip, state.q);
-        }
+        if (ok && state.q && r.clip) highlight(r.clip, state.q);
         frag.appendChild(r.tr);
       });
       frag.appendChild(emptyRow);

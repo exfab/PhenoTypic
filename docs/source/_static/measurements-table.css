@@ -10,7 +10,8 @@
  */
 
 :root {
-  --pht-tint: var(--pst-color-table-row-hover-bg, rgba(0, 120, 180, 0.1));
+  --pht-tint: rgba(0, 120, 180, 0.08);
+  --pht-tint: color-mix(in srgb, var(--pst-color-primary) 9%, transparent);
   --pht-selected: var(--pst-color-primary-bg, rgba(0, 120, 180, 0.16));
   --pht-hl: var(--pst-color-target, #fbe54e);
   --pht-radius: 0.5rem;
@@ -128,6 +129,24 @@ table.pht-coltable.pht-enhanced :focus-visible,
   outline-offset: 2px;
 }
 
+/* ---------------------------------------------------------- page width */
+
+/* A table page uses the full width: pydata caps the article at 60em and the
+ * page at 88rem, which leaves a six-column table scrolling sideways. Scoped
+ * with :has() so every other page keeps the theme's measure. */
+body:has(table.pht-coltable) .bd-page-width {
+  max-width: none;
+}
+
+.bd-main .bd-content .bd-article-container:has(table.pht-coltable) {
+  max-width: none;
+}
+
+/* Prose around the table keeps a readable line length. */
+.bd-article:has(table.pht-coltable) section > p {
+  max-width: 80ch;
+}
+
 /* --------------------------------------------------------------- table */
 
 table.pht-coltable.pht-enhanced {
@@ -140,7 +159,6 @@ table.pht-coltable.pht-enhanced tr[hidden] {
 
 table.pht-coltable.pht-enhanced th {
   padding: 0;
-  white-space: nowrap;
   vertical-align: bottom;
 }
 
@@ -195,19 +213,26 @@ table.pht-coltable.pht-enhanced tr.pht-row:focus-visible {
   outline-offset: -3px;
 }
 
+/* Column stays compact: the script puts <wbr> after "_" and "-" and at
+ * camel-case joints, so a long header wraps at word joints. */
 table.pht-coltable.pht-enhanced td.pht-colname {
-  white-space: nowrap;
+  min-width: 12rem;
+  max-width: 20rem;
 }
 
 table.pht-coltable.pht-enhanced td.pht-colname code {
   font-weight: 600;
-  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
+/* Copy sits under the header and shows on row hover or keyboard focus. It
+ * keeps its space while hidden, so rows never jump. */
 .pht-copy {
+  display: block;
   font: inherit;
   font-size: 0.75rem;
-  margin-left: 0.5rem;
+  margin: 0.25rem 0 0;
   min-height: var(--pht-target);
   min-width: var(--pht-target);
   padding: 0 0.5rem;
@@ -224,9 +249,31 @@ table.pht-coltable.pht-enhanced td.pht-colname code {
   color: var(--pst-color-primary);
 }
 
+table.pht-coltable.pht-enhanced .pht-copy {
+  opacity: 0;
+}
+
+table.pht-coltable.pht-enhanced tr:hover .pht-copy,
+table.pht-coltable.pht-enhanced tr:focus-within .pht-copy {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  table.pht-coltable.pht-enhanced .pht-copy {
+    opacity: 1;
+  }
+}
+
 table.pht-coltable.pht-enhanced td.pht-cell-desc {
-  max-width: 52ch;
+  min-width: 28ch;
+  max-width: 60ch;
   color: var(--pst-color-text-muted);
+}
+
+/* Tier badges may wrap ("Tier 1 · Direct phenotype") rather than widen. */
+table.pht-coltable.pht-enhanced td.pht-cell-tier .sd-badge {
+  white-space: normal;
+  text-align: start;
 }
 
 /* Two-line clamp; the full text is in the drawer. */
@@ -470,6 +517,16 @@ mark.pht-hl {
 
 /* ---------------------------------------------------- narrow screens */
 
+@media (max-width: 1199px) {
+  table.pht-coltable.pht-enhanced td.pht-colname {
+    min-width: 9rem;
+  }
+
+  table.pht-coltable.pht-enhanced td.pht-cell-desc {
+    min-width: 24ch;
+  }
+}
+
 @media (max-width: 900px) {
   #pht-drawer ul.pht-cols {
     columns: 1;
@@ -477,6 +534,10 @@ mark.pht-hl {
 }
 
 @media (max-width: 600px) {
+  .pht-select {
+    flex: 1 1 100%;
+  }
+
   table.pht-coltable.pht-enhanced {
     font-size: 0.8125rem;
   }
@@ -504,8 +565,14 @@ mark.pht-hl {
     max-width: none;
   }
 
-  table.pht-coltable.pht-enhanced td.pht-colname {
-    white-space: normal;
+  table.pht-coltable.pht-enhanced td.pht-colname,
+  table.pht-coltable.pht-enhanced td.pht-cell-desc {
+    min-width: 0;
+    max-width: none;
+  }
+
+  table.pht-coltable.pht-enhanced .pht-copy {
+    opacity: 1;
   }
 
   table.pht-coltable.pht-enhanced td::before {
