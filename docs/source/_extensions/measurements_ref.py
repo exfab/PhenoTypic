@@ -114,7 +114,12 @@ _GROUP_SPECS: tuple[tuple[str, str, str, str], ...] = (
     ("measure", "Object measurements", "measurement operation", "phenotypic.abc_:MeasureFeatures"),
     ("qc", "Quality control", "quality check", "phenotypic.analysis.abc_:QualityCheck"),
     ("models", "Growth models", "growth model", "phenotypic.analysis.abc_:ModelFitter"),
-    ("correction", "Plate correction", "plate correction", "phenotypic.analysis.abc_:EdgeCorrection"),
+    (
+        "correction",
+        "Plate correction",
+        "plate correction",
+        "phenotypic.analysis.abc_:EdgeCorrection",
+    ),
 )
 
 
@@ -734,6 +739,13 @@ def _group_facts(page: _OperationPage) -> list[tuple[str, str]]:
 #: An RST interpreted-text role with its text: ``:py:class:`Foo <a.Foo>```.
 _ROLE = re.compile(r":[A-Za-z][\w.+-]*(?::[A-Za-z][\w.+-]*)*:`([^`]*)`")
 _INLINE_LITERAL = re.compile(r"``(.+?)``")
+_STRONG = re.compile(r"\*\*(\S(?:.*?\S)?)\*\*")
+#: ``*x*``, but not the ``*`` of ``L*`` or ``a*b``: no word character or ``*`` on
+#: the outside, no space on the inside.
+_EMPHASIS = re.compile(r"(?<![\w*])\*(?![\s*])(.+?)(?<![\s*])\*(?![\w*])")
+#: A directive marker (``.. note::``); its body is kept as plain text.
+_DIRECTIVE = re.compile(r"\.\.[ \t]+[\w-]+::[ \t]*")
+_CODE_SPAN = re.compile(r"(<code>.*?</code>)", re.DOTALL)
 #: ``title <target>`` inside a role, after HTML escaping.
 _ROLE_TARGET = re.compile(r"^(.*?)\s*&lt;[^`]*&gt;$", re.DOTALL)
 
@@ -754,13 +766,20 @@ def _json_prose(text: str) -> str:
     """Turn RST prose into the HTML the detail drawer shows.
 
     JSON is never processed by docutils, so every prose string it carries goes
-    through here: escape the HTML, turn ````x```` into ``<code>x</code>``, then
-    strip any other ``:role:`` down to the text it shows. The result never
-    contains ``</`` from the input, so it is safe inside a ``<script>`` block.
+    through here: escape the HTML, turn ````x```` into ``<code>x</code>``, then,
+    outside code, ``**x**`` into ``<strong>``, ``*x*`` into ``<em>``, drop
+    directive markers (``.. note::``), and strip any ``:role:`` down to the text
+    it shows. The result never contains ``</`` from the input, so it is safe
+    inside a ``<script>`` block.
     """
     escaped = html.escape(text, quote=False)
     coded = _INLINE_LITERAL.sub(r"<code>\1</code>", escaped)
-    return _ROLE.sub(_role_text, coded)
+    parts = _CODE_SPAN.split(coded)
+    for index in range(0, len(parts), 2):
+        part = _DIRECTIVE.sub("", parts[index])
+        part = _STRONG.sub(r"<strong>\1</strong>", part)
+        parts[index] = _EMPHASIS.sub(r"<em>\1</em>", part)
+    return _ROLE.sub(_role_text, "".join(parts))
 
 
 def _schema_type(prop: dict[str, Any], defs: dict[str, Any]) -> str:
@@ -792,12 +811,29 @@ def _schema_type(prop: dict[str, Any], defs: dict[str, Any]) -> str:
     return "any"
 
 
+_OBJECT_REPR = re.compile(r"([A-Za-z_]\w*)\(")
+
+
+def _default_text(value: Any) -> str:
+    """A parameter default as the drawer shows it.
+
+    The ``repr``, except that an object (an operation such as an
+    ``ImagePipeline``, whose ``repr`` runs to hundreds of characters) shows only
+    its class: ``ImagePipeline(…)``. Builtins, enums and containers keep theirs.
+    """
+    text = repr(value)
+    match = _OBJECT_REPR.match(text)
+    if match and type(value).__module__ != "builtins":
+        return f"{match.group(1)}(…)"
+    return text
+
+
 def _param_rows(cls: type) -> tuple[dict[str, Any], ...]:
     """The parameter table of an operation, one dict per pydantic field.
 
-    Keys: ``name``; ``type`` (:func:`_schema_type`); ``default``, the
-    ``repr`` of the default (a ``default_factory`` is called) or ``""`` when
-    required; ``required``; ``desc``, the schema description as
+    Keys: ``name``; ``type`` (:func:`_schema_type`); ``default``,
+    :func:`_default_text` of the default (a ``default_factory`` is called) or
+    ``""`` when required; ``required``; ``desc``, the schema description as
     :func:`_json_prose` HTML.
     """
     schema = cls.model_json_schema()
@@ -811,7 +847,9 @@ def _param_rows(cls: type) -> tuple[dict[str, Any], ...]:
             {
                 "name": name,
                 "type": _schema_type(prop, defs),
-                "default": "" if required else repr(field.get_default(call_default_factory=True)),
+                "default": (
+                    "" if required else _default_text(field.get_default(call_default_factory=True))
+                ),
                 "required": required,
                 "desc": _json_prose(prop.get("description") or field.description or ""),
             }
@@ -827,13 +865,17 @@ class _OperationRecord:
         name: The operation's class name (``MeasureSize``).
         group_slug: Its :data:`_GROUP_SPECS` slug (``measure``).
         group_caption: That group's caption (``Object measurements``).
-        summary: The docstring's first paragraph, as :func:`_json_prose` HTML.
+        summary: The docstring's first paragraph, as RST.
         api: The public dotted path, for ``:py:class:`` links.
         params: :func:`_param_rows`.
         switches: Schemas a boolean parameter switches on, mapped to it.
         placeholders: ``<token>`` → definition, from the producer and its
-            group's base class, as **raw RST** (the page writer converts).
-        facts: ``(label, html)`` pairs from :func:`_group_facts`.
+            group's base class, as RST.
+        facts: ``(label, rst)`` pairs from :func:`_group_facts`.
+
+    Prose is RST, because the page renders it in the Operations section;
+    :func:`_operation_json` and :func:`_column_json` convert it with
+    :func:`_json_prose` for the drawer.
     """
 
     name: str
@@ -856,7 +898,7 @@ def _operation_records(pages: tuple[_OperationPage, ...]) -> dict[str, _Operatio
             name=page.name,
             group_slug=page.group.slug,
             group_caption=page.group.caption,
-            summary=_json_prose(_summary(cls)),
+            summary=_summary(cls),
             api=_public_path(cls),
             params=_param_rows(cls),
             switches=_optional_switches(cls),
@@ -864,7 +906,7 @@ def _operation_records(pages: tuple[_OperationPage, ...]) -> dict[str, _Operatio
                 **page.group.base.output_header_placeholders(),
                 **cls.output_header_placeholders(),
             },
-            facts=tuple((label, _json_prose(text)) for label, text in _group_facts(page)),
+            facts=tuple(_group_facts(page)),
         )
     return records
 
@@ -895,7 +937,8 @@ _TABLE_LEDES = {
     ),
 }
 
-#: Display of the two units whose symbol is empty.
+#: Display of the units whose symbol is empty. A new one raises ``KeyError``
+#: rather than borrowing "—", which means "not a quantity".
 _EMPTY_SYMBOL_UNITS = {"unitless": "unitless", "not_a_quantity": "—"}
 
 #: A list-table cell's content column (``"     - "``), and a container's inside it.
@@ -907,7 +950,7 @@ def _unit_display(unit: Any) -> str:
     """A unit as the Unit cell shows it: its symbol, or a word for an empty one."""
     if unit is None:
         return "—"
-    return unit.symbol or _EMPTY_SYMBOL_UNITS.get(unit.value, "—")
+    return unit.symbol or _EMPTY_SYMBOL_UNITS[unit.value]
 
 
 def _family_display(token: str) -> str:
@@ -936,10 +979,11 @@ def _written_by(info: type) -> str:
 def _row_extras(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> list[list[str]]:
     """The ``pht-extra`` paragraphs of a row, each as unindented RST lines.
 
-    The shared or schema note, the switch sentence, then ``bio_desc`` and the
-    member image: real page content, so search and the no-JS page keep it.
+    The shared or schema note, the switch sentence, the categories, then
+    ``bio_desc`` and the member image: real page content, so search and the
+    no-JS page keep it.
     """
-    from phenotypic.schema import rst_cell_block, rst_cell_text
+    from phenotypic.schema import CATEGORIES, rst_cell_block, rst_cell_text
 
     member = row.member
     extras: list[list[str]] = []
@@ -949,6 +993,12 @@ def _row_extras(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> list[list[
         ops[name].switches[row.info] for name in row.operations if row.info in ops[name].switches
     )
     extras.extend([f"Written only when ``{switch}=True``."] for switch in switches)
+    if member.categories:
+        links = ", ".join(
+            f":ref:`{category.display_name} <{category.anchor}>`"
+            for category in CATEGORIES.in_order(member.categories)
+        )
+        extras.append([f"**Categories:** {links}"])
     if member.bio_desc:
         lines = rst_cell_block(rst_cell_text(member.bio_desc), "")
         extras.append([f"**Biology.** {lines[0]}", *lines[1:]])
@@ -1011,10 +1061,6 @@ def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str,
     from phenotypic.schema import CATEGORIES
 
     member = row.member
-    try:
-        kind, tier = member.resolved_kind, member.resolved_tier
-    except ValueError:
-        kind, tier = "", None
     defined: dict[str, str] = {}
     for name in row.operations:
         defined.update(ops[name].placeholders)
@@ -1024,8 +1070,8 @@ def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str,
         "label": member.label,
         "schema": row.info.__name__,
         "stage": row.stage,
-        "kind": kind,
-        "tier": tier,
+        "kind": member.resolved_kind,
+        "tier": member.resolved_tier,
         "derivation": member.derivation_type or "",
         "derives_from": member.derives_from or "",
         "family": row.info.metric_family(),
@@ -1040,12 +1086,13 @@ def _column_json(row: _ColumnRow, ops: dict[str, _OperationRecord]) -> dict[str,
 
 
 def _operation_json(record: _OperationRecord, columns: list[str]) -> dict[str, Any]:
+    """The drawer's operation view; the record's RST prose becomes HTML."""
     return {
         "group": record.group_slug,
         "group_caption": record.group_caption,
-        "summary": record.summary,
+        "summary": _json_prose(record.summary),
         "params": list(record.params),
-        "facts": [list(fact) for fact in record.facts],
+        "facts": [[label, _json_prose(text)] for label, text in record.facts],
         "columns": columns,
     }
 
@@ -1093,10 +1140,59 @@ def _change_notes(infos: list[type]) -> list[str]:
     return out
 
 
+def _operation_id(name: str) -> str:
+    """The id of an operation's block on its table page (a docutils-safe name)."""
+    return "pht-op-" + name.lower()
+
+
+def _operation_sections(
+    names: list[str], rows: Sequence[_ColumnRow], ops: dict[str, _OperationRecord]
+) -> list[str]:
+    """One ``pht-op`` container per operation on a page, each with a target.
+
+    The link, group, summary and output facts, then the definition of each
+    placeholder in the headers it writes on this page: the operation pages'
+    content, kept in the HTML and the search index (spec §8.1).
+    """
+    from phenotypic.schema import rst_cell_block
+
+    if not names:
+        return []
+    out = [*_heading("Operations", "-")]
+    for name in names:
+        record = ops[name]
+        tokens = dict.fromkeys(
+            token
+            for row in rows
+            if name in row.operations
+            for token in re.findall(r"<[^<>]+>", row.header)
+        )
+        out.extend(
+            [
+                f".. _{_operation_id(name)}:",
+                "",
+                ".. container:: pht-op",
+                "",
+                f"   :py:class:`{name} <{record.api}>` · {record.group_caption}",
+                "",
+                f"   {record.summary}",
+                "",
+                *(f"   - **{label}:** {text}" for label, text in record.facts),
+            ]
+        )
+        for token in tokens:
+            if token in record.placeholders:
+                lines = rst_cell_block(record.placeholders[token], "     ")
+                out.extend([f"   - ``{token}``: {lines[0].lstrip()}", *lines[1:]])
+        out.append("")
+    return out
+
+
 def _build_table_page(
     table: str, rows: Sequence[_ColumnRow], ops: dict[str, _OperationRecord]
 ) -> str:
-    """One column-table page: title, lede, the table, change notes, schemas, JSON."""
+    """One column-table page: title, lede, the table, change notes, operations,
+    schemas, then the JSON."""
     mine = [row for row in rows if row.table == table]
     if not mine:
         # A header-only list-table is a docutils ERROR; the build still exits 0.
@@ -1112,7 +1208,9 @@ def _build_table_page(
         "   :header-rows: 1",
         f"   :class: pht-coltable pht-coltable-{table}",
         "",
-        *_list_table_row([[_CELL + name] for name in ("Column", "Description", *_TABLE_COLUMNS[table])]),
+        *_list_table_row(
+            [[_CELL + name] for name in ("Column", "Description", *_TABLE_COLUMNS[table])]
+        ),
     ]
     for row in mine:
         cells = [[f"{_CELL}``{row.header}``"], _description_cell(row, ops)]
@@ -1121,7 +1219,9 @@ def _build_table_page(
     out.append("")
 
     infos = list(dict.fromkeys(row.info for row in mine))
+    names = list(dict.fromkeys(name for row in mine for name in row.operations))
     out.extend(_change_notes(infos))
+    out.extend(_operation_sections(names, mine, ops))
     out.extend(
         [
             *_heading("Schemas", "-"),
@@ -1131,7 +1231,6 @@ def _build_table_page(
             "",
         ]
     )
-    names = list(dict.fromkeys(name for row in mine for name in row.operations))
     payload = {
         "table": table,
         "columns": {row.header: _column_json(row, ops) for row in mine},
@@ -1238,7 +1337,9 @@ def _sources_table(rows: Sequence[_ColumnRow]) -> list[str]:
         for stage in stages:
             count = sum(1 for row in rows if row.table == table and row.stage == stage)
             if count:
-                out.extend([f"   * - {link}", f"     - {stage or 'every group'}", f"     - {count}"])
+                out.extend(
+                    [f"   * - {link}", f"     - {stage or 'every group'}", f"     - {count}"]
+                )
     out.append("")
     return out
 
@@ -1358,7 +1459,11 @@ def _build_overview_page(rows: Sequence[_ColumnRow]) -> str:
         "",
     ]
     for category in CATEGORIES:
-        count = sum(1 for row in rows if category in row.member.categories)
+        # Its link filters Measurement outputs, so count that table's rows;
+        # _check_coverage refuses a categorised column anywhere else.
+        count = sum(
+            1 for row in rows if row.table == "outputs" and category in row.member.categories
+        )
         out.extend(_category_lines(category, count))
     out.extend([*_heading("Units", "-"), *_prose_include("units")])
     return "\n".join(out)
@@ -1425,8 +1530,21 @@ def _check_coverage(
             f"_OMITTED_MEMBERS names {name}.{member}, which is not a member"
             for member in sorted(members - known)
         )
+    problems.extend(
+        f"_SCHEMA_NOTES names {name}, which is not a public schema"
+        for name in _SCHEMA_NOTES
+        if not isinstance(getattr(schema, name, None), type)
+    )
     if pages is not None:
         problems.extend(_placement_problems(pages))
+    if pages is not None and not problems:
+        # The Overview's category links filter Measurement outputs only.
+        problems.extend(
+            f"{row.header} carries a category but sits in the {row.table} table; the "
+            "Overview's category link filters Measurement outputs only"
+            for row in _column_rows(pages)
+            if row.member.categories and row.table != "outputs"
+        )
     if problems:
         raise RuntimeError("Measurements reference coverage:\n  " + "\n  ".join(problems))
 

@@ -37,8 +37,9 @@ Click a pattern row in a table to see what each placeholder stands for.
 
 <!-- tiers-intro:start -->
 
-Every column carries a **Type** badge that says how far a single value can be
-trusted. Each column is first one of four kinds:
+Every measurement output carries a **Tier** badge, in the Tier column of the
+Measurement outputs table, that says how far a single value can be trusted. The
+badge first names one of four kinds:
 
 - **Identity / design**: the variables you analyse *against*, such as metadata
   and locators. Not outcomes.
@@ -46,6 +47,10 @@ trusted. Each column is first one of four kinds:
 - **Primary measurement**: the measured signal. Each has a tier, below.
 - **Derived**: computed from primary measurements, and classified by how it
   was derived.
+
+The Quality control table shows a stage instead of a badge: its quality-check
+and curation columns are Quality columns, and its plate-correction columns are
+Derived columns.
 
 The tier of a primary measurement says whether you can report one value as a
 biological result, or should only use the column together with others, for

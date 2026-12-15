@@ -202,7 +202,10 @@ public helpers, `rst_cell_text` and `rst_cell_block`.
   labels the generator writes on the Overview (`measurement-tiers` on the tier
   table, `measurement-classification` on the Tiers heading). They must stay in the
   generated RST: a MyST `(label)=` inside the included prose never becomes a Sphinx
-  label. Badge xrefs use `reftype="any"`, so a typo'd **anchor** only warns at
+  label. `measurement-tiers` sits on a caption-less table, so Sphinx registers it
+  only as an anonymous label: it resolves for a reference with an explicit title
+  (every badge has one), and a bare `` :ref:`measurement-tiers` `` fails, so
+  always give one. Badge xrefs use `reftype="any"`, so a typo'd **anchor** only warns at
   build time and the CI docs build (`uv run make html`, no `-W`) won't fail on it
   — a broken anchor would ship as a dead link, so verify anchor names against
   `_build_overview_page` by hand when editing either.

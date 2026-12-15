@@ -269,10 +269,16 @@ def test_category_anchors_and_links(reference: dict[str, str], rows: tuple[Any, 
         assert section.count(f".. _{category.anchor}:\n") == 1
         assert category.display_name in section
         assert category.desc in section
-        count = sum(1 for row in rows if category in row.member.categories)
-        assert f"{count} columns" in section
-        assert f"<outputs.html#category={category.label}>`__" in section
-        assert f"measurements_by_category/{category.label}.tsv" in section
+        # The link filters Measurement outputs, so the count is of its rows.
+        count = sum(
+            1 for row in rows if row.table == "outputs" and category in row.member.categories
+        )
+        if count:
+            assert f"{count} columns" in section
+            assert f"<outputs.html#category={category.label}>`__" in section
+            assert f"measurements_by_category/{category.label}.tsv" in section
+        else:
+            assert f"<outputs.html#category={category.label}>`__" not in section
     starting = sum(1 for row in rows if CATEGORIES.STARTING_METRICS in row.member.categories)
     assert starting == 8
     # Every category badge the API reference renders resolves on the Overview.
@@ -330,24 +336,32 @@ _RETIRED_REFERENCES = (
     "measurements_ref/shared",
     "measurements_ref/metadata/index",
     "measurements_ref/measure/",
+    "measurements_ref/qc/",
+    "measurements_ref/models/",
+    "measurements_ref/correction/",
+    "_class_section",
 )
+
+_SCANNED_SUFFIXES = {".py", ".md", ".rst", ".html", ".txt", ".js", ".css", ".yaml", ".yml"}
 
 
 def test_no_file_references_a_retired_label_or_path() -> None:
-    roots = (_REPO_ROOT / "docs" / "source", _REPO_ROOT / "src")
+    this_file = Path(__file__).resolve()
+    paths = [_REPO_ROOT / "CLAUDE.md"]
+    for root in ("docs/source", "src", "tests"):
+        paths.extend(path for path in (_REPO_ROOT / root).rglob("*") if path.is_file())
     hits = []
-    for root in roots:
-        for path in root.rglob("*"):
-            relative = path.relative_to(_REPO_ROOT).as_posix()
-            if (
-                not path.is_file()
-                or "/_build/" in f"/{relative}/"
-                or relative.startswith("docs/source/measurements_ref/")
-                or path.suffix not in {".py", ".md", ".rst", ".html", ".txt", ".js", ".css", ".yaml", ".yml"}
-            ):
-                continue
-            text = path.read_text(encoding="utf-8", errors="replace")
-            hits.extend(f"{relative}: {needle}" for needle in _RETIRED_REFERENCES if needle in text)
+    for path in paths:
+        relative = path.relative_to(_REPO_ROOT).as_posix()
+        if (
+            path.resolve() == this_file
+            or "/_build/" in f"/{relative}/"
+            or relative.startswith("docs/source/measurements_ref/")
+            or path.suffix not in _SCANNED_SUFFIXES
+        ):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        hits.extend(f"{relative}: {needle}" for needle in _RETIRED_REFERENCES if needle in text)
     assert hits == []
 
 
@@ -794,10 +808,10 @@ def test_switches_are_found(records: dict[str, Any]) -> None:
 
 
 def test_facts_say_edge_correction_is_not_written_by_the_cli(records: dict[str, Any]) -> None:
+    # Records keep RST for the page; the JSON gets the HTML.
     facts = dict(records["EdgeCorrector"].facts)
     assert "a CLI run does not write it to a file" in facts["Written to"]
-    assert "<code>analyze()</code>" in facts["Written to"]
-    assert "``" not in str(records["MeasureSize"].facts)
+    assert "``analyze()``" in facts["Written to"]
 
 
 def test_facts_name_the_tsv_files_the_cli_writes(records: dict[str, Any]) -> None:
@@ -808,10 +822,13 @@ def test_facts_name_the_tsv_files_the_cli_writes(records: dict[str, Any]) -> Non
     assert ".csv" not in size + model
 
 
-def test_summaries_are_json_prose(records: dict[str, Any]) -> None:
-    for record in records.values():
-        assert "``" not in record.summary, record.name
-    assert "<code>" in records["ICC"].summary
+def test_operation_json_prose_is_html(reference: dict[str, str]) -> None:
+    for docname in _TABLE_PAGES:
+        for name, op in _page_json(reference[docname])["operations"].items():
+            assert "``" not in op["summary"] + str(op["facts"]), name
+    qc = _page_json(reference["quality_control"])["operations"]
+    assert "<code>" in qc["ICC"]["summary"]
+    assert "<code>analyze()</code>" in dict(qc["EdgeCorrector"]["facts"])["Written to"]
 
 
 def test_json_prose_escapes_and_codes(ext: Any) -> None:
@@ -827,6 +844,11 @@ def test_json_prose_escapes_and_codes(ext: Any) -> None:
         ("``a`` & ``b``", "<code>a</code> &amp; <code>b</code>"),
         ("x </script>", "x &lt;/script&gt;"),
         ("plain", "plain"),
+        ("pad **per side**, *not* total", "pad <strong>per side</strong>, <em>not</em> total"),
+        ("the ``a*b`` and ``**kw``", "the <code>a*b</code> and <code>**kw</code>"),
+        ("CIE L* and a* stay", "CIE L* and a* stay"),
+        (".. note:: Pruned points stay.", "Pruned points stay."),
+        ("Fit.\n\n.. note::\n   Pruned.", "Fit.\n\n\n   Pruned."),
     ],
 )
 def test_json_prose_strips_roles_to_their_text(ext: Any, rst: str, html: str) -> None:
@@ -851,10 +873,11 @@ def _page_json(text: str) -> dict[str, Any]:
 
 
 def _coltable(text: str) -> str:
-    """The page's column list-table, from its directive to the next section."""
+    """The page's column list-table, from its directive to the first unindented line."""
     start = text.index(".. list-table::\n   :header-rows: 1\n   :class: pht-coltable")
-    end = text.find("\nChange notes\n", start)
-    return text[start : end if end > 0 else len(text)]
+    end = re.compile(r"\n\n(?=\S)").search(text, start)
+    assert end is not None
+    return text[start : end.start()]
 
 
 def _header_cells(table: str) -> list[str]:
@@ -936,6 +959,17 @@ def test_no_line_exceeds_the_docutils_line_length_limit(reference: dict[str, str
     # docutils drops a whole document with a line over 10 000 characters.
     for docname, text in reference.items():
         assert max(map(len, text.splitlines())) < 10_000, docname
+
+
+def test_json_block_escapes_script_and_comment_openers(ext: Any) -> None:
+    import json
+
+    payload = {"x": "<!-- </script> -->"}
+    lines = ext._json_block(payload)
+    body = "\n".join(lines[3:-2])
+    assert "<!--" not in body
+    assert "</" not in body
+    assert json.loads(body) == payload
 
 
 def test_json_never_closes_its_script(reference: dict[str, str]) -> None:
@@ -1035,6 +1069,60 @@ def test_shared_notes_and_switches_are_on_the_page(reference: dict[str, str]) ->
     assert ".. container::" not in _page_row(outputs, "Size_Perimeter")[1]
 
 
+def test_switch_sentence_is_on_exactly_the_switched_rows(
+    ext: Any, reference: dict[str, str], rows: tuple[Any, ...], records: dict[str, Any]
+) -> None:
+    switched_infos = set()
+    for row in (r for r in rows if r.table != "metadata"):
+        switched = {
+            records[name].switches[row.info]
+            for name in row.operations
+            if row.info in records[name].switches
+        }
+        cell = _page_row(reference[ext._TABLE_DOCNAMES[row.table]], row.header)[1]
+        assert set(re.findall(r"Written only when ``(\w+)=True``", cell)) == switched, row.header
+        if switched:
+            switched_infos.add(row.info)
+    assert {schema.ColorXYZ, schema.Colorxy, schema.ORIENTATION_ZONE_DIAGNOSTIC} <= switched_infos
+    assert "Written only when" not in _page_row(reference["outputs"], "ColorLab_L*Medoid")[1]
+
+
+def test_body_cells_hold_their_columns(reference: dict[str, str], rows: tuple[Any, ...]) -> None:
+    # Unit third and Tier/Stage last (D8), derived here without the extension.
+    empty_symbol = {"unitless": "unitless", "not_a_quantity": "—"}
+    for docname, table in (("outputs", "outputs"), ("quality_control", "quality-control")):
+        for row in (r for r in rows if r.table == table):
+            cells = _page_row(reference[docname], row.header)
+            unit = row.member.unit
+            assert cells[2] == (unit.symbol or empty_symbol[unit.value]), row.header
+            last = row.member.use_badge if table == "outputs" else row.stage
+            assert cells[5] == last, row.header
+    for row in (r for r in rows if r.table == "metadata"):
+        cells = _page_row(reference["metadata"], row.header)
+        assert cells[2:] == [
+            row.group,
+            "PhenoTypic" if row.info is schema.IMAGE else "Your metadata table",
+            row.member.resolved_rembi_module.value,
+        ], row.header
+
+
+def test_categories_are_named_in_each_row(reference: dict[str, str], rows: tuple[Any, ...]) -> None:
+    from phenotypic.schema import CATEGORIES
+
+    seen = 0
+    for row in (r for r in rows if r.table == "outputs"):
+        cell = _page_row(reference["outputs"], row.header)[1]
+        expected = [
+            f":ref:`{c.display_name} <{c.anchor}>`" for c in CATEGORIES.in_order(row.member.categories)
+        ]
+        if expected:
+            seen += 1
+            assert f"**Categories:** {', '.join(expected)}" in cell, row.header
+        else:
+            assert "**Categories:**" not in cell, row.header
+    assert seen == 8
+
+
 def test_change_notes_render_on_the_page(reference: dict[str, str]) -> None:
     outputs = reference["outputs"]
     notes = outputs[outputs.index("\nChange notes\n------------\n") :]
@@ -1046,11 +1134,17 @@ def test_change_notes_render_on_the_page(reference: dict[str, str]) -> None:
     columns = _page_json(outputs)["columns"]
     assert columns["Size_Area"]["note_id"] == "pht-note-size"
     assert columns["Bbox_CenterRR"]["note_id"] is None
+    from docutils.nodes import make_id
+
     for docname in _TABLE_PAGES:
         page = reference[docname]
-        for column in _page_json(page)["columns"].values():
-            if column["note_id"]:
-                assert f".. _{column['note_id']}:\n" in page
+        for header, column in _page_json(page)["columns"].items():
+            noted = bool(getattr(schema, column["schema"]).change_note())
+            assert (column["note_id"] is not None) == noted, header
+            if noted:
+                # The JS finds the note by HTML id, which is make_id of the target.
+                assert make_id(column["note_id"]) == column["note_id"]
+                assert f".. _{column['note_id']}:\n\n.. container:: pht-note\n" in page
 
 
 def test_every_schema_on_a_page_is_linked_from_it(reference: dict[str, str]) -> None:
@@ -1060,12 +1154,25 @@ def test_every_schema_on_a_page_is_linked_from_it(reference: dict[str, str]) -> 
             assert f":py:class:`{schema_name} <phenotypic.schema.{schema_name}>`" in page
 
 
-def test_bio_desc_and_image_are_on_the_page(reference: dict[str, str]) -> None:
-    area = _page_row(reference["outputs"], "Size_Area")[1]
-    extra = area[area.index(".. container:: pht-extra") :]
-    first = " ".join(schema.SIZE.AREA.bio_desc.split())[:60]
-    assert first in " ".join(extra.split())
-    assert f".. image:: /_static/measurements/{schema.SIZE.AREA.image}" in extra
+def test_bio_desc_and_image_are_on_the_page(
+    ext: Any, reference: dict[str, str], rows: tuple[Any, ...]
+) -> None:
+    from phenotypic.schema import rst_cell_text
+
+    seen = []
+    for row in rows:
+        member = row.member
+        if not (member.bio_desc or member.image):
+            continue
+        cell = _page_row(reference[ext._TABLE_DOCNAMES[row.table]], row.header)[1]
+        extra = " ".join(cell[cell.index(".. container:: pht-extra") :].split())
+        if member.bio_desc:
+            assert " ".join(rst_cell_text(member.bio_desc).split()) in extra, row.header
+        if member.image:
+            assert f".. image:: /_static/measurements/{member.image}" in extra, row.header
+        seen.append(row.header)
+    assert "Size_Area" in seen
+    assert len(seen) >= 3
 
 
 def test_rembi_is_per_member(reference: dict[str, str]) -> None:
@@ -1097,6 +1204,8 @@ def test_unit_display_covers_every_unit(ext: Any) -> None:
 
     for unit in UNITS:
         assert ext._unit_display(unit), unit
+    # Every empty symbol has its own word; a new one must be added on purpose.
+    assert {u.value for u in UNITS if not u.symbol} == set(ext._EMPTY_SYMBOL_UNITS)
     assert ext._unit_display(UNITS.UNITLESS) == "unitless"
     assert ext._unit_display(UNITS.NOT_A_QUANTITY) == "—"
     assert ext._unit_display(UNITS.PX2) == "px²"
@@ -1122,3 +1231,148 @@ def test_no_header_only_list_table(reference: dict[str, str]) -> None:
         for table in re.split(r"\n(?=\.\. list-table::)", text)[1:]:
             body = table.split("\n\n", 1)[1] if "\n\n" in table else ""
             assert body.count("   * - ") >= 2, (docname, table[:80])
+
+
+# --------------------------------------------------------------------------- #
+# Review fixes: operations as page content, guards
+# --------------------------------------------------------------------------- #
+
+
+def _operations_section(text: str) -> str:
+    start = text.index("\nOperations\n----------\n")
+    return text[start : text.index("\nSchemas\n", start)]
+
+
+def _operation_block(text: str, name: str) -> str:
+    section = _operations_section(text)
+    start = section.index(f".. _pht-op-{name.lower()}:\n\n.. container:: pht-op\n")
+    end = section.find("\n.. _pht-op-", start + 1)
+    return section[start : end if end > 0 else len(section)]
+
+
+def test_every_operation_on_a_page_has_an_operations_block(
+    reference: dict[str, str], records: dict[str, Any]
+) -> None:
+    for docname in _TABLE_PAGES:
+        page = reference[docname]
+        names = list(_page_json(page)["operations"])
+        if not names:
+            assert "\nOperations\n" not in page, docname
+            continue
+        section = _operations_section(page)
+        assert re.findall(r"^\.\. _pht-op-([a-z0-9]+):$", section, re.MULTILINE) == [
+            name.lower() for name in names
+        ]
+        for name in names:
+            block = _operation_block(page, name)
+            record = records[name]
+            assert f"   :py:class:`{name} <{record.api}>`" in block
+            assert " ".join(record.summary.split()) in " ".join(block.split())
+            for label, text in record.facts:
+                assert f"   - **{label}:** {text}" in block, (name, label)
+    # Page order: table, Change notes, Operations, Schemas, then the JSON.
+    outputs = reference["outputs"]
+    order = [outputs.index(f"\n{h}\n") for h in ("Change notes", "Operations", "Schemas")]
+    assert order == sorted(order) and order[-1] < outputs.index(".. raw:: html")
+
+
+def test_operation_blocks_define_the_placeholders_in_their_headers(
+    reference: dict[str, str],
+) -> None:
+    edge = _operation_block(reference["quality_control"], "EdgeCorrector")
+    assert "   - ``<column>``: " in edge
+    assert "a CLI run does not write it to a file" in edge
+    texture = _operation_block(reference["outputs"], "MeasureTexture")
+    x = texture.split("   - ``<x>``: ", 1)[1].split("\n   - ", 1)[0]
+    assert "``scale05``" in x
+    assert "   - ``<direction>``: " in texture
+    icc = _operation_block(reference["quality_control"], "ICC")
+    assert "   - ``<name>``: " in icc
+    model = _operation_block(reference["outputs"], "LogGrowthModel")
+    assert "   - ``<metric>``: " in model
+    assert "``<x>``" not in _operation_block(reference["outputs"], "MeasureSize")
+    for docname in _TABLE_PAGES:
+        page = reference[docname]
+        for name, op in _page_json(page)["operations"].items():
+            tokens = {t for header in op["columns"] for t in re.findall(r"<[^<>]+>", header)}
+            defined = set(re.findall(r"^   - ``(<[^<>]+>)``: ", _operation_block(page, name), re.MULTILINE))
+            assert defined == tokens, name
+
+
+def test_operation_ids_survive_docutils(reference: dict[str, str]) -> None:
+    from docutils.nodes import make_id
+
+    for docname in _TABLE_PAGES:
+        for target in re.findall(r"^\.\. _(pht-op-[^:]+):$", reference[docname], re.MULTILINE):
+            assert make_id(target) == target
+
+
+def test_tier_labels_land_on_the_table_and_section(reference: dict[str, str]) -> None:
+    # B1's mechanism, parsed with docutils and the real prose (no Sphinx): the
+    # label before the tiers-table include must land on the MyST table, and
+    # both labels must reach the document's names, where Sphinx reads them.
+    myst = pytest.importorskip("myst_parser.docutils_")
+    from docutils.core import publish_doctree
+
+    # The RST parser does not register MyST's settings; an include needs them.
+    myst_defaults = {
+        option[2]["dest"]: option[2].get("default")
+        for option in myst.Parser.settings_spec[2]
+        if option[2].get("dest", "").startswith("myst_")
+    }
+
+    overview = reference["index"]
+    tiers = overview[
+        overview.index(".. _measurement-classification:") : overview.index(".. _measurement-categories:")
+    ].replace(":parser: myst_parser.sphinx_", ":parser: myst_parser.docutils_")
+    doc = publish_doctree(
+        tiers,
+        source_path=str(_REF_ROOT / "index.rst"),
+        settings_overrides={"report_level": 5, "halt_level": 5, **myst_defaults},
+    )
+    assert doc.nametypes.get("measurement-tiers") is True
+    assert doc.nametypes.get("measurement-classification") is True
+    assert type(doc.ids["measurement-tiers"]).__name__ == "table"
+    assert type(doc.ids["measurement-classification"]).__name__ == "section"
+    first_row = next(doc.ids["measurement-tiers"].findall(lambda n: n.tagname == "row"))
+    assert first_row.astext().split()[:2] == ["Tier", "Name"]
+
+
+def test_tiers_prose_describes_the_tables_it_sits_beside() -> None:
+    intro = _prose_block(_PROSE_PATH.read_text(encoding="utf-8"), "tiers-intro")
+    assert "Every column carries" not in intro
+    assert "Tier column" in intro
+    assert "Quality" in intro and "Derived" in intro
+
+
+def test_a_categorised_column_outside_outputs_fails_the_build(monkeypatch: MonkeyPatch) -> None:
+    import dataclasses
+
+    extension = _load_extension(monkeypatch)
+    pages = extension._operation_pages()
+    real_rows = extension._column_rows
+
+    def rows_with_a_categorised_qc_column(given: Any) -> tuple[Any, ...]:
+        out = list(real_rows(given))
+        index = next(i for i, row in enumerate(out) if row.header == "Size_Area")
+        out[index] = dataclasses.replace(out[index], table="quality-control", stage="Quality checks")
+        return tuple(out)
+
+    monkeypatch.setattr(extension, "_column_rows", rows_with_a_categorised_qc_column)
+    with pytest.raises(RuntimeError, match="Size_Area"):
+        extension._check_coverage(extension._documented_infos(pages), pages)
+
+
+def test_schema_notes_must_name_public_schemas(tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    extension = _load_extension(monkeypatch)
+    monkeypatch.setitem(extension._SCHEMA_NOTES, "RENAMED_AWAY", "A note.")
+    with pytest.raises(RuntimeError, match="_SCHEMA_NOTES names RENAMED_AWAY"):
+        extension._build_pages(str(tmp_path))
+
+
+def test_object_defaults_show_their_class_only(records: dict[str, Any]) -> None:
+    center = {r["name"]: r for r in records["MeasureSymZones"].params}["center_detector"]
+    assert re.fullmatch(r"[A-Za-z_]\w*\(…\)", center["default"]), center["default"]
+    size = {r["name"]: r for r in records["MeasureSize"].params}
+    assert size["angular_bins"]["default"] == "360"
+    assert all(len(r["default"]) < 200 for rec in records.values() for r in rec.params)
