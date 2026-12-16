@@ -54,7 +54,7 @@ def _annotation_arguments(text: str) -> tuple[list[str], int]:
 
 
 def _without_tune_spec(text: str) -> str:
-    """Hide tuning metadata in Sphinx type text while retaining the input type."""
+    """Display the base type of each annotation that carries a ``TuneSpec``."""
     if "TuneSpec(" not in text:
         return text
 
@@ -75,16 +75,9 @@ def _without_tune_spec(text: str) -> str:
             args, length = _annotation_arguments(text[opening:])
         except TokenError:
             continue
-        metadata = args[1:]
-        visible = [item for item in metadata if not _TUNE_SPEC_RE.match(item)]
-        if visible == metadata:
+        if not any(_TUNE_SPEC_RE.match(item) for item in args[1:]):
             continue
-        replacement = args[0]
-        if visible:
-            replacement = (
-                match.group() + ", ".join([replacement, *visible]) + "]"
-            )
-        text = text[: match.start()] + replacement + text[opening + length :]
+        text = text[: match.start()] + args[0] + text[opening + length :]
     return text
 
 
@@ -114,7 +107,7 @@ def setup(app):
     app.connect("autodoc-process-docstring", escape_underscore_package_refs)
 
     return {
-        "version": "0.2",
+        "version": "0.3",
         "parallel_read_safe": True,
         "parallel_write_safe": True,
     }
