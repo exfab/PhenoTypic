@@ -102,6 +102,7 @@ extensions = [
     "measurements_ref",
     "sphinx_togglebutton",
     "myst_parser",
+    "operation_members",
     "typehint_formatter",
 ]
 
