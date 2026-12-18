@@ -62,9 +62,10 @@ started.
       :class-card: intro-card
       :shadow: md
 
-      A reference for every column in PhenoTypic's output tables, organized
-      by the operation that writes it. Useful if you've received processed
-      data and need to know what a column means.
+      A reference for every column in PhenoTypic's output tables, in three
+      searchable tables: measurement outputs, quality control and metadata.
+      Useful if you've received processed data and need to know what a
+      column means.
 
       +++
 

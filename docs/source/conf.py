@@ -102,6 +102,7 @@ extensions = [
     "measurements_ref",
     "sphinx_togglebutton",
     "myst_parser",
+    "operation_members",
     "typehint_formatter",
 ]
 
@@ -151,6 +152,8 @@ exclude_patterns = [
     "**/auto_examples",
     "_legacy",
     "how_to/notebooks/growth_curves.ipynb",
+    # Prose the Measurements Overview includes; not a page of its own.
+    "measurements_ref/_*.md",
 ]
 
 # nbsphinx configuration
@@ -191,11 +194,14 @@ html_static_path = ["_static"]
 html_css_files = [
     "custom.css",
     "sidebar-resize.css",
+    "measurements-table.css",
 ]
 # Loaded in <head> without defer on purpose: it applies a stored sidebar width
 # before the body renders, then installs the drag handles on DOMContentLoaded.
 html_js_files = [
     "sidebar-resize.js",
+    # The Measurements tables' search, filters and drawer; inert on other pages.
+    ("measurements-table.js", {"defer": "defer"}),
 ]
 
 if html_theme == "pydata_sphinx_theme":

@@ -1,0 +1,955 @@
+<title>Measurements column tables</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: sticky contents rail beside one reading column; the rail folds above the text on phones. */
+:root {
+  --bg: #FBFEF8; --surface: #ffffff; --fg: #2e3a4e; --heading: #003660; --muted: #6d7684;
+  --border: #dde3ed; --rule: #e8ecf2; --accent: #1b73b9; --gold: #926a00; --code-bg: #edf2f7;
+  --ok: #006B4F; --ok-soft: #e3f4ee;
+  --sans: "Nunito Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1620; --surface: #152132; --fg: #d3dae5; --heading: #a9cdf0; --muted: #94a0b2;
+  --border: #283a52; --rule: #1f2e42; --accent: #6cbdf0; --gold: #f2c75c; --code-bg: #1a2839;
+  --ok: #43c9a2; --ok-soft: #12352c; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1620; --surface: #152132; --fg: #d3dae5; --heading: #a9cdf0; --muted: #94a0b2;
+  --border: #283a52; --rule: #1f2e42; --accent: #6cbdf0; --gold: #f2c75c; --code-bg: #1a2839;
+  --ok: #43c9a2; --ok-soft: #12352c; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 16px; line-height: 1.62; }
+.wrap { max-width: 80rem; margin: 0 auto; padding-block: 2.25rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: 16rem minmax(0, 1fr); gap: 2.5rem; align-items: start; }
+header.top { grid-column: 1 / -1; display: flex; flex-direction: column; gap: .6rem; border-bottom: 1px solid var(--rule); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--mono); font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+header.top h1 { margin: 0; font-size: clamp(1.9rem, 4vw, 2.5rem); line-height: 1.1; letter-spacing: -.02em; color: var(--heading); text-wrap: balance; }
+.meta { font-size: .9rem; color: var(--muted); display: flex; flex-direction: column; gap: .2rem; }
+.meta p { margin: 0; max-width: none; }
+nav.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1rem); max-height: calc(100vh - 2rem); overflow-y: auto; font-size: .86rem; }
+nav.toc b { display: block; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: .9rem 0 .35rem; }
+nav.toc b:first-child { margin-top: 0; }
+nav.toc ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
+nav.toc li.l3 { padding-left: .9rem; font-size: .82rem; }
+nav.toc a { color: var(--fg); text-decoration: none; display: block; padding: .08rem 0; }
+nav.toc li.l2 > a { color: var(--heading); font-weight: 700; margin-top: .3rem; }
+nav.toc a:hover, nav.toc a:focus-visible { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { min-width: 0; max-width: 56rem; display: flex; flex-direction: column; gap: .9rem; }
+section.doc { display: flex; flex-direction: column; gap: .9rem; }
+section.doc + section.doc { margin-top: 2.5rem; padding-top: 1.5rem; border-top: 3px solid var(--rule); }
+.doctitle { font-size: 1.7rem; color: var(--heading); margin: 0; line-height: 1.15; }
+.docsrc { font-family: var(--mono); font-size: .78rem; color: var(--muted); }
+main h2 { font-size: 1.45rem; line-height: 1.2; color: var(--heading); margin: 2rem 0 .2rem; padding-top: 1rem; border-top: 1px solid var(--rule); text-wrap: balance; }
+main h3 { font-size: 1.12rem; color: var(--heading); margin: 1.4rem 0 0; }
+main h4 { font-size: 1rem; color: var(--heading); margin: 1rem 0 0; }
+main p, main li { max-width: 72ch; }
+main p { margin: 0; }
+main ul, main ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: .4rem; }
+main li > ul, main li > ol { margin-top: .3rem; }
+main strong { color: var(--heading); }
+main ul.task-list, main li.task-list-item { list-style: none; }
+main input[type="checkbox"] { margin-right: .45rem; accent-color: var(--ok); }
+code { font-family: var(--mono); font-size: .84em; background: var(--code-bg); padding: .06em .32em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: .2rem 0; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: .9rem 1rem; overflow-x: auto; font-size: .8rem; line-height: 1.55; }
+pre code { background: none; padding: 0; overflow-wrap: normal; font-size: inherit; }
+blockquote { margin: 0; padding: .6rem 1rem; border-left: 4px solid var(--gold); background: var(--surface); border-radius: 0 6px 6px 0; }
+.scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); margin: .2rem 0; }
+table { border-collapse: collapse; width: 100%; font-size: .87rem; min-width: 36rem; }
+th, td { text-align: left; vertical-align: top; padding: .55rem .7rem; border-bottom: 1px solid var(--rule); }
+th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { color: var(--heading); font-weight: 600; }
+footer { grid-column: 1 / -1; font-size: .84rem; color: var(--muted); border-top: 1px solid var(--rule); padding-top: 1rem; }
+@media (max-width: 860px) {
+  .wrap { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  nav.toc { position: static; max-height: none; border: 1px solid var(--border); border-radius: 8px; padding: .8rem 1rem; background: var(--surface); }
+  nav.toc li.l3 { display: none; }
+}
+</style>
+<div class="wrap">
+<header class="top"><div class="eyebrow">Spec and plan · PhenoTypic · 2026-12-14</div><h1>Measurements reference as column tables</h1><div class="meta"></div></header>
+<nav class="toc" aria-label="Contents"><b>Measurements column tables</b><ul><li class="l2"><a href="#d0-1-intent">1. Intent</a></li><li class="l2"><a href="#d0-2-decisions-already-made">2. Decisions already made</a></li><li class="l2"><a href="#d0-3-goals-non-goals-anti-goals">3. Goals, non-goals, anti-goals</a></li><li class="l2"><a href="#d0-4-approaches-considered">4. Approaches considered</a></li><li class="l2"><a href="#d0-5-section-structure">5. Section structure</a></li><li class="l2"><a href="#d0-6-which-table-a-column-goes-in">6. Which table a column goes in</a></li><li class="l2"><a href="#d0-7-overview-page">7. Overview page</a></li><li class="l2"><a href="#d0-8-table-pages">8. Table pages</a></li><li class="l3"><a href="#d0-81-table-columns">8.1 Table columns</a></li><li class="l3"><a href="#d0-82-search-filters-sort">8.2 Search, filters, sort</a></li><li class="l3"><a href="#d0-83-detail-drawer">8.3 Detail drawer</a></li><li class="l3"><a href="#d0-84-without-javascript">8.4 Without JavaScript</a></li><li class="l2"><a href="#d0-9-links-in-and-out">9. Links in and out</a></li><li class="l2"><a href="#d0-10-constraints">10. Constraints</a></li><li class="l2"><a href="#d0-11-calls-i-made-check-these">11. Calls I made (check these)</a></li><li class="l2"><a href="#d0-12-left-to-the-builder">12. Left to the builder</a></li></ul><b>Measurements Reference Tables Implementation Plan</b><ul><li class="l2"><a href="#d1-file-structure">File Structure</a></li><li class="l2"><a href="#d1-dependency-graph">Dependency graph</a></li><li class="l3"><a href="#d1-markup-contract-t3-t5-t6">Markup contract (T3, T5, T6)</a></li><li class="l2"><a href="#d1-phase-1-records">Phase 1: records</a></li><li class="l3"><a href="#d1-task-1-column-rows-and-placement">Task 1: Column rows and placement</a></li><li class="l3"><a href="#d1-task-2-operation-records-and-the-json-prose-converter">Task 2: Operation records and the JSON prose converter</a></li><li class="l2"><a href="#d1-phase-2-pages">Phase 2: pages</a></li><li class="l3"><a href="#d1-task-3-public-cell-helpers-and-the-table-page-writer">Task 3: Public cell helpers and the table page writer</a></li><li class="l3"><a href="#d1-task-4-overview-cleanup-links-and-guides">Task 4: Overview, cleanup, links and guides</a></li><li class="l2"><a href="#d1-phase-3-browser">Phase 3: browser</a></li><li class="l3"><a href="#d1-task-5-enhancer-js-and-css">Task 5: Enhancer JS and CSS</a></li><li class="l3"><a href="#d1-task-6-build-read-the-html-e2e">Task 6: Build, read the HTML, e2e</a></li><li class="l2"><a href="#d1-phase-4-gate">Phase 4: gate</a></li><li class="l3"><a href="#d1-task-7-regression-once">Task 7: Regression (once)</a></li><li class="l2"><a href="#d1-execution-orchestration">Execution (orchestration)</a></li></ul></nav>
+<main><section class="doc"><div class="docsrc">docs/superpowers/specs/2026-12-14-measurements-reference-tables/design.md</div><p><strong>Status:</strong> revised after review (<code>docs/superpowers/reports/2026-12-14-measurements-reference-tables/spec-plan-review.md</code>; all findings folded in) · <strong>Date:</strong> 2026-12-14 · <strong>Prototype:</strong> <a href="https://claude.ai/artifact/6sxE6BmnbNqGHBdEsPKkLk">https://claude.ai/artifact/6sxE6BmnbNqGHBdEsPKkLk</a> (revision 3; source in <code>docs/superpowers/artifacts/2026-12-14-measurements-reference-tables/prototype/</code>)</p>
+<h2 id="d0-1-intent">1. Intent</h2>
+<p>The Measurements section of the docs is organised by operation today: one page per <code>MeasureFeatures</code> operation or analyzer (24 pages in four groups), plus pages for Tier System, Categories, Shared columns and Metadata. A reader who has a column in a results file, such as <code>Shape_Circularity</code>, has to know which operation wrote it before they can find it.</p>
+<p>The section becomes a reference to <strong>columns</strong>, not operations. A reader searches or filters a single table, the way they would query a database of column definitions, and gets the column's meaning, unit and tier, the operation that writes it, and that operation's parameters.</p>
+<h2 id="d0-2-decisions-already-made">2. Decisions already made</h2>
+<p>These came from the user, either in the conversation or in reply to the prototype's design questions:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>#</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>D1</td>
+<td>The section has an <strong>Overview</strong> page like today's, plus table pages. One row per output column, never one page per <code>MeasureFeatures</code> class.</td>
+</tr>
+<tr class="even">
+<td>D2</td>
+<td><strong>Three</strong> table pages: <strong>Measurement outputs</strong>, <strong>Quality control</strong>, <strong>Metadata</strong>.</td>
+</tr>
+<tr class="odd">
+<td>D3</td>
+<td>Growth models belong in <strong>Measurement outputs</strong>. Quality checks and plate correction go in <strong>Quality control</strong>.</td>
+</tr>
+<tr class="even">
+<td>D4</td>
+<td>Querying for v1 is <strong>free-text search plus filters</strong>. No column-level filters, saved filter links, CSV download or SQL.</td>
+</tr>
+<tr class="odd">
+<td>D5</td>
+<td>Each operation's overview and parameters appear in a <strong>detail drawer</strong> that opens from a row. There is no page per operation.</td>
+</tr>
+<tr class="even">
+<td>D6</td>
+<td>A <strong>Derived from</strong> column links a derived column back to the measurement it comes from.</td>
+</tr>
+<tr class="odd">
+<td>D7</td>
+<td>The <strong>Tier System</strong> and <strong>Categories</strong> pages fold into the Overview as sections.</td>
+</tr>
+<tr class="even">
+<td>D8</td>
+<td>Table columns are ordered <strong>Column, Description, Unit</strong>, then the rest. The Metadata table has no units, so it runs Column, Description, then the rest.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="d0-3-goals-non-goals-anti-goals">3. Goals, non-goals, anti-goals</h2>
+<p><strong>Goals</strong></p>
+<ul>
+<li>A reader finds any written column by typing part of its name or meaning, in one place per kind of column.</li>
+<li>Each table row says what the column is, its unit, and which operation writes it. The drawer adds the operation's summary and parameters without leaving the page.</li>
+<li>The tables are generated from the schema and the producer registry at every build, as today, so they cannot drift from the code.</li>
+<li>The Sphinx search box still finds a column by name (for example <code>Size_Area</code>) and lands on the page that holds it.</li>
+</ul>
+<p><strong>Non-goals (v1)</strong></p>
+<ul>
+<li>Saved or shareable filter states (URL query strings), CSV export, column-level filters, and in-browser SQL (D4).</li>
+<li>Redirects from the retired per-operation URLs. Each release's docs are versioned on gh-pages, so older versions keep their pages. <em>(My call; see §11.)</em></li>
+<li>Linking <strong>Derived from</strong> to the exact column a model was fitted to. The schema records only a family (<code>derives_from="SIZE"</code>), so v1 links to the family and words it "Size family". Proposed in the prototype and raised with the user, who did not object; the review's one fork, resolved as its option (a).</li>
+<li>Changes to what the CLI writes, or to the schema enums' content.</li>
+</ul>
+<p><strong>Anti-goals</strong> (would make this a failure even if it works)</p>
+<ul>
+<li><p>A table that only exists after JavaScript runs. Without JavaScript the page must still show every row, and the Sphinx search index must still contain every column name and description.</p></li>
+<li><p>Hand-maintained column lists. Every row comes from the schema.</p></li>
+<li><p>Losing information the operation pages carry today:</p>
+<ul>
+<li>parameter-switched schemas ("written only when <code>x=True</code>");</li>
+<li>header placeholders (<code>&lt;metric&gt;</code>, <code>&lt;name&gt;</code>);</li>
+<li>change notes and shared-column notes;</li>
+<li><code>bio_desc</code> and member images;</li>
+<li>per-operation output facts and category descriptions;</li>
+<li>the coverage check that fails the build when a public schema has no place.</li>
+</ul>
+<p>Anything that is in the HTML and search today stays in the HTML and search, not only in JSON.</p></li>
+</ul>
+<h2 id="d0-4-approaches-considered">4. Approaches considered</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th></th>
+<th>Approach</th>
+<th>Trade-off</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>A</strong></td>
+<td><strong>Sphinx-rendered table plus a small vanilla-JS enhancer</strong> <em>(chosen)</em>. The extension writes each table as a real <code>list-table</code>. A JSON block on the same page carries the per-column facts the drawer needs, keyed by header. About 300 lines of JavaScript add search, filters, sorting and the drawer.</td>
+<td>Search indexing, the no-JS page, theme styling and RST markup in descriptions (<code>:math:</code>, code) all keep working. The cost is joining DOM rows to JSON records by header text.</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td>Grid library (Tabulator, AG Grid, Grid.js) fed from JSON</td>
+<td>Richer widgets, but the table exists only after JS runs, so the Sphinx search no longer finds columns (anti-goal). It also adds a vendored dependency of 100–500 KB.</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td>In-browser SQL (DuckDB-wasm or sql.js)</td>
+<td>Real queries, but a multi-megabyte download, JS-only rendering, and more than D4 asked for.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The user said "spec that" and left the how open. <strong>A</strong> is my call: it is the only approach that meets the search-index anti-goal.</p>
+<h2 id="d0-5-section-structure">5. Section structure</h2>
+<pre><code>measurements_ref/
+  index.rst             Overview (generated; pulls in hand-written prose, §7)
+  outputs.rst           Measurement outputs table
+  quality_control.rst   Quality control table
+  metadata.rst          Metadata table
+  _overview_prose.md    Hand-written overview prose (tracked; was tier_system.md)</code></pre>
+<p>The sidebar lists exactly Overview, Measurement outputs, Quality control and Metadata. Each table page title shows its row count in the sidebar, as the prototype does (optional; builder's call).</p>
+<p>The navbar's <strong>Measurements</strong> link keeps pointing at <code>measurements_ref/index</code> (<code>docs/source/_templates/navbar-nav.html:75-76</code>).</p>
+<h2 id="d0-6-which-table-a-column-goes-in">6. Which table a column goes in</h2>
+<p>Every documented column goes in exactly one table. The rule uses the generator's existing structure (<code>_GROUP_SPECS</code> slugs and <code>_shared_layout</code> section keys), never caption strings:</p>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Source of the column</th>
+<th>Table · Stage</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Producer in group <code>measure</code> (object measurements)</td>
+<td>Measurement outputs · Object measurements</td>
+</tr>
+<tr class="even">
+<td>Producer in group <code>models</code> (growth models)</td>
+<td>Measurement outputs · Growth models</td>
+</tr>
+<tr class="odd">
+<td>Shared <code>stages</code> section for group <code>models</code> (<code>ModelMetrics_*</code>)</td>
+<td>Measurement outputs · Growth models</td>
+</tr>
+<tr class="even">
+<td>Shared section <code>rows</code> (<code>Object_Label</code>, <code>Grid_*</code>)</td>
+<td>Measurement outputs · Identity</td>
+</tr>
+<tr class="odd">
+<td>Producer in group <code>qc</code> (quality checks)</td>
+<td>Quality control · Quality checks</td>
+</tr>
+<tr class="even">
+<td>Shared <code>stages</code> section for group <code>qc</code> (<code>QC_&lt;name&gt;_Flag/Metric/Status</code>)</td>
+<td>Quality control · Quality checks</td>
+</tr>
+<tr class="odd">
+<td>Producer in group <code>correction</code> (<code>EdgeCorrector</code>)</td>
+<td>Quality control · Plate correction</td>
+</tr>
+<tr class="even">
+<td>Shared sections <code>metadata</code> and <code>curation</code> (<code>QC_MetadataOnly</code>, <code>Curation_Category</code>)</td>
+<td>Quality control · Curation <em>(my call)</em></td>
+</tr>
+<tr class="odd">
+<td>Shared section <code>several</code> (a schema two or more producers declare; empty at 0.21.1)</td>
+<td>the table and stage of its producers' group; if they span both tables, the build fails and asks for a rule</td>
+</tr>
+<tr class="even">
+<td><code>MetadataInfo</code> subclasses</td>
+<td>Metadata · group = the schema (Image, Study, Sample, …)</td>
+</tr>
+</tbody>
+</table></div>
+<p>The keys are the <code>_GROUP_SPECS</code> slugs and the <code>_SHARED_SECTIONS</code>/<code>_SHARED_ONLY</code> keys in <code>docs/source/_extensions/measurements_ref.py:72-121</code>. The bounding-box columns (<code>Bbox_*</code>) are declared by <code>MeasureBounds</code>, so they fall under Object measurements, as they do today.</p>
+<p>At 0.21.1 this gives 265 output rows, 38 QC rows and 70 metadata rows, 373 in all, matching the prototype. A unit test pins the rule and fails when a new group or shared section appears without a table (an extension of today's <code>_check_coverage</code>).</p>
+<h2 id="d0-7-overview-page">7. Overview page</h2>
+<p><code>index.rst</code> is generated. <strong>Every heading and every label on it sits in the generated RST.</strong> The hand-written prose lives in <code>_overview_prose.md</code> as body-only blocks (no headings, no <code>(label)=</code> targets), pulled in with <code>.. include:: _overview_prose.md</code> and <code>:parser: myst_parser.sphinx_</code>, <code>:start-after:</code> and <code>:end-before:</code>.</p>
+<p>This rule exists because a <code>:parser:</code> include parses into a throwaway document. Labels inside it never become Sphinx labels, and its headings nest under whatever section is open where the include sits (review B1, reproduced with docutils). In order:</p>
+<ol type="1">
+<li><strong>Intro</strong>: one generated paragraph on what the section is.</li>
+<li><strong>Three cards</strong> with live counts, linking to the three table pages.</li>
+<li><strong>Where the columns come from</strong>: rows per table and stage, as a list-table. An empty stage emits no row, and a header-only list-table is never emitted, because docutils reports it as an ERROR while still exiting 0.</li>
+<li><strong>Reading a measurements table</strong>: the four column blocks of <code>measurements.tsv</code> and how a pattern header expands (<code>LogGrowthModel_&lt;metric&gt;_r</code>, <code>QC_&lt;name&gt;_Flag</code>). The heading is generated; the body is prose block <code>reading</code>.</li>
+<li><strong>Where tables are written</strong>: today's file table, generated, corrected to the TSV names the writers use (<code>measurements_by_feature/&lt;Operation&gt;.tsv</code>, <code>measurements_by_category/&lt;Category&gt;.tsv</code>, <code>&lt;Model&gt;.tsv</code>). Every name is built from the <code>phenotypic.sdk_</code> constants and <code>TSV_SUFFIX</code>, never from literals. The old link to <code>categories/index</code> goes.</li>
+<li><strong>Tiers</strong>: the generated heading carries <code>.. _measurement-classification:</code>. The prose block <code>tiers-intro</code> follows it, then <code>.. _measurement-tiers:</code> placed immediately before the include of block <code>tiers-table</code>, which begins with the tier table. Docutils' <code>PropagateTargets</code> attaches the label to that table, and the badges carry explicit titles, so a label on a table needs no caption. Then comes block <code>tiers-derived</code> (how derived columns inherit). The content is today's <code>tier_system.md</code>, condensed as in the prototype. The Type badges in the API reference link to both anchors (<code>schema/_base/_measurement_info.py:42-43</code>), so a build check confirms that a badge <code>href</code> on <code>api_reference/api/phenotypic.schema.SIZE.html</code> resolves to <code>measurements_ref/index.html#measurement-tiers</code>.</li>
+<li><strong>Categories</strong>: generated. It carries <code>.. _measurement-categories:</code>, then per <code>CATEGORIES</code> member its <code>category.anchor</code>, display name, <code>desc</code> verbatim, column count, output file (TSV, from constants), and a link that opens Measurement outputs filtered to it. The link is a raw relative URL (<code>`… &lt;outputs.html#category=StartingMetrics&gt;`_</code>), because <code>:doc:</code> cannot carry a fragment. This is valid for the <code>html</code> builder only, which is the only one the project publishes. A category with no members says so in a sentence, never in an empty table.</li>
+<li><strong>Units</strong>: generated heading; body is prose block <code>units</code>.</li>
+</ol>
+<h2 id="d0-8-table-pages">8. Table pages</h2>
+<h3 id="d0-81-table-columns">8.1 Table columns</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Page</th>
+<th>Columns, in order</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Measurement outputs</td>
+<td><strong>Column</strong> · <strong>Description</strong> · <strong>Unit</strong> · Operation · Derived from · Tier</td>
+</tr>
+<tr class="even">
+<td>Quality control</td>
+<td><strong>Column</strong> · <strong>Description</strong> · <strong>Unit</strong> · Operation · Derived from · Stage</td>
+</tr>
+<tr class="odd">
+<td>Metadata</td>
+<td><strong>Column</strong> · <strong>Description</strong> · Group · Written by · REMBI module</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><p><strong>Column</strong> is the header as written: the producer's <code>output_header</code> (<code>_written_headers</code>), or <code>member.value</code> for shared-only and metadata members, which have no producer. It is shown in code style, with a copy button added by JS.</p></li>
+<li><p><strong>Description</strong> is the member's <code>desc</code>, rendered by docutils so RST markup works. Below it, inside a <code>pht-extra</code> container, sit:</p>
+<ul>
+<li>the shared-column note, when the column has one (<code>GRID</code>: "written on rows from a <code>GridImage</code> only"; <code>METADATA_MATCH</code>: "written only when a run is given <code>--metadata</code>"; <code>CURATION</code>: where it is written; and for <code>Bbox_*</code>, that the pipeline adds these to every row whether or not <code>MeasureBounds</code> is in the pipeline);</li>
+<li>"Written only when <code>&lt;param&gt;=True</code>" for a parameter-switched schema;</li>
+<li><code>bio_desc</code> and the member image (<code>.. image:: /_static/measurements/&lt;img&gt;</code>) when set.</li>
+</ul>
+<p>All of this is real page content, so it reaches search and the no-JS page. JS clamps the description to two lines, hides the container in the row, and clones it into the drawer.</p></li>
+<li><p><strong>Unit</strong> is the member's <code>unit</code> (which already falls back to the class default), displayed as <code>UNITS.symbol</code>. The two members whose symbol is empty (<code>unitless</code>, <code>not_a_quantity</code>) display as "unitless" and "—".</p></li>
+<li><p><strong>Operation</strong> lists every producer that writes the column, each as a <code>:py:class:</code> link (the no-JS fallback). JS turns each one into a button that opens the operation in the drawer. A stage-shared schema (<code>QUALITY_CHECK</code>, <code>MODEL_METRICS</code>) lists every producer that names it in <code>shared_infos</code>. The cell then shows the wording "Every quality check" or "Every growth model", while the Operation select still matches those rows. A shared-only schema with no producer (<code>OBJECT</code>, <code>GRID</code>, <code>METADATA_MATCH</code>, <code>CURATION</code>) shows its section's wording, "Every row" or "With a metadata file".</p></li>
+<li><p><strong>Derived from</strong> shows "&lt;family&gt; family" for a member with <code>derives_from</code>, where the family is <code>getattr(phenotypic.schema, token).metric_family()</code>, giving "Size family" today. Clicking it opens Measurement outputs filtered to that family (<code>#family=SIZE</code>; rows whose schema's <code>metric_family()</code> matches; 14 rows today). The column is empty for primary columns. Today 16 columns set it: 14 growth-model and 2 edge-correction.</p></li>
+<li><p><strong>Tier</strong> shows the member's <code>use_badge</code>, the same badge as the API reference, so it links to the tier anchors. JSON carries <code>resolved_kind</code> and <code>resolved_tier</code> for the filter chips (Tier 1, Tier 2, Tier 3, Quality, Identity, Derived).</p></li>
+<li><p><strong>Stage</strong> (QC) and <strong>Group</strong> (Metadata) come from §6.</p></li>
+<li><p><strong>Written by</strong> (Metadata) is "PhenoTypic" for <code>IMAGE</code> and "Your metadata table" for the experimental tags. <strong>REMBI module</strong> is per member: <code>member.resolved_rembi_module</code>. Four <code>CULTURE</code> members override their schema's module.</p></li>
+</ul>
+<p>Under the table, a <strong>Change notes</strong> section renders each schema's <code>change_note()</code> once, as RST, in a container with id <code>pht-note-&lt;schema&gt;</code>, the schema name lowercased with <code>_</code> turned into <code>-</code> (SIZE, INTENSITY, SHAPE and TEXTURE carry one today). The drawer clones the right one.</p>
+<p>After it, an <strong>Operations</strong> section holds one container per operation on the page (id <code>pht-op-&lt;name&gt;</code>), with these as RST:</p>
+<ul>
+<li>its summary;</li>
+<li>its output facts;</li>
+<li>the definitions of the placeholders in its headers.</li>
+</ul>
+<p>This keeps all of them in the HTML and the search index, per the §3 anti-goal. The drawer may show them from the JSON or by cloning this section. A <strong>Schemas</strong> line then links every schema on the page to its API page, for the drawer to clone. Each row's <code>pht-extra</code> also names the categories the column belongs to.</p>
+<h3 id="d0-82-search-filters-sort">8.2 Search, filters, sort</h3>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Page</th>
+<th>Search</th>
+<th>Select</th>
+<th>Chips</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Measurement outputs</td>
+<td>free text</td>
+<td>Operation · Unit</td>
+<td>Stage · Tier</td>
+</tr>
+<tr class="even">
+<td>Quality control</td>
+<td>free text</td>
+<td>Operation</td>
+<td>Stage</td>
+</tr>
+<tr class="odd">
+<td>Metadata</td>
+<td>free text</td>
+<td>REMBI module</td>
+<td>Group</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><p>Search matches, case-insensitively, the header, the member label and the description text. Matches are highlighted.</p></li>
+<li><p>Filters combine with AND; chips within one group combine with OR. A count line reads "N of M columns". <strong>Clear filters</strong> resets the page.</p></li>
+<li><p>Clicking a header sorts by that column; clicking again reverses. Ties sort by column name.</p></li>
+<li><p>Cross-page state travels in the URL hash, which holds one of three values:</p>
+<ul>
+<li><code>#category=&lt;label&gt;</code>, for example <code>#category=StartingMetrics</code>, the member's <code>label</code>, sent by the Overview's category links;</li>
+<li><code>#family=&lt;TOKEN&gt;</code>, for example <code>#family=SIZE</code>, sent by <strong>Derived from</strong> links, including those on the QC page;</li>
+<li><code>#col-&lt;encoded header&gt;</code>, which opens the drawer (§8.3).</li>
+</ul>
+<p>The count line names an active category or family filter. <strong>Clear filters</strong> drops it. An unknown value is ignored: the table stays unfiltered, no drawer opens, and nothing throws.</p></li>
+</ul>
+<h3 id="d0-83-detail-drawer">8.3 Detail drawer</h3>
+<p>Clicking a row (anywhere except a button or link) opens a side panel on the right, about 560 px wide (full width on narrow screens). Esc or × closes it and returns focus to the row. While open, the row stays highlighted.</p>
+<p><strong>Column view</strong> (an output or QC column):</p>
+<ul>
+<li>the header, then clones of the row's rendered description and <code>pht-extra</code> container (§8.1);</li>
+<li>a fact list:
+<ul>
+<li>measurement label;</li>
+<li>schema, linked to its API page;</li>
+<li>table and stage, unit and tier;</li>
+<li>derivation type and Derived from;</li>
+<li>categories;</li>
+</ul></li>
+<li>for a pattern header, the definition of each <code>&lt;token&gt;</code> in it. Definitions come from the union of the producer's and its group base class's <code>output_header_placeholders()</code>: <code>&lt;name&gt;</code> is defined only on <code>QualityCheck</code>, and <code>&lt;metric&gt;</code> only on <code>ModelFitter</code>;</li>
+<li>a clone of the schema's change note (§8.1) when it has one;</li>
+<li><strong>Written by</strong> each producer: the docstring's first paragraph (<code>_summary</code>), a link to its API page, and its parameters in a collapsible table (name, type, default, meaning).</li>
+</ul>
+<p><strong>Operation view</strong> (opened from an Operation button):</p>
+<ul>
+<li>the summary;</li>
+<li>the group;</li>
+<li>the API link;</li>
+<li>the output facts today's operation pages show (<code>_group_facts</code>): what one row describes and where the table is written, including "<code>analyze()</code> only; a CLI run does not write it" for <code>EdgeCorrector</code>;</li>
+<li>the full parameter table;</li>
+<li>every column it writes, each of which opens that column's view.</li>
+</ul>
+<p><strong>Metadata column view</strong>: description, label, schema, group, written by, REMBI module.</p>
+<p>JSON never carries rendered markup. Every prose string in it (summaries, parameter descriptions, placeholder definitions, facts) goes through one converter. The converter escapes the HTML, turns <code>``x``</code> into <code>&lt;code&gt;</code>, and strips the other RST roles to their text. Links in the drawer are clones of the Sphinx-resolved <code>&lt;a&gt;</code> elements on the page, never hand-built URLs.</p>
+<p>Each row carries an <code>id</code> (<code>col-&lt;encoded header&gt;</code>). Loading a page with that hash opens the drawer on that column. This is how other pages link to one column (§9).</p>
+<h3 id="d0-84-without-javascript">8.4 Without JavaScript</h3>
+<p>The page shows the full Sphinx table with every row, the descriptions unclamped, every <code>pht-extra</code> block, and the Change notes, Operations and Schemas sections. Only the parameter tables live solely in the drawer. Each Operation cell is a plain link to the operation's API page, which documents the parameters. (Revised after the implementation review's M-1. The earlier wording here, which kept placeholder definitions JSON-only, contradicted the §3 anti-goal, and the anti-goal governs.)</p>
+<h2 id="d0-9-links-in-and-out">9. Links in and out</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Today</th>
+<th>After</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>docs/source/index.rst:71,127</code> → <code>measurements_ref/index</code></td>
+<td>unchanged. The card text at <code>:65-66</code> ("organized by the operation that writes it") is reworded.</td>
+</tr>
+<tr class="even">
+<td><code>how_to/pages/rembi_metadata.md:103,121</code> → <code>measurements_ref/metadata/index</code> and <code>measurement-info-study</code></td>
+<td><code>measurements_ref/metadata</code> (Study is a Group chip there)</td>
+</tr>
+<tr class="odd">
+<td><code>explanation/measurement_metrics_biological_meaning.md:9</code> → <code>measurements_ref/tier_system</code></td>
+<td>the <code>measurement-tiers</code> anchor</td>
+</tr>
+<tr class="even">
+<td><code>explanation/measurement_metrics_biological_meaning.md:17</code> → <code>measurement-info-size</code> ("the rename table")</td>
+<td>the <code>phenotypic.schema.SIZE</code> API page, whose docstring carries the change note (<code>_measure/_size.py:147</code>)</td>
+</tr>
+<tr class="odd">
+<td>API reference badges → <code>measurement-tiers</code>, <code>measurement-classification</code></td>
+<td>resolved on the Overview (§7.6)</td>
+</tr>
+<tr class="even">
+<td><code>measurement-op-*</code> and <code>measurement-info-*</code> labels</td>
+<td>retired. A unit test fails if any file under <code>docs/source</code> (except build output) or <code>src/</code> still references one, or names a retired <code>measurements_ref/</code> path.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Comments and guides that describe the old layout are updated as well:</p>
+<ul>
+<li><code>docs/source/_templates/navbar-nav.html:72-74</code>: the comment.</li>
+<li><code>src/phenotypic/schema/CLAUDE.md</code>:
+<ul>
+<li><code>:27-31</code>, <code>:181-183</code>, <code>:206</code>, <code>:213-214</code>, <code>:240-241</code>;</li>
+<li><code>:372-373</code>, "printed under Placeholders on the operation's page";</li>
+<li><code>:390-391</code>, "a page in the Measurements reference";</li>
+<li>the tier_system and categories paths.</li>
+</ul></li>
+<li>src comments:
+<ul>
+<li><code>schema/_base/_categories.py:90</code>;</li>
+<li><code>schema/_base/_measurement_info.py:39</code>, <code>:70</code>, <code>:556</code>, <code>:712</code> and <code>:775-780</code>;</li>
+<li><code>schema/_base/_change_notes.py:4</code>.</li>
+</ul></li>
+<li>The docstring of <code>tests/unit/util/test_output_headers.py:1-7</code>.</li>
+<li>The root <code>CLAUDE.md</code> paragraph "Measurement docstring split". It says the reference has "one page per table-producing measurer and analyzer", with the docstring's first paragraph as the page summary. After this change, that first paragraph is the <strong>drawer summary</strong>, and it is still the one-sentence overview.</li>
+</ul>
+<h2 id="d0-10-constraints">10. Constraints</h2>
+<ul>
+<li>The pages are generated at <code>config-inited</code> as today; the extension stays <code>parallel_read_safe</code>.</li>
+<li>Today's invariants carry over: <code>_check_coverage</code>, <code>_NOT_IN_OUTPUT_TABLES</code>, <code>_OMITTED_MEMBERS</code>, written headers rather than enum values, and placeholder definitions.</li>
+<li><code>.gitignore</code> re-includes the new hand-written page instead of <code>tier_system.md</code>. <code>_HAND_WRITTEN_PAGES</code>, <code>_GENERATED_ENTRIES</code> and <code>_RETIRED_ENTRIES</code> change to match, so an old build tree's <code>measure/</code>, <code>qc/</code>, <code>models/</code>, <code>correction/</code>, <code>shared/</code>, <code>categories/</code> and <code>metadata/</code> folders are removed on the next build.</li>
+<li>JS and CSS live in <code>docs/source/_static/</code> and load only on the table pages, or globally behind a check for the table class (builder's call). No third-party libraries.</li>
+<li>They match the pydata theme in light and dark modes, keep focus visible, use targets of at least 36 px, and stack the table on narrow screens, as the prototype does.</li>
+<li>The description cells need the same escaping <code>rst_table</code> uses, which today is private (<code>_rst_cell_text</code>, <code>_cell_block</code> in <code>schema/_base/_measurement_info.py:191-222</code>). Docs extensions may not import private schema helpers (<code>schema/CLAUDE.md</code>), so this change exports a public helper from <code>phenotypic.schema</code>. That is a code change, not a change to schema content.</li>
+<li>Docs builds run as Slurm jobs with <code>-j "$SLURM_CPUS_PER_TASK"</code> and <code>-D nbsphinx_execute=never</code> for rendering checks.</li>
+</ul>
+<h2 id="d0-11-calls-i-made-check-these">11. Calls I made (check these)</h2>
+<ol type="1">
+<li>Approach A, a Sphinx table plus a vanilla-JS enhancer (§4).</li>
+<li><code>QC_MetadataOnly</code> and <code>Curation_Category</code> go on the Quality control page under a "Curation" stage (§6).</li>
+<li>Shared identity columns (<code>Object_Label</code>, <code>Grid_*</code>) go in Measurement outputs under "Identity" (§6).</li>
+<li><code>ModelMetrics_*</code> fit diagnostics stay with Growth models rather than QC, because they describe a model's fit (§6).</li>
+<li>No redirects from old per-operation URLs (§3).</li>
+<li>Cross-page filter state (category, family) and the column deep link travel in the URL hash (§8.2).</li>
+<li>Row anchors <code>col-&lt;header&gt;</code> open the drawer, as the way to link to one column (§8.3).</li>
+</ol>
+<h2 id="d0-12-left-to-the-builder">12. Left to the builder</h2>
+<ul>
+<li>How the generated <code>index.rst</code> and the hand-written prose are stitched together (§7).</li>
+<li>How the JSON block is emitted (a <code>raw:: html</code> script tag per page, or a file under <code>_static/</code>), provided each page loads only its own rows and operations.</li>
+<li>Exact CSS, and whether the sidebar shows row counts.</li>
+<li>Test layout: generator unit tests under <code>tests/unit/docs/</code>, and one headless-browser check of the built pages, gated on both <code>PLAYWRIGHT=1</code> and <code>PHENOTYPIC_DOCS_HTML</code>.</li>
+</ul>
+</section><section class="doc"><h2 class="doctitle" id="d1-top">Measurements Reference Tables Implementation Plan</h2><div class="meta"><blockquote>
+<p><strong>For agentic workers:</strong> REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (<code>- [ ]</code>) syntax for tracking.</p>
+</blockquote>
+<p><strong>Goal:</strong> Replace the per-operation Measurements reference with an Overview and three</p>
+<p>searchable column tables: Measurement outputs, Quality control and Metadata. Each has</p>
+<p>a detail drawer.</p>
+<p><strong>Architecture:</strong> <code>docs/source/_extensions/measurements_ref.py</code> keeps generating the</p>
+<p>section at <code>config-inited</code>. It builds one row record per written column and one record</p>
+<p>per operation. Each table page is a real RST <code>list-table</code> whose description cells also</p>
+<p>hold notes, <code>bio_desc</code> and images, so search and the no-JS page keep everything. The</p>
+<p>page ends with a Change notes section and a JSON block keyed by header. A vanilla-JS</p>
+<p>enhancer, <code>docs/source/_static/measurements-table.js</code>, adds search, filters, sorting,</p>
+<p>hash state and the drawer. The drawer clones rendered page nodes rather than rendering</p>
+<p>markup itself. The Overview is generated RST holding every heading and label, with</p>
+<p>body-only prose blocks included from a tracked <code>_overview_prose.md</code>.</p>
+<p><strong>Tech Stack:</strong> Python 3.11/3.12, Sphinx 8.2.3, docutils 0.21.2, myst-parser 4.0.1,</p>
+<p>pydata-sphinx-theme 0.16.1, sphinx-design (badges), vanilla ES2020 JS, pytest,</p>
+<p>pytest-playwright (e2e only), <code>uv</code>.</p>
+<p><strong>Spec:</strong> <code>docs/superpowers/specs/2026-12-14-measurements-reference-tables/design.md</code>.</p>
+<p>Read it before any task; § numbers refer to it.</p>
+<p><strong>Review:</strong> <code>docs/superpowers/reports/2026-12-14-measurements-reference-tables/spec-plan-review.md</code>.</p>
+<p>Its findings B1, H1–H3, M1–M9 and L1–L11 are folded in below and tagged where they</p>
+<p>change a step.</p>
+<p><strong>UI reference:</strong> <code>docs/superpowers/artifacts/2026-12-14-measurements-reference-tables/prototype/template.html</code></p>
+<p>(revision 3, agreed with the user). Port its behaviour and look, but not its data layer.</p>
+<h2 id="d1-global-constraints">Global Constraints</h2>
+<ul>
+<li><p>Use <code>uv run</code> for everything. Lint with <code>uv run ruff check --fix &lt;explicit paths&gt;</code> only.</p></li>
+<li><p>Docs builds are Slurm jobs: <code>sphinx-build -j "$SLURM_CPUS_PER_TASK" -D nbsphinx_execute=never</code>. Never use <code>-j auto</code>, and never build on the interactive node.</p></li>
+<li><p>An exit code of 0 is not evidence. Read the built HTML of every page you changed.</p></li>
+<li><p>Every row comes from the schema and <code>phenotypic.util.measurement_producers()</code>. There is no hand-maintained column list.</p></li>
+<li><p>Column order is fixed. Outputs: <code>Column · Description · Unit · Operation · Derived from · Tier</code>. QC: <code>Column · Description · Unit · Operation · Derived from · Stage</code>. Metadata: <code>Column · Description · Group · Written by · REMBI module</code>.</p></li>
+<li><p>The sidebar has exactly four entries: Overview, Measurement outputs, Quality control, Metadata.</p></li>
+<li><p>These anchors must still resolve: <code>measurement-classification</code>, <code>measurement-tiers</code>, <code>measurement-categories</code>, and every <code>CATEGORIES</code> member's <code>anchor</code>. Every heading and label on the Overview lives in generated RST, never in an included MyST fragment (B1).</p></li>
+<li><p>Anything that is in today's HTML and search index stays there, not only in JSON: change notes, shared-column notes, switches, <code>bio_desc</code> and images.</p></li>
+<li><p>Use no third-party JS or CSS. Support light and dark modes via the pydata <code>--pst-color-*</code> variables. Every control target is at least 36 px.</p></li>
+<li><p>Never author <code>bio_desc</code> or <code>image</code> on any <code>Entry</code>. Import schema names from <code>phenotypic.schema</code> only, never a private module (M6).</p></li>
+<li><p>New module-level names in the extension are <code>_</code>-private (L9).</p></li>
+<li><p>Commit with explicit paths, never <code>git add -A</code>.</p></li>
+</ul>
+<h2 id="d1-review-focus">Review Focus</h2>
+<ol type="1">
+<li><p><strong>RST markup in a description</strong> (<code>:math:</code>, <code>``code``</code>, <code>|</code>). It must render in the cell, and the drawer must show the rendered clone. Owned by Task 3 (escaping helper) and Task 6 (e2e: no literal <code>:math:</code> in the drawer).</p></li>
+<li><p><strong>Pattern headers as ids and hashes</strong> (<code>EdgeCorrection_NewVal-&lt;column&gt;</code>, <code>QC_&lt;name&gt;_Flag</code>). <code>#col-…</code> must open the right drawer, and every <code>&lt;token&gt;</code> must be defined. Owned by Task 3 (placeholder test) and Task 6 (e2e by hash).</p></li>
+<li><p><strong>No JavaScript.</strong> Every row, note, switch, change note and <code>bio_desc</code> is in the HTML, and the Operation cell links to the API page. Owned by Task 3 and Task 6 (row count equals JSON count; JS-disabled context).</p></li>
+<li><p><strong>Sphinx search.</strong> <code>Size_Area</code> finds <code>measurements_ref/outputs</code>. Owned by Task 6 (<code>searchindex.js</code>).</p></li>
+<li><p><strong>Bad or stale hash</strong> (<code>#category=bogus</code>, <code>#family=NOPE</code>, <code>#col-NoSuchColumn</code>). The table stays unfiltered, no drawer opens, and there is no console error. Owned by Task 5 and the Task 6 e2e.</p></li>
+</ol>
+</div><div class="docsrc">docs/superpowers/plans/2026-12-14-measurements-reference-tables/plan.md</div><h2 id="d1-file-structure">File Structure</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>File</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>docs/source/_extensions/measurements_ref.py</code> (modify)</td>
+<td>Row and operation records, placement, the JSON converter, page writers, cleanup lists, coverage. Retire the per-operation, shared and categories builders and their helpers.</td>
+</tr>
+<tr class="even">
+<td><code>src/phenotypic/schema/_base/_measurement_info.py</code> and <code>src/phenotypic/schema/__init__.py</code> (modify)</td>
+<td>Export <code>rst_cell_text(text: str) -&gt; str</code> and <code>rst_cell_block(text: str, indent: str) -&gt; list[str]</code>, the public form of <code>_rst_cell_text</code>/<code>_cell_block</code> (M6).</td>
+</tr>
+<tr class="odd">
+<td><code>docs/source/measurements_ref/_overview_prose.md</code> (create, tracked)</td>
+<td>Body-only prose blocks <code>reading</code>, <code>tiers-intro</code>, <code>tiers-table</code>, <code>tiers-derived</code> and <code>units</code>, each between <code>&lt;!-- NAME:start --&gt;</code> and <code>&lt;!-- NAME:end --&gt;</code>. No headings, no labels.</td>
+</tr>
+<tr class="even">
+<td><code>docs/source/measurements_ref/tier_system.md</code> (<code>git rm</code>)</td>
+<td>Its content moves into the prose blocks.</td>
+</tr>
+<tr class="odd">
+<td><code>docs/source/_static/measurements-table.js</code>, <code>.css</code> (create)</td>
+<td>The enhancer. It does nothing on a page without <code>table.pht-coltable</code>.</td>
+</tr>
+<tr class="even">
+<td><code>docs/source/conf.py</code> (modify)</td>
+<td>Register the JS and CSS; add <code>measurements_ref/_*.md</code> to <code>exclude_patterns</code> (<code>:148-154</code>).</td>
+</tr>
+<tr class="odd">
+<td><code>.gitignore</code> (<code>:74-80</code>)</td>
+<td>Re-include <code>_overview_prose.md</code> instead of <code>tier_system.md</code>.</td>
+</tr>
+<tr class="even">
+<td><code>tests/unit/docs/test_measurements_ref_extension.py</code> (rewrite)</td>
+<td>Generator tests.</td>
+</tr>
+<tr class="odd">
+<td><code>tests/unit/schema/test_rst_cell_helpers.py</code> (create)</td>
+<td>Tests for the exported helpers.</td>
+</tr>
+<tr class="even">
+<td><code>tests/e2e/docs/__init__.py</code>, <code>tests/e2e/docs/test_measurements_tables.py</code> (create)</td>
+<td>Playwright checks against a built tree.</td>
+</tr>
+<tr class="odd">
+<td><code>docs/superpowers/plans/2026-12-14-measurements-reference-tables/build_docs.sbatch</code> (create)</td>
+<td>The docs build job.</td>
+</tr>
+<tr class="even">
+<td>Links and guides (modify)</td>
+<td>The spec §9 list, verbatim.</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="d1-dependency-graph">Dependency graph</h2>
+<pre><code>T1 rows ─┬─&gt; T3 table pages ─&gt; T4 overview + cleanup ─┐
+T2 ops ──┘                                            ├─&gt; T6 build + e2e ─&gt; T7 regression
+T5 JS/CSS (markup contract only; new files only) ─────┘   (T5 runs alongside A and B)</code></pre>
+<h3 id="d1-markup-contract-t3-t5-t6">Markup contract (T3, T5, T6)</h3>
+<ul>
+<li><strong>Table.</strong> <code>.. list-table::</code> with <code>:class: pht-coltable pht-coltable-{key}</code>, where <code>{key}</code> is <code>outputs</code>, <code>quality-control</code> or <code>metadata</code>. These names are fixed points of <code>docutils.parsers.rst.directives.class_option</code> (H1). The JS keys off <code>pht-coltable</code> and reads the page's table key from the JSON <code>"table"</code> field.</li>
+<li><strong>Rows.</strong>
+<ul>
+<li>The first cell of every body row holds exactly one inline literal: the header.</li>
+<li>The Description cell holds the <code>desc</code> paragraph, then <code>.. container:: pht-extra</code> with any shared-column note, switch sentence, <code>bio_desc</code> and image.</li>
+<li>The Operation cell holds <code>:py:class:</code> links, or the shared wording.</li>
+<li>The Tier cell holds <code>member.use_badge</code>.</li>
+</ul></li>
+<li><strong>Change notes.</strong> After the table, a <code>Change notes</code> section has one <code>.. container:: pht-note</code> per schema with a <code>change_note()</code>. Each container is preceded by a target <code>.. _pht-note-{schema-lowercase}:</code>, so it carries a stable id.</li>
+<li><strong>JSON.</strong> A <code>.. raw:: html</code> block holding <code>&lt;script type="application/json" class="pht-coltable-data"&gt;…&lt;/script&gt;</code>, with <code>&lt;/</code> escaped as <code>&lt;\/</code> (L6). Its shape is <code>{"table": key, "columns": {header: ColumnJSON}, "operations": {name: OperationJSON}}</code>, and the <code>columns</code> keys are exactly the table's first-cell headers.</li>
+<li><strong>ColumnJSON</strong> keys:
+<ul>
+<li><code>label</code>, <code>schema</code>, <code>stage</code>;</li>
+<li><code>kind</code>, <code>tier</code> (from <code>resolved_kind</code>/<code>resolved_tier</code>);</li>
+<li><code>derivation</code>, <code>derives_from</code> (token), <code>family</code> (the <code>metric_family()</code> of the member's own schema);</li>
+<li><code>categories</code> (labels), <code>operations</code> (names), <code>placeholders</code> (<code>{token: html}</code>), <code>note_id</code> (or <code>null</code>);</li>
+<li><code>group</code>, <code>written_by</code>, <code>rembi</code> (metadata rows);</li>
+<li><code>""</code>/<code>[]</code>/<code>null</code> for keys that don't apply.</li>
+</ul></li>
+<li><strong>OperationJSON</strong> keys: <code>group</code> (slug), <code>group_caption</code>, <code>summary</code> (html), <code>params</code> (<code>[{name, type, default, required, desc}]</code>), <code>facts</code> (<code>[[label, html]]</code>), <code>columns</code> (<code>[header]</code>).</li>
+<li><strong>Prose in JSON</strong> is HTML from <code>_json_prose(rst_text) -&gt; str</code>: escape, then turn <code>``x``</code> into <code>&lt;code&gt;x&lt;/code&gt;</code>, then strip any other <code>:role:</code> down to its text (M8).</li>
+<li><strong>Hash.</strong> It holds one of <code>#col-&lt;encodeURIComponent(header)&gt;</code>, <code>#category=&lt;CATEGORIES label&gt;</code> or <code>#family=&lt;schema token&gt;</code> (M2).</li>
+</ul>
+<hr />
+<h2 id="d1-phase-1-records">Phase 1: records</h2>
+<h3 id="d1-task-1-column-rows-and-placement">Task 1: Column rows and placement</h3>
+<p><strong>Files:</strong> Modify <code>docs/source/_extensions/measurements_ref.py</code>. Test <code>tests/unit/docs/test_measurements_ref_extension.py</code>.</p>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes (existing): <code>_operation_pages</code>, <code>_written_headers</code>, <code>_owners</code>, <code>_shared_layout</code>, <code>_stage_sections</code>, <code>_emitted_members</code>, <code>_public_measurement_info_classes</code>, <code>_NOT_IN_OUTPUT_TABLES</code>, <code>_SharedSection</code>.</li>
+<li>Changes (M1): <code>_SharedSection</code> gains <code>key: str</code> and <code>group_slug: str | None</code>, set in <code>_shared_layout</code>/<code>_stage_sections</code>. <code>stages</code> sections get <code>key="stages"</code> and the group's slug.</li>
+<li>Produces:
+<ul>
+<li><code>_TABLES = ("outputs", "quality-control", "metadata")</code></li>
+<li><code>_TABLE_TITLES = {"outputs": "Measurement outputs", "quality-control": "Quality control", "metadata": "Metadata"}</code></li>
+<li><code>_TABLE_DOCNAMES = {"outputs": "outputs", "quality-control": "quality_control", "metadata": "metadata"}</code></li>
+<li><code>_STAGES = {"outputs": ("Object measurements", "Growth models", "Identity"), "quality-control": ("Quality checks", "Plate correction", "Curation"), "metadata": ()}</code></li>
+<li><code>_PLACEMENT: dict[tuple[str, str | None], tuple[str, str]]</code>. It maps <code>("group", slug)</code> or <code>(section_key, group_slug)</code> to <code>(table, stage)</code>, exactly per spec §6.</li>
+<li><code>@dataclass(frozen=True) class _ColumnRow: header: str; member: Any; info: type; table: str; stage: str; group: str; operations: tuple[str, ...]; shared_wording: str; note: str</code>
+<ul>
+<li><code>stage</code> is <code>""</code> for metadata rows, and <code>group</code> is <code>""</code> for others.</li>
+<li><code>header</code> falls back to <code>member.value</code> when <code>_written_headers</code> has no entry (L3).</li>
+<li><code>operations</code> for a stage-shared schema is every producer listing it in <code>shared_infos</code> (L8).</li>
+<li><code>shared_wording</code> is "Every quality check", "Every growth model", "Every row", "With a metadata file" or "After curation", or <code>""</code>.</li>
+<li><code>note</code> is the shared entry's note or section intro, formatted, or <code>""</code> (H2).</li>
+</ul></li>
+<li><code>_column_rows(pages) -&gt; tuple[_ColumnRow, ...]</code>, ordered by table, then stage, then declaration.</li>
+</ul></li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Write the failing tests</strong></li>
+</ul>
+<div class="sourceCode" id="d1-cb2"><pre class="sourceCode python"><code class="sourceCode python"><span id="d1-cb2-1"><a href="#d1-cb2-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_documented_member_has_exactly_one_row(ext): ...      <span class="co"># documented ∪ metadata members == rows&#39; members, no duplicates</span></span>
+<span id="d1-cb2-2"><a href="#d1-cb2-2" aria-hidden="true" tabindex="-1"></a><span class="at">@pytest.mark.parametrize</span>(<span class="st">&quot;header, table, stage&quot;</span>, [</span>
+<span id="d1-cb2-3"><a href="#d1-cb2-3" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;Size_Area&quot;</span>, <span class="st">&quot;outputs&quot;</span>, <span class="st">&quot;Object measurements&quot;</span>),</span>
+<span id="d1-cb2-4"><a href="#d1-cb2-4" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;Bbox_CenterRR&quot;</span>, <span class="st">&quot;outputs&quot;</span>, <span class="st">&quot;Object measurements&quot;</span>),</span>
+<span id="d1-cb2-5"><a href="#d1-cb2-5" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;ModelMetrics_&lt;metric&gt;_R2&quot;</span>, <span class="st">&quot;outputs&quot;</span>, <span class="st">&quot;Growth models&quot;</span>),</span>
+<span id="d1-cb2-6"><a href="#d1-cb2-6" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;Object_Label&quot;</span>, <span class="st">&quot;outputs&quot;</span>, <span class="st">&quot;Identity&quot;</span>),</span>
+<span id="d1-cb2-7"><a href="#d1-cb2-7" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;Grid_RowNum&quot;</span>, <span class="st">&quot;outputs&quot;</span>, <span class="st">&quot;Identity&quot;</span>),</span>
+<span id="d1-cb2-8"><a href="#d1-cb2-8" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;QC_&lt;name&gt;_Flag&quot;</span>, <span class="st">&quot;quality-control&quot;</span>, <span class="st">&quot;Quality checks&quot;</span>),</span>
+<span id="d1-cb2-9"><a href="#d1-cb2-9" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;EdgeCorrection_NewVal-&lt;column&gt;&quot;</span>, <span class="st">&quot;quality-control&quot;</span>, <span class="st">&quot;Plate correction&quot;</span>),</span>
+<span id="d1-cb2-10"><a href="#d1-cb2-10" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;Curation_Category&quot;</span>, <span class="st">&quot;quality-control&quot;</span>, <span class="st">&quot;Curation&quot;</span>),</span>
+<span id="d1-cb2-11"><a href="#d1-cb2-11" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;QC_MetadataOnly&quot;</span>, <span class="st">&quot;quality-control&quot;</span>, <span class="st">&quot;Curation&quot;</span>),</span>
+<span id="d1-cb2-12"><a href="#d1-cb2-12" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="d1-cb2-13"><a href="#d1-cb2-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_column_goes_in_the_spec_table(ext, header, table, stage): ...</span>
+<span id="d1-cb2-14"><a href="#d1-cb2-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_metadata_rows_carry_their_group(ext): ...                  <span class="co"># Metadata_ImageName → table &quot;metadata&quot;, group &quot;Image&quot;</span></span>
+<span id="d1-cb2-15"><a href="#d1-cb2-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_table_sizes_at_0_21_1(ext): ...                            <span class="co"># Counter == {&quot;outputs&quot;: 265, &quot;quality-control&quot;: 38, &quot;metadata&quot;: 70}</span></span>
+<span id="d1-cb2-16"><a href="#d1-cb2-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_stage_shared_rows_list_every_sharing_producer(ext): ...    <span class="co"># QC_&lt;name&gt;_Flag.operations == the 8 QC checks; shared_wording &quot;Every quality check&quot;</span></span>
+<span id="d1-cb2-17"><a href="#d1-cb2-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_shared_notes_are_carried(ext): ...                         <span class="co"># Grid_RowNum.note mentions GridImage; QC_MetadataOnly.note mentions --metadata; Bbox_* note says added to every row</span></span>
+<span id="d1-cb2-18"><a href="#d1-cb2-18" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_an_unplaced_group_or_section_fails_the_build(ext, monkeypatch): ...   <span class="co"># unknown slug/key → RuntimeError naming it, from _check_coverage</span></span>
+<span id="d1-cb2-19"><a href="#d1-cb2-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_a_several_schema_spanning_both_tables_fails_the_build(ext, monkeypatch): ...</span></code></pre></div>
+<p>For the <code>Bbox_*</code> note: the <code>rows</code> intro is where today's page says it. Attach that sentence to every <code>BBOX</code> member's <code>note</code>.</p>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 2: Run</strong> <code>uv run pytest tests/unit/docs/test_measurements_ref_extension.py -k "row or table or placed or several or shared" -p no:cacheprovider -q</code>. Expected: FAIL (names undefined).</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Implement</strong> the <code>_SharedSection</code> fields, <code>_PLACEMENT</code>, <code>_ColumnRow</code> and <code>_column_rows</code>, and add the placement check to <code>_check_coverage</code>.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 4: Run the same command.</strong> Expected: PASS.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 5: Commit</strong> <code>docs(measurements): column rows and table placement</code>.</li>
+</ul>
+<h3 id="d1-task-2-operation-records-and-the-json-prose-converter">Task 2: Operation records and the JSON prose converter</h3>
+<p><strong>Files:</strong> Modify <code>docs/source/_extensions/measurements_ref.py</code>. Test <code>tests/unit/docs/test_measurements_ref_extension.py</code>.</p>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes (existing): <code>_operation_pages</code>, <code>_summary</code>, <code>_public_path</code>, <code>_optional_switches</code>, <code>_group_facts</code>, <code>cls.output_header_placeholders()</code>, <code>page.group.base.output_header_placeholders()</code>.</li>
+<li>Produces:
+<ul>
+<li><code>_json_prose(text: str) -&gt; str</code>, per the markup contract.</li>
+<li><code>@dataclass(frozen=True) class _OperationRecord: name: str; group_slug: str; group_caption: str; summary: str; api: str; params: tuple[dict[str, Any], ...]; switches: dict[type, str]; placeholders: dict[str, str]; facts: tuple[tuple[str, str], ...]</code>
+<ul>
+<li><code>placeholders</code> is the union of the producer's and <code>group.base</code>'s <code>output_header_placeholders()</code>, as raw RST (H3).</li>
+<li><code>facts</code> comes from <code>_group_facts(page)</code> (M4).</li>
+</ul></li>
+<li><code>_operation_records(pages) -&gt; dict[str, _OperationRecord]</code></li>
+<li><code>_param_rows(cls) -&gt; tuple[dict[str, Any], ...]</code>, keyed <code>name, type, default, required, desc</code> (M7):
+<ul>
+<li><code>required</code> is <code>cls.model_fields[n].is_required()</code>.</li>
+<li><code>default</code> is <code>repr(field.get_default(call_default_factory=True))</code> when not required, else <code>""</code>.</li>
+<li><code>type</code> falls back through the JSON schema's <code>type</code> → <code>anyOf</code> → <code>oneOf</code> → <code>enum</code> (values joined with <code>|</code>) → <code>"any"</code>.</li>
+<li><code>desc</code> is <code>_json_prose</code> of the schema description.</li>
+</ul></li>
+</ul></li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Write the failing tests</strong></li>
+</ul>
+<div class="sourceCode" id="d1-cb3"><pre class="sourceCode python"><code class="sourceCode python"><span id="d1-cb3-1"><a href="#d1-cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_measure_size_record(ext):</span>
+<span id="d1-cb3-2"><a href="#d1-cb3-2" aria-hidden="true" tabindex="-1"></a>    rec <span class="op">=</span> ext._operation_records(ext._operation_pages())[<span class="st">&quot;MeasureSize&quot;</span>]</span>
+<span id="d1-cb3-3"><a href="#d1-cb3-3" aria-hidden="true" tabindex="-1"></a>    p <span class="op">=</span> {r[<span class="st">&quot;name&quot;</span>]: r <span class="cf">for</span> r <span class="kw">in</span> rec.params}</span>
+<span id="d1-cb3-4"><a href="#d1-cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> p[<span class="st">&quot;angular_bins&quot;</span>] <span class="op">==</span> {<span class="op">**</span>p[<span class="st">&quot;angular_bins&quot;</span>], <span class="st">&quot;type&quot;</span>: <span class="st">&quot;integer&quot;</span>, <span class="st">&quot;default&quot;</span>: <span class="st">&quot;360&quot;</span>, <span class="st">&quot;required&quot;</span>: <span class="va">False</span>}</span>
+<span id="d1-cb3-5"><a href="#d1-cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> rec.api <span class="op">==</span> <span class="st">&quot;phenotypic.measure.MeasureSize&quot;</span></span>
+<span id="d1-cb3-6"><a href="#d1-cb3-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> rec.summary <span class="op">==</span> <span class="st">&quot;Measure the key size magnitudes of each detected colony.&quot;</span></span>
+<span id="d1-cb3-7"><a href="#d1-cb3-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_default_factory_fields_are_not_required(ext): ...           <span class="co"># every QC check&#39;s unmatched_groups: required False, default non-empty</span></span>
+<span id="d1-cb3-8"><a href="#d1-cb3-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_oneof_and_untyped_fields_get_a_type(ext): ...               <span class="co"># ExpectedVsDetectedCount.metadata, a linear-lag model&#39;s s0_prior: type != &quot;&quot;</span></span>
+<span id="d1-cb3-9"><a href="#d1-cb3-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_operation_has_a_record(ext): ...                      <span class="co"># names == page names (24 at 0.21.1)</span></span>
+<span id="d1-cb3-10"><a href="#d1-cb3-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_group_base_placeholders_are_included(ext): ...              <span class="co"># a QC check&#39;s placeholders has &quot;&lt;name&gt;&quot;; a model&#39;s has &quot;&lt;metric&gt;&quot;</span></span>
+<span id="d1-cb3-11"><a href="#d1-cb3-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_switches_are_found(ext): ...                                <span class="co"># MeasureColor: include_XYZ, include_xy; MeasureOrientationZones: include_diagnostics</span></span>
+<span id="d1-cb3-12"><a href="#d1-cb3-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_facts_say_edge_correction_is_not_written_by_the_cli(ext): ...</span>
+<span id="d1-cb3-13"><a href="#d1-cb3-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_json_prose_escapes_and_codes(ext):</span>
+<span id="d1-cb3-14"><a href="#d1-cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> ext._json_prose(<span class="st">&quot;a ``x&lt;y`` and :class:`Foo`&quot;</span>) <span class="op">==</span> <span class="st">&quot;a &lt;code&gt;x&amp;lt;y&lt;/code&gt; and Foo&quot;</span></span></code></pre></div>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 2: Run</strong> <code>-k "record or required or oneof or placeholders or switches or facts or json_prose"</code>. Expected: FAIL.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Implement.</strong> Facts reuse <code>_group_facts</code>, converted with <code>_json_prose</code>.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 4: Run the same tests.</strong> Expected: PASS.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 5: Commit</strong> <code>docs(measurements): operation records for the detail drawer</code>.</li>
+</ul>
+<h2 id="d1-phase-2-pages">Phase 2: pages</h2>
+<h3 id="d1-task-3-public-cell-helpers-and-the-table-page-writer">Task 3: Public cell helpers and the table page writer</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>src/phenotypic/schema/_base/_measurement_info.py</code>, <code>src/phenotypic/schema/__init__.py</code>, <code>docs/source/_extensions/measurements_ref.py</code>.</li>
+<li>Create: <code>tests/unit/schema/test_rst_cell_helpers.py</code>.</li>
+<li>Test: <code>tests/unit/docs/test_measurements_ref_extension.py</code>.</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: Tasks 1–2; <code>member.use_badge</code>, <code>member.resolved_kind</code>, <code>member.resolved_tier</code>, <code>member.unit</code> (<code>UNITS.symbol</code>), <code>member.resolved_rembi_module</code> (M3), <code>member.bio_desc</code>, <code>member.image</code>, <code>info.change_note()</code>, <code>info.metric_family()</code>.</li>
+<li>Produces:
+<ul>
+<li><code>phenotypic.schema.rst_cell_text(text: str) -&gt; str</code> and <code>phenotypic.schema.rst_cell_block(text: str, indent: str) -&gt; list[str]</code>. These are the public forms of <code>_rst_cell_text</code>/<code>_cell_block</code>. <code>rst_table</code> calls the public names, and the private ones go.</li>
+<li><code>_unit_display(unit) -&gt; str</code>: <code>unit.symbol</code>, overridden to "unitless" and "—" for the two empty symbols (L4).</li>
+<li><code>_family_display(token: str) -&gt; str</code>: <code>getattr(phenotypic.schema, token).metric_family() + " family"</code> (L5).</li>
+<li><code>_build_table_page(table: str, rows: Sequence[_ColumnRow], ops: dict[str, _OperationRecord]) -&gt; str</code></li>
+<li><code>_column_json(row: _ColumnRow, ops) -&gt; dict</code></li>
+<li>Page labels: <code>measurements-outputs</code>, <code>measurements-quality-control</code>, <code>measurements-metadata</code>.</li>
+<li>Ledes: the prototype's. The Metadata lede reuses <code>_METADATA_INTRO</code>, which links <code>metadata_namespace</code> (L2).</li>
+</ul></li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Write the failing tests</strong></li>
+</ul>
+<div class="sourceCode" id="d1-cb4"><pre class="sourceCode python"><code class="sourceCode python"><span id="d1-cb4-1"><a href="#d1-cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/unit/schema/test_rst_cell_helpers.py</span></span>
+<span id="d1-cb4-2"><a href="#d1-cb4-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rst_cell_text_escapes_and_keeps_roles(): ...                <span class="co"># pins the current _rst_cell_text behaviour on a :math: + `|` desc</span></span>
+<span id="d1-cb4-3"><a href="#d1-cb4-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rst_cell_block_dedents_multiline_desc(): ...                <span class="co"># multi-line desc stays a paragraph, not a definition list</span></span>
+<span id="d1-cb4-4"><a href="#d1-cb4-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rst_table_output_is_unchanged(): ...                        <span class="co"># SIZE.rst_table() before == after (golden from main)</span></span>
+<span id="d1-cb4-5"><a href="#d1-cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="d1-cb4-6"><a href="#d1-cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># tests/unit/docs/test_measurements_ref_extension.py</span></span>
+<span id="d1-cb4-7"><a href="#d1-cb4-7" aria-hidden="true" tabindex="-1"></a><span class="at">@pytest.mark.parametrize</span>(<span class="st">&quot;docname, header&quot;</span>, [</span>
+<span id="d1-cb4-8"><a href="#d1-cb4-8" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;outputs&quot;</span>, [<span class="st">&quot;Column&quot;</span>, <span class="st">&quot;Description&quot;</span>, <span class="st">&quot;Unit&quot;</span>, <span class="st">&quot;Operation&quot;</span>, <span class="st">&quot;Derived from&quot;</span>, <span class="st">&quot;Tier&quot;</span>]),</span>
+<span id="d1-cb4-9"><a href="#d1-cb4-9" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;quality_control&quot;</span>, [<span class="st">&quot;Column&quot;</span>, <span class="st">&quot;Description&quot;</span>, <span class="st">&quot;Unit&quot;</span>, <span class="st">&quot;Operation&quot;</span>, <span class="st">&quot;Derived from&quot;</span>, <span class="st">&quot;Stage&quot;</span>]),</span>
+<span id="d1-cb4-10"><a href="#d1-cb4-10" aria-hidden="true" tabindex="-1"></a>    (<span class="st">&quot;metadata&quot;</span>, [<span class="st">&quot;Column&quot;</span>, <span class="st">&quot;Description&quot;</span>, <span class="st">&quot;Group&quot;</span>, <span class="st">&quot;Written by&quot;</span>, <span class="st">&quot;REMBI module&quot;</span>]),</span>
+<span id="d1-cb4-11"><a href="#d1-cb4-11" aria-hidden="true" tabindex="-1"></a>])</span>
+<span id="d1-cb4-12"><a href="#d1-cb4-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_table_columns_are_in_spec_order(reference, docname, header): ...</span>
+<span id="d1-cb4-13"><a href="#d1-cb4-13" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_table_class_names_survive_docutils(reference): ...          <span class="co"># each :class: value == directives.class_option(value) joined (H1)</span></span>
+<span id="d1-cb4-14"><a href="#d1-cb4-14" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_json_keys_equal_the_table_rows(reference): ...              <span class="co"># per page; same count, same headers</span></span>
+<span id="d1-cb4-15"><a href="#d1-cb4-15" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_json_never_closes_its_script(reference): ...                <span class="co"># no &quot;&lt;/&quot; inside the JSON payload (L6)</span></span>
+<span id="d1-cb4-16"><a href="#d1-cb4-16" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rows_show_written_headers(reference): ...                   <span class="co"># &quot;``QC_ICC_Metric``&quot; in quality_control; &quot;``QC_Metric``&quot; absent</span></span>
+<span id="d1-cb4-17"><a href="#d1-cb4-17" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_operation_cell_links_to_the_api_page(reference): ...        <span class="co"># &quot;:py:class:`MeasureSize &lt;phenotypic.measure.MeasureSize&gt;`&quot; in outputs</span></span>
+<span id="d1-cb4-18"><a href="#d1-cb4-18" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_pattern_token_is_defined(reference): ...              <span class="co"># for every header, each &lt;token&gt; ∈ its JSON placeholders (H3)</span></span>
+<span id="d1-cb4-19"><a href="#d1-cb4-19" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_shared_notes_and_switches_are_on_the_page(reference): ...   <span class="co"># GridImage note, --metadata note, Bbox note, &quot;Written only when ``include_XYZ=True``&quot; in RST (H2)</span></span>
+<span id="d1-cb4-20"><a href="#d1-cb4-20" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_change_notes_render_on_the_page(reference): ...             <span class="co"># outputs RST has a Change notes section with SIZE&#39;s versionchanged; Size_* rows&#39; note_id points at it (H2)</span></span>
+<span id="d1-cb4-21"><a href="#d1-cb4-21" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_bio_desc_and_image_are_on_the_page(reference): ...          <span class="co"># SIZE.AREA bio_desc text and &quot;/_static/measurements/&quot; image in outputs RST (M9)</span></span>
+<span id="d1-cb4-22"><a href="#d1-cb4-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rembi_is_per_member(reference): ...                         <span class="co"># Metadata_Time row shows Biosample, not SpecimenPreparation (M3)</span></span>
+<span id="d1-cb4-23"><a href="#d1-cb4-23" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_derived_from_reads_size_family(reference): ...              <span class="co"># 16 rows across outputs+QC show &quot;Size family&quot;; JSON derives_from &quot;SIZE&quot;</span></span>
+<span id="d1-cb4-24"><a href="#d1-cb4-24" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_unit_display_covers_every_unit(ext): ...                    <span class="co"># every UNITS member → non-empty _unit_display (L4)</span></span>
+<span id="d1-cb4-25"><a href="#d1-cb4-25" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_descriptions_escape_rst_markup(reference): ...              <span class="co"># port of test_generated_tables_escape_rst_markup</span></span>
+<span id="d1-cb4-26"><a href="#d1-cb4-26" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_no_header_only_list_table(reference): ...                   <span class="co"># no list-table with only its header row, on any page (L11)</span></span></code></pre></div>
+<p>The <code>reference</code> fixture keeps its shape, <code>{docname: rst}</code> from <code>_build_pages</code>. The docnames are now <code>index</code>, <code>outputs</code>, <code>quality_control</code> and <code>metadata</code>.</p>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 2: Run</strong> <code>uv run pytest tests/unit/schema/test_rst_cell_helpers.py tests/unit/docs/test_measurements_ref_extension.py -p no:cacheprovider -q</code>. Expected: the new tests FAIL.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Export the helpers.</strong> <code>rst_table</code>'s output must stay byte-identical. Capture <code>SIZE.rst_table()</code> on <code>main</code> as the golden first.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 4: Implement <code>_build_table_page</code> and <code>_column_json</code>, and write the three pages from <code>_build_pages</code>.</strong></li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 5: Run the same tests.</strong> Expected: PASS.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 6: Commit</strong> <code>docs(measurements): generate the three column-table pages</code> (with the schema helper export).</li>
+</ul>
+<h3 id="d1-task-4-overview-cleanup-links-and-guides">Task 4: Overview, cleanup, links and guides</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Modify: <code>docs/source/_extensions/measurements_ref.py</code> (<code>_build_overview_page</code>, <code>_overview_toctrees</code>, the cleanup lists, <code>_build_pages</code>). Delete the dead builders and helpers: <code>_operation_page</code>, <code>_build_shared_page</code>, <code>_build_metadata_page</code>, <code>_build_categories_page</code>, <code>_category_section</code>, <code>_class_section</code>, <code>_linked_class_heading</code>, <code>_section_label</code>, <code>_operation_label</code>, <code>_placeholder_block</code>, <code>_placeholder_sentence</code>, <code>_field_list</code>, <code>_OVERVIEW_INTRO</code>, <code>_CATEGORIES_INTRO</code>, and <code>_canonical_docnames</code>' docname strings (keep it, or its replacement, as the "documented" source for coverage) (L2).</li>
+<li>Create: <code>docs/source/measurements_ref/_overview_prose.md</code>. Run <code>git rm docs/source/measurements_ref/tier_system.md</code>.</li>
+<li>Modify: <code>docs/source/conf.py</code> (the <code>exclude_patterns</code> entry, plus registering Task 5's assets: append <code>"measurements-table.css"</code> to <code>html_css_files</code> and <code>("measurements-table.js", {"defer": "defer"})</code> to <code>html_js_files</code> at <code>:191-199</code>), <code>.gitignore</code>, and every file in spec §9, plus that section's comment and guide list (L1).</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Produces:
+<ul>
+<li><code>_HAND_WRITTEN_PAGES = frozenset({"_overview_prose.md"})</code></li>
+<li><code>_GENERATED_ENTRIES = frozenset({"index.rst", "outputs.rst", "quality_control.rst", "metadata.rst"})</code></li>
+<li><code>_RETIRED_ENTRIES</code> adds <code>measure</code>, <code>qc</code>, <code>models</code>, <code>correction</code>, <code>shared</code>, <code>categories</code>, <code>metadata</code> (the folder) and <code>tier_system.md</code>.</li>
+<li><code>_prose_include(block: str) -&gt; list[str]</code> returns the <code>.. include::</code> lines for one prose block.</li>
+</ul></li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Write the failing tests</strong></li>
+</ul>
+<div class="sourceCode" id="d1-cb5"><pre class="sourceCode python"><code class="sourceCode python"><span id="d1-cb5-1"><a href="#d1-cb5-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_sidebar_is_exactly_the_four_pages(reference): ...           <span class="co"># one hidden toctree in index: &quot;Overview &lt;self&gt;&quot;, outputs, quality_control, metadata</span></span>
+<span id="d1-cb5-2"><a href="#d1-cb5-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_tier_labels_are_in_the_generated_rst(reference):            <span class="co"># B1: labels in index.rst itself, not in the prose</span></span>
+<span id="d1-cb5-3"><a href="#d1-cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="st">&quot;.. _measurement-classification:&quot;</span> <span class="kw">in</span> reference[<span class="st">&quot;index&quot;</span>]</span>
+<span id="d1-cb5-4"><a href="#d1-cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> re.search(<span class="vs">r&quot;\.\. _measurement-tiers:\n\n\.\. include:: _overview_prose\.md&quot;</span>, reference[<span class="st">&quot;index&quot;</span>])</span>
+<span id="d1-cb5-5"><a href="#d1-cb5-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_prose_has_no_headings_or_labels(): ...                      <span class="co"># _overview_prose.md: no line starting &quot;#&quot;, no &quot;(…)=&quot; (B1)</span></span>
+<span id="d1-cb5-6"><a href="#d1-cb5-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_every_prose_block_exists_and_is_included(reference): ...    <span class="co"># each block&#39;s start/end markers exist once; index includes each</span></span>
+<span id="d1-cb5-7"><a href="#d1-cb5-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_category_anchors_and_links(reference): ...                  <span class="co"># &quot;.. _measurement-categories:&quot;, every member anchor, its desc verbatim, &quot;outputs.html#category=StartingMetrics&quot;, count 8 (M4, L10)</span></span>
+<span id="d1-cb5-8"><a href="#d1-cb5-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_file_table_uses_tsv_names(reference): ...                   <span class="co"># &quot;.tsv&quot; for by_feature/by_category/&lt;Model&gt;; no &quot;.csv&quot; in that table (M5)</span></span>
+<span id="d1-cb5-9"><a href="#d1-cb5-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_overview_counts_match_the_rows(reference): ...</span>
+<span id="d1-cb5-10"><a href="#d1-cb5-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_setup_generates_the_new_pages_before_source_discovery(tmp_path, monkeypatch): ...   <span class="co"># rewrite of the old test (L2)</span></span>
+<span id="d1-cb5-11"><a href="#d1-cb5-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rebuild_removes_retired_entries_and_keeps_the_prose(tmp_path, monkeypatch): ...</span>
+<span id="d1-cb5-12"><a href="#d1-cb5-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_no_file_references_a_retired_label_or_path(): ...           <span class="co"># docs/source (minus _build and generated pages) + src/: no &quot;measurement-op-&quot;, &quot;measurement-info-&quot;, &quot;measurements_ref/tier_system&quot;, &quot;measurements_ref/categories&quot;, &quot;measurements_ref/shared&quot;, &quot;measurements_ref/metadata/index&quot;, &quot;measurements_ref/measure/&quot;</span></span></code></pre></div>
+<p>Delete these tests, which pin the retired layout (L2):</p>
+<ul>
+<li><code>test_one_page_per_table_producer_plus_the_section_pages</code></li>
+<li><code>test_sidebar_is_overview_block_then_one_captioned_group_per_stage</code></li>
+<li><code>test_only_the_overview_carries_toctrees</code></li>
+<li><code>test_setup_generates_pages_before_sphinx_source_discovery</code> (replaced above)</li>
+<li><code>test_tier_page_is_tracked_and_carries_the_badge_anchors</code></li>
+<li><code>test_every_documented_schema_has_exactly_one_anchor</code></li>
+<li><code>test_schema_anchors_sit_on_the_owning_page</code></li>
+<li><code>test_shared_schemas_repeat_on_each_producer_page_without_an_anchor</code></li>
+<li><code>test_parameter_switched_schemas_say_which_parameter</code> (now covered by T3)</li>
+<li><code>test_every_placeholder_on_a_page_is_defined_there</code>, <code>test_shared_page_defines_its_placeholders</code> and <code>test_texture_scale_placeholder_is_defined_with_its_default</code> (now covered by T3's token test; keep the texture default assertion there)</li>
+<li><code>test_class_section_renders_the_change_note_above_the_table</code> (now T3's change-notes test)</li>
+<li><code>test_a_schema_several_operations_declare_is_anchored_once_on_the_shared_page</code></li>
+<li><code>test_every_shared_page_section_comes_from_the_layout</code></li>
+<li><code>test_categories_page_has_one_section_per_category_with_verbatim_desc</code></li>
+<li><code>test_categories_page_lists_every_documented_member_once_with_its_type_badge</code></li>
+<li><code>test_every_category_row_links_to_a_real_schema_anchor</code></li>
+<li><code>test_every_badge_anchor_resolves_on_the_categories_page</code></li>
+<li><code>test_category_without_members_renders_a_sentence_not_an_empty_table</code> (its guard moves to T3's <code>test_no_header_only_list_table</code>, plus a "no members" sentence check here)</li>
+<li><code>test_category_rows_show_the_written_header_not_the_enum_value</code></li>
+</ul>
+<p>Keep the others, and re-point them at the new pages where they read page text.</p>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 2: Run</strong> the file. Expected: the new tests FAIL.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Write <code>_overview_prose.md</code>.</strong> Condense <code>tier_system.md</code> into <code>tiers-intro</code>, <code>tiers-table</code> (beginning with the tier table) and <code>tiers-derived</code>, as the prototype's overview does. Write the <code>reading</code> and <code>units</code> blocks from the prototype. No headings, no labels.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 4: Implement the overview</strong> in spec §7 order, then the cleanup lists, the <code>conf.py</code> exclude pattern and the <code>.gitignore</code>. Fix every link and guide in spec §9. In the root <code>CLAUDE.md</code>, "one page per table-producing measurer and analyzer … the page summary" becomes "three column tables … the docstring's first paragraph is the drawer summary".</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 5: Run</strong> <code>uv run pytest tests/unit/docs tests/unit/schema/test_rst_cell_helpers.py tests/unit/util/test_output_headers.py tests/unit/schema/test_no_metadata_literals.py -p no:cacheprovider -q</code>. Expected: PASS.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 6: Commit</strong> with explicit paths, including the <code>git rm</code>: <code>docs(measurements): overview absorbs tiers and categories; retire operation pages</code>.</li>
+</ul>
+<h2 id="d1-phase-3-browser">Phase 3: browser</h2>
+<h3 id="d1-task-5-enhancer-js-and-css">Task 5: Enhancer JS and CSS</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>docs/source/_static/measurements-table.js</code>, <code>docs/source/_static/measurements-table.css</code>. Only these two files. Task 4 registers them in <code>conf.py</code>, so this task shares no file with any other and runs in parallel.</li>
+</ul>
+<p><strong>Interfaces:</strong></p>
+<ul>
+<li>Consumes: the markup contract only.</li>
+<li>Produces: the DOM hooks Task 6 drives:
+<ul>
+<li><code>.pht-search</code>, <code>.pht-select</code>, <code>.pht-chip[aria-pressed]</code>;</li>
+<li><code>.pht-count</code>, <code>.pht-clear</code>, <code>.pht-copy</code>, <code>th[aria-sort]</code>;</li>
+<li><code>#pht-drawer.open</code>, <code>#pht-drawer .pht-drawer-title</code>;</li>
+<li>rows with <code>id="col-…"</code>.</li>
+</ul></li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Implement</strong>, porting the prototype's behaviour:<ul>
+<li><strong>Data.</strong> Build the rows from the DOM, joined to the JSON by header.</li>
+<li><strong>Controls.</strong> Add the controls from spec §8.2 per page. Read stages, groups and REMBI values from the JSON, never hard-coded.</li>
+<li><strong>Drawer.</strong> It clones the row's rendered description and <code>pht-extra</code>, the <code>pht-note</code> container for <code>note_id</code>, and the row's <code>&lt;a&gt;</code> elements for API links (L6). It never renders JSON as RST.</li>
+<li><strong>Hash.</strong> <code>#col-</code>, <code>#category=</code> and <code>#family=</code> work as spec §8.2 says. An unknown value is ignored silently, both on load and on <code>hashchange</code>.</li>
+<li><strong>Clamping.</strong> Clamp descriptions with CSS, and hide <code>pht-extra</code> in rows.</li>
+<li><strong>Inert elsewhere.</strong> If no <code>table.pht-coltable</code> exists, return immediately.</li>
+</ul></li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 2:</strong> Run <code>node --check docs/source/_static/measurements-table.js</code>. Expected: exit 0, with no output.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Commit</strong> <code>docs(measurements): table enhancer and drawer</code>.</li>
+</ul>
+<h3 id="d1-task-6-build-read-the-html-e2e">Task 6: Build, read the HTML, e2e</h3>
+<p><strong>Files:</strong></p>
+<ul>
+<li>Create: <code>docs/superpowers/plans/2026-12-14-measurements-reference-tables/build_docs.sbatch</code>, modelled on <code>docs/superpowers/plans/2026-09-25-measurement-categories/build_docs_categories.sbatch</code>. It runs on <code>short</code> with 8 CPUs, 32G and 1:30:00, and writes to <code>docs/_build/measurements-tables</code>.</li>
+<li>Create: <code>tests/e2e/docs/__init__.py</code> and <code>tests/e2e/docs/test_measurements_tables.py</code>. The module skips unless both <code>PLAYWRIGHT=1</code> and <code>PHENOTYPIC_DOCS_HTML</code> are set (L7). It serves the tree with <code>http.server</code> from a fixture thread.</li>
+</ul>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1: Write the e2e tests</strong></li>
+</ul>
+<div class="sourceCode" id="d1-cb6"><pre class="sourceCode python"><code class="sourceCode python"><span id="d1-cb6-1"><a href="#d1-cb6-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_rows_and_notes_present_without_js(...)          <span class="co"># JS-disabled context: per page, row count == JSON count; pht-extra and Change notes visible (Focus 3)</span></span>
+<span id="d1-cb6-2"><a href="#d1-cb6-2" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_search_filters_and_highlights(page)             <span class="co"># &quot;lag&quot; → count changes; &lt;mark&gt; present</span></span>
+<span id="d1-cb6-3"><a href="#d1-cb6-3" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_chip_and_select_combine(page)                   <span class="co"># Stage=Growth models AND Operation=LogGrowthModel</span></span>
+<span id="d1-cb6-4"><a href="#d1-cb6-4" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_row_opens_drawer_with_parameters(page)          <span class="co"># Size_Area → MeasureSize, angular_bins, default 360</span></span>
+<span id="d1-cb6-5"><a href="#d1-cb6-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_drawer_description_is_rendered(page)            <span class="co"># a :math: desc → no &quot;:math:&quot; text in the drawer (Focus 1)</span></span>
+<span id="d1-cb6-6"><a href="#d1-cb6-6" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_hash_opens_pattern_header(page)                 <span class="co"># quality_control.html#col-EdgeCorrection_NewVal-%3Ccolumn%3E; drawer shows &lt;column&gt; defined (Focus 2)</span></span>
+<span id="d1-cb6-7"><a href="#d1-cb6-7" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_family_link_crosses_pages(page)                 <span class="co"># QC row&#39;s &quot;Size family&quot; → outputs.html#family=SIZE, 14 rows, count line names the family</span></span>
+<span id="d1-cb6-8"><a href="#d1-cb6-8" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_category_link_filters_outputs(page)             <span class="co"># overview Starting Metrics → 8 rows</span></span>
+<span id="d1-cb6-9"><a href="#d1-cb6-9" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_bad_hash_is_ignored(page)                       <span class="co"># #category=bogus, #family=NOPE, #col-Nope → full table, no drawer, no console error (Focus 5)</span></span>
+<span id="d1-cb6-10"><a href="#d1-cb6-10" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_escape_closes_drawer_and_restores_focus(page)</span>
+<span id="d1-cb6-11"><a href="#d1-cb6-11" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_search_index_finds_headers()                    <span class="co"># searchindex.js has &quot;size_area&quot; and docname &quot;measurements_ref/outputs&quot; (Focus 4)</span></span>
+<span id="d1-cb6-12"><a href="#d1-cb6-12" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> test_api_badge_resolves_to_overview_tiers()          <span class="co"># api_reference/api/phenotypic.schema.SIZE.html badge href ends &quot;measurements_ref/index.html#measurement-tiers&quot; and the id exists there (B1)</span></span></code></pre></div>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 2: Submit the build.</strong> Run <code>sbatch --parsable --export=ALL,WORKTREE=$PWD docs/superpowers/plans/2026-12-14-measurements-reference-tables/build_docs.sbatch</code>. Check that the id matches <code>^[0-9]+$</code>, and confirm the job started with <code>scontrol show job</code>. Expected: <code>sphinx-build exit: 0</code>. Any warning that names <code>measurements_ref</code>, an anchor from §7, <code>_overview_prose</code>, <code>myst.header</code>, or a file changed in Task 4 is a failure.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3: Read the HTML</strong> of the four pages, checking it against spec §7 and §8. Confirm the tier badge <code>href</code> on <code>api_reference/api/phenotypic.schema.SIZE.html</code> resolves. This is a hard gate.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 4: Run the e2e</strong> with <code>PLAYWRIGHT=1 PHENOTYPIC_DOCS_HTML=docs/_build/measurements-tables uv run pytest tests/e2e/docs -p no:cacheprovider -q</code>. Expected: all PASS. A skip is reported as a skip, never as a pass.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 5: Commit</strong> the sbatch and the e2e: <code>test(docs): e2e for the measurements tables</code>.</li>
+</ul>
+<h2 id="d1-phase-4-gate">Phase 4: gate</h2>
+<h3 id="d1-task-7-regression-once">Task 7: Regression (once)</h3>
+<ul class="task-list">
+<li><input type="checkbox" disabled="" />
+<strong>Step 1:</strong> Run the affected surface by importers in one job: <code>tests/unit/docs</code>, <code>tests/unit/schema</code>, <code>tests/unit/util/test_output_headers.py</code>, plus every test that imports <code>rst_table</code>, found with <code>grep -rl "rst_table\|_rst_cell_text\|_cell_block" tests</code>.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 2:</strong> Run the full sharded unit regression once (the <code>run-phenotypic-test</code> skill, with the gate env synced with <code>--extra tune --extra topology</code>), and compare against <code>main</code> at <code>b84927738</code>. A new failure, re-run on its own first, is a blocker.</li>
+<li><input type="checkbox" disabled="" />
+<strong>Step 3:</strong> Run <code>uv run ruff check --fix</code> and <code>uv run mypy</code> on the changed Python files only.</li>
+</ul>
+<h2 id="d1-execution-orchestration">Execution (orchestration)</h2>
+<div class="scroll"><table>
+<thead>
+<tr class="header">
+<th>Cluster</th>
+<th>Tasks</th>
+<th>Model</th>
+<th>Gate after</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td>T1 → T2 (same file, one agent; Keystone)</td>
+<td>Opus</td>
+<td>light: diff + focused tests</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td>T3 → T4 (same file, one agent; Keystone + the anchor Seam)</td>
+<td>Opus</td>
+<td>light, then deep <code>implementation-test-reviewer</code> over A+B: anchors (B1), class names (H1), notes (H2), links, CLAUDE.md wording</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td>T5 (in parallel with A and B; it touches only its two new files)</td>
+<td>Opus</td>
+<td>review against the prototype and §8, including a jsdom run on a contract fixture</td>
+</tr>
+<tr class="even">
+<td>D</td>
+<td>T6 + T7</td>
+<td>the orchestrator runs the Slurm jobs; one agent writes the e2e</td>
+<td>final whole-branch review, then simplify, then a focused re-run</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each reviewer writes its report to <code>docs/superpowers/reports/2026-12-14-measurements-reference-tables/&lt;what-it-reviewed&gt;.md</code>.</p>
+</section></main>
+<footer>Rendered from docs/superpowers/specs/2026-12-14-measurements-reference-tables/design.md, docs/superpowers/plans/2026-12-14-measurements-reference-tables/plan.md. The Markdown is the source of truth: changes go there first, then this page is re-rendered.</footer>
+</div>

@@ -1,9 +1,10 @@
 """Release notes rendered above measurement tables by ``MeasurementInfo.change_note``.
 
 One constant per public-column change. Each is RST, rendered verbatim in the
-measurer's class docs, the enum's API page, and the Measurements reference
-page. Never copy these into ``Entry.desc``: descs are published into every
-run's README, so a release note there would ship with every future run.
+measurer's class docs, the enum's API page, and the Change notes section of the
+Measurements reference table that lists the enum's columns. Never copy these
+into ``Entry.desc``: descs are published into every run's README, so a release
+note there would ship with every future run.
 """
 
 import inspect

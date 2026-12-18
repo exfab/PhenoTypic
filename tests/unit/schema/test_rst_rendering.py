@@ -117,8 +117,7 @@ def test_every_cell_sits_under_its_own_column_header() -> None:
     # SIZE.AREA carries a Type badge, a category, bio_desc and an image, so
     # every optional column is present and a cell emitted out of header order
     # lands under the wrong heading without changing any row's cell count.
-    from phenotypic.schema import SIZE
-    from phenotypic.schema._base._measurement_info import _rst_cell_text
+    from phenotypic.schema import SIZE, rst_cell_text
 
     header, *rows = _list_table_rows(SIZE.rst_table())
     assert header == ["Name", "Description", "Type", "Categories", "Biology", "Image"]
@@ -127,7 +126,7 @@ def test_every_cell_sits_under_its_own_column_header() -> None:
     (area,) = [row for row in rows if row[0] == f"``{SIZE.AREA.label}``"]
     assert area[header.index("Type")] == SIZE.AREA.use_badge
     assert area[header.index("Categories")] == SIZE.AREA.category_badges
-    assert area[header.index("Biology")] == _rst_cell_text(SIZE.AREA.bio_desc)
+    assert area[header.index("Biology")] == rst_cell_text(SIZE.AREA.bio_desc)
     assert area[header.index("Image")].startswith(".. image::")
 
 

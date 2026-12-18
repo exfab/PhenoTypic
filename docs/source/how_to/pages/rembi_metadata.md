@@ -100,7 +100,7 @@ A label outside the vocabulary keeps a generic `Metadata_<Label>` header and
 routes to the manifest's `uncategorized` section. The full prefix vocabulary is
 documented in the {doc}`metadata namespace explanation
 </explanation/metadata_namespace>`; per-enum column lists are in the
-{doc}`metadata schema reference </measurements_ref/metadata/index>`.
+{doc}`Metadata table </measurements_ref/metadata>` of the Measurements reference.
 
 ## 2. Study profile — the `--study` YAML
 
@@ -118,7 +118,8 @@ module as a small file you keep beside the dataset:
 a same-named constant `Metadata*` column that came in via `--metadata`, so the
 study file is the single source of truth for run-level fields even if the CSV
 also carries them. Every field is optional. The available keys mirror the
-{ref}`STUDY <measurement-info-study>` and `EXPERIMENT` schema pages.
+`Study` and `Experiment` groups of the
+{doc}`Metadata table </measurements_ref/metadata>`.
 
 ## The output: `deliverables/rembi.yaml`
 

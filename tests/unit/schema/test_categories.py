@@ -238,8 +238,8 @@ def test_starting_metrics_membership_is_pinned() -> None:
     assert {m.value for m in members} == _STARTING_METRICS_HEADERS
     assert len(members) == 8
     assert {m.resolved_tier for m in members} <= {1, 2}
-    # schema.__all__ order, then member order; the Categories page and the
-    # Measurements table render in this order.
+    # schema.__all__ order, then member order; the CLI README's category
+    # section lists the members in this order.
     assert [m.value for m in members] == [
         "ColorLab_L*Medoid",
         "ColorLab_a*Medoid",
@@ -259,9 +259,9 @@ def test_every_category_has_a_member() -> None:
 
 @pytest.mark.parametrize("category", list(CATEGORIES), ids=lambda c: c.name)
 def test_category_desc_is_safe_to_emit_verbatim_as_rst(category: CATEGORIES) -> None:
-    # The generated Categories page writes each desc into RST unescaped (spec:
-    # "verbatim"). A word-initial *, `, | or _ would start inline markup and
-    # warn or mis-render while the docs build still exits 0.
+    # The Measurements Overview's Categories section writes each desc into RST
+    # unescaped (spec: "verbatim"). A word-initial *, `, | or _ would start
+    # inline markup and warn or mis-render while the docs build still exits 0.
     import re
 
     assert not re.search(r"(?:^|\s)[*`|_]", category.desc), category.desc

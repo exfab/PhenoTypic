@@ -77,7 +77,7 @@ docs/source/api_reference/api/
 #     phenotypic/_assets/measurements/ so /_static/measurements/* image refs resolve)
 docs/source/downloads.rst
 docs/source/measurements_ref/*
-!docs/source/measurements_ref/tier_system.md
+!docs/source/measurements_ref/_overview_prose.md
 docs/source/_static/measurements/
 
 # Project-specific

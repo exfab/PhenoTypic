@@ -3,7 +3,7 @@
 The reference renders each column through ``MeasurementProducer.output_header``;
 these tests run the producers and check the documented names, with their
 placeholders filled in, against the columns actually returned. Together with
-``tests/unit/docs/test_measurements_ref_extension.py`` (pages show
+``tests/unit/docs/test_measurements_ref_extension.py`` (table rows show
 ``output_header``) they close the loop from code to docs.
 """
 

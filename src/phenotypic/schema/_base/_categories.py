@@ -87,7 +87,7 @@ class CATEGORIES(str, Enum):
 
     @property
     def anchor(self) -> str:
-        """Stable Sphinx label of this category's section on the Categories page."""
+        """Stable Sphinx label of this category's section on the Measurements Overview."""
         return f"{_ANCHOR_PREFIX}{self.label.lower()}"
 
     @classmethod
