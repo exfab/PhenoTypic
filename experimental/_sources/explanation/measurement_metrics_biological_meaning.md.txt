@@ -6,7 +6,7 @@ and when to use it.
 
 > For *how to apply* each metric — which to report directly vs. use as a
 > classifier feature — see
-> {doc}`Tier System </measurements_ref/tier_system>`.
+> {ref}`Tiers <measurement-tiers>` in the Measurements reference.
 
 ## Size Metrics (MeasureSize)
 
@@ -14,7 +14,7 @@ and when to use it.
 Size magnitudes moved from `MeasureShape` to `MeasureSize`, and the radius
 columns were rebuilt. `Size_MedianRadius`, `Size_MeanRadius` and
 `Size_MaxRadius` are **not** the retired `Shape_*` columns of the same name;
-see the rename table on the {ref}`SIZE reference <measurement-info-size>`.
+see the rename table on the {class}`~phenotypic.schema.SIZE` API page.
 ```
 
 | Metric | Unit | Biological meaning |

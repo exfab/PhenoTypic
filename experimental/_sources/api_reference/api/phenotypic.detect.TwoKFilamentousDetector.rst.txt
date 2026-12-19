@@ -1,3 +1,6 @@
+
+
+
 phenotypic.detect.TwoKFilamentousDetector
 =========================================
 
@@ -16,34 +19,10 @@ phenotypic.detect.TwoKFilamentousDetector
    .. autosummary::
       :nosignatures:
    
-      ~TwoKFilamentousDetector.__init__
       ~TwoKFilamentousDetector.apply
-      ~TwoKFilamentousDetector.construct
-      ~TwoKFilamentousDetector.copy
-      ~TwoKFilamentousDetector.dict
       ~TwoKFilamentousDetector.from_json
-      ~TwoKFilamentousDetector.from_orm
-      ~TwoKFilamentousDetector.json
-      ~TwoKFilamentousDetector.model_construct
-      ~TwoKFilamentousDetector.model_copy
-      ~TwoKFilamentousDetector.model_dump
-      ~TwoKFilamentousDetector.model_dump_json
-      ~TwoKFilamentousDetector.model_json_schema
-      ~TwoKFilamentousDetector.model_parametrized_name
-      ~TwoKFilamentousDetector.model_post_init
-      ~TwoKFilamentousDetector.model_rebuild
-      ~TwoKFilamentousDetector.model_validate
-      ~TwoKFilamentousDetector.model_validate_json
-      ~TwoKFilamentousDetector.model_validate_strings
-      ~TwoKFilamentousDetector.parse_file
-      ~TwoKFilamentousDetector.parse_obj
-      ~TwoKFilamentousDetector.parse_raw
       ~TwoKFilamentousDetector.preflight_requirements
-      ~TwoKFilamentousDetector.schema
-      ~TwoKFilamentousDetector.schema_json
       ~TwoKFilamentousDetector.to_json
-      ~TwoKFilamentousDetector.update_forward_refs
-      ~TwoKFilamentousDetector.validate
       ~TwoKFilamentousDetector.widget
    
    
@@ -58,11 +37,6 @@ phenotypic.detect.TwoKFilamentousDetector
       ~TwoKFilamentousDetector.delta
       ~TwoKFilamentousDetector.gamma
       ~TwoKFilamentousDetector.gauss_n_iter
-      ~TwoKFilamentousDetector.model_computed_fields
-      ~TwoKFilamentousDetector.model_config
-      ~TwoKFilamentousDetector.model_extra
-      ~TwoKFilamentousDetector.model_fields
-      ~TwoKFilamentousDetector.model_fields_set
       ~TwoKFilamentousDetector.branch_base
       ~TwoKFilamentousDetector.n_orient
       ~TwoKFilamentousDetector.min_wavelength

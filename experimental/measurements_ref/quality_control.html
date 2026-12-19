@@ -1,0 +1,2701 @@
+
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Quality control &#8212; PhenoTypic</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=8878045cc6db502f8baf" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=03e43079" />
+    <link rel="stylesheet" type="text/css" href="../_static/togglebutton.css?v=13237357" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5be6c258" />
+    <link rel="stylesheet" type="text/css" href="../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../_static/measurements-table.css?v=3ea2e4e0" />
+  
+  <!-- So that users can add custom icons -->
+  <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf" />
+
+    <script src="../_static/documentation_options.js?v=21a4b4a6"></script>
+    <script src="../_static/doctools.js?v=9bcbadda"></script>
+    <script src="../_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script>let toggleHintShow = 'Click to show';</script>
+    <script>let toggleHintHide = 'Click to hide';</script>
+    <script>let toggleOpenOnPrint = 'true';</script>
+    <script src="../_static/togglebutton.js?v=4a39c7ea"></script>
+    <script src="../_static/design-tabs.js?v=f930bc37"></script>
+    <script>var togglebuttonSelector = '.toggle, .admonition.dropdown';</script>
+    <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'measurements_ref/quality_control';</script>
+    <script>
+        DOCUMENTATION_OPTIONS.theme_version = '0.16.1';
+        DOCUMENTATION_OPTIONS.theme_switcher_json_url = 'https://exfab.github.io/PhenoTypic/versions.json';
+        DOCUMENTATION_OPTIONS.theme_switcher_version_match = 'dev';
+        DOCUMENTATION_OPTIONS.show_version_warning_banner =
+            true;
+        </script>
+    <script src="../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../_static/measurements-table.js?v=558ad885"></script>
+    <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/measurements_ref/quality_control.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Metadata" href="metadata.html" />
+    <link rel="prev" title="Measurement outputs" href="outputs.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="0.21.1" />
+  </head>
+  
+  
+  <body data-bs-spy="scroll" data-bs-target=".bd-toc-nav" data-offset="180" data-bs-root-margin="0px 0px -60%" data-default-mode="">
+
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+     
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+    
+    
+      
+    
+    
+    <img src="../_static/light_logo_exfab.svg" class="logo__image only-light" alt="PhenoTypic"/>
+    <img src="../_static/gradient_logo_exfab.svg" class="logo__image only-dark pst-js-only" alt="PhenoTypic"/>
+  
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item current active">
+      <a class="nav-link nav-internal" href="index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-2"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-2"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-2"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-2">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+      
+        <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-tutorials">
+        Tutorials
+      </button>
+      <ul id="pst-nav-tutorials" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/getting_started.html">
+            Getting Started
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/python_api.html">
+            Python API
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../tutorials/gui/index.html">
+            GUI
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item nav-link" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-guides">
+        Guides
+      </button>
+      <ul id="pst-nav-guides" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../how_to/index.html">
+            How-To Guides
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../explanation/index.html">
+            Explanation
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../extending/index.html">
+            Extending PhenoTypic
+          </a>
+        </li>
+      </ul>
+    </li>
+
+    
+    <li class="nav-item current active">
+      <a class="nav-link nav-internal" href="index.html">
+        Measurements
+      </a>
+    </li>
+
+    
+    
+    
+      <li class="nav-item">
+        <a class="nav-link nav-internal" href="../api_reference/index.html">
+          API Reference
+        </a>
+      </li>
+    
+
+    
+    <li class="nav-item dropdown">
+      <button class="btn dropdown-toggle nav-item" type="button"
+              data-bs-toggle="dropdown" aria-expanded="false"
+              aria-controls="pst-nav-more-links">More</button>
+      <ul id="pst-nav-more-links" class="dropdown-menu">
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../contrib_guide/index.html">
+            Developer Guide
+          </a>
+        </li>
+        <li>
+          <a class="nav-link dropdown-item nav-internal"
+             href="../downloads.html">
+            Downloads
+          </a>
+        </li>
+      </ul>
+    </li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+<div class="version-switcher__container dropdown pst-js-only">
+  <button id="pst-version-switcher-button-3"
+    type="button"
+    class="version-switcher__button btn btn-sm dropdown-toggle"
+    data-bs-toggle="dropdown"
+    aria-haspopup="listbox"
+    aria-controls="pst-version-switcher-list-3"
+    aria-label="Version switcher list"
+  >
+    Choose version  <!-- this text may get changed later by javascript -->
+    <span class="caret"></span>
+  </button>
+  <div id="pst-version-switcher-list-3"
+    class="version-switcher__menu dropdown-menu list-group-flush py-0"
+    role="listbox" aria-labelledby="pst-version-switcher-button-3">
+    <!-- dropdown will be populated by javascript on page load -->
+  </div>
+</div></div>
+        
+          <div class="navbar-item">
+
+<button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button pst-js-only" aria-label="Color mode" data-bs-title="Color mode"  data-bs-placement="bottom" data-bs-toggle="tooltip">
+  <i class="theme-switch fa-solid fa-sun                fa-lg" data-mode="light" title="Light"></i>
+  <i class="theme-switch fa-solid fa-moon               fa-lg" data-mode="dark"  title="Dark"></i>
+  <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto"  title="System Settings"></i>
+</button></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/exfab/PhenoTypic" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i>
+            <span class="sr-only">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="index.html">Overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="outputs.html">Measurement outputs</a></li>
+<li class="toctree-l1 current active"><a class="current reference internal" href="#">Quality control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="metadata.html">Metadata</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-home"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Measurements</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Quality control</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="quality-control">
+<span id="measurements-quality-control"></span><h1>Quality control<a class="headerlink" href="#quality-control" title="Link to this heading">#</a></h1>
+<p>Columns that tell you whether to trust a row or a plate, rather than measure the colony. Quality checks write a flag, a metric and a status per check; plate correction writes corrected values beside the originals.</p>
+<div class="pst-scrollable-table-container"><table class="pht-coltable pht-coltable-quality-control table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Column</p></th>
+<th class="head"><p>Description</p></th>
+<th class="head"><p>Unit</p></th>
+<th class="head"><p>Operation</p></th>
+<th class="head"><p>Derived from</p></th>
+<th class="head"><p>Stage</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Detected</span></code></p></td>
+<td><p>Detected colony count in the group.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ExpectedVsDetectedCount.html#phenotypic.analysis.ExpectedVsDetectedCount" title="phenotypic.analysis.ExpectedVsDetectedCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Expected</span></code></p></td>
+<td><p>Expected colony count from the metadata frame.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ExpectedVsDetectedCount.html#phenotypic.analysis.ExpectedVsDetectedCount" title="phenotypic.analysis.ExpectedVsDetectedCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Delta</span></code></p></td>
+<td><p>Detected minus expected colony count in the group, so it is negative when colonies are missing and positive when there are extra detections. It is Detected − Expected.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ExpectedVsDetectedCount.html#phenotypic.analysis.ExpectedVsDetectedCount" title="phenotypic.analysis.ExpectedVsDetectedCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Outcome</span></code></p></td>
+<td><p>Which exit produced this condition’s result, as a closed set of strings. <code class="docutils literal notranslate"><span class="pre">found</span></code> — a window was proposed, and <code class="docutils literal notranslate"><span class="pre">Start</span></code>/<code class="docutils literal notranslate"><span class="pre">End</span></code> give it. <code class="docutils literal notranslate"><span class="pre">too_few_frames</span></code> — the condition has fewer frames with a defined mean CV than the shortest series the rule will assess, so there was nothing to read (<code class="docutils literal notranslate"><span class="pre">NFramesCounted</span></code> says how few; zero means no replicate group ever reached the minimum replicate count). <code class="docutils literal notranslate"><span class="pre">too_few_evaluable_frames</span></code> — the series is long enough, but fewer than four of its interior frames yield a finite curvature once the excluded end margins are removed. <code class="docutils literal notranslate"><span class="pre">too_noisy</span></code> — the run-wide abrupt-change bar sits inside this condition’s own curvature noise, so the test could not tell an event from jitter, and the rule abstains rather than guessing (<code class="docutils literal notranslate"><span class="pre">Bar</span></code> and <code class="docutils literal notranslate"><span class="pre">NGroups</span></code> are the context). The bar is pooled over the run’s conditions, so a condition analyzed alone never gets this outcome at the default settings. <code class="docutils literal notranslate"><span class="pre">no_smoothed_value</span></code> — the smoothed trend is undefined at every frame. <code class="docutils literal notranslate"><span class="pre">abrupt_event_at_start</span></code> — the window would be empty: the last frame it could end at is at or before the frame it would open at. The name is the reference’s; in practice this is reached when the condition’s best agreement comes in its last evaluable frames, so no event can follow the start. Only <code class="docutils literal notranslate"><span class="pre">found</span></code> can pass; every other value fails.</p></td>
+<td><p>—</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Start</span></code></p></td>
+<td><p>First frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
+<td><p>frame</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_End</span></code></p></td>
+<td><p>Last frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
+<td><p>frame</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Reason</span></code></p></td>
+<td><p>The rule’s own sentence describing why no window was proposed, kept verbatim (e.g. <code class="docutils literal notranslate"><span class="pre">only</span> <span class="pre">6</span> <span class="pre">frames</span></code>, <code class="docutils literal notranslate"><span class="pre">bar</span> <span class="pre">is</span> <span class="pre">1.1x</span> <span class="pre">this</span> <span class="pre">curve's</span> <span class="pre">own</span> <span class="pre">noise</span> <span class="pre">(&lt;3):</span> <span class="pre">not</span> <span class="pre">assessable</span></code>). Empty when <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>. <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is the machine-readable form; this is the human-readable one, and it is never parsed.</p></td>
+<td><p>—</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_BestCV</span></code></p></td>
+<td><p>Smallest per-frame mean replicate CV anywhere in the condition’s series — how close a condition with no window came to agreeing. Carried because every windowless condition shares the same failing metric and so cannot be ranked by it; null when no frame counted.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Bar</span></code></p></td>
+<td><p>The abrupt-change threshold on curvature, in CV units per frame squared. <strong>One run-level value, identical on every row of every condition</strong>: it is pooled over all conditions in the run by design, so that each is judged against the same absolute standard. A consequence worth knowing: adding or removing a condition can move another condition’s window. Null when no condition contributed a finite curvature.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_NGroups</span></code></p></td>
+<td><p>Median number of replicate groups standing behind each counted frame’s mean CV — the sample size the condition’s verdict rests on. Rounded to the nearest whole group, halves to even, so counted-group counts of 3 and 4 report 4. Null when no frame counted.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_NFramesCounted</span></code></p></td>
+<td><p>Frames at which at least one replicate group reached the minimum replicate count and had a usable mean, so a mean CV is defined. Frames with no defined mean CV are absent from the series, not zero.</p></td>
+<td><p>frame</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Filled</span></code></p></td>
+<td><p>Distinct grid cells holding at least one colony (doublets count once).</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.GridOccupancy.html#phenotypic.analysis.GridOccupancy" title="phenotypic.analysis.GridOccupancy"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridOccupancy</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Expected</span></code></p></td>
+<td><p>Expected grid-cell count from the metadata frame (rows per group).</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.GridOccupancy.html#phenotypic.analysis.GridOccupancy" title="phenotypic.analysis.GridOccupancy"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridOccupancy</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Vacant</span></code></p></td>
+<td><p>Number of expected grid cells in the group that hold no colony. It is Expected - Filled, floored at 0.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.GridOccupancy.html#phenotypic.analysis.GridOccupancy" title="phenotypic.analysis.GridOccupancy"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridOccupancy</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_NumSubjects</span></code></p></td>
+<td><p>Distinct subjects (for example timepoints) in the two-way model.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ICC.html#phenotypic.analysis.ICC" title="phenotypic.analysis.ICC"><code class="xref py py-class docutils literal notranslate"><span class="pre">ICC</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_NumRaters</span></code></p></td>
+<td><p>Replicates per subject in the two-way model.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ICC.html#phenotypic.analysis.ICC" title="phenotypic.analysis.ICC"><code class="xref py py-class docutils literal notranslate"><span class="pre">ICC</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_NumMembers</span></code></p></td>
+<td><p>Total measurements contributing to the ICC.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ICC.html#phenotypic.analysis.ICC" title="phenotypic.analysis.ICC"><code class="xref py py-class docutils literal notranslate"><span class="pre">ICC</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_Median</span></code></p></td>
+<td><p>Group median of the measurement.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.MaxModifiedZScore.html#phenotypic.analysis.MaxModifiedZScore" title="phenotypic.analysis.MaxModifiedZScore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxModifiedZScore</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_MAD</span></code></p></td>
+<td><p>Median absolute deviation used to scale the modified Z-score.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.MaxModifiedZScore.html#phenotypic.analysis.MaxModifiedZScore" title="phenotypic.analysis.MaxModifiedZScore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxModifiedZScore</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_NumMembers</span></code></p></td>
+<td><p>Members contributing to the statistic.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.MaxModifiedZScore.html#phenotypic.analysis.MaxModifiedZScore" title="phenotypic.analysis.MaxModifiedZScore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxModifiedZScore</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_Median</span></code></p></td>
+<td><p>Group median of the measurement.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.RelativeMAD.html#phenotypic.analysis.RelativeMAD" title="phenotypic.analysis.RelativeMAD"><code class="xref py py-class docutils literal notranslate"><span class="pre">RelativeMAD</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_MAD</span></code></p></td>
+<td><p>Median absolute deviation (raw, before normalization).</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.RelativeMAD.html#phenotypic.analysis.RelativeMAD" title="phenotypic.analysis.RelativeMAD"><code class="xref py py-class docutils literal notranslate"><span class="pre">RelativeMAD</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_NumMembers</span></code></p></td>
+<td><p>Members contributing to the statistic.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.RelativeMAD.html#phenotypic.analysis.RelativeMAD" title="phenotypic.analysis.RelativeMAD"><code class="xref py py-class docutils literal notranslate"><span class="pre">RelativeMAD</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_Value</span></code></p></td>
+<td><p>Standard error of the replicates’ mean at this group and time point, before it is divided by the mean. It is the raw SE, stddev / sqrt(n), with the sample standard deviation (dividing by n - 1).</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ReplicateAgreement.html#phenotypic.analysis.ReplicateAgreement" title="phenotypic.analysis.ReplicateAgreement"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReplicateAgreement</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_Mean</span></code></p></td>
+<td><p>Mean across replicates at this (group, time).</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ReplicateAgreement.html#phenotypic.analysis.ReplicateAgreement" title="phenotypic.analysis.ReplicateAgreement"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReplicateAgreement</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_CV</span></code></p></td>
+<td><p>Coefficient of variation of the replicates at this group and time point: their standard deviation divided by the absolute value of their mean. It is stddev / |mean|, and NaN when the mean is within eps of 0.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ReplicateAgreement.html#phenotypic.analysis.ReplicateAgreement" title="phenotypic.analysis.ReplicateAgreement"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReplicateAgreement</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_NumReplicates</span></code></p></td>
+<td><p>Replicate count contributing to the SE.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ReplicateAgreement.html#phenotypic.analysis.ReplicateAgreement" title="phenotypic.analysis.ReplicateAgreement"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReplicateAgreement</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_LowerFence</span></code></p></td>
+<td><p>Lowest value a member can have without counting as an outlier, set from the quartiles of the group at this time point. It is the lower Tukey fence, Q1 - k*IQR.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.TukeyOutlierFraction.html#phenotypic.analysis.TukeyOutlierFraction" title="phenotypic.analysis.TukeyOutlierFraction"><code class="xref py py-class docutils literal notranslate"><span class="pre">TukeyOutlierFraction</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_UpperFence</span></code></p></td>
+<td><p>Highest value a member can have without counting as an outlier, set from the quartiles of the group at this time point. It is the upper Tukey fence, Q3 + k*IQR.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.TukeyOutlierFraction.html#phenotypic.analysis.TukeyOutlierFraction" title="phenotypic.analysis.TukeyOutlierFraction"><code class="xref py py-class docutils literal notranslate"><span class="pre">TukeyOutlierFraction</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_NumOutliers</span></code></p></td>
+<td><p>Members falling outside the fences.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.TukeyOutlierFraction.html#phenotypic.analysis.TukeyOutlierFraction" title="phenotypic.analysis.TukeyOutlierFraction"><code class="xref py py-class docutils literal notranslate"><span class="pre">TukeyOutlierFraction</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_NumMembers</span></code></p></td>
+<td><p>Members contributing to the statistic.</p></td>
+<td><p>unitless</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.TukeyOutlierFraction.html#phenotypic.analysis.TukeyOutlierFraction" title="phenotypic.analysis.TukeyOutlierFraction"><code class="xref py py-class docutils literal notranslate"><span class="pre">TukeyOutlierFraction</span></code></a></p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_&lt;name&gt;_Flag</span></code></p></td>
+<td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p>
+<div class="pht-extra docutils container">
+<p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code> is the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p>
+</div>
+</td>
+<td><p>—</p></td>
+<td><p>Every quality check</p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_&lt;name&gt;_Metric</span></code></p></td>
+<td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p>
+<div class="pht-extra docutils container">
+<p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code> is the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p>
+</div>
+</td>
+<td><p>unitless</p></td>
+<td><p>Every quality check</p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_&lt;name&gt;_Status</span></code></p></td>
+<td><p>Categorical: pass | warn | fail.</p>
+<div class="pht-extra docutils container">
+<p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code> is the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p>
+</div>
+</td>
+<td><p>—</p></td>
+<td><p>Every quality check</p></td>
+<td></td>
+<td><p>Quality checks</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">EdgeCorrection_Cap-&lt;column&gt;</span></code></p></td>
+<td><p>Ceiling applied to the measurement in this group: the mean of the top_n largest values among fully surrounded (interior) colonies at the last time point. When the group is not corrected it is the group’s maximum, so nothing is clipped.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.EdgeCorrector.html#phenotypic.analysis.EdgeCorrector" title="phenotypic.analysis.EdgeCorrector"><code class="xref py py-class docutils literal notranslate"><span class="pre">EdgeCorrector</span></code></a></p></td>
+<td><p><a class="reference external" href="outputs.html#family=SIZE">Size family</a></p></td>
+<td><p>Plate correction</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">EdgeCorrection_NewVal-&lt;column&gt;</span></code></p></td>
+<td><p>The measurement after edge correction: each value in the group clipped to between 0 and Cap, or the original value when the group is not corrected.</p></td>
+<td><p>input unit</p></td>
+<td><p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.EdgeCorrector.html#phenotypic.analysis.EdgeCorrector" title="phenotypic.analysis.EdgeCorrector"><code class="xref py py-class docutils literal notranslate"><span class="pre">EdgeCorrector</span></code></a></p></td>
+<td><p><a class="reference external" href="outputs.html#family=SIZE">Size family</a></p></td>
+<td><p>Plate correction</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MetadataOnly</span></code></p></td>
+<td><p>True on a row that comes only from the metadata file: a listed well (or other metadata row) where no colony was detected. Its measurement cells are empty, not zero, and both an empty well and a colony that detection missed produce such a row. It is False on every row that carries a measured colony.</p>
+<div class="pht-extra docutils container">
+<p>Written only when a run is given <code class="docutils literal notranslate"><span class="pre">--metadata</span></code>. True on a row that comes from the metadata file alone, with no detected colony.</p>
+</div>
+</td>
+<td><p>—</p></td>
+<td><p>With a metadata file</p></td>
+<td></td>
+<td><p>Curation</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Curation_Category</span></code></p></td>
+<td><p>Error-category token assigned to a removed/triaged object.</p>
+<div class="pht-extra docutils container">
+<p>Written once you curate colonies in the results viewer, to <code class="docutils literal notranslate"><span class="pre">deliverables/qc/curation_labels.parquet</span></code> and to one <code class="docutils literal notranslate"><span class="pre">deliverables/errors/&lt;category&gt;.parquet</span></code> per category.</p>
+</div>
+</td>
+<td><p>—</p></td>
+<td><p>After curation</p></td>
+<td></td>
+<td><p>Curation</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="operations">
+<h2>Operations<a class="headerlink" href="#operations" title="Link to this heading">#</a></h2>
+<div class="pht-op docutils container" id="pht-op-expectedvsdetectedcount">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ExpectedVsDetectedCount.html#phenotypic.analysis.ExpectedVsDetectedCount" title="phenotypic.analysis.ExpectedVsDetectedCount"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code></a> · Quality control</p>
+<p>Flag groups whose detected colony count diverges from metadata.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-fittingwindow">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.FittingWindow.html#phenotypic.analysis.FittingWindow" title="phenotypic.analysis.FittingWindow"><code class="xref py py-class docutils literal notranslate"><span class="pre">FittingWindow</span></code></a> · Quality control</p>
+<p>Propose the frames over which a condition’s replicates agree well enough to fit.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-gridoccupancy">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.GridOccupancy.html#phenotypic.analysis.GridOccupancy" title="phenotypic.analysis.GridOccupancy"><code class="xref py py-class docutils literal notranslate"><span class="pre">GridOccupancy</span></code></a> · Quality control</p>
+<p>Flag groups whose grid occupancy (filled cells / expected) is low.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-icc">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ICC.html#phenotypic.analysis.ICC" title="phenotypic.analysis.ICC"><code class="xref py py-class docutils literal notranslate"><span class="pre">ICC</span></code></a> · Quality control</p>
+<p>Flag <code class="docutils literal notranslate"><span class="pre">groupby</span></code> groups whose replicates have low ICC(2,1) agreement.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-maxmodifiedzscore">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.MaxModifiedZScore.html#phenotypic.analysis.MaxModifiedZScore" title="phenotypic.analysis.MaxModifiedZScore"><code class="xref py py-class docutils literal notranslate"><span class="pre">MaxModifiedZScore</span></code></a> · Quality control</p>
+<p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins whose worst member is a robust outlier.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-relativemad">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.RelativeMAD.html#phenotypic.analysis.RelativeMAD" title="phenotypic.analysis.RelativeMAD"><code class="xref py py-class docutils literal notranslate"><span class="pre">RelativeMAD</span></code></a> · Quality control</p>
+<p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor robust agreement across replicates.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-replicateagreement">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.ReplicateAgreement.html#phenotypic.analysis.ReplicateAgreement" title="phenotypic.analysis.ReplicateAgreement"><code class="xref py py-class docutils literal notranslate"><span class="pre">ReplicateAgreement</span></code></a> · Quality control</p>
+<p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor agreement across replicates.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-tukeyoutlierfraction">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.TukeyOutlierFraction.html#phenotypic.analysis.TukeyOutlierFraction" title="phenotypic.analysis.TukeyOutlierFraction"><code class="xref py py-class docutils literal notranslate"><span class="pre">TukeyOutlierFraction</span></code></a> · Quality control</p>
+<p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with a high fraction of Tukey outliers.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns; a CLI run stores it as one table in <code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;name&gt;</span></code>: the check’s <code class="docutils literal notranslate"><span class="pre">name</span></code>: <code class="docutils literal notranslate"><span class="pre">ICC</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code> and <code class="docutils literal notranslate"><span class="pre">ExpectedVsDetectedCount</span></code> writes <code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code>.</p></li>
+</ul>
+</div>
+<div class="pht-op docutils container" id="pht-op-edgecorrector">
+<p><a class="reference internal" href="../api_reference/api/phenotypic.analysis.EdgeCorrector.html#phenotypic.analysis.EdgeCorrector" title="phenotypic.analysis.EdgeCorrector"><code class="xref py py-class docutils literal notranslate"><span class="pre">EdgeCorrector</span></code></a> · Plate correction</p>
+<p>Analyzer for detecting and correcting edge effects in arrayed colony growth.</p>
+<ul class="simple">
+<li><p><strong>Written to:</strong> the frame <code class="docutils literal notranslate"><span class="pre">analyze()</span></code> returns only; a CLI run does not write it to a file</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;column&gt;</span></code>: the corrected column in full: correcting <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> writes <code class="docutils literal notranslate"><span class="pre">EdgeCorrection_NewVal-Size_Area</span></code>.</p></li>
+</ul>
+</div>
+</section>
+<section id="schemas">
+<h2>Schemas<a class="headerlink" href="#schemas" title="Link to this heading">#</a></h2>
+<p>The columns on this page come from these schemas: <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_COUNT.html#phenotypic.schema.QUALITY_COUNT" title="phenotypic.schema.QUALITY_COUNT"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_COUNT</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_WINDOW.html#phenotypic.schema.QUALITY_WINDOW" title="phenotypic.schema.QUALITY_WINDOW"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_WINDOW</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_OCCUPANCY.html#phenotypic.schema.QUALITY_OCCUPANCY" title="phenotypic.schema.QUALITY_OCCUPANCY"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_OCCUPANCY</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_ICC.html#phenotypic.schema.QUALITY_ICC" title="phenotypic.schema.QUALITY_ICC"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_ICC</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_ZMAX.html#phenotypic.schema.QUALITY_ZMAX" title="phenotypic.schema.QUALITY_ZMAX"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_ZMAX</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_MAD.html#phenotypic.schema.QUALITY_MAD" title="phenotypic.schema.QUALITY_MAD"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_MAD</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_SE.html#phenotypic.schema.QUALITY_SE" title="phenotypic.schema.QUALITY_SE"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_SE</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_TUKEY.html#phenotypic.schema.QUALITY_TUKEY" title="phenotypic.schema.QUALITY_TUKEY"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_TUKEY</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.QUALITY_CHECK.html#phenotypic.schema.QUALITY_CHECK" title="phenotypic.schema.QUALITY_CHECK"><code class="xref py py-class docutils literal notranslate"><span class="pre">QUALITY_CHECK</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.EDGE_CORRECTION.html#phenotypic.schema.EDGE_CORRECTION" title="phenotypic.schema.EDGE_CORRECTION"><code class="xref py py-class docutils literal notranslate"><span class="pre">EDGE_CORRECTION</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.METADATA_MATCH.html#phenotypic.schema.METADATA_MATCH" title="phenotypic.schema.METADATA_MATCH"><code class="xref py py-class docutils literal notranslate"><span class="pre">METADATA_MATCH</span></code></a>, <a class="reference internal" href="../api_reference/api/phenotypic.schema.CURATION.html#phenotypic.schema.CURATION" title="phenotypic.schema.CURATION"><code class="xref py py-class docutils literal notranslate"><span class="pre">CURATION</span></code></a>.</p>
+<script type="application/json" class="pht-coltable-data">
+{
+ "table": "quality-control",
+ "columns": {
+  "QC_Count_Detected": {
+   "label": "Detected",
+   "schema": "QUALITY_COUNT",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Count",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Count_Expected": {
+   "label": "Expected",
+   "schema": "QUALITY_COUNT",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Count",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Count_Delta": {
+   "label": "Delta",
+   "schema": "QUALITY_COUNT",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Count",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_Outcome": {
+   "label": "Outcome",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_Start": {
+   "label": "Start",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_End": {
+   "label": "End",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_Reason": {
+   "label": "Reason",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_BestCV": {
+   "label": "BestCV",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_Bar": {
+   "label": "Bar",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_NGroups": {
+   "label": "NGroups",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Window_NFramesCounted": {
+   "label": "NFramesCounted",
+   "schema": "QUALITY_WINDOW",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Window",
+   "categories": [],
+   "operations": [
+    "FittingWindow"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Occupancy_Filled": {
+   "label": "Filled",
+   "schema": "QUALITY_OCCUPANCY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Occupancy",
+   "categories": [],
+   "operations": [
+    "GridOccupancy"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Occupancy_Expected": {
+   "label": "Expected",
+   "schema": "QUALITY_OCCUPANCY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Occupancy",
+   "categories": [],
+   "operations": [
+    "GridOccupancy"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Occupancy_Vacant": {
+   "label": "Vacant",
+   "schema": "QUALITY_OCCUPANCY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Occupancy",
+   "categories": [],
+   "operations": [
+    "GridOccupancy"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ICC_NumSubjects": {
+   "label": "NumSubjects",
+   "schema": "QUALITY_ICC",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ICC",
+   "categories": [],
+   "operations": [
+    "ICC"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ICC_NumRaters": {
+   "label": "NumRaters",
+   "schema": "QUALITY_ICC",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ICC",
+   "categories": [],
+   "operations": [
+    "ICC"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ICC_NumMembers": {
+   "label": "NumMembers",
+   "schema": "QUALITY_ICC",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ICC",
+   "categories": [],
+   "operations": [
+    "ICC"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ZMax_Median": {
+   "label": "Median",
+   "schema": "QUALITY_ZMAX",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ZMax",
+   "categories": [],
+   "operations": [
+    "MaxModifiedZScore"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ZMax_MAD": {
+   "label": "MAD",
+   "schema": "QUALITY_ZMAX",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ZMax",
+   "categories": [],
+   "operations": [
+    "MaxModifiedZScore"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_ZMax_NumMembers": {
+   "label": "NumMembers",
+   "schema": "QUALITY_ZMAX",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_ZMax",
+   "categories": [],
+   "operations": [
+    "MaxModifiedZScore"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_MAD_Median": {
+   "label": "Median",
+   "schema": "QUALITY_MAD",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_MAD",
+   "categories": [],
+   "operations": [
+    "RelativeMAD"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_MAD_MAD": {
+   "label": "MAD",
+   "schema": "QUALITY_MAD",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_MAD",
+   "categories": [],
+   "operations": [
+    "RelativeMAD"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_MAD_NumMembers": {
+   "label": "NumMembers",
+   "schema": "QUALITY_MAD",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_MAD",
+   "categories": [],
+   "operations": [
+    "RelativeMAD"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_SE_Value": {
+   "label": "Value",
+   "schema": "QUALITY_SE",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_SE",
+   "categories": [],
+   "operations": [
+    "ReplicateAgreement"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_SE_Mean": {
+   "label": "Mean",
+   "schema": "QUALITY_SE",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_SE",
+   "categories": [],
+   "operations": [
+    "ReplicateAgreement"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_SE_CV": {
+   "label": "CV",
+   "schema": "QUALITY_SE",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_SE",
+   "categories": [],
+   "operations": [
+    "ReplicateAgreement"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_SE_NumReplicates": {
+   "label": "NumReplicates",
+   "schema": "QUALITY_SE",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_SE",
+   "categories": [],
+   "operations": [
+    "ReplicateAgreement"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Tukey_LowerFence": {
+   "label": "LowerFence",
+   "schema": "QUALITY_TUKEY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Tukey",
+   "categories": [],
+   "operations": [
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Tukey_UpperFence": {
+   "label": "UpperFence",
+   "schema": "QUALITY_TUKEY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Tukey",
+   "categories": [],
+   "operations": [
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Tukey_NumOutliers": {
+   "label": "NumOutliers",
+   "schema": "QUALITY_TUKEY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Tukey",
+   "categories": [],
+   "operations": [
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_Tukey_NumMembers": {
+   "label": "NumMembers",
+   "schema": "QUALITY_TUKEY",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC_Tukey",
+   "categories": [],
+   "operations": [
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_<name>_Flag": {
+   "label": "Flag",
+   "schema": "QUALITY_CHECK",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount",
+    "FittingWindow",
+    "GridOccupancy",
+    "ICC",
+    "MaxModifiedZScore",
+    "RelativeMAD",
+    "ReplicateAgreement",
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {
+    "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+   },
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_<name>_Metric": {
+   "label": "Metric",
+   "schema": "QUALITY_CHECK",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount",
+    "FittingWindow",
+    "GridOccupancy",
+    "ICC",
+    "MaxModifiedZScore",
+    "RelativeMAD",
+    "ReplicateAgreement",
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {
+    "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+   },
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_<name>_Status": {
+   "label": "Status",
+   "schema": "QUALITY_CHECK",
+   "stage": "Quality checks",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC",
+   "categories": [],
+   "operations": [
+    "ExpectedVsDetectedCount",
+    "FittingWindow",
+    "GridOccupancy",
+    "ICC",
+    "MaxModifiedZScore",
+    "RelativeMAD",
+    "ReplicateAgreement",
+    "TukeyOutlierFraction"
+   ],
+   "placeholders": {
+    "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+   },
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "EdgeCorrection_Cap-<column>": {
+   "label": "Cap",
+   "schema": "EDGE_CORRECTION",
+   "stage": "Plate correction",
+   "kind": "derived",
+   "tier": null,
+   "derivation": "normalization",
+   "derives_from": "SIZE",
+   "family": "EdgeCorrection",
+   "categories": [],
+   "operations": [
+    "EdgeCorrector"
+   ],
+   "placeholders": {
+    "<column>": "the corrected column in full: correcting <code>Size_Area<\/code> writes <code>EdgeCorrection_NewVal-Size_Area<\/code>."
+   },
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "EdgeCorrection_NewVal-<column>": {
+   "label": "NewVal",
+   "schema": "EDGE_CORRECTION",
+   "stage": "Plate correction",
+   "kind": "derived",
+   "tier": null,
+   "derivation": "normalization",
+   "derives_from": "SIZE",
+   "family": "EdgeCorrection",
+   "categories": [],
+   "operations": [
+    "EdgeCorrector"
+   ],
+   "placeholders": {
+    "<column>": "the corrected column in full: correcting <code>Size_Area<\/code> writes <code>EdgeCorrection_NewVal-Size_Area<\/code>."
+   },
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "QC_MetadataOnly": {
+   "label": "MetadataOnly",
+   "schema": "METADATA_MATCH",
+   "stage": "Curation",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "QC",
+   "categories": [],
+   "operations": [],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  },
+  "Curation_Category": {
+   "label": "Category",
+   "schema": "CURATION",
+   "stage": "Curation",
+   "kind": "quality",
+   "tier": null,
+   "derivation": "",
+   "derives_from": "",
+   "family": "Curation",
+   "categories": [],
+   "operations": [],
+   "placeholders": {},
+   "note_id": null,
+   "group": "",
+   "written_by": "",
+   "rembi": ""
+  }
+ },
+ "operations": {
+  "ExpectedVsDetectedCount": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag groups whose detected colony count diverges from metadata.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "'Object_Label'",
+     "required": false,
+     "desc": "Measurement column the check operates on. Defaults to <code>\"Object_Label\"<\/code> since \"detected\" means \"a measurement row exists\"."
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": "Columns that define a comparison unit. Must be present in both the metadata frame and the measurement frame passed"
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'first'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": "Worker count. Currently unused by the base <code>analyze<\/code> loop; kept on the signature for parity with SetAnalyzer."
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.05",
+     "required": false,
+     "desc": "Normalized count divergence at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.05<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "Normalized count divergence at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.10<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "metadata",
+     "type": "string | object | null",
+     "default": "None",
+     "required": false,
+     "desc": "Layout whose row count per <code>groupby<\/code> key is the expected colony count. Either an in-memory DataFrame or a path (<code>Path<\/code>/<code>str<\/code>) to a <code>.csv<\/code>/<code>.tsv<\/code>/<code>.parquet<\/code> file. The path form is what serializes and round-trips through JSON; an in-memory frame is runtime-only. <strong>Unset<\/strong> (the default) means \"derive the expected positions from the analyzed frame\"."
+    },
+    {
+     "name": "position_by",
+     "type": "array | null",
+     "default": "None",
+     "required": false,
+     "desc": "Columns whose distinct tuples are one expected colony position, used only when <code>metadata<\/code> is unset. Defaults to DEFAULT_POSITION_BY — which image, and which grid cell on it."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_Count_Detected",
+    "QC_Count_Expected",
+    "QC_Count_Delta",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "FittingWindow": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Propose the frames over which a condition's replicates agree well enough to fit.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": "<strong>The input metric column<\/strong> — the measurement whose replicate CV is tracked. Required, inherited; nothing about this check is specific to one column."
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": "<strong>The condition columns.<\/strong> One group is one condition. Required, inherited."
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "Window mean CV at which <code>Status<\/code> becomes <code>\"warn\"<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.3",
+     "required": false,
+     "desc": "Window mean CV at which <code>Status<\/code> becomes <code>\"fail\"<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "replicate_by",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": "Columns defining one replicate group (for example, a plate or a strain). A group counts at a frame only when it has at least <code>min_replicates<\/code> detected colonies <em>and<\/em> a mean <code>on<\/code> above the floor."
+    },
+    {
+     "name": "time_col",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": "The per-image frame index that lines plates up across a condition. Must hold whole numbers."
+    },
+    {
+     "name": "min_replicates",
+     "type": "integer",
+     "default": "3",
+     "required": false,
+     "desc": "Detected colonies a replicate group needs at a frame to be counted into that frame's mean CV."
+    },
+    {
+     "name": "smooth",
+     "type": "integer",
+     "default": "9",
+     "required": false,
+     "desc": "Trend window, in frames, for the centred rolling mean."
+    },
+    {
+     "name": "abrupt_k",
+     "type": "number",
+     "default": "10.0",
+     "required": false,
+     "desc": "How far above the pooled quiet curvature level an acceleration must go to count as abrupt."
+    },
+    {
+     "name": "persist",
+     "type": "integer",
+     "default": "2",
+     "required": false,
+     "desc": "Frames an excursion must persist to count as an event."
+    },
+    {
+     "name": "rough_roll",
+     "type": "integer",
+     "default": "7",
+     "required": false,
+     "desc": "Window of the roughness rolling mean."
+    },
+    {
+     "name": "rough_k",
+     "type": "number",
+     "default": "2.5",
+     "required": false,
+     "desc": "Multiple of a condition's own recent roughness that ends a window."
+    },
+    {
+     "name": "rough_lag",
+     "type": "integer",
+     "default": "3",
+     "required": false,
+     "desc": "How far back the trailing roughness baseline starts."
+    },
+    {
+     "name": "rough_span",
+     "type": "integer",
+     "default": "12",
+     "required": false,
+     "desc": "How wide that trailing baseline window is."
+    },
+    {
+     "name": "near_min_tolerance",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "How close to its own minimum the smoothed CV must come for a frame to belong to the minimum's basin, where the window opens."
+    },
+    {
+     "name": "min_bar_over_noise",
+     "type": "number",
+     "default": "3.0",
+     "required": false,
+     "desc": "Multiples of a condition's own curvature noise the pooled bar must exceed for the test to discriminate at all. Below it the rule abstains."
+    },
+    {
+     "name": "edge_frames",
+     "type": "integer",
+     "default": "3",
+     "required": false,
+     "desc": "Frames at each end excluded from evaluation."
+    },
+    {
+     "name": "min_series_frames",
+     "type": "integer",
+     "default": "11",
+     "required": false,
+     "desc": "Shortest series the rule will assess. A plain integer, deliberately not re-derived from <code>smooth<\/code> and <code>edge_frames<\/code> — in the reference it comes from a different, narrower smoother, and re-deriving it here would reject series the reference accepts."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_Window_Outcome",
+    "QC_Window_Start",
+    "QC_Window_End",
+    "QC_Window_Reason",
+    "QC_Window_BestCV",
+    "QC_Window_Bar",
+    "QC_Window_NGroups",
+    "QC_Window_NFramesCounted",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "GridOccupancy": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag groups whose grid occupancy (filled cells / expected) is low.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "'Object_Label'",
+     "required": false,
+     "desc": "Measurement column the check operates on. Defaults to <code>\"Object_Label\"<\/code> since \"detected\" means \"a measurement row exists\"."
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": "Columns that define a comparison unit. Must be present in both the metadata frame and the measurement frame passed"
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'first'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": "Worker count. Currently unused by the base <code>analyze<\/code> loop; kept on the signature for parity with SetAnalyzer."
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.95",
+     "required": false,
+     "desc": "Occupancy at/below which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.95<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.9",
+     "required": false,
+     "desc": "Occupancy at/below which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.90<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "metadata",
+     "type": "string | object",
+     "default": "",
+     "required": true,
+     "desc": "Layout (in-memory DataFrame or <code>.csv<\/code>/<code>.parquet<\/code> path) whose row count per <code>groupby<\/code> key is the expected cell count. Same semantics, coercion, and serialization as ExpectedVsDetectedCount (the path form round-trips through JSON)."
+    },
+    {
+     "name": "position_by",
+     "type": "any",
+     "default": "None",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "cell_label",
+     "type": "string",
+     "default": "'Grid_RowMajorIdx'",
+     "required": false,
+     "desc": "Grid-cell id column whose distinct count is the filled cell count. Defaults to <code>\"Grid_RowMajorIdx\"<\/code>. Must be present in the measurement frame passed to analyze."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_Occupancy_Filled",
+    "QC_Occupancy_Expected",
+    "QC_Occupancy_Vacant",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "ICC": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag <code>groupby<\/code> groups whose replicates have low ICC(2,1) agreement.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.75",
+     "required": false,
+     "desc": "ICC at or below which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.75<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.5",
+     "required": false,
+     "desc": "ICC at or below which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.50<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "subject_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column whose distinct values index the <em>subject<\/em> (row) axis of the two-way model — the repeated-measure axis. Defaults to <code>Metadata_Time<\/code> so each timepoint is a subject and the ICC flags replicates that disagree relative to the growth trend. Override (e.g. <code>Metadata_Strain<\/code>) for a snapshot reliability design."
+    },
+    {
+     "name": "rater_label",
+     "type": "string",
+     "default": "'Metadata_BioReplicate'",
+     "required": false,
+     "desc": "Column whose distinct values index the <em>rater<\/em> (column) axis of the two-way model — the replicates that should agree. Defaults to <code>Metadata_BioReplicate<\/code>."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_ICC_NumSubjects",
+    "QC_ICC_NumRaters",
+    "QC_ICC_NumMembers",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "MaxModifiedZScore": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag <code>(group, time)<\/code> bins whose worst member is a robust outlier.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "3.5",
+     "required": false,
+     "desc": "Maximum modified Z-score at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>3.5<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "5.0",
+     "required": false,
+     "desc": "Maximum modified Z-score at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>5.0<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "time_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+    },
+    {
+     "name": "min_replicates",
+     "type": "integer",
+     "default": "2",
+     "required": false,
+     "desc": "Minimum member count required before the modified Z-score is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_ZMax_Median",
+    "QC_ZMax_MAD",
+    "QC_ZMax_NumMembers",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "RelativeMAD": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag <code>(group, time)<\/code> bins with poor robust agreement across replicates.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "Relative MAD at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.2",
+     "required": false,
+     "desc": "Relative MAD at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.20<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "time_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+    },
+    {
+     "name": "min_replicates",
+     "type": "integer",
+     "default": "2",
+     "required": false,
+     "desc": "Minimum replicate count required before the MAD is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+    },
+    {
+     "name": "eps",
+     "type": "number",
+     "default": "1e-09",
+     "required": false,
+     "desc": "Floor on <code>|median|<\/code> below which the relative-MAD ratio is considered undefined. Bins below this floor receive <code>metric = NaN<\/code>."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_MAD_Median",
+    "QC_MAD_MAD",
+    "QC_MAD_NumMembers",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "ReplicateAgreement": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag <code>(group, time)<\/code> bins with poor agreement across replicates.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "Relative SE at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.2",
+     "required": false,
+     "desc": "Relative SE at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.20<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "time_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+    },
+    {
+     "name": "min_replicates",
+     "type": "integer",
+     "default": "2",
+     "required": false,
+     "desc": "Minimum replicate count required before SE is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+    },
+    {
+     "name": "eps",
+     "type": "number",
+     "default": "1e-09",
+     "required": false,
+     "desc": "Floor on <code>|mean|<\/code> below which the relative-SE ratio is considered undefined. Bins below this floor receive <code>metric = NaN<\/code>."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_SE_Value",
+    "QC_SE_Mean",
+    "QC_SE_CV",
+    "QC_SE_NumReplicates",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "TukeyOutlierFraction": {
+   "group": "qc",
+   "group_caption": "Quality control",
+   "summary": "Flag <code>(group, time)<\/code> bins with a high fraction of Tukey outliers.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": ""
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "warn_threshold",
+     "type": "number",
+     "default": "0.1",
+     "required": false,
+     "desc": "Outlier fraction at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+    },
+    {
+     "name": "fail_threshold",
+     "type": "number",
+     "default": "0.25",
+     "required": false,
+     "desc": "Outlier fraction at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.25<\/code>."
+    },
+    {
+     "name": "unmatched_groups",
+     "type": "array",
+     "default": "[]",
+     "required": false,
+     "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+    },
+    {
+     "name": "time_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+    },
+    {
+     "name": "k",
+     "type": "number",
+     "default": "1.5",
+     "required": false,
+     "desc": "IQR multiplier for the fences. <code>1.5<\/code> flags standard outliers; <code>3.0<\/code> flags only extreme outliers. Defaults to <code>1.5<\/code>."
+    },
+    {
+     "name": "min_replicates",
+     "type": "integer",
+     "default": "4",
+     "required": false,
+     "desc": "Minimum member count required before the outlier fraction is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>. Defaults to <code>4<\/code>."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+    ]
+   ],
+   "columns": [
+    "QC_Tukey_LowerFence",
+    "QC_Tukey_UpperFence",
+    "QC_Tukey_NumOutliers",
+    "QC_Tukey_NumMembers",
+    "QC_<name>_Flag",
+    "QC_<name>_Metric",
+    "QC_<name>_Status"
+   ]
+  },
+  "EdgeCorrector": {
+   "group": "correction",
+   "group_caption": "Plate correction",
+   "summary": "Analyzer for detecting and correcting edge effects in arrayed colony growth.",
+   "params": [
+    {
+     "name": "on",
+     "type": "string",
+     "default": "",
+     "required": true,
+     "desc": "Name of measurement column to analyze and correct."
+    },
+    {
+     "name": "groupby",
+     "type": "array",
+     "default": "",
+     "required": true,
+     "desc": "Column names for grouping data by experiment/plate/condition."
+    },
+    {
+     "name": "agg_func",
+     "type": "string | array | object | null",
+     "default": "'mean'",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "n_jobs",
+     "type": "integer",
+     "default": "1",
+     "required": false,
+     "desc": ""
+    },
+    {
+     "name": "time_label",
+     "type": "string",
+     "default": "'Metadata_Time'",
+     "required": false,
+     "desc": "Column holding the time point."
+    },
+    {
+     "name": "nrows",
+     "type": "integer",
+     "default": "8",
+     "required": false,
+     "desc": "Grid rows."
+    },
+    {
+     "name": "ncols",
+     "type": "integer",
+     "default": "12",
+     "required": false,
+     "desc": "Grid columns."
+    },
+    {
+     "name": "connectivity",
+     "type": "integer",
+     "default": "4",
+     "required": false,
+     "desc": "Neighbor pattern: 4 (orthogonal) or 8 (with diagonals)."
+    },
+    {
+     "name": "top_n",
+     "type": "integer",
+     "default": "3",
+     "required": false,
+     "desc": "Number of top-valued interior colonies to use for threshold calculation."
+    },
+    {
+     "name": "pvalue",
+     "type": "number",
+     "default": "0.05",
+     "required": false,
+     "desc": "P-value threshold for permutation test (0.0 disables test)."
+    }
+   ],
+   "facts": [
+    [
+     "Written to",
+     "the frame <code>analyze()<\/code> returns only; a CLI run does not write it to a file"
+    ]
+   ],
+   "columns": [
+    "EdgeCorrection_Cap-<column>",
+    "EdgeCorrection_NewVal-<column>"
+   ]
+  }
+ }
+}
+</script></section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#operations">Operations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#schemas">Schemas</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+  <div role="note" aria-label="source link">
+    <h3>This Page</h3>
+    <ul class="this-page-menu">
+      <li><a href="../_sources/measurements_ref/quality_control.rst.txt"
+            rel="nofollow">Show Source</a></li>
+    </ul>
+   </div></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=8878045cc6db502f8baf"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=8878045cc6db502f8baf"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2025, ExFAB BioFoundry.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 8.2.3.
+    <br/>
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.16.1.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

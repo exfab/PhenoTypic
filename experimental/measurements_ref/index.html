@@ -35,6 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -61,10 +62,11 @@
             true;
         </script>
     <script src="../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/measurements_ref/index.html" />
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="Tier System" href="tier_system.html" />
+    <link rel="next" title="Measurement outputs" href="outputs.html" />
     <link rel="prev" title="Component Registry System" href="../extending/pages/component_registry.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="docsearch:language" content="en"/>
@@ -520,46 +522,9 @@
   <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
 <li class="toctree-l1 current active"><a class="current reference internal" href="#">Overview</a></li>
-<li class="toctree-l1"><a class="reference internal" href="tier_system.html">Tier System</a></li>
-<li class="toctree-l1"><a class="reference internal" href="categories/index.html">Categories</a></li>
-<li class="toctree-l1"><a class="reference internal" href="shared/index.html">Shared columns</a></li>
-<li class="toctree-l1"><a class="reference internal" href="metadata/index.html">Metadata</a></li>
-</ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">Object measurements</span></p>
-<ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureBounds.html">MeasureBounds</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureColor.html">MeasureColor</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureDinoEmbedding.html">MeasureDinoEmbedding</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureGridLinRegStats.html">MeasureGridLinRegStats</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureGridSpread.html">MeasureGridSpread</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureIntensity.html">MeasureIntensity</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureNeighborDist.html">MeasureNeighborDist</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureOrientationZones.html">MeasureOrientationZones</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureShape.html">MeasureShape</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureSize.html">MeasureSize</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureSymZones.html">MeasureSymZones</a></li>
-<li class="toctree-l1"><a class="reference internal" href="measure/MeasureTexture.html">MeasureTexture</a></li>
-</ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">Quality control</span></p>
-<ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="qc/ExpectedVsDetectedCount.html">ExpectedVsDetectedCount</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/FittingWindow.html">FittingWindow</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/GridOccupancy.html">GridOccupancy</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/ICC.html">ICC</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/MaxModifiedZScore.html">MaxModifiedZScore</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/RelativeMAD.html">RelativeMAD</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/ReplicateAgreement.html">ReplicateAgreement</a></li>
-<li class="toctree-l1"><a class="reference internal" href="qc/TukeyOutlierFraction.html">TukeyOutlierFraction</a></li>
-</ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">Growth models</span></p>
-<ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="models/LinearCapAndLagModel.html">LinearCapAndLagModel</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/LinearLagModel.html">LinearLagModel</a></li>
-<li class="toctree-l1"><a class="reference internal" href="models/LogGrowthModel.html">LogGrowthModel</a></li>
-</ul>
-<p aria-level="2" class="caption" role="heading"><span class="caption-text">Plate correction</span></p>
-<ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="correction/EdgeCorrector.html">EdgeCorrector</a></li>
+<li class="toctree-l1"><a class="reference internal" href="outputs.html">Measurement outputs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quality_control.html">Quality control</a></li>
+<li class="toctree-l1"><a class="reference internal" href="metadata.html">Metadata</a></li>
 </ul>
 </div>
 </nav></div>
@@ -621,28 +586,101 @@
 <span id="measurements-overview"></span><h1>Measurements<a class="headerlink" href="#measurements" title="Link to this heading">#</a></h1>
 <div class="toctree-wrapper compound">
 </div>
-<div class="toctree-wrapper compound">
+<p>Every column PhenoTypic writes to <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> and its companion tables, in three searchable tables. Search by name or meaning, filter, click a row for its full description and the operation that writes it, and copy the exact header to use in your analysis.</p>
+<div class="sd-container-fluid sd-sphinx-override sd-mb-4 docutils">
+<div class="sd-row sd-row-cols-1 sd-row-cols-xs-1 sd-row-cols-sm-1 sd-row-cols-md-3 sd-row-cols-lg-3 sd-g-3 sd-g-xs-3 sd-g-sm-3 sd-g-md-3 sd-g-lg-3 docutils">
+<div class="sd-col sd-d-flex-row docutils">
+<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
+<div class="sd-card-body docutils">
+<div class="sd-card-title sd-font-weight-bold docutils">
+Measurement outputs</div>
+<p class="sd-card-text"><strong>265 columns.</strong> What PhenoTypic measures on each colony (size, shape, colour, texture, zones), the growth models fitted to those measurements, and the identity columns on every row.</p>
 </div>
-<div class="toctree-wrapper compound">
+<a class="sd-stretched-link sd-hide-link-text reference internal" href="outputs.html"><span class="doc">Measurement outputs</span></a></div>
 </div>
-<div class="toctree-wrapper compound">
+<div class="sd-col sd-d-flex-row docutils">
+<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
+<div class="sd-card-body docutils">
+<div class="sd-card-title sd-font-weight-bold docutils">
+Quality control</div>
+<p class="sd-card-text"><strong>38 columns.</strong> Columns that tell you whether to trust a row or a plate: quality checks, plate (edge) correction, and curation flags.</p>
 </div>
-<div class="toctree-wrapper compound">
+<a class="sd-stretched-link sd-hide-link-text reference internal" href="quality_control.html"><span class="doc">Quality control</span></a></div>
 </div>
-<p>PhenoTypic writes its results as tables. This reference documents every column
-that appears in them, grouped by the operation that writes it: one page per
-measurement operation and per analyzer, listed in the sidebar by stage. Each
-column carries a <strong>Type</strong> badge that says how far a single value can be
-trusted; the <a class="reference internal" href="tier_system.html"><span class="doc">Tier System</span></a> page explains the badges.</p>
+<div class="sd-col sd-d-flex-row docutils">
+<div class="sd-card sd-sphinx-override sd-w-100 sd-shadow-sm sd-card-hover docutils">
+<div class="sd-card-body docutils">
+<div class="sd-card-title sd-font-weight-bold docutils">
+Metadata</div>
+<p class="sd-card-text"><strong>70 columns.</strong> Columns that describe the image and the experiment: written by PhenoTypic, or read from your <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> table.</p>
+</div>
+<a class="sd-stretched-link sd-hide-link-text reference internal" href="metadata.html"><span class="doc">Metadata</span></a></div>
+</div>
+</div>
+</div>
+<section id="where-the-columns-come-from">
+<h2>Where the columns come from<a class="headerlink" href="#where-the-columns-come-from" title="Link to this heading">#</a></h2>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Table</p></th>
+<th class="head"><p>Stage</p></th>
+<th class="head"><p>Columns</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference internal" href="outputs.html"><span class="doc">Measurement outputs</span></a></p></td>
+<td><p>Object measurements</p></td>
+<td><p>235</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="outputs.html"><span class="doc">Measurement outputs</span></a></p></td>
+<td><p>Growth models</p></td>
+<td><p>25</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="outputs.html"><span class="doc">Measurement outputs</span></a></p></td>
+<td><p>Identity</p></td>
+<td><p>5</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="quality_control.html"><span class="doc">Quality control</span></a></p></td>
+<td><p>Quality checks</p></td>
+<td><p>34</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="quality_control.html"><span class="doc">Quality control</span></a></p></td>
+<td><p>Plate correction</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="quality_control.html"><span class="doc">Quality control</span></a></p></td>
+<td><p>Curation</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="metadata.html"><span class="doc">Metadata</span></a></p></td>
+<td><p>every group</p></td>
+<td><p>70</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
 <section id="reading-a-measurements-table">
 <h2>Reading a measurements table<a class="headerlink" href="#reading-a-measurements-table" title="Link to this heading">#</a></h2>
-<p>Each row of <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> describes one detected colony. Its columns come in four blocks, always in this order:</p>
+<p>Each row of <code class="docutils literal notranslate"><span class="pre">deliverables/measurements.tsv</span></code> describes one detected colony. Its
+columns come in four blocks, always in this order:</p>
 <ol class="arabic simple">
-<li><p><strong>Your experimental metadata</strong>, from the <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> file: strain, condition, replicate and the like (<code class="docutils literal notranslate"><span class="pre">Metadata_Strain</span></code>). See <a class="reference internal" href="metadata/index.html"><span class="doc">Metadata</span></a>.</p></li>
-<li><p><strong>Measurements</strong>, one block per measurement operation in pipeline order. Every column name starts with its metric family: <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> is in the <em>Size</em> family and is written by <a class="reference internal" href="measure/MeasureSize.html"><span class="doc">MeasureSize</span></a>.</p></li>
-<li><p><strong>Image bookkeeping</strong>: the image each colony came from (<code class="docutils literal notranslate"><span class="pre">Metadata_ImageName</span></code>, <code class="docutils literal notranslate"><span class="pre">Metadata_BitDepth</span></code>).</p></li>
-<li><p><strong>Where the colony is</strong>: <code class="docutils literal notranslate"><span class="pre">Object_Label</span></code>, its bounding box (<code class="docutils literal notranslate"><span class="pre">Bbox_*</span></code>) and, on gridded plates, its well (<code class="docutils literal notranslate"><span class="pre">Grid_*</span></code>). See <a class="reference internal" href="shared/index.html"><span class="doc">Shared columns</span></a>.</p></li>
+<li><p><strong>Your experimental metadata</strong>, from the <code class="docutils literal notranslate"><span class="pre">--metadata</span></code> file: strain,
+condition, replicate and the like (<code class="docutils literal notranslate"><span class="pre">Metadata_Strain</span></code>). See
+<a class="reference internal" href="metadata.html"><span class="doc">Metadata</span></a>.</p></li>
+<li><p><strong>Measurements</strong>, one block per measurement operation, in pipeline order.
+Every column name starts with its metric family: <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> is in the
+<em>Size</em> family. See <a class="reference internal" href="outputs.html"><span class="doc">Measurement outputs</span></a>.</p></li>
+<li><p><strong>Image bookkeeping</strong>: the image each colony came from
+(<code class="docutils literal notranslate"><span class="pre">Metadata_ImageName</span></code>, <code class="docutils literal notranslate"><span class="pre">Metadata_BitDepth</span></code>).</p></li>
+<li><p><strong>Where the colony is</strong>: <code class="docutils literal notranslate"><span class="pre">Object_Label</span></code>, its bounding box (<code class="docutils literal notranslate"><span class="pre">Bbox_*</span></code>) and, on
+gridded plates, its well (<code class="docutils literal notranslate"><span class="pre">Grid_*</span></code>).</p></li>
 </ol>
+<p>A header is <code class="docutils literal notranslate"><span class="pre">&lt;Family&gt;_&lt;Measurement&gt;</span></code>, for example <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code>. A header with
+angle brackets is a pattern, written once per value:
+<code class="docutils literal notranslate"><span class="pre">LogGrowthModel_&lt;metric&gt;_r</span></code> is written once for each column the model is
+fitted to, and <code class="docutils literal notranslate"><span class="pre">QC_&lt;name&gt;_Flag</span></code> once for each quality check in the pipeline.
+Click a pattern row in a table to see what each placeholder stands for.</p>
 </section>
 <section id="where-tables-are-written">
 <h2>Where tables are written<a class="headerlink" href="#where-tables-are-written" title="Link to this heading">#</a></h2>
@@ -659,19 +697,19 @@ trusted; the <a class="reference internal" href="tier_system.html"><span class="
 <td><p>detected colony</p></td>
 <td><p>every measurement column, with your metadata joined</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_feature/&lt;Operation&gt;.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_feature/&lt;Operation&gt;.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
 <td><p>detected colony</p></td>
 <td><p>one measurement operation’s columns, plus the metadata and position columns</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_category/&lt;Category&gt;.csv</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_category/&lt;Category&gt;.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
 <td><p>detected colony</p></td>
-<td><p>one <a class="reference internal" href="categories/index.html"><span class="doc">category</span></a>’s columns, plus the metadata and position columns</p></td>
+<td><p>one category’s columns (see <a class="reference internal" href="#measurement-categories"><span class="std std-ref">Categories</span></a>), plus the metadata and position columns</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/qc/qc.duckdb</span></code></p></td>
 <td><p>one table per quality check</p></td>
-<td><p>each check’s columns; see <em>Quality control</em> in the sidebar</p></td>
+<td><p>each check’s columns; see <a class="reference internal" href="quality_control.html"><span class="doc">Quality control</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/&lt;Model&gt;.csv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">deliverables/&lt;Model&gt;.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>)</p></td>
 <td><p>fitted group</p></td>
 <td><p>the pipeline’s growth-model parameters and fit metrics</p></td>
 </tr>
@@ -684,129 +722,80 @@ trusted; the <a class="reference internal" href="tier_system.html"><span class="
 </div>
 <p>Analyzers you run yourself return the same columns from <code class="docutils literal notranslate"><span class="pre">analyze()</span></code>.</p>
 </section>
-<section id="reading-an-operation-page">
-<h2>Reading an operation page<a class="headerlink" href="#reading-an-operation-page" title="Link to this heading">#</a></h2>
-<p>Every operation page has the same parts:</p>
-<ol class="arabic simple">
-<li><p>A one-line summary of what the operation measures, and a link to its parameters.</p></li>
-<li><p>The table’s facts: what one row describes, where the table is written, and how many columns the operation adds.</p></li>
-<li><p>One column table per schema, listing each column exactly as it is written. Where a header embeds the analyzed column, the page shows a placeholder (<code class="docutils literal notranslate"><span class="pre">&lt;metric&gt;</span></code>) and an example.</p></li>
-</ol>
-</section>
-<section id="operations">
-<h2>Operations<a class="headerlink" href="#operations" title="Link to this heading">#</a></h2>
-<div class="pst-scrollable-table-container"><table class="table">
-<colgroup>
-<col style="width: 30.0%" />
-<col style="width: 20.0%" />
-<col style="width: 50.0%" />
-</colgroup>
+<section id="tiers">
+<span id="measurement-classification"></span><h2>Tiers<a class="headerlink" href="#tiers" title="Link to this heading">#</a></h2>
+<p>Every measurement output carries a <strong>Tier</strong> badge, in the Tier column of the
+Measurement outputs table, that says how far a single value can be trusted. The
+badge first names one of four kinds:</p>
+<ul class="simple">
+<li><p><strong>Identity / design</strong>: the variables you analyse <em>against</em>, such as metadata
+and locators. Not outcomes.</p></li>
+<li><p><strong>Quality</strong>: says whether to trust a row or a plate. Never a biological claim.</p></li>
+<li><p><strong>Primary measurement</strong>: the measured signal. Each has a tier, below.</p></li>
+<li><p><strong>Derived</strong>: computed from primary measurements, and classified by how it
+was derived.</p></li>
+</ul>
+<p>The Quality control table shows a stage instead of a badge: its quality-check
+and curation columns are Quality columns, and its plate-correction columns are
+Derived columns.</p>
+<p>The tier of a primary measurement says whether you can report one value as a
+biological result, or should only use the column together with others, for
+example as input to clustering. It is a filter in the Measurement outputs
+table.</p>
+<div class="pst-scrollable-table-container"><table class="table" id="measurement-tiers">
 <thead>
-<tr class="row-odd"><th class="head"><p>Operation</p></th>
-<th class="head"><p>Stage</p></th>
-<th class="head"><p>What it writes</p></th>
+<tr class="row-odd"><th class="head"><p>Tier</p></th>
+<th class="head"><p>Name</p></th>
+<th class="head"><p>What it is</p></th>
+<th class="head"><p>How to use it</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureBounds.html"><span class="doc">MeasureBounds</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Extract bounding box coordinates and centroids of detected colonies.</p></td>
+<tr class="row-even"><td><p><strong>1</strong></p></td>
+<td><p>Direct phenotype</p></td>
+<td><p>A biological quantity with units or meaning: size, intensity, opacity.</p></td>
+<td><p>Report a single value as a result; compare across conditions.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureColor.html"><span class="doc">MeasureColor</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure robust colorimetric statistics for each colony.</p></td>
+<tr class="row-odd"><td><p><strong>2</strong></p></td>
+<td><p>Descriptive trait</p></td>
+<td><p>A named form or colour property, usually unitless: shape, Lab/HSV colour, zone structure.</p></td>
+<td><p>Read the direction of change against a control.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureDinoEmbedding.html"><span class="doc">MeasureDinoEmbedding</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureGridLinRegStats.html"><span class="doc">MeasureGridLinRegStats</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Evaluate grid alignment quality using row-wise and column-wise linear regression.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureGridSpread.html"><span class="doc">MeasureGridSpread</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Quantify within-well colony dispersion using pairwise centroid distances.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureIntensity.html"><span class="doc">MeasureIntensity</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure grayscale intensity statistics of detected colonies.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureNeighborDist.html"><span class="doc">MeasureNeighborDist</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure distances to grid neighbours and to the nearest object.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureOrientationZones.html"><span class="doc">MeasureOrientationZones</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure absolute and radial-relative hyphal orientation by growth zone.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureShape.html"><span class="doc">MeasureShape</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure the form of each detected colony.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureSize.html"><span class="doc">MeasureSize</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure the key size magnitudes of each detected colony.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="measure/MeasureSymZones.html"><span class="doc">MeasureSymZones</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure colony radial expansion, symmetry, and canonical radial zones.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="measure/MeasureTexture.html"><span class="doc">MeasureTexture</span></a></p></td>
-<td><p>Object measurements</p></td>
-<td><p>Measure colony surface texture using Haralick features from gray-level co-occurrence matrices.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/ExpectedVsDetectedCount.html"><span class="doc">ExpectedVsDetectedCount</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag groups whose detected colony count diverges from metadata.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/FittingWindow.html"><span class="doc">FittingWindow</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Propose the frames over which a condition’s replicates agree well enough to fit.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/GridOccupancy.html"><span class="doc">GridOccupancy</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag groups whose grid occupancy (filled cells / expected) is low.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/ICC.html"><span class="doc">ICC</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag <code class="docutils literal notranslate"><span class="pre">groupby</span></code> groups whose replicates have low ICC(2,1) agreement.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/MaxModifiedZScore.html"><span class="doc">MaxModifiedZScore</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins whose worst member is a robust outlier.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/RelativeMAD.html"><span class="doc">RelativeMAD</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor robust agreement across replicates.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="qc/ReplicateAgreement.html"><span class="doc">ReplicateAgreement</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with poor agreement across replicates.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="qc/TukeyOutlierFraction.html"><span class="doc">TukeyOutlierFraction</span></a></p></td>
-<td><p>Quality control</p></td>
-<td><p>Flag <code class="docutils literal notranslate"><span class="pre">(group,</span> <span class="pre">time)</span></code> bins with a high fraction of Tukey outliers.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="models/LinearCapAndLagModel.html"><span class="doc">LinearCapAndLagModel</span></a></p></td>
-<td><p>Growth models</p></td>
-<td><p>Linear-softplus growth fitter with a softplus saturation ceiling.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="models/LinearLagModel.html"><span class="doc">LinearLagModel</span></a></p></td>
-<td><p>Growth models</p></td>
-<td><p>Linear-with-softplus lag-phase growth fitter (no saturation).</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="models/LogGrowthModel.html"><span class="doc">LogGrowthModel</span></a></p></td>
-<td><p>Growth models</p></td>
-<td><p>Logistic-growth model fitter with regularized least-squares objective.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="correction/EdgeCorrector.html"><span class="doc">EdgeCorrector</span></a></p></td>
-<td><p>Plate correction</p></td>
-<td><p>Analyzer for detecting and correcting edge effects in arrayed colony growth.</p></td>
+<tr class="row-even"><td><p><strong>3</strong></p></td>
+<td><p>Discriminative feature</p></td>
+<td><p>A mathematical fingerprint with no single biological meaning: texture, XYZ colour.</p></td>
+<td><p>Use the whole block together for classification or clustering.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A column derived from another inherits by how it was made. Growth-model
+parameters (rate, lag, carrying capacity) take the tier of the measurement they
+were fitted to, so they are Tier 1 when fitted to colony size. Plate correction
+keeps its input’s tier. Fit diagnostics such as R² and RMSE have no tier; they
+tell you whether to trust the fit. The <strong>Derived from</strong> column of a table names
+the measurement family a derived column comes from.</p>
+<p>For what each metric means biologically, see
+<a class="reference internal" href="../explanation/measurement_metrics_biological_meaning.html"><span class="doc">Measurement Metrics and Their Biological Meaning</span></a>.</p>
+</section>
+<section id="categories">
+<span id="measurement-categories"></span><h2>Categories<a class="headerlink" href="#categories" title="Link to this heading">#</a></h2>
+<p>Every measurement column begins with its metric family: <code class="docutils literal notranslate"><span class="pre">Size_Area</span></code> is in the <strong>Size</strong> family. A <strong>category</strong> is a separate, curated list of columns for a common task, cutting across families; one column can belong to several. A category tells you where to look first, not how far to trust a single value, which is the job of the tier. Every run that measures objects writes one table per category that has a column in the run, under <code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_category/</span></code>, holding the metadata and position columns plus that category’s columns.</p>
+<section id="starting-metrics">
+<span id="measurement-category-startingmetrics"></span><h3>Starting Metrics<a class="headerlink" href="#starting-metrics" title="Link to this heading">#</a></h3>
+<p>Per-colony values to examine first: area and robust mean radius, circularity and eccentricity, mean grayscale intensity, and the CIELAB medoid colour.</p>
+<p>8 columns, written to <code class="docutils literal notranslate"><span class="pre">deliverables/measurements_by_category/StartingMetrics.tsv</span></code> (and <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>). <a class="reference external" href="outputs.html#category=StartingMetrics">Show them in Measurement outputs</a>.</p>
+</section>
+</section>
+<section id="units">
+<h2>Units<a class="headerlink" href="#units" title="Link to this heading">#</a></h2>
+<p>Lengths are in pixels (<code class="docutils literal notranslate"><span class="pre">px</span></code>), areas in <code class="docutils literal notranslate"><span class="pre">px²</span></code>, and angles in degrees unless
+marked otherwise. A column with no physical unit reads <em>unitless</em>, and a label,
+flag or status reads —. A growth-model or quality-check unit such as
+<em>input unit/time</em> takes the unit of the column it was fitted to or checked on.</p>
+<p>A unit is a label only: the tables stay in pixels. To convert a column with a
+pixels-per-millimetre value, divide by that value raised to the unit’s length
+power, for example <code class="docutils literal notranslate"><span class="pre">df[&quot;Size_Area&quot;]</span> <span class="pre">/</span> <span class="pre">px_per_mm</span> <span class="pre">**</span> <span class="pre">SIZE.AREA.unit.length_power</span></code>.</p>
 </section>
 </section>
 
@@ -833,10 +822,15 @@ trusted; the <a class="reference internal" href="tier_system.html"><span class="
   </div>
   <nav class="bd-toc-nav page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="visible nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-the-columns-come-from">Where the columns come from</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-a-measurements-table">Reading a measurements table</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#where-tables-are-written">Where tables are written</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#reading-an-operation-page">Reading an operation page</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#operations">Operations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#tiers">Tiers</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#categories">Categories</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#starting-metrics">Starting Metrics</a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#units">Units</a></li>
 </ul>
   </nav></div>
 

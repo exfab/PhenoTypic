@@ -1,3 +1,6 @@
+
+
+
 phenotypic.refine.RefineBySineFit
 =================================
 
@@ -16,34 +19,10 @@ phenotypic.refine.RefineBySineFit
    .. autosummary::
       :nosignatures:
    
-      ~RefineBySineFit.__init__
       ~RefineBySineFit.apply
-      ~RefineBySineFit.construct
-      ~RefineBySineFit.copy
-      ~RefineBySineFit.dict
       ~RefineBySineFit.from_json
-      ~RefineBySineFit.from_orm
-      ~RefineBySineFit.json
-      ~RefineBySineFit.model_construct
-      ~RefineBySineFit.model_copy
-      ~RefineBySineFit.model_dump
-      ~RefineBySineFit.model_dump_json
-      ~RefineBySineFit.model_json_schema
-      ~RefineBySineFit.model_parametrized_name
-      ~RefineBySineFit.model_post_init
-      ~RefineBySineFit.model_rebuild
-      ~RefineBySineFit.model_validate
-      ~RefineBySineFit.model_validate_json
-      ~RefineBySineFit.model_validate_strings
-      ~RefineBySineFit.parse_file
-      ~RefineBySineFit.parse_obj
-      ~RefineBySineFit.parse_raw
       ~RefineBySineFit.preflight_requirements
-      ~RefineBySineFit.schema
-      ~RefineBySineFit.schema_json
       ~RefineBySineFit.to_json
-      ~RefineBySineFit.update_forward_refs
-      ~RefineBySineFit.validate
       ~RefineBySineFit.widget
    
    
@@ -54,11 +33,6 @@ phenotypic.refine.RefineBySineFit
 
    .. autosummary::
    
-      ~RefineBySineFit.model_computed_fields
-      ~RefineBySineFit.model_config
-      ~RefineBySineFit.model_extra
-      ~RefineBySineFit.model_fields
-      ~RefineBySineFit.model_fields_set
       ~RefineBySineFit.smoothing_sigma
       ~RefineBySineFit.min_peak_distance
       ~RefineBySineFit.peak_prominence

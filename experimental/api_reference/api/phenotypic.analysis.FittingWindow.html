@@ -35,6 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -61,6 +62,7 @@
             true;
         </script>
     <script src="../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/api_reference/api/phenotypic.analysis.FittingWindow.html" />
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -791,6 +793,8 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="phenotypic.schema.html">phenotypic.schema</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.parse_qualified_header.html">phenotypic.schema.parse_qualified_header</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.qualified_header.html">phenotypic.schema.qualified_header</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_text.html">phenotypic.schema.rst_cell_text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_block.html">phenotypic.schema.rst_cell_block</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.header_to_module.html">phenotypic.schema.header_to_module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.Entry.html">phenotypic.schema.Entry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.CATEGORIES.html">phenotypic.schema.CATEGORIES</a></li>
@@ -1558,15 +1562,15 @@ and the start 1.5 to 4 px too large, on every replicate:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -1582,35 +1586,35 @@ and the start 1.5 to 4 px too large, on every replicate:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Outcome</span></code></p></td>
 <td><p>Which exit produced this condition’s result, as a closed set of strings. <code class="docutils literal notranslate"><span class="pre">found</span></code> — a window was proposed, and <code class="docutils literal notranslate"><span class="pre">Start</span></code>/<code class="docutils literal notranslate"><span class="pre">End</span></code> give it. <code class="docutils literal notranslate"><span class="pre">too_few_frames</span></code> — the condition has fewer frames with a defined mean CV than the shortest series the rule will assess, so there was nothing to read (<code class="docutils literal notranslate"><span class="pre">NFramesCounted</span></code> says how few; zero means no replicate group ever reached the minimum replicate count). <code class="docutils literal notranslate"><span class="pre">too_few_evaluable_frames</span></code> — the series is long enough, but fewer than four of its interior frames yield a finite curvature once the excluded end margins are removed. <code class="docutils literal notranslate"><span class="pre">too_noisy</span></code> — the run-wide abrupt-change bar sits inside this condition’s own curvature noise, so the test could not tell an event from jitter, and the rule abstains rather than guessing (<code class="docutils literal notranslate"><span class="pre">Bar</span></code> and <code class="docutils literal notranslate"><span class="pre">NGroups</span></code> are the context). The bar is pooled over the run’s conditions, so a condition analyzed alone never gets this outcome at the default settings. <code class="docutils literal notranslate"><span class="pre">no_smoothed_value</span></code> — the smoothed trend is undefined at every frame. <code class="docutils literal notranslate"><span class="pre">abrupt_event_at_start</span></code> — the window would be empty: the last frame it could end at is at or before the frame it would open at. The name is the reference’s; in practice this is reached when the condition’s best agreement comes in its last evaluable frames, so no event can follow the start. Only <code class="docutils literal notranslate"><span class="pre">found</span></code> can pass; every other value fails.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Start</span></code></p></td>
 <td><p>First frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">End</span></code></p></td>
 <td><p>Last frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Reason</span></code></p></td>
 <td><p>The rule’s own sentence describing why no window was proposed, kept verbatim (e.g. <code class="docutils literal notranslate"><span class="pre">only</span> <span class="pre">6</span> <span class="pre">frames</span></code>, <code class="docutils literal notranslate"><span class="pre">bar</span> <span class="pre">is</span> <span class="pre">1.1x</span> <span class="pre">this</span> <span class="pre">curve's</span> <span class="pre">own</span> <span class="pre">noise</span> <span class="pre">(&lt;3):</span> <span class="pre">not</span> <span class="pre">assessable</span></code>). Empty when <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>. <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is the machine-readable form; this is the human-readable one, and it is never parsed.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BestCV</span></code></p></td>
 <td><p>Smallest per-frame mean replicate CV anywhere in the condition’s series — how close a condition with no window came to agreeing. Carried because every windowless condition shares the same failing metric and so cannot be ranked by it; null when no frame counted.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Bar</span></code></p></td>
 <td><p>The abrupt-change threshold on curvature, in CV units per frame squared. <strong>One run-level value, identical on every row of every condition</strong>: it is pooled over all conditions in the run by design, so that each is judged against the same absolute standard. A consequence worth knowing: adding or removing a condition can move another condition’s window. Null when no condition contributed a finite curvature.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NGroups</span></code></p></td>
 <td><p>Median number of replicate groups standing behind each counted frame’s mean CV — the sample size the condition’s verdict rests on. Rounded to the nearest whole group, halves to even, so counted-group counts of 3 and 4 report 4. Null when no frame counted.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NFramesCounted</span></code></p></td>
 <td><p>Frames at which at least one replicate group reached the minimum replicate count and had a usable mean, so a mean CV is defined. Frames with no defined mean CV are absent from the series, not zero.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>

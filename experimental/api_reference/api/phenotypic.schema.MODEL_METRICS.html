@@ -35,6 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -61,6 +62,7 @@
             true;
         </script>
     <script src="../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/api_reference/api/phenotypic.schema.MODEL_METRICS.html" />
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -791,6 +793,8 @@
 <li class="toctree-l1 current active has-children"><a class="reference internal" href="phenotypic.schema.html">phenotypic.schema</a><details open="open"><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.parse_qualified_header.html">phenotypic.schema.parse_qualified_header</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.qualified_header.html">phenotypic.schema.qualified_header</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_text.html">phenotypic.schema.rst_cell_text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_block.html">phenotypic.schema.rst_cell_block</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.header_to_module.html">phenotypic.schema.header_to_module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.Entry.html">phenotypic.schema.Entry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.CATEGORIES.html">phenotypic.schema.CATEGORIES</a></li>
@@ -1575,7 +1579,7 @@ subclass’s own MeasurementInfo class (e.g., <code class="docutils literal notr
 <td><p>RST sphinx-design xref badge for this member's classification.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#phenotypic.schema.MODEL_METRICS.category_badges" title="phenotypic.schema.MODEL_METRICS.category_badges"><code class="xref py py-obj docutils literal notranslate"><span class="pre">category_badges</span></code></a></p></td>
-<td><p>RST outline badges, one per category, linking to the Categories page.</p></td>
+<td><p>RST outline badges, one per category, linking to its Overview section.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#phenotypic.schema.MODEL_METRICS.MAE" title="phenotypic.schema.MODEL_METRICS.MAE"><code class="xref py py-obj docutils literal notranslate"><span class="pre">MAE</span></code></a></p></td>
 <td><p></p></td>
@@ -1761,7 +1765,8 @@ models + model metrics, where <code class="docutils literal notranslate"><span c
 <em class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">change_note</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></span><a class="headerlink" href="#phenotypic.schema.MODEL_METRICS.change_note" title="Link to this definition">#</a></dt>
 <dd><p>Return an RST change-note block rendered above this enum’s table.</p>
 <p>Rendered by <a class="reference internal" href="#phenotypic.schema.MODEL_METRICS.append_rst_to_doc" title="phenotypic.schema.MODEL_METRICS.append_rst_to_doc"><code class="xref py py-meth docutils literal notranslate"><span class="pre">append_rst_to_doc()</span></code></a> (measurer class docs and the
-enum’s own docstring) and by the Measurements reference page. Empty
+enum’s own docstring) and under Change notes on the Measurements
+reference table that lists the enum’s columns. Empty
 by default; an enum overrides it when a release changes its public
 columns. Keep the text in <code class="docutils literal notranslate"><span class="pre">phenotypic.schema._base._change_notes</span></code>.</p>
 <dl class="field-list simple">
@@ -1889,7 +1894,7 @@ do not classify (e.g. enums that subclass <code class="docutils literal notransl
 <dl class="py property">
 <dt class="sig sig-object py" id="phenotypic.schema.MODEL_METRICS.category_badges">
 <em class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></em><span class="sig-name descname"><span class="pre">category_badges</span></span><em class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></em><a class="headerlink" href="#phenotypic.schema.MODEL_METRICS.category_badges" title="Link to this definition">#</a></dt>
-<dd><p>RST outline badges, one per category, linking to the Categories page.</p>
+<dd><p>RST outline badges, one per category, linking to its Overview section.</p>
 <p>Empty when the member has no category.</p>
 </dd></dl>
 
@@ -1954,12 +1959,11 @@ any sets <code class="docutils literal notranslate"><span class="pre">image</spa
 <li><p><strong>use_headers</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a>) – Name cell shows the prefixed value (<code class="docutils literal notranslate"><span class="pre">Size_Area</span></code>)
 instead of the bare label (<code class="docutils literal notranslate"><span class="pre">Area</span></code>).</p></li>
 <li><p><strong>members</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference internal" href="phenotypic.schema.MeasurementInfo.html#phenotypic.schema.MeasurementInfo" title="phenotypic.schema._base._measurement_info.MeasurementInfo"><em>MeasurementInfo</em></a><em>] </em><em>| </em><em>None</em>) – The members to list, in the order given; defaults to
-every member. The Measurements reference passes only the
-members that appear in output tables.</p></li>
+every member.</p></li>
 <li><p><strong>header_for</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><em>Callable</em></a><em>[</em><em>[</em><a class="reference internal" href="phenotypic.schema.MeasurementInfo.html#phenotypic.schema.MeasurementInfo" title="phenotypic.schema._base._measurement_info.MeasurementInfo"><em>MeasurementInfo</em></a><em>]</em><em>, </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>] </em><em>| </em><em>None</em>) – Name-cell text for a member, overriding
-<code class="docutils literal notranslate"><span class="pre">use_headers</span></code>. The Measurements reference passes the
-producer’s <code class="docutils literal notranslate"><span class="pre">output_header</span></code> so the table shows the header
-actually written (<code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code>, not <code class="docutils literal notranslate"><span class="pre">QC_Metric</span></code>).</p></li>
+<code class="docutils literal notranslate"><span class="pre">use_headers</span></code>; pass a producer’s <code class="docutils literal notranslate"><span class="pre">output_header</span></code> to show
+the header actually written (<code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code>, not
+<code class="docutils literal notranslate"><span class="pre">QC_Metric</span></code>).</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>

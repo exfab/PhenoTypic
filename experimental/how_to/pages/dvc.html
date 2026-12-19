@@ -35,6 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -61,6 +62,7 @@
             true;
         </script>
     <script src="../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/how_to/pages/dvc.html" />
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -621,7 +623,7 @@
 <p>Make a PhenoTypic run a <a class="reference external" href="https://dvc.org">DVC</a> pipeline stage, so that the
 inputs, the pipeline parameters, the outputs and the run’s summary metrics are
 versioned together. This page covers a local stage, a SLURM stage, a
-process-mode stage, how to change parameters, and what to do after you curate
+process-mode stage, how to change parameters and the pipeline, and what to do after you curate
 results in the GUI.</p>
 <p>DVC is not a dependency of PhenoTypic and PhenoTypic never imports it. Install
 it in your own environment (for example <code class="docutils literal notranslate"><span class="pre">uvx</span> <span class="pre">--from</span> <span class="pre">'dvc&gt;=3,&lt;4'</span> <span class="pre">dvc</span> <span class="pre">...</span></code>). The
@@ -675,7 +677,7 @@ with this error. A process-mode stage declares a different out; see
 <a class="reference internal" href="#dvc-process-mode"><span class="std std-ref">A Process-Mode Stage</span></a>.</p>
 </section>
 <section id="a-local-stage">
-<h2>A Local Stage<a class="headerlink" href="#a-local-stage" title="Link to this heading">#</a></h2>
+<span id="dvc-local-stage"></span><h2>A Local Stage<a class="headerlink" href="#a-local-stage" title="Link to this heading">#</a></h2>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># dvc.yaml</span>
 <span class="nt">stages</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">run</span><span class="p">:</span>
@@ -760,6 +762,23 @@ measurements are still in the tables.</p>
 dtype, producing measurer, and <code class="docutils literal notranslate"><span class="pre">MeasurementInfo</span></code> description.</p>
 <p>Both files are byte-stable: no timestamps, sorted keys, so identical runs give
 identical bytes and <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">metrics</span> <span class="pre">diff</span></code> is meaningful.</p>
+<p><strong>Point a downstream stage at files, not at an out.</strong> The published tables
+(<code class="docutils literal notranslate"><span class="pre">measurements.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">measurements.tsv</span></code>, the splits, the analysis tables),
+<code class="docutils literal notranslate"><span class="pre">metrics.json</span></code> and <code class="docutils literal notranslate"><span class="pre">schema.json</span></code> are byte-stable, so a downstream stage that
+lists them in <code class="docutils literal notranslate"><span class="pre">deps</span></code> re-runs only when their content changes. <code class="docutils literal notranslate"><span class="pre">README.md</span></code> and
+<code class="docutils literal notranslate"><span class="pre">dashboard.html</span></code> carry the time they were written, and the stores under
+<code class="docutils literal notranslate"><span class="pre">results/</span></code> record wall-clock times in their journals, so a dependency on the
+whole <code class="docutils literal notranslate"><span class="pre">out/deliverables</span></code> or on <code class="docutils literal notranslate"><span class="pre">out/results</span></code> changes with every re-run that
+rewrites them:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="w">  </span><span class="nt">stats</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run python analysis/fit.py out/deliverables/measurements.parquet stats/</span>
+<span class="w">    </span><span class="nt">deps</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">analysis/fit.py</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">out/deliverables/measurements.parquet</span>
+<span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stats</span>
+</pre></div>
+</div>
 </section>
 </section>
 <section id="a-slurm-stage">
@@ -873,7 +892,7 @@ without waiting for the run. Run the same command again to attach to it.</p></li
 <li><p>It does <strong>not</strong> serve <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">migrate</span></code>.</p></li>
 </ul>
 <section id="run-dvc-repro-itself-inside-a-slurm-job">
-<h3>Run <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> itself inside a Slurm job<a class="headerlink" href="#run-dvc-repro-itself-inside-a-slurm-job" title="Link to this heading">#</a></h3>
+<span id="dvc-slurm-repro-job"></span><h3>Run <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> itself inside a Slurm job<a class="headerlink" href="#run-dvc-repro-itself-inside-a-slurm-job" title="Link to this heading">#</a></h3>
 <p>Head nodes kill long-running processes, and the waiter may poll for days. Run the
 whole <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> inside a small, long-walltime job:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>sbatch<span class="w"> </span>--partition<span class="o">=</span>intel<span class="w"> </span>--cpus-per-task<span class="o">=</span><span class="m">1</span><span class="w"> </span>--mem<span class="o">=</span>4G<span class="w"> </span>--time<span class="o">=</span><span class="m">7</span>-00:00:00<span class="w"> </span><span class="se">\</span>
@@ -985,8 +1004,8 @@ hash of a full tree still costs part of that time. Note also that
 uncached out cannot be restored by <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">checkout</span></code>. For small runs, keep the
 default. Keep <code class="docutils literal notranslate"><span class="pre">deliverables</span></code> and <code class="docutils literal notranslate"><span class="pre">.phenotypic</span></code> cached either way.</p>
 </section>
-<section id="change-parameters">
-<h2>Change Parameters<a class="headerlink" href="#change-parameters" title="Link to this heading">#</a></h2>
+<section id="change-the-pipeline">
+<h2>Change the Pipeline<a class="headerlink" href="#change-the-pipeline" title="Link to this heading">#</a></h2>
 <p>The pipeline JSON is the params file. Override a single value for one
 experiment with <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">exp</span> <span class="pre">run</span> <span class="pre">-S</span></code>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>exp<span class="w"> </span>run<span class="w"> </span>-S<span class="w"> </span><span class="s1">&#39;pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true&#39;</span>
@@ -1000,6 +1019,87 @@ on dots.</p></li>
 <li><p>DVC writes JSON through <code class="docutils literal notranslate"><span class="pre">json.dump</span></code>, and likely rewrites the file as a single
 line. The content is the same; a diff of the file is not readable.</p></li>
 </ul>
+<section id="a-changed-pipeline-needs-restart">
+<span id="dvc-pipeline-change"></span><h3>A changed pipeline needs <code class="docutils literal notranslate"><span class="pre">--restart</span></code><a class="headerlink" href="#a-changed-pipeline-needs-restart" title="Link to this heading">#</a></h3>
+<p><strong>With the stage from <a class="reference internal" href="#dvc-local-stage"><span class="std std-ref">A Local Stage</span></a> as written, that
+command fails.</strong> The outs are persisted, so the stage re-runs over an output
+that already holds the old pipeline’s run, and a run continues only with the
+pipeline it started with:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Error: Cannot continue - Pipeline contents changed since the original run
+ERROR: failed to reproduce &#39;run&#39;: failed to run: uv run python -m phenotypic ..., exited with 1
+</pre></div>
+</div>
+<p>Any change to the file’s bytes counts, formatting included: DVC’s one-line
+rewrite makes the file a different pipeline even when you set a value back.
+<code class="docutils literal notranslate"><span class="pre">--restart</span></code> is what starts the new pipeline over the same output. It clears
+the machine state under <code class="docutils literal notranslate"><span class="pre">out/.phenotypic/</span></code> and keeps <code class="docutils literal notranslate"><span class="pre">deliverables/</span></code> and
+<code class="docutils literal notranslate"><span class="pre">results/</span></code>. Every store keeps the earlier pipeline’s measurements in its own
+<code class="docutils literal notranslate"><span class="pre">tables/&lt;n&gt;-&lt;sha12&gt;/</span></code> folder and gains a folder for the new one; the
+deliverables describe the run that finished last. Images that failed terminally
+stay failed, as on any run, unless you add <code class="docutils literal notranslate"><span class="pre">--retry-failures</span></code>.</p>
+<p><strong>Restart on demand (recommended).</strong> Put the flag in a parameter that is
+empty by default, and set it only for the experiment that changes the
+pipeline:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># params.yaml</span>
+<span class="nt">run</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">restart</span><span class="p">:</span><span class="w"> </span><span class="s">&quot;&quot;</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># dvc.yaml</span>
+<span class="nt">stages</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">run</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">cmd</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">uv run python -m phenotypic -i data -o out -p pipeline.pht-pipe.json --njobs 16 ${run.restart}</span>
+<span class="w">    </span><span class="nt">deps</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">data</span>
+<span class="w">    </span><span class="nt">params</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">pipeline.pht-pipe.json</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">run.restart</span>
+<span class="w">    </span><span class="nt">outs</span><span class="p">:</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/deliverables</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/results</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">out/.phenotypic</span><span class="p">:</span>
+<span class="w">          </span><span class="nt">persist</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+</pre></div>
+</div>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>dvc<span class="w"> </span>exp<span class="w"> </span>run<span class="w"> </span>-S<span class="w"> </span><span class="s1">&#39;pipeline.pht-pipe.json:pipe_cfgs.detect.params.ignore_zeros=true&#39;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">            </span>-S<span class="w"> </span><span class="s1">&#39;run.restart=--restart&#39;</span>
+dvc<span class="w"> </span>exp<span class="w"> </span>run<span class="w"> </span>-S<span class="w"> </span><span class="s1">&#39;run.restart=&quot;&quot;&#39;</span>
+</pre></div>
+</div>
+<p>The second command puts the flag back. Its run is an ordinary continuation of
+the run the first one finished, so it ends without re-processing anything.
+Leaving the flag set is what to avoid, for the reasons below. The same
+parameter works after <code class="docutils literal notranslate"><span class="pre">--</span></code> in a <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> stage.</p>
+<p><strong>Always restart.</strong> Adding <code class="docutils literal notranslate"><span class="pre">--restart</span></code> to the <code class="docutils literal notranslate"><span class="pre">cmd</span></code> itself also works, and
+needs no parameter, but then <strong>every</strong> re-run of the stage starts over and
+re-processes every image, not only a re-run for a new pipeline:</p>
+<ul class="simple">
+<li><p>adding images to <code class="docutils literal notranslate"><span class="pre">data/</span></code> re-processes the whole input, where a plain stage
+processes only the new images;</p></li>
+<li><p>a re-run after exit <code class="docutils literal notranslate"><span class="pre">3</span></code> re-processes every image that succeeded;</p></li>
+<li><p>in a SLURM stage, re-launching the submit after the <code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">repro</span></code> job died
+(see <a class="reference internal" href="#dvc-slurm-repro-job"><span class="std std-ref">Run dvc repro itself inside a Slurm job</span></a>) re-processes a run that had finished,
+where a plain submit would only have collected it. A run whose jobs are
+still alive is unaffected: <code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> attaches to it without
+launching the submit.</p></li>
+</ul>
+<p>Use it only for an input that never grows and a pipeline you change often.</p>
+</section>
+<section id="mode-measure-and-mode-recompile-are-not-stages-of-their-own">
+<h3><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> and <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">recompile</span></code> are not stages of their own<a class="headerlink" href="#mode-measure-and-mode-recompile-are-not-stages-of-their-own" title="Link to this heading">#</a></h3>
+<p>Both write into the same <code class="docutils literal notranslate"><span class="pre">out/</span></code> as the stage that made it, and DVC refuses two
+stages that declare the same out:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ERROR: output &#39;out/deliverables&#39; is specified in:
+	- remeasure
+	- run
+</pre></div>
+</div>
+<p>Run them outside DVC, on the stage’s output, then record the result with
+<code class="docutils literal notranslate"><span class="pre">dvc</span> <span class="pre">commit</span></code>, as after curation in the GUI. On SLURM, wrap the command in
+<code class="docutils literal notranslate"><span class="pre">phenotypic-wait</span></code> as usual, so the commit happens after the run has finished.</p>
+</section>
 </section>
 <section id="after-curation-in-the-gui">
 <h2>After Curation in the GUI<a class="headerlink" href="#after-curation-in-the-gui" title="Link to this heading">#</a></h2>
@@ -1192,7 +1292,11 @@ running it on a shared cache.</p>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#a-process-mode-stage">A Process-Mode Stage</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cache-type">Cache Type</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#should-results-be-cached">Should <code class="docutils literal notranslate"><span class="pre">results/</span></code> Be Cached?</a></li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#change-parameters">Change Parameters</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#change-the-pipeline">Change the Pipeline</a><ul class="visible nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#a-changed-pipeline-needs-restart">A changed pipeline needs <code class="docutils literal notranslate"><span class="pre">--restart</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#mode-measure-and-mode-recompile-are-not-stages-of-their-own"><code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">measure</span></code> and <code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">recompile</span></code> are not stages of their own</a></li>
+</ul>
+</li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#after-curation-in-the-gui">After Curation in the GUI</a></li>
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#exit-codes">Exit Codes</a><ul class="visible nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#completing-a-stage-that-has-terminal-failures">Completing a stage that has terminal failures</a></li>

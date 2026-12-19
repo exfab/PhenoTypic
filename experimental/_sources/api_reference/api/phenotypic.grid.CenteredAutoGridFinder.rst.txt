@@ -1,3 +1,6 @@
+
+
+
 phenotypic.grid.CenteredAutoGridFinder
 ======================================
 
@@ -16,40 +19,16 @@ phenotypic.grid.CenteredAutoGridFinder
    .. autosummary::
       :nosignatures:
    
-      ~CenteredAutoGridFinder.__init__
-      ~CenteredAutoGridFinder.construct
-      ~CenteredAutoGridFinder.copy
-      ~CenteredAutoGridFinder.dict
       ~CenteredAutoGridFinder.from_json
-      ~CenteredAutoGridFinder.from_orm
       ~CenteredAutoGridFinder.get_col_edges
       ~CenteredAutoGridFinder.get_measurement_infoclasses
       ~CenteredAutoGridFinder.get_row_edges
-      ~CenteredAutoGridFinder.json
       ~CenteredAutoGridFinder.measure
-      ~CenteredAutoGridFinder.model_construct
-      ~CenteredAutoGridFinder.model_copy
-      ~CenteredAutoGridFinder.model_dump
-      ~CenteredAutoGridFinder.model_dump_json
-      ~CenteredAutoGridFinder.model_json_schema
-      ~CenteredAutoGridFinder.model_parametrized_name
-      ~CenteredAutoGridFinder.model_post_init
-      ~CenteredAutoGridFinder.model_rebuild
-      ~CenteredAutoGridFinder.model_validate
-      ~CenteredAutoGridFinder.model_validate_json
-      ~CenteredAutoGridFinder.model_validate_strings
       ~CenteredAutoGridFinder.output_header
       ~CenteredAutoGridFinder.output_header_placeholders
       ~CenteredAutoGridFinder.output_unit
-      ~CenteredAutoGridFinder.parse_file
-      ~CenteredAutoGridFinder.parse_obj
-      ~CenteredAutoGridFinder.parse_raw
       ~CenteredAutoGridFinder.preflight_requirements
-      ~CenteredAutoGridFinder.schema
-      ~CenteredAutoGridFinder.schema_json
       ~CenteredAutoGridFinder.to_json
-      ~CenteredAutoGridFinder.update_forward_refs
-      ~CenteredAutoGridFinder.validate
    
    
 
@@ -63,11 +42,6 @@ phenotypic.grid.CenteredAutoGridFinder
       ~CenteredAutoGridFinder.DET_EPS
       ~CenteredAutoGridFinder.SPAN_PCT_HIGH
       ~CenteredAutoGridFinder.SPAN_PCT_LOW
-      ~CenteredAutoGridFinder.model_computed_fields
-      ~CenteredAutoGridFinder.model_config
-      ~CenteredAutoGridFinder.model_extra
-      ~CenteredAutoGridFinder.model_fields
-      ~CenteredAutoGridFinder.model_fields_set
       ~CenteredAutoGridFinder.requires_objects
       ~CenteredAutoGridFinder.nrows
       ~CenteredAutoGridFinder.ncols

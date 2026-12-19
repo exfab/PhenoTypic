@@ -1,3 +1,6 @@
+
+
+
 phenotypic.detect.SinePeakDetector
 ==================================
 
@@ -16,34 +19,10 @@ phenotypic.detect.SinePeakDetector
    .. autosummary::
       :nosignatures:
    
-      ~SinePeakDetector.__init__
       ~SinePeakDetector.apply
-      ~SinePeakDetector.construct
-      ~SinePeakDetector.copy
-      ~SinePeakDetector.dict
       ~SinePeakDetector.from_json
-      ~SinePeakDetector.from_orm
-      ~SinePeakDetector.json
-      ~SinePeakDetector.model_construct
-      ~SinePeakDetector.model_copy
-      ~SinePeakDetector.model_dump
-      ~SinePeakDetector.model_dump_json
-      ~SinePeakDetector.model_json_schema
-      ~SinePeakDetector.model_parametrized_name
-      ~SinePeakDetector.model_post_init
-      ~SinePeakDetector.model_rebuild
-      ~SinePeakDetector.model_validate
-      ~SinePeakDetector.model_validate_json
-      ~SinePeakDetector.model_validate_strings
-      ~SinePeakDetector.parse_file
-      ~SinePeakDetector.parse_obj
-      ~SinePeakDetector.parse_raw
       ~SinePeakDetector.preflight_requirements
-      ~SinePeakDetector.schema
-      ~SinePeakDetector.schema_json
       ~SinePeakDetector.to_json
-      ~SinePeakDetector.update_forward_refs
-      ~SinePeakDetector.validate
       ~SinePeakDetector.widget
    
    
@@ -54,11 +33,6 @@ phenotypic.detect.SinePeakDetector
 
    .. autosummary::
    
-      ~SinePeakDetector.model_computed_fields
-      ~SinePeakDetector.model_config
-      ~SinePeakDetector.model_extra
-      ~SinePeakDetector.model_fields
-      ~SinePeakDetector.model_fields_set
       ~SinePeakDetector.thresh_method
       ~SinePeakDetector.subtract_background
       ~SinePeakDetector.remove_noise

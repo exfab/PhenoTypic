@@ -34,6 +34,7 @@
     <link rel="stylesheet" type="text/css" href="../../../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../../../../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../../../../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../../../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -60,6 +61,7 @@
             true;
         </script>
     <script src="../../../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../../../../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/_modules/phenotypic/schema/_base/_measurement_info.html" />
     <link rel="index" title="Index" href="../../../../genindex.html" />
     <link rel="search" title="Search" href="../../../../search.html" />
@@ -605,9 +607,10 @@
     <span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="s2">&quot;derived&quot;</span><span class="p">):</span> <span class="s2">&quot;Descriptive trait (Tier 2)&quot;</span><span class="p">,</span>
 <span class="p">}</span>
 
-<span class="c1">#: MyST ``(label)=`` anchors in ``docs/source/measurements_ref/tier_system.md``.</span>
-<span class="c1">#: Tier badges deep-link to the trust-contract table; kind-only badges (Quality /</span>
-<span class="c1">#: Identity / normalization-Derived) link to the page top.</span>
+<span class="c1">#: Labels on the generated Measurements Overview (``measurements_ref/index.rst``,</span>
+<span class="c1">#: written by ``docs/source/_extensions/measurements_ref.py``). Tier badges</span>
+<span class="c1">#: deep-link to the tier table; kind-only badges (Quality / Identity /</span>
+<span class="c1">#: normalization-Derived) link to the Tiers section.</span>
 <span class="n">_ANCHOR_TIERS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;measurement-tiers&quot;</span>
 <span class="n">_ANCHOR_PAGE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;measurement-classification&quot;</span>
 
@@ -636,7 +639,7 @@
 <span class="c1">#: Category badges render as *outline* pills (``:bdg-ref-{color}-line:``) so</span>
 <span class="c1">#: they read as a separate axis from the solid Type pills. A sphinx-design</span>
 <span class="c1">#: semantic color (asserted in test_classification). Each links to the</span>
-<span class="c1">#: category&#39;s section on the generated Categories page. Not ``dark``:</span>
+<span class="c1">#: category&#39;s section on the generated Measurements Overview. Not ``dark``:</span>
 <span class="c1">#: pydata-sphinx-theme maps it to one fixed near-black with no dark-mode</span>
 <span class="c1">#: variant, so an outline ``dark`` pill vanishes on the dark theme. ``info``</span>
 <span class="c1">#: is mode-aware, and the outline style keeps it distinct from the solid</span>
@@ -760,19 +763,33 @@
 <span class="n">_RST_ROLE_RE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;:([a-zA-Z0-9_.:]+):`([^`]+)`&quot;</span><span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_rst_cell_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Escape RST that parses poorly in a list-table cell.</span>
+<div class="viewcode-block" id="rst_cell_text">
+<a class="viewcode-back" href="../../../../api_reference/api/phenotypic.schema.rst_cell_text.html#phenotypic.abc_.rst_cell_text">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rst_cell_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Escape RST that parses poorly in a list-table cell.</span>
 
 <span class="sd">    Cross-reference roles are flattened to inline literals; content roles in</span>
 <span class="sd">    :data:`_SAFE_RST_ROLES` (``:math:`` and friends) are preserved so formulas</span>
 <span class="sd">    still render. Literal pipe characters are escaped.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        text: A member&#39;s ``desc`` or ``bio_desc``.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        str: The text, safe to place in a list-table cell.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.schema import rst_cell_text</span>
+<span class="sd">        &gt;&gt;&gt; print(rst_cell_text(&quot;From :class:`MeasureShape`, as |x|.&quot;))</span>
+<span class="sd">        From ``MeasureShape``, as \|x\|.</span>
 <span class="sd">    &quot;&quot;&quot;</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_flatten</span><span class="p">(</span><span class="n">match</span><span class="p">:</span> <span class="s2">&quot;re.Match[str]&quot;</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
         <span class="n">role</span><span class="p">,</span> <span class="n">content</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="n">role</span> <span class="ow">in</span> <span class="n">_SAFE_RST_ROLES</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">&quot;``</span><span class="si">{</span><span class="n">content</span><span class="si">}</span><span class="s2">``&quot;</span>
 
-    <span class="k">return</span> <span class="n">_RST_ROLE_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">_flatten</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;|&quot;</span><span class="p">,</span> <span class="sa">r</span><span class="s2">&quot;\|&quot;</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_RST_ROLE_RE</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">_flatten</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;|&quot;</span><span class="p">,</span> <span class="sa">r</span><span class="s2">&quot;\|&quot;</span><span class="p">)</span></div>
+
 
 
 <span class="c1">#: Column where a list-table cell&#39;s text starts (``&quot;     - &quot;``); continuation</span>
@@ -783,15 +800,37 @@
 <span class="n">_TABLE_CLASS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">&quot;phenotypic-measurement-table&quot;</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">_cell_block</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Lay out a multi-line cell as one paragraph at the cell&#39;s column.</span>
+<div class="viewcode-block" id="rst_cell_block">
+<a class="viewcode-back" href="../../../../api_reference/api/phenotypic.schema.rst_cell_block.html#phenotypic.abc_.rst_cell_block">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">rst_cell_block</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">indent</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">&quot;&quot;&quot;Lay out a multi-line cell as one paragraph at column *indent*.</span>
 
 <span class="sd">    Descriptions are triple-quoted with source indentation. Left as is, the</span>
 <span class="sd">    continuation lines sit deeper than the first line and docutils reads the</span>
 <span class="sd">    cell as a definition list (first line bold, the rest indented), so dedent</span>
-<span class="sd">    them and re-indent to the cell column.</span>
+<span class="sd">    them and re-indent every line, the first included, to *indent*.</span>
+
+<span class="sd">    Args:</span>
+<span class="sd">        text: Cell text, usually already passed through :func:`rst_cell_text`.</span>
+<span class="sd">        indent: The whitespace the cell&#39;s content starts at.</span>
+
+<span class="sd">    Returns:</span>
+<span class="sd">        list[str]: One line per line of the dedented text, each starting with</span>
+<span class="sd">        *indent*. A caller whose first line follows a ``- `` marker replaces</span>
+<span class="sd">        that line&#39;s indent with the marker.</span>
+
+<span class="sd">    Examples:</span>
+<span class="sd">        &gt;&gt;&gt; from phenotypic.schema import rst_cell_block</span>
+<span class="sd">        &gt;&gt;&gt; rst_cell_block(&quot;First line,\n    continued.&quot;, &quot;  &quot;)</span>
+<span class="sd">        [&#39;  First line,&#39;, &#39;  continued.&#39;]</span>
 <span class="sd">    &quot;&quot;&quot;</span>
-    <span class="k">return</span> <span class="n">inspect</span><span class="o">.</span><span class="n">cleandoc</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="n">_CELL_INDENT</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">indent</span> <span class="o">+</span> <span class="n">line</span> <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">inspect</span><span class="o">.</span><span class="n">cleandoc</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cell_lines</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;A list-table cell&#39;s text after its ``     - `` marker (:data:`_CELL_INDENT` wide).&quot;&quot;&quot;</span>
+    <span class="k">return</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">rst_cell_block</span><span class="p">(</span><span class="n">rst_cell_text</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="n">_CELL_INDENT</span><span class="p">))[</span><span class="nb">len</span><span class="p">(</span><span class="n">_CELL_INDENT</span><span class="p">)</span> <span class="p">:]</span>
 
 
 <span class="c1">#: One list-table row; both ``_render_info_table`` callers must build it via ``_info_row``.</span>
@@ -852,13 +891,13 @@
 
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">desc</span><span class="p">,</span> <span class="n">bio</span><span class="p">,</span> <span class="n">img</span><span class="p">,</span> <span class="n">use</span><span class="p">,</span> <span class="n">cats</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
         <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;   * - ``</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">``&quot;</span><span class="p">)</span>
-        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">_cell_block</span><span class="p">(</span><span class="n">_rst_cell_text</span><span class="p">(</span><span class="n">desc</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">_cell_lines</span><span class="p">(</span><span class="n">desc</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">has_use</span><span class="p">:</span>
             <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">use</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">has_cat</span><span class="p">:</span>
             <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">cats</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">has_bio</span><span class="p">:</span>
-            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">_cell_block</span><span class="p">(</span><span class="n">_rst_cell_text</span><span class="p">(</span><span class="n">bio</span><span class="p">))</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+            <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - </span><span class="si">{</span><span class="n">_cell_lines</span><span class="p">(</span><span class="n">bio</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">has_img</span><span class="p">:</span>
             <span class="k">if</span> <span class="n">img</span><span class="p">:</span>
                 <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;     - .. image:: </span><span class="si">{</span><span class="n">_ASSET_URL_PREFIX</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">img</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
@@ -1144,7 +1183,8 @@
 <span class="w">        </span><span class="sd">&quot;&quot;&quot;Return an RST change-note block rendered above this enum&#39;s table.</span>
 
 <span class="sd">        Rendered by :meth:`append_rst_to_doc` (measurer class docs and the</span>
-<span class="sd">        enum&#39;s own docstring) and by the Measurements reference page. Empty</span>
+<span class="sd">        enum&#39;s own docstring) and under Change notes on the Measurements</span>
+<span class="sd">        reference table that lists the enum&#39;s columns. Empty</span>
 <span class="sd">        by default; an enum overrides it when a release changes its public</span>
 <span class="sd">        columns. Keep the text in ``phenotypic.schema._base._change_notes``.</span>
 
@@ -1313,7 +1353,7 @@
 
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">category_badges</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;RST outline badges, one per category, linking to the Categories page.</span>
+<span class="w">        </span><span class="sd">&quot;&quot;&quot;RST outline badges, one per category, linking to its Overview section.</span>
 
 <span class="sd">        Empty when the member has no category.</span>
 <span class="sd">        &quot;&quot;&quot;</span>
@@ -1384,12 +1424,11 @@
 <span class="sd">            use_headers: Name cell shows the prefixed value (``Size_Area``)</span>
 <span class="sd">                instead of the bare label (``Area``).</span>
 <span class="sd">            members: The members to list, in the order given; defaults to</span>
-<span class="sd">                every member. The Measurements reference passes only the</span>
-<span class="sd">                members that appear in output tables.</span>
+<span class="sd">                every member.</span>
 <span class="sd">            header_for: Name-cell text for a member, overriding</span>
-<span class="sd">                ``use_headers``. The Measurements reference passes the</span>
-<span class="sd">                producer&#39;s ``output_header`` so the table shows the header</span>
-<span class="sd">                actually written (``QC_ICC_Metric``, not ``QC_Metric``).</span>
+<span class="sd">                ``use_headers``; pass a producer&#39;s ``output_header`` to show</span>
+<span class="sd">                the header actually written (``QC_ICC_Metric``, not</span>
+<span class="sd">                ``QC_Metric``).</span>
 <span class="sd">        &quot;&quot;&quot;</span>
         <span class="n">title</span> <span class="o">=</span> <span class="n">title</span> <span class="ow">or</span> <span class="bp">cls</span><span class="o">.</span><span class="n">metric_family</span><span class="p">()</span>
         <span class="n">name_header</span><span class="p">,</span> <span class="n">desc_header</span> <span class="o">=</span> <span class="n">header</span>

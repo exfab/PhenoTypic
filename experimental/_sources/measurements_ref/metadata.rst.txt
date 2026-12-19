@@ -1,0 +1,1576 @@
+.. _measurements-metadata:
+
+Metadata
+========
+
+Metadata columns all start with ``Metadata_``. The image bookkeeping columns are
+set by PhenoTypic for every image. The experimental tags are the recommended
+names for the columns of your ``--metadata`` file: a column named for a tag's
+label is recognized as that tag, and any other column is kept as
+``Metadata_<Label>`` (see :doc:`/explanation/metadata_namespace`).
+
+.. list-table::
+   :header-rows: 1
+   :class: pht-coltable pht-coltable-metadata
+
+   * - Column
+     - Description
+     - Group
+     - Written by
+     - REMBI module
+   * - ``Metadata_ImageName``
+     - Name of the image, which is the file name without its extension when the image is read from a file.
+     - Image
+     - PhenoTypic
+     - ImageData
+   * - ``Metadata_ImageType``
+     - Kind of image the row was measured from: Image, GridImage, Crop, Object or GridSection.
+     - Image
+     - PhenoTypic
+     - ImageData
+   * - ``Metadata_BitDepth``
+     - Bit depth of the image's source pixel data, 8 or 16, either given when the image is loaded or inferred from the pixel data (16 for a float array).
+     - Image
+     - PhenoTypic
+     - ImageData
+   * - ``Metadata_FileSuffix``
+     - The file suffix of the original file the image was imported from
+     - Image
+     - PhenoTypic
+     - ImageData
+   * - ``Metadata_Organism``
+     - Species or organism name (for example Saccharomyces cerevisiae).
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Strain``
+     - Strain name or identifier (for example BY4741).
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Genotype``
+     - Genotype description of the strain.
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Background``
+     - Genetic background or parent strain.
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Allele``
+     - Specific allele or mutation under study.
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Plasmid``
+     - Plasmid carried by the sample.
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_SelectionMarker``
+     - Selectable marker gene (for example URA3, KanMX).
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_MatingType``
+     - Mating type for yeast (for example MATa, MATalpha).
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Ploidy``
+     - Ploidy of the organism (for example haploid, diploid).
+     - Genetic
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_SampleID``
+     - Unique identifier for the biological sample.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_BioReplicate``
+     - Biological replicate identifier. Biological replicates are parallel measurements of biologically distinct samples that capture random biological variation.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_CondReplicate``
+     - Experimental Conditional replicate identifier. An example  of an experimental replicate would be a pinned colony of  the same strain on another plate being subjected to the same conditions.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_TechReplicate``
+     - Technical replicate identifier.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Clone``
+     - Clone or isolate identifier.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_LibraryID``
+     - Source library or collection identifier (for example a deletion collection).
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_SourcePlate``
+     - Identifier of the source plate the sample was pinned from.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_SourceWell``
+     - Well position on the source plate (for example A1). This can potentially be distinct from `Grid` values when using irregular or sparse grid parameters.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Barcode``
+     - Molecular or sample barcode.
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Control``
+     - Control designation (for example positive, negative, blank).
+     - Sample
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_PlateID``
+     - Identifier of the assay/imaging plate.
+     - Plate
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Batch``
+     - Experimental batch grouping.
+     - Plate
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_ArrayDensity``
+     - Colony array density: the number of wells per plate (for example 96, 384, 1536).
+     - Plate
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_IncubatorPosition``
+     - Physical position of the plate within the incubator.
+     - Plate
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Configuration``
+     - The sample's array position configuration. Different configurations can be used to help identify and mitigate edge/neighbor effects.
+     - Plate
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Media``
+     - Growth medium name (for example YPD, SC, LB).
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_CarbonSource``
+     - Primary carbon source (for example glucose, galactose).
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_NitrogenSource``
+     - Primary nitrogen source.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_pH``
+     - pH of the growth medium.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Supplement``
+     - Medium supplement or additive.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Antibiotic``
+     - Antibiotic added to the medium.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Inducer``
+     - Inducing agent (for example galactose, IPTG, doxycycline).
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Treatment``
+     - Experimental treatment or perturbation.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Compound``
+     - Chemical compound or drug applied.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Concentration``
+     - Concentration of the compound or treatment.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Dose``
+     - Dose applied to the sample.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Stress``
+     - Applied stress condition (for example heat, osmotic, oxidative).
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Salinity``
+     - Salt concentration (salinity) of the growth medium.
+     - Condition
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Time``
+     - Elapsed growth time.
+     - Culture
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_TimeUnit``
+     - Unit for the Time value (for example hours, days).
+     - Culture
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Timepoint``
+     - Human-readable label for a discrete timepoint in a time series (for example '24h', 'stationary'); may be non-numeric. For the integer capture ordinal, use FrameIndex.
+     - Culture
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_FrameIndex``
+     - 1-based ordinal index of the image within the time-course capture sequence; the monotonic-integer companion to the free-form Timepoint label.
+     - Culture
+     - Your metadata table
+     - Biosample
+   * - ``Metadata_Day``
+     - Day index of the experiment.
+     - Culture
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Generation``
+     - Generation or passage number.
+     - Culture
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Temperature``
+     - Culture temperature in degrees Celsius.
+     - Culture
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Humidity``
+     - Relative humidity during culture.
+     - Culture
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_Atmosphere``
+     - Atmospheric condition (for example aerobic, anaerobic).
+     - Culture
+     - Your metadata table
+     - SpecimenPreparation
+   * - ``Metadata_ExperimentID``
+     - Unique identifier for the experiment.
+     - Experiment
+     - Your metadata table
+     - Study
+   * - ``Metadata_Project``
+     - Project name or identifier.
+     - Experiment
+     - Your metadata table
+     - Study
+   * - ``Metadata_Dataset``
+     - Dataset name used to group CLI-emitted measurements.
+     - Experiment
+     - Your metadata table
+     - Study
+   * - ``Metadata_Protocol``
+     - Protocol name or version followed.
+     - Experiment
+     - Your metadata table
+     - Study
+   * - ``Metadata_Notes``
+     - Free-text notes or comments.
+     - Experiment
+     - Your metadata table
+     - Study
+   * - ``Metadata_Title``
+     - Study title.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Description``
+     - Free-text study description.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_PrivateUntilDate``
+     - Embargo date until which the study stays private.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Keywords``
+     - Keywords describing the study.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Author``
+     - Study author(s); delimited string when multiple.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_License``
+     - Data license (for example CC0, CC-BY-4.0).
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Funding``
+     - Funding statement or grant reference(s).
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Publications``
+     - Associated publication(s) or DOI(s).
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Links``
+     - Related links or external resource URLs.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_Acknowledgements``
+     - Acknowledgements text.
+     - Study
+     - Your metadata table
+     - Study
+   * - ``Metadata_ImagingDate``
+     - Date the image was acquired.
+     - Acquisition
+     - Your metadata table
+     - ImageAcquisition
+   * - ``Metadata_Instrument``
+     - Imaging instrument or scanner model.
+     - Acquisition
+     - Your metadata table
+     - ImageAcquisition
+   * - ``Metadata_Experimenter``
+     - Person who acquired the image or ran the experiment.
+     - Acquisition
+     - Your metadata table
+     - ImageAcquisition
+   * - ``Metadata_Resolution``
+     - Image resolution in pixels per mm (px_per_mm), the value that converts the length and area columns from pixels (for example 40). Record pixels per mm here; a value in DPI converts as px_per_mm = DPI / 25.4.
+     - Acquisition
+     - Your metadata table
+     - ImageAcquisition
+   * - ``Metadata_ExposureTime``
+     - Camera exposure time.
+     - Acquisition
+     - Your metadata table
+     - ImageAcquisition
+
+Schemas
+-------
+
+The columns on this page come from these schemas: :py:class:`IMAGE <phenotypic.schema.IMAGE>`, :py:class:`GENETIC <phenotypic.schema.GENETIC>`, :py:class:`SAMPLE <phenotypic.schema.SAMPLE>`, :py:class:`PLATE <phenotypic.schema.PLATE>`, :py:class:`CONDITION <phenotypic.schema.CONDITION>`, :py:class:`CULTURE <phenotypic.schema.CULTURE>`, :py:class:`EXPERIMENT <phenotypic.schema.EXPERIMENT>`, :py:class:`STUDY <phenotypic.schema.STUDY>`, :py:class:`ACQUISITION <phenotypic.schema.ACQUISITION>`.
+
+.. raw:: html
+
+   <script type="application/json" class="pht-coltable-data">
+   {
+    "table": "metadata",
+    "columns": {
+     "Metadata_ImageName": {
+      "label": "ImageName",
+      "schema": "IMAGE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Image",
+      "written_by": "PhenoTypic",
+      "rembi": "ImageData"
+     },
+     "Metadata_ImageType": {
+      "label": "ImageType",
+      "schema": "IMAGE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Image",
+      "written_by": "PhenoTypic",
+      "rembi": "ImageData"
+     },
+     "Metadata_BitDepth": {
+      "label": "BitDepth",
+      "schema": "IMAGE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Image",
+      "written_by": "PhenoTypic",
+      "rembi": "ImageData"
+     },
+     "Metadata_FileSuffix": {
+      "label": "FileSuffix",
+      "schema": "IMAGE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Image",
+      "written_by": "PhenoTypic",
+      "rembi": "ImageData"
+     },
+     "Metadata_Organism": {
+      "label": "Organism",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Strain": {
+      "label": "Strain",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Genotype": {
+      "label": "Genotype",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Background": {
+      "label": "Background",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Allele": {
+      "label": "Allele",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Plasmid": {
+      "label": "Plasmid",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_SelectionMarker": {
+      "label": "SelectionMarker",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_MatingType": {
+      "label": "MatingType",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Ploidy": {
+      "label": "Ploidy",
+      "schema": "GENETIC",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Genetic",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_SampleID": {
+      "label": "SampleID",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_BioReplicate": {
+      "label": "BioReplicate",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_CondReplicate": {
+      "label": "CondReplicate",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_TechReplicate": {
+      "label": "TechReplicate",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Clone": {
+      "label": "Clone",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_LibraryID": {
+      "label": "LibraryID",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_SourcePlate": {
+      "label": "SourcePlate",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_SourceWell": {
+      "label": "SourceWell",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Barcode": {
+      "label": "Barcode",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Control": {
+      "label": "Control",
+      "schema": "SAMPLE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Sample",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_PlateID": {
+      "label": "PlateID",
+      "schema": "PLATE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Plate",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Batch": {
+      "label": "Batch",
+      "schema": "PLATE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Plate",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_ArrayDensity": {
+      "label": "ArrayDensity",
+      "schema": "PLATE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Plate",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_IncubatorPosition": {
+      "label": "IncubatorPosition",
+      "schema": "PLATE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Plate",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Configuration": {
+      "label": "Configuration",
+      "schema": "PLATE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Plate",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Media": {
+      "label": "Media",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_CarbonSource": {
+      "label": "CarbonSource",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_NitrogenSource": {
+      "label": "NitrogenSource",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_pH": {
+      "label": "pH",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Supplement": {
+      "label": "Supplement",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Antibiotic": {
+      "label": "Antibiotic",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Inducer": {
+      "label": "Inducer",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Treatment": {
+      "label": "Treatment",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Compound": {
+      "label": "Compound",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Concentration": {
+      "label": "Concentration",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Dose": {
+      "label": "Dose",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Stress": {
+      "label": "Stress",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Salinity": {
+      "label": "Salinity",
+      "schema": "CONDITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Condition",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Time": {
+      "label": "Time",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_TimeUnit": {
+      "label": "TimeUnit",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Timepoint": {
+      "label": "Timepoint",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_FrameIndex": {
+      "label": "FrameIndex",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "Biosample"
+     },
+     "Metadata_Day": {
+      "label": "Day",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Generation": {
+      "label": "Generation",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Temperature": {
+      "label": "Temperature",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Humidity": {
+      "label": "Humidity",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_Atmosphere": {
+      "label": "Atmosphere",
+      "schema": "CULTURE",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Culture",
+      "written_by": "Your metadata table",
+      "rembi": "SpecimenPreparation"
+     },
+     "Metadata_ExperimentID": {
+      "label": "ExperimentID",
+      "schema": "EXPERIMENT",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Experiment",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Project": {
+      "label": "Project",
+      "schema": "EXPERIMENT",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Experiment",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Dataset": {
+      "label": "Dataset",
+      "schema": "EXPERIMENT",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Experiment",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Protocol": {
+      "label": "Protocol",
+      "schema": "EXPERIMENT",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Experiment",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Notes": {
+      "label": "Notes",
+      "schema": "EXPERIMENT",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Experiment",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Title": {
+      "label": "Title",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Description": {
+      "label": "Description",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_PrivateUntilDate": {
+      "label": "PrivateUntilDate",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Keywords": {
+      "label": "Keywords",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Author": {
+      "label": "Author",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_License": {
+      "label": "License",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Funding": {
+      "label": "Funding",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Publications": {
+      "label": "Publications",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Links": {
+      "label": "Links",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_Acknowledgements": {
+      "label": "Acknowledgements",
+      "schema": "STUDY",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Study",
+      "written_by": "Your metadata table",
+      "rembi": "Study"
+     },
+     "Metadata_ImagingDate": {
+      "label": "ImagingDate",
+      "schema": "ACQUISITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Acquisition",
+      "written_by": "Your metadata table",
+      "rembi": "ImageAcquisition"
+     },
+     "Metadata_Instrument": {
+      "label": "Instrument",
+      "schema": "ACQUISITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Acquisition",
+      "written_by": "Your metadata table",
+      "rembi": "ImageAcquisition"
+     },
+     "Metadata_Experimenter": {
+      "label": "Experimenter",
+      "schema": "ACQUISITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Acquisition",
+      "written_by": "Your metadata table",
+      "rembi": "ImageAcquisition"
+     },
+     "Metadata_Resolution": {
+      "label": "Resolution",
+      "schema": "ACQUISITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Acquisition",
+      "written_by": "Your metadata table",
+      "rembi": "ImageAcquisition"
+     },
+     "Metadata_ExposureTime": {
+      "label": "ExposureTime",
+      "schema": "ACQUISITION",
+      "stage": "",
+      "kind": "identity",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Metadata",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "Acquisition",
+      "written_by": "Your metadata table",
+      "rembi": "ImageAcquisition"
+     }
+    },
+    "operations": {}
+   }
+   </script>

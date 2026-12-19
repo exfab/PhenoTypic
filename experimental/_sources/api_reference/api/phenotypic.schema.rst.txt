@@ -18,6 +18,8 @@
    
       parse_qualified_header
       qualified_header
+      rst_cell_text
+      rst_cell_block
       header_to_module
    
    

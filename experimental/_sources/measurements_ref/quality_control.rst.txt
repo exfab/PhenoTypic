@@ -1,0 +1,2011 @@
+.. _measurements-quality-control:
+
+Quality control
+===============
+
+Columns that tell you whether to trust a row or a plate, rather than measure the colony. Quality checks write a flag, a metric and a status per check; plate correction writes corrected values beside the originals.
+
+.. list-table::
+   :header-rows: 1
+   :class: pht-coltable pht-coltable-quality-control
+
+   * - Column
+     - Description
+     - Unit
+     - Operation
+     - Derived from
+     - Stage
+   * - ``QC_Count_Detected``
+     - Detected colony count in the group.
+     - unitless
+     - :py:class:`ExpectedVsDetectedCount <phenotypic.analysis.ExpectedVsDetectedCount>`
+     -
+     - Quality checks
+   * - ``QC_Count_Expected``
+     - Expected colony count from the metadata frame.
+     - unitless
+     - :py:class:`ExpectedVsDetectedCount <phenotypic.analysis.ExpectedVsDetectedCount>`
+     -
+     - Quality checks
+   * - ``QC_Count_Delta``
+     - Detected minus expected colony count in the group, so it is negative when colonies are missing and positive when there are extra detections. It is Detected − Expected.
+     - unitless
+     - :py:class:`ExpectedVsDetectedCount <phenotypic.analysis.ExpectedVsDetectedCount>`
+     -
+     - Quality checks
+   * - ``QC_Window_Outcome``
+     - Which exit produced this condition's result, as a closed set of strings. ``found`` — a window was proposed, and ``Start``/``End`` give it. ``too_few_frames`` — the condition has fewer frames with a defined mean CV than the shortest series the rule will assess, so there was nothing to read (``NFramesCounted`` says how few; zero means no replicate group ever reached the minimum replicate count). ``too_few_evaluable_frames`` — the series is long enough, but fewer than four of its interior frames yield a finite curvature once the excluded end margins are removed. ``too_noisy`` — the run-wide abrupt-change bar sits inside this condition's own curvature noise, so the test could not tell an event from jitter, and the rule abstains rather than guessing (``Bar`` and ``NGroups`` are the context). The bar is pooled over the run's conditions, so a condition analyzed alone never gets this outcome at the default settings. ``no_smoothed_value`` — the smoothed trend is undefined at every frame. ``abrupt_event_at_start`` — the window would be empty: the last frame it could end at is at or before the frame it would open at. The name is the reference's; in practice this is reached when the condition's best agreement comes in its last evaluable frames, so no event can follow the start. Only ``found`` can pass; every other value fails.
+     - —
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_Start``
+     - First frame of the proposed window, as a value of the check's frame-index column, inclusive. Null unless ``Outcome`` is ``found``.
+     - frame
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_End``
+     - Last frame of the proposed window, as a value of the check's frame-index column, inclusive. Null unless ``Outcome`` is ``found``.
+     - frame
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_Reason``
+     - The rule's own sentence describing why no window was proposed, kept verbatim (e.g. ``only 6 frames``, ``bar is 1.1x this curve's own noise (<3): not assessable``). Empty when ``Outcome`` is ``found``. ``Outcome`` is the machine-readable form; this is the human-readable one, and it is never parsed.
+     - —
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_BestCV``
+     - Smallest per-frame mean replicate CV anywhere in the condition's series — how close a condition with no window came to agreeing. Carried because every windowless condition shares the same failing metric and so cannot be ranked by it; null when no frame counted.
+     - unitless
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_Bar``
+     - The abrupt-change threshold on curvature, in CV units per frame squared. **One run-level value, identical on every row of every condition**: it is pooled over all conditions in the run by design, so that each is judged against the same absolute standard. A consequence worth knowing: adding or removing a condition can move another condition's window. Null when no condition contributed a finite curvature.
+     - unitless
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_NGroups``
+     - Median number of replicate groups standing behind each counted frame's mean CV — the sample size the condition's verdict rests on. Rounded to the nearest whole group, halves to even, so counted-group counts of 3 and 4 report 4. Null when no frame counted.
+     - unitless
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Window_NFramesCounted``
+     - Frames at which at least one replicate group reached the minimum replicate count and had a usable mean, so a mean CV is defined. Frames with no defined mean CV are absent from the series, not zero.
+     - frame
+     - :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>`
+     -
+     - Quality checks
+   * - ``QC_Occupancy_Filled``
+     - Distinct grid cells holding at least one colony (doublets count once).
+     - unitless
+     - :py:class:`GridOccupancy <phenotypic.analysis.GridOccupancy>`
+     -
+     - Quality checks
+   * - ``QC_Occupancy_Expected``
+     - Expected grid-cell count from the metadata frame (rows per group).
+     - unitless
+     - :py:class:`GridOccupancy <phenotypic.analysis.GridOccupancy>`
+     -
+     - Quality checks
+   * - ``QC_Occupancy_Vacant``
+     - Number of expected grid cells in the group that hold no colony. It is Expected - Filled, floored at 0.
+     - unitless
+     - :py:class:`GridOccupancy <phenotypic.analysis.GridOccupancy>`
+     -
+     - Quality checks
+   * - ``QC_ICC_NumSubjects``
+     - Distinct subjects (for example timepoints) in the two-way model.
+     - unitless
+     - :py:class:`ICC <phenotypic.analysis.ICC>`
+     -
+     - Quality checks
+   * - ``QC_ICC_NumRaters``
+     - Replicates per subject in the two-way model.
+     - unitless
+     - :py:class:`ICC <phenotypic.analysis.ICC>`
+     -
+     - Quality checks
+   * - ``QC_ICC_NumMembers``
+     - Total measurements contributing to the ICC.
+     - unitless
+     - :py:class:`ICC <phenotypic.analysis.ICC>`
+     -
+     - Quality checks
+   * - ``QC_ZMax_Median``
+     - Group median of the measurement.
+     - input unit
+     - :py:class:`MaxModifiedZScore <phenotypic.analysis.MaxModifiedZScore>`
+     -
+     - Quality checks
+   * - ``QC_ZMax_MAD``
+     - Median absolute deviation used to scale the modified Z-score.
+     - input unit
+     - :py:class:`MaxModifiedZScore <phenotypic.analysis.MaxModifiedZScore>`
+     -
+     - Quality checks
+   * - ``QC_ZMax_NumMembers``
+     - Members contributing to the statistic.
+     - unitless
+     - :py:class:`MaxModifiedZScore <phenotypic.analysis.MaxModifiedZScore>`
+     -
+     - Quality checks
+   * - ``QC_MAD_Median``
+     - Group median of the measurement.
+     - input unit
+     - :py:class:`RelativeMAD <phenotypic.analysis.RelativeMAD>`
+     -
+     - Quality checks
+   * - ``QC_MAD_MAD``
+     - Median absolute deviation (raw, before normalization).
+     - input unit
+     - :py:class:`RelativeMAD <phenotypic.analysis.RelativeMAD>`
+     -
+     - Quality checks
+   * - ``QC_MAD_NumMembers``
+     - Members contributing to the statistic.
+     - unitless
+     - :py:class:`RelativeMAD <phenotypic.analysis.RelativeMAD>`
+     -
+     - Quality checks
+   * - ``QC_SE_Value``
+     - Standard error of the replicates' mean at this group and time point, before it is divided by the mean. It is the raw SE, stddev / sqrt(n), with the sample standard deviation (dividing by n - 1).
+     - input unit
+     - :py:class:`ReplicateAgreement <phenotypic.analysis.ReplicateAgreement>`
+     -
+     - Quality checks
+   * - ``QC_SE_Mean``
+     - Mean across replicates at this (group, time).
+     - input unit
+     - :py:class:`ReplicateAgreement <phenotypic.analysis.ReplicateAgreement>`
+     -
+     - Quality checks
+   * - ``QC_SE_CV``
+     - Coefficient of variation of the replicates at this group and time point: their standard deviation divided by the absolute value of their mean. It is stddev / \|mean\|, and NaN when the mean is within eps of 0.
+     - unitless
+     - :py:class:`ReplicateAgreement <phenotypic.analysis.ReplicateAgreement>`
+     -
+     - Quality checks
+   * - ``QC_SE_NumReplicates``
+     - Replicate count contributing to the SE.
+     - unitless
+     - :py:class:`ReplicateAgreement <phenotypic.analysis.ReplicateAgreement>`
+     -
+     - Quality checks
+   * - ``QC_Tukey_LowerFence``
+     - Lowest value a member can have without counting as an outlier, set from the quartiles of the group at this time point. It is the lower Tukey fence, Q1 - k*IQR.
+     - input unit
+     - :py:class:`TukeyOutlierFraction <phenotypic.analysis.TukeyOutlierFraction>`
+     -
+     - Quality checks
+   * - ``QC_Tukey_UpperFence``
+     - Highest value a member can have without counting as an outlier, set from the quartiles of the group at this time point. It is the upper Tukey fence, Q3 + k*IQR.
+     - input unit
+     - :py:class:`TukeyOutlierFraction <phenotypic.analysis.TukeyOutlierFraction>`
+     -
+     - Quality checks
+   * - ``QC_Tukey_NumOutliers``
+     - Members falling outside the fences.
+     - unitless
+     - :py:class:`TukeyOutlierFraction <phenotypic.analysis.TukeyOutlierFraction>`
+     -
+     - Quality checks
+   * - ``QC_Tukey_NumMembers``
+     - Members contributing to the statistic.
+     - unitless
+     - :py:class:`TukeyOutlierFraction <phenotypic.analysis.TukeyOutlierFraction>`
+     -
+     - Quality checks
+   * - ``QC_<name>_Flag``
+     - True when the metric crosses fail_threshold in the bad direction; eligible for curation.
+
+       .. container:: pht-extra
+
+          ``<name>`` is the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+     - —
+     - Every quality check
+     -
+     - Quality checks
+   * - ``QC_<name>_Metric``
+     - Headline metric, a dimensionless ratio, fraction or score (for example MAD / \|median\|); the bad direction is set by the check's _HIGHER_IS_BAD flag. Drives Status.
+
+       .. container:: pht-extra
+
+          ``<name>`` is the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+     - unitless
+     - Every quality check
+     -
+     - Quality checks
+   * - ``QC_<name>_Status``
+     - Categorical: pass \| warn \| fail.
+
+       .. container:: pht-extra
+
+          ``<name>`` is the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+     - —
+     - Every quality check
+     -
+     - Quality checks
+   * - ``EdgeCorrection_Cap-<column>``
+     - Ceiling applied to the measurement in this group: the mean of the top_n largest values among fully surrounded (interior) colonies at the last time point. When the group is not corrected it is the group's maximum, so nothing is clipped.
+     - input unit
+     - :py:class:`EdgeCorrector <phenotypic.analysis.EdgeCorrector>`
+     - `Size family <outputs.html#family=SIZE>`__
+     - Plate correction
+   * - ``EdgeCorrection_NewVal-<column>``
+     - The measurement after edge correction: each value in the group clipped to between 0 and Cap, or the original value when the group is not corrected.
+     - input unit
+     - :py:class:`EdgeCorrector <phenotypic.analysis.EdgeCorrector>`
+     - `Size family <outputs.html#family=SIZE>`__
+     - Plate correction
+   * - ``QC_MetadataOnly``
+     - True on a row that comes only from the metadata file: a listed well (or other metadata row) where no colony was detected. Its measurement cells are empty, not zero, and both an empty well and a colony that detection missed produce such a row. It is False on every row that carries a measured colony.
+
+       .. container:: pht-extra
+
+          Written only when a run is given ``--metadata``. True on a row that comes from the metadata file alone, with no detected colony.
+     - —
+     - With a metadata file
+     -
+     - Curation
+   * - ``Curation_Category``
+     - Error-category token assigned to a removed/triaged object.
+
+       .. container:: pht-extra
+
+          Written once you curate colonies in the results viewer, to ``deliverables/qc/curation_labels.parquet`` and to one ``deliverables/errors/<category>.parquet`` per category.
+     - —
+     - After curation
+     -
+     - Curation
+
+Operations
+----------
+
+.. _pht-op-expectedvsdetectedcount:
+
+.. container:: pht-op
+
+   :py:class:`ExpectedVsDetectedCount <phenotypic.analysis.ExpectedVsDetectedCount>` · Quality control
+
+   Flag groups whose detected colony count diverges from metadata.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-fittingwindow:
+
+.. container:: pht-op
+
+   :py:class:`FittingWindow <phenotypic.analysis.FittingWindow>` · Quality control
+
+   Propose the frames over which a condition's replicates agree well enough to fit.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-gridoccupancy:
+
+.. container:: pht-op
+
+   :py:class:`GridOccupancy <phenotypic.analysis.GridOccupancy>` · Quality control
+
+   Flag groups whose grid occupancy (filled cells / expected) is low.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-icc:
+
+.. container:: pht-op
+
+   :py:class:`ICC <phenotypic.analysis.ICC>` · Quality control
+
+   Flag ``groupby`` groups whose replicates have low ICC(2,1) agreement.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-maxmodifiedzscore:
+
+.. container:: pht-op
+
+   :py:class:`MaxModifiedZScore <phenotypic.analysis.MaxModifiedZScore>` · Quality control
+
+   Flag ``(group, time)`` bins whose worst member is a robust outlier.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-relativemad:
+
+.. container:: pht-op
+
+   :py:class:`RelativeMAD <phenotypic.analysis.RelativeMAD>` · Quality control
+
+   Flag ``(group, time)`` bins with poor robust agreement across replicates.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-replicateagreement:
+
+.. container:: pht-op
+
+   :py:class:`ReplicateAgreement <phenotypic.analysis.ReplicateAgreement>` · Quality control
+
+   Flag ``(group, time)`` bins with poor agreement across replicates.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-tukeyoutlierfraction:
+
+.. container:: pht-op
+
+   :py:class:`TukeyOutlierFraction <phenotypic.analysis.TukeyOutlierFraction>` · Quality control
+
+   Flag ``(group, time)`` bins with a high fraction of Tukey outliers.
+
+   - **Written to:** the frame ``analyze()`` returns; a CLI run stores it as one table in ``deliverables/qc/qc.duckdb``
+   - ``<name>``: the check's ``name``: ``ICC`` writes ``QC_ICC_Metric`` and ``ExpectedVsDetectedCount`` writes ``QC_Count_Metric``.
+
+.. _pht-op-edgecorrector:
+
+.. container:: pht-op
+
+   :py:class:`EdgeCorrector <phenotypic.analysis.EdgeCorrector>` · Plate correction
+
+   Analyzer for detecting and correcting edge effects in arrayed colony growth.
+
+   - **Written to:** the frame ``analyze()`` returns only; a CLI run does not write it to a file
+   - ``<column>``: the corrected column in full: correcting ``Size_Area`` writes ``EdgeCorrection_NewVal-Size_Area``.
+
+Schemas
+-------
+
+The columns on this page come from these schemas: :py:class:`QUALITY_COUNT <phenotypic.schema.QUALITY_COUNT>`, :py:class:`QUALITY_WINDOW <phenotypic.schema.QUALITY_WINDOW>`, :py:class:`QUALITY_OCCUPANCY <phenotypic.schema.QUALITY_OCCUPANCY>`, :py:class:`QUALITY_ICC <phenotypic.schema.QUALITY_ICC>`, :py:class:`QUALITY_ZMAX <phenotypic.schema.QUALITY_ZMAX>`, :py:class:`QUALITY_MAD <phenotypic.schema.QUALITY_MAD>`, :py:class:`QUALITY_SE <phenotypic.schema.QUALITY_SE>`, :py:class:`QUALITY_TUKEY <phenotypic.schema.QUALITY_TUKEY>`, :py:class:`QUALITY_CHECK <phenotypic.schema.QUALITY_CHECK>`, :py:class:`EDGE_CORRECTION <phenotypic.schema.EDGE_CORRECTION>`, :py:class:`METADATA_MATCH <phenotypic.schema.METADATA_MATCH>`, :py:class:`CURATION <phenotypic.schema.CURATION>`.
+
+.. raw:: html
+
+   <script type="application/json" class="pht-coltable-data">
+   {
+    "table": "quality-control",
+    "columns": {
+     "QC_Count_Detected": {
+      "label": "Detected",
+      "schema": "QUALITY_COUNT",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Count",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Count_Expected": {
+      "label": "Expected",
+      "schema": "QUALITY_COUNT",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Count",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Count_Delta": {
+      "label": "Delta",
+      "schema": "QUALITY_COUNT",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Count",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_Outcome": {
+      "label": "Outcome",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_Start": {
+      "label": "Start",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_End": {
+      "label": "End",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_Reason": {
+      "label": "Reason",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_BestCV": {
+      "label": "BestCV",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_Bar": {
+      "label": "Bar",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_NGroups": {
+      "label": "NGroups",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Window_NFramesCounted": {
+      "label": "NFramesCounted",
+      "schema": "QUALITY_WINDOW",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Window",
+      "categories": [],
+      "operations": [
+       "FittingWindow"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Occupancy_Filled": {
+      "label": "Filled",
+      "schema": "QUALITY_OCCUPANCY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Occupancy",
+      "categories": [],
+      "operations": [
+       "GridOccupancy"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Occupancy_Expected": {
+      "label": "Expected",
+      "schema": "QUALITY_OCCUPANCY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Occupancy",
+      "categories": [],
+      "operations": [
+       "GridOccupancy"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Occupancy_Vacant": {
+      "label": "Vacant",
+      "schema": "QUALITY_OCCUPANCY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Occupancy",
+      "categories": [],
+      "operations": [
+       "GridOccupancy"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ICC_NumSubjects": {
+      "label": "NumSubjects",
+      "schema": "QUALITY_ICC",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ICC",
+      "categories": [],
+      "operations": [
+       "ICC"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ICC_NumRaters": {
+      "label": "NumRaters",
+      "schema": "QUALITY_ICC",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ICC",
+      "categories": [],
+      "operations": [
+       "ICC"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ICC_NumMembers": {
+      "label": "NumMembers",
+      "schema": "QUALITY_ICC",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ICC",
+      "categories": [],
+      "operations": [
+       "ICC"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ZMax_Median": {
+      "label": "Median",
+      "schema": "QUALITY_ZMAX",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ZMax",
+      "categories": [],
+      "operations": [
+       "MaxModifiedZScore"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ZMax_MAD": {
+      "label": "MAD",
+      "schema": "QUALITY_ZMAX",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ZMax",
+      "categories": [],
+      "operations": [
+       "MaxModifiedZScore"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_ZMax_NumMembers": {
+      "label": "NumMembers",
+      "schema": "QUALITY_ZMAX",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_ZMax",
+      "categories": [],
+      "operations": [
+       "MaxModifiedZScore"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_MAD_Median": {
+      "label": "Median",
+      "schema": "QUALITY_MAD",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_MAD",
+      "categories": [],
+      "operations": [
+       "RelativeMAD"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_MAD_MAD": {
+      "label": "MAD",
+      "schema": "QUALITY_MAD",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_MAD",
+      "categories": [],
+      "operations": [
+       "RelativeMAD"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_MAD_NumMembers": {
+      "label": "NumMembers",
+      "schema": "QUALITY_MAD",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_MAD",
+      "categories": [],
+      "operations": [
+       "RelativeMAD"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_SE_Value": {
+      "label": "Value",
+      "schema": "QUALITY_SE",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_SE",
+      "categories": [],
+      "operations": [
+       "ReplicateAgreement"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_SE_Mean": {
+      "label": "Mean",
+      "schema": "QUALITY_SE",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_SE",
+      "categories": [],
+      "operations": [
+       "ReplicateAgreement"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_SE_CV": {
+      "label": "CV",
+      "schema": "QUALITY_SE",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_SE",
+      "categories": [],
+      "operations": [
+       "ReplicateAgreement"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_SE_NumReplicates": {
+      "label": "NumReplicates",
+      "schema": "QUALITY_SE",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_SE",
+      "categories": [],
+      "operations": [
+       "ReplicateAgreement"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Tukey_LowerFence": {
+      "label": "LowerFence",
+      "schema": "QUALITY_TUKEY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Tukey",
+      "categories": [],
+      "operations": [
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Tukey_UpperFence": {
+      "label": "UpperFence",
+      "schema": "QUALITY_TUKEY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Tukey",
+      "categories": [],
+      "operations": [
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Tukey_NumOutliers": {
+      "label": "NumOutliers",
+      "schema": "QUALITY_TUKEY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Tukey",
+      "categories": [],
+      "operations": [
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_Tukey_NumMembers": {
+      "label": "NumMembers",
+      "schema": "QUALITY_TUKEY",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC_Tukey",
+      "categories": [],
+      "operations": [
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_<name>_Flag": {
+      "label": "Flag",
+      "schema": "QUALITY_CHECK",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount",
+       "FittingWindow",
+       "GridOccupancy",
+       "ICC",
+       "MaxModifiedZScore",
+       "RelativeMAD",
+       "ReplicateAgreement",
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {
+       "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+      },
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_<name>_Metric": {
+      "label": "Metric",
+      "schema": "QUALITY_CHECK",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount",
+       "FittingWindow",
+       "GridOccupancy",
+       "ICC",
+       "MaxModifiedZScore",
+       "RelativeMAD",
+       "ReplicateAgreement",
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {
+       "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+      },
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_<name>_Status": {
+      "label": "Status",
+      "schema": "QUALITY_CHECK",
+      "stage": "Quality checks",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC",
+      "categories": [],
+      "operations": [
+       "ExpectedVsDetectedCount",
+       "FittingWindow",
+       "GridOccupancy",
+       "ICC",
+       "MaxModifiedZScore",
+       "RelativeMAD",
+       "ReplicateAgreement",
+       "TukeyOutlierFraction"
+      ],
+      "placeholders": {
+       "<name>": "the check's <code>name<\/code>: <code>ICC<\/code> writes <code>QC_ICC_Metric<\/code> and <code>ExpectedVsDetectedCount<\/code> writes <code>QC_Count_Metric<\/code>."
+      },
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "EdgeCorrection_Cap-<column>": {
+      "label": "Cap",
+      "schema": "EDGE_CORRECTION",
+      "stage": "Plate correction",
+      "kind": "derived",
+      "tier": null,
+      "derivation": "normalization",
+      "derives_from": "SIZE",
+      "family": "EdgeCorrection",
+      "categories": [],
+      "operations": [
+       "EdgeCorrector"
+      ],
+      "placeholders": {
+       "<column>": "the corrected column in full: correcting <code>Size_Area<\/code> writes <code>EdgeCorrection_NewVal-Size_Area<\/code>."
+      },
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "EdgeCorrection_NewVal-<column>": {
+      "label": "NewVal",
+      "schema": "EDGE_CORRECTION",
+      "stage": "Plate correction",
+      "kind": "derived",
+      "tier": null,
+      "derivation": "normalization",
+      "derives_from": "SIZE",
+      "family": "EdgeCorrection",
+      "categories": [],
+      "operations": [
+       "EdgeCorrector"
+      ],
+      "placeholders": {
+       "<column>": "the corrected column in full: correcting <code>Size_Area<\/code> writes <code>EdgeCorrection_NewVal-Size_Area<\/code>."
+      },
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "QC_MetadataOnly": {
+      "label": "MetadataOnly",
+      "schema": "METADATA_MATCH",
+      "stage": "Curation",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "QC",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     },
+     "Curation_Category": {
+      "label": "Category",
+      "schema": "CURATION",
+      "stage": "Curation",
+      "kind": "quality",
+      "tier": null,
+      "derivation": "",
+      "derives_from": "",
+      "family": "Curation",
+      "categories": [],
+      "operations": [],
+      "placeholders": {},
+      "note_id": null,
+      "group": "",
+      "written_by": "",
+      "rembi": ""
+     }
+    },
+    "operations": {
+     "ExpectedVsDetectedCount": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag groups whose detected colony count diverges from metadata.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "'Object_Label'",
+        "required": false,
+        "desc": "Measurement column the check operates on. Defaults to <code>\"Object_Label\"<\/code> since \"detected\" means \"a measurement row exists\"."
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": "Columns that define a comparison unit. Must be present in both the metadata frame and the measurement frame passed"
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'first'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": "Worker count. Currently unused by the base <code>analyze<\/code> loop; kept on the signature for parity with SetAnalyzer."
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.05",
+        "required": false,
+        "desc": "Normalized count divergence at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.05<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "Normalized count divergence at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.10<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "metadata",
+        "type": "string | object | null",
+        "default": "None",
+        "required": false,
+        "desc": "Layout whose row count per <code>groupby<\/code> key is the expected colony count. Either an in-memory DataFrame or a path (<code>Path<\/code>/<code>str<\/code>) to a <code>.csv<\/code>/<code>.tsv<\/code>/<code>.parquet<\/code> file. The path form is what serializes and round-trips through JSON; an in-memory frame is runtime-only. <strong>Unset<\/strong> (the default) means \"derive the expected positions from the analyzed frame\"."
+       },
+       {
+        "name": "position_by",
+        "type": "array | null",
+        "default": "None",
+        "required": false,
+        "desc": "Columns whose distinct tuples are one expected colony position, used only when <code>metadata<\/code> is unset. Defaults to DEFAULT_POSITION_BY — which image, and which grid cell on it."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_Count_Detected",
+       "QC_Count_Expected",
+       "QC_Count_Delta",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "FittingWindow": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Propose the frames over which a condition's replicates agree well enough to fit.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": "<strong>The input metric column<\/strong> — the measurement whose replicate CV is tracked. Required, inherited; nothing about this check is specific to one column."
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": "<strong>The condition columns.<\/strong> One group is one condition. Required, inherited."
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "Window mean CV at which <code>Status<\/code> becomes <code>\"warn\"<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.3",
+        "required": false,
+        "desc": "Window mean CV at which <code>Status<\/code> becomes <code>\"fail\"<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "replicate_by",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": "Columns defining one replicate group (for example, a plate or a strain). A group counts at a frame only when it has at least <code>min_replicates<\/code> detected colonies <em>and<\/em> a mean <code>on<\/code> above the floor."
+       },
+       {
+        "name": "time_col",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": "The per-image frame index that lines plates up across a condition. Must hold whole numbers."
+       },
+       {
+        "name": "min_replicates",
+        "type": "integer",
+        "default": "3",
+        "required": false,
+        "desc": "Detected colonies a replicate group needs at a frame to be counted into that frame's mean CV."
+       },
+       {
+        "name": "smooth",
+        "type": "integer",
+        "default": "9",
+        "required": false,
+        "desc": "Trend window, in frames, for the centred rolling mean."
+       },
+       {
+        "name": "abrupt_k",
+        "type": "number",
+        "default": "10.0",
+        "required": false,
+        "desc": "How far above the pooled quiet curvature level an acceleration must go to count as abrupt."
+       },
+       {
+        "name": "persist",
+        "type": "integer",
+        "default": "2",
+        "required": false,
+        "desc": "Frames an excursion must persist to count as an event."
+       },
+       {
+        "name": "rough_roll",
+        "type": "integer",
+        "default": "7",
+        "required": false,
+        "desc": "Window of the roughness rolling mean."
+       },
+       {
+        "name": "rough_k",
+        "type": "number",
+        "default": "2.5",
+        "required": false,
+        "desc": "Multiple of a condition's own recent roughness that ends a window."
+       },
+       {
+        "name": "rough_lag",
+        "type": "integer",
+        "default": "3",
+        "required": false,
+        "desc": "How far back the trailing roughness baseline starts."
+       },
+       {
+        "name": "rough_span",
+        "type": "integer",
+        "default": "12",
+        "required": false,
+        "desc": "How wide that trailing baseline window is."
+       },
+       {
+        "name": "near_min_tolerance",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "How close to its own minimum the smoothed CV must come for a frame to belong to the minimum's basin, where the window opens."
+       },
+       {
+        "name": "min_bar_over_noise",
+        "type": "number",
+        "default": "3.0",
+        "required": false,
+        "desc": "Multiples of a condition's own curvature noise the pooled bar must exceed for the test to discriminate at all. Below it the rule abstains."
+       },
+       {
+        "name": "edge_frames",
+        "type": "integer",
+        "default": "3",
+        "required": false,
+        "desc": "Frames at each end excluded from evaluation."
+       },
+       {
+        "name": "min_series_frames",
+        "type": "integer",
+        "default": "11",
+        "required": false,
+        "desc": "Shortest series the rule will assess. A plain integer, deliberately not re-derived from <code>smooth<\/code> and <code>edge_frames<\/code> — in the reference it comes from a different, narrower smoother, and re-deriving it here would reject series the reference accepts."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_Window_Outcome",
+       "QC_Window_Start",
+       "QC_Window_End",
+       "QC_Window_Reason",
+       "QC_Window_BestCV",
+       "QC_Window_Bar",
+       "QC_Window_NGroups",
+       "QC_Window_NFramesCounted",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "GridOccupancy": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag groups whose grid occupancy (filled cells / expected) is low.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "'Object_Label'",
+        "required": false,
+        "desc": "Measurement column the check operates on. Defaults to <code>\"Object_Label\"<\/code> since \"detected\" means \"a measurement row exists\"."
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": "Columns that define a comparison unit. Must be present in both the metadata frame and the measurement frame passed"
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'first'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": "Worker count. Currently unused by the base <code>analyze<\/code> loop; kept on the signature for parity with SetAnalyzer."
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.95",
+        "required": false,
+        "desc": "Occupancy at/below which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.95<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.9",
+        "required": false,
+        "desc": "Occupancy at/below which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.90<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "metadata",
+        "type": "string | object",
+        "default": "",
+        "required": true,
+        "desc": "Layout (in-memory DataFrame or <code>.csv<\/code>/<code>.parquet<\/code> path) whose row count per <code>groupby<\/code> key is the expected cell count. Same semantics, coercion, and serialization as ExpectedVsDetectedCount (the path form round-trips through JSON)."
+       },
+       {
+        "name": "position_by",
+        "type": "any",
+        "default": "None",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "cell_label",
+        "type": "string",
+        "default": "'Grid_RowMajorIdx'",
+        "required": false,
+        "desc": "Grid-cell id column whose distinct count is the filled cell count. Defaults to <code>\"Grid_RowMajorIdx\"<\/code>. Must be present in the measurement frame passed to analyze."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_Occupancy_Filled",
+       "QC_Occupancy_Expected",
+       "QC_Occupancy_Vacant",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "ICC": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag <code>groupby<\/code> groups whose replicates have low ICC(2,1) agreement.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.75",
+        "required": false,
+        "desc": "ICC at or below which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.75<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.5",
+        "required": false,
+        "desc": "ICC at or below which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.50<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "subject_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column whose distinct values index the <em>subject<\/em> (row) axis of the two-way model — the repeated-measure axis. Defaults to <code>Metadata_Time<\/code> so each timepoint is a subject and the ICC flags replicates that disagree relative to the growth trend. Override (e.g. <code>Metadata_Strain<\/code>) for a snapshot reliability design."
+       },
+       {
+        "name": "rater_label",
+        "type": "string",
+        "default": "'Metadata_BioReplicate'",
+        "required": false,
+        "desc": "Column whose distinct values index the <em>rater<\/em> (column) axis of the two-way model — the replicates that should agree. Defaults to <code>Metadata_BioReplicate<\/code>."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_ICC_NumSubjects",
+       "QC_ICC_NumRaters",
+       "QC_ICC_NumMembers",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "MaxModifiedZScore": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag <code>(group, time)<\/code> bins whose worst member is a robust outlier.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "3.5",
+        "required": false,
+        "desc": "Maximum modified Z-score at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>3.5<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "5.0",
+        "required": false,
+        "desc": "Maximum modified Z-score at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>5.0<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "time_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+       },
+       {
+        "name": "min_replicates",
+        "type": "integer",
+        "default": "2",
+        "required": false,
+        "desc": "Minimum member count required before the modified Z-score is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_ZMax_Median",
+       "QC_ZMax_MAD",
+       "QC_ZMax_NumMembers",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "RelativeMAD": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag <code>(group, time)<\/code> bins with poor robust agreement across replicates.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "Relative MAD at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.2",
+        "required": false,
+        "desc": "Relative MAD at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.20<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "time_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+       },
+       {
+        "name": "min_replicates",
+        "type": "integer",
+        "default": "2",
+        "required": false,
+        "desc": "Minimum replicate count required before the MAD is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+       },
+       {
+        "name": "eps",
+        "type": "number",
+        "default": "1e-09",
+        "required": false,
+        "desc": "Floor on <code>|median|<\/code> below which the relative-MAD ratio is considered undefined. Bins below this floor receive <code>metric = NaN<\/code>."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_MAD_Median",
+       "QC_MAD_MAD",
+       "QC_MAD_NumMembers",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "ReplicateAgreement": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag <code>(group, time)<\/code> bins with poor agreement across replicates.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "Relative SE at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.2",
+        "required": false,
+        "desc": "Relative SE at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.20<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "time_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+       },
+       {
+        "name": "min_replicates",
+        "type": "integer",
+        "default": "2",
+        "required": false,
+        "desc": "Minimum replicate count required before SE is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>."
+       },
+       {
+        "name": "eps",
+        "type": "number",
+        "default": "1e-09",
+        "required": false,
+        "desc": "Floor on <code>|mean|<\/code> below which the relative-SE ratio is considered undefined. Bins below this floor receive <code>metric = NaN<\/code>."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_SE_Value",
+       "QC_SE_Mean",
+       "QC_SE_CV",
+       "QC_SE_NumReplicates",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "TukeyOutlierFraction": {
+      "group": "qc",
+      "group_caption": "Quality control",
+      "summary": "Flag <code>(group, time)<\/code> bins with a high fraction of Tukey outliers.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": ""
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "warn_threshold",
+        "type": "number",
+        "default": "0.1",
+        "required": false,
+        "desc": "Outlier fraction at which <code>Status<\/code> becomes <code>\"warn\"<\/code>. Defaults to <code>0.10<\/code>."
+       },
+       {
+        "name": "fail_threshold",
+        "type": "number",
+        "default": "0.25",
+        "required": false,
+        "desc": "Outlier fraction at which <code>Status<\/code> becomes <code>\"fail\"<\/code> and <code>Flag=True<\/code>. Defaults to <code>0.25<\/code>."
+       },
+       {
+        "name": "unmatched_groups",
+        "type": "array",
+        "default": "[]",
+        "required": false,
+        "desc": "Groups that the check could not evaluate (for example, expected counts whose group key never appeared in the data). Populated by subclasses that need to report missing combinations; empty by default."
+       },
+       {
+        "name": "time_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column name carrying the timepoint within each group. Defaults to <code>Metadata_Time<\/code>."
+       },
+       {
+        "name": "k",
+        "type": "number",
+        "default": "1.5",
+        "required": false,
+        "desc": "IQR multiplier for the fences. <code>1.5<\/code> flags standard outliers; <code>3.0<\/code> flags only extreme outliers. Defaults to <code>1.5<\/code>."
+       },
+       {
+        "name": "min_replicates",
+        "type": "integer",
+        "default": "4",
+        "required": false,
+        "desc": "Minimum member count required before the outlier fraction is considered meaningful. Bins below this threshold receive <code>metric = NaN<\/code>. Defaults to <code>4<\/code>."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns; a CLI run stores it as one table in <code>deliverables/qc/qc.duckdb<\/code>"
+       ]
+      ],
+      "columns": [
+       "QC_Tukey_LowerFence",
+       "QC_Tukey_UpperFence",
+       "QC_Tukey_NumOutliers",
+       "QC_Tukey_NumMembers",
+       "QC_<name>_Flag",
+       "QC_<name>_Metric",
+       "QC_<name>_Status"
+      ]
+     },
+     "EdgeCorrector": {
+      "group": "correction",
+      "group_caption": "Plate correction",
+      "summary": "Analyzer for detecting and correcting edge effects in arrayed colony growth.",
+      "params": [
+       {
+        "name": "on",
+        "type": "string",
+        "default": "",
+        "required": true,
+        "desc": "Name of measurement column to analyze and correct."
+       },
+       {
+        "name": "groupby",
+        "type": "array",
+        "default": "",
+        "required": true,
+        "desc": "Column names for grouping data by experiment/plate/condition."
+       },
+       {
+        "name": "agg_func",
+        "type": "string | array | object | null",
+        "default": "'mean'",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "n_jobs",
+        "type": "integer",
+        "default": "1",
+        "required": false,
+        "desc": ""
+       },
+       {
+        "name": "time_label",
+        "type": "string",
+        "default": "'Metadata_Time'",
+        "required": false,
+        "desc": "Column holding the time point."
+       },
+       {
+        "name": "nrows",
+        "type": "integer",
+        "default": "8",
+        "required": false,
+        "desc": "Grid rows."
+       },
+       {
+        "name": "ncols",
+        "type": "integer",
+        "default": "12",
+        "required": false,
+        "desc": "Grid columns."
+       },
+       {
+        "name": "connectivity",
+        "type": "integer",
+        "default": "4",
+        "required": false,
+        "desc": "Neighbor pattern: 4 (orthogonal) or 8 (with diagonals)."
+       },
+       {
+        "name": "top_n",
+        "type": "integer",
+        "default": "3",
+        "required": false,
+        "desc": "Number of top-valued interior colonies to use for threshold calculation."
+       },
+       {
+        "name": "pvalue",
+        "type": "number",
+        "default": "0.05",
+        "required": false,
+        "desc": "P-value threshold for permutation test (0.0 disables test)."
+       }
+      ],
+      "facts": [
+       [
+        "Written to",
+        "the frame <code>analyze()<\/code> returns only; a CLI run does not write it to a file"
+       ]
+      ],
+      "columns": [
+       "EdgeCorrection_Cap-<column>",
+       "EdgeCorrection_NewVal-<column>"
+      ]
+     }
+    }
+   }
+   </script>

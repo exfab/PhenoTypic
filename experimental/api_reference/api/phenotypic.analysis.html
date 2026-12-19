@@ -35,6 +35,7 @@
     <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=95c83b7e" />
     <link rel="stylesheet" type="text/css" href="../../_static/custom.css?v=5be6c258" />
     <link rel="stylesheet" type="text/css" href="../../_static/sidebar-resize.css?v=bc74e319" />
+    <link rel="stylesheet" type="text/css" href="../../_static/measurements-table.css?v=3ea2e4e0" />
   
   <!-- So that users can add custom icons -->
   <script src="../../_static/scripts/fontawesome.js?digest=8878045cc6db502f8baf"></script>
@@ -63,6 +64,7 @@
             true;
         </script>
     <script src="../../_static/sidebar-resize.js?v=94bb1ac8"></script>
+    <script defer="defer" src="../../_static/measurements-table.js?v=558ad885"></script>
     <link rel="canonical" href="https://exfab.github.io/PhenoTypic/experimental/api_reference/api/phenotypic.analysis.html" />
     <link rel="index" title="Index" href="../../genindex.html" />
     <link rel="search" title="Search" href="../../search.html" />
@@ -793,6 +795,8 @@
 <li class="toctree-l1 has-children"><a class="reference internal" href="phenotypic.schema.html">phenotypic.schema</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.parse_qualified_header.html">phenotypic.schema.parse_qualified_header</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.qualified_header.html">phenotypic.schema.qualified_header</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_text.html">phenotypic.schema.rst_cell_text</a></li>
+<li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.rst_cell_block.html">phenotypic.schema.rst_cell_block</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.header_to_module.html">phenotypic.schema.header_to_module</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.Entry.html">phenotypic.schema.Entry</a></li>
 <li class="toctree-l2"><a class="reference internal" href="phenotypic.schema.CATEGORIES.html">phenotypic.schema.CATEGORIES</a></li>
@@ -1563,11 +1567,11 @@ groupby (list[str]): Column names for grouping data by experiment/plate/conditio
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Cap</span></code></p></td>
 <td><p>Ceiling applied to the measurement in this group: the mean of the top_n largest values among fully surrounded (interior) colonies at the last time point. When the group is not corrected it is the group’s maximum, so nothing is clipped.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-info sd-bg-text-info reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Derived</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-info sd-bg-text-info reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Derived</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NewVal</span></code></p></td>
 <td><p>The measurement after edge correction: each value in the group clipped to between 0 and Cap, or the original value when the group is not corrected.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-info sd-bg-text-info reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Derived</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-info sd-bg-text-info reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Derived</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -3709,15 +3713,15 @@ expected there and three were detected:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Count_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -3733,15 +3737,15 @@ expected there and three were detected:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Detected</span></code></p></td>
 <td><p>Detected colony count in the group.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Expected</span></code></p></td>
 <td><p>Expected colony count from the metadata frame.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Delta</span></code></p></td>
 <td><p>Detected minus expected colony count in the group, so it is negative when colonies are missing and positive when there are extra detections. It is Detected − Expected.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -5201,15 +5205,15 @@ and the start 1.5 to 4 px too large, on every replicate:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Window_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -5225,35 +5229,35 @@ and the start 1.5 to 4 px too large, on every replicate:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Outcome</span></code></p></td>
 <td><p>Which exit produced this condition’s result, as a closed set of strings. <code class="docutils literal notranslate"><span class="pre">found</span></code> — a window was proposed, and <code class="docutils literal notranslate"><span class="pre">Start</span></code>/<code class="docutils literal notranslate"><span class="pre">End</span></code> give it. <code class="docutils literal notranslate"><span class="pre">too_few_frames</span></code> — the condition has fewer frames with a defined mean CV than the shortest series the rule will assess, so there was nothing to read (<code class="docutils literal notranslate"><span class="pre">NFramesCounted</span></code> says how few; zero means no replicate group ever reached the minimum replicate count). <code class="docutils literal notranslate"><span class="pre">too_few_evaluable_frames</span></code> — the series is long enough, but fewer than four of its interior frames yield a finite curvature once the excluded end margins are removed. <code class="docutils literal notranslate"><span class="pre">too_noisy</span></code> — the run-wide abrupt-change bar sits inside this condition’s own curvature noise, so the test could not tell an event from jitter, and the rule abstains rather than guessing (<code class="docutils literal notranslate"><span class="pre">Bar</span></code> and <code class="docutils literal notranslate"><span class="pre">NGroups</span></code> are the context). The bar is pooled over the run’s conditions, so a condition analyzed alone never gets this outcome at the default settings. <code class="docutils literal notranslate"><span class="pre">no_smoothed_value</span></code> — the smoothed trend is undefined at every frame. <code class="docutils literal notranslate"><span class="pre">abrupt_event_at_start</span></code> — the window would be empty: the last frame it could end at is at or before the frame it would open at. The name is the reference’s; in practice this is reached when the condition’s best agreement comes in its last evaluable frames, so no event can follow the start. Only <code class="docutils literal notranslate"><span class="pre">found</span></code> can pass; every other value fails.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Start</span></code></p></td>
 <td><p>First frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">End</span></code></p></td>
 <td><p>Last frame of the proposed window, as a value of the check’s frame-index column, inclusive. Null unless <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Reason</span></code></p></td>
 <td><p>The rule’s own sentence describing why no window was proposed, kept verbatim (e.g. <code class="docutils literal notranslate"><span class="pre">only</span> <span class="pre">6</span> <span class="pre">frames</span></code>, <code class="docutils literal notranslate"><span class="pre">bar</span> <span class="pre">is</span> <span class="pre">1.1x</span> <span class="pre">this</span> <span class="pre">curve's</span> <span class="pre">own</span> <span class="pre">noise</span> <span class="pre">(&lt;3):</span> <span class="pre">not</span> <span class="pre">assessable</span></code>). Empty when <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is <code class="docutils literal notranslate"><span class="pre">found</span></code>. <code class="docutils literal notranslate"><span class="pre">Outcome</span></code> is the machine-readable form; this is the human-readable one, and it is never parsed.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BestCV</span></code></p></td>
 <td><p>Smallest per-frame mean replicate CV anywhere in the condition’s series — how close a condition with no window came to agreeing. Carried because every windowless condition shares the same failing metric and so cannot be ranked by it; null when no frame counted.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Bar</span></code></p></td>
 <td><p>The abrupt-change threshold on curvature, in CV units per frame squared. <strong>One run-level value, identical on every row of every condition</strong>: it is pooled over all conditions in the run by design, so that each is judged against the same absolute standard. A consequence worth knowing: adding or removing a condition can move another condition’s window. Null when no condition contributed a finite curvature.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NGroups</span></code></p></td>
 <td><p>Median number of replicate groups standing behind each counted frame’s mean CV — the sample size the condition’s verdict rests on. Rounded to the nearest whole group, halves to even, so counted-group counts of 3 and 4 report 4. Null when no frame counted.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NFramesCounted</span></code></p></td>
 <td><p>Frames at which at least one replicate group reached the minimum replicate count and had a usable mean, so a mean CV is defined. Frames with no defined mean CV are absent from the series, not zero.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -6702,15 +6706,15 @@ the filled-cell count, not the colony count:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Occupancy_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -6726,15 +6730,15 @@ the filled-cell count, not the colony count:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Filled</span></code></p></td>
 <td><p>Distinct grid cells holding at least one colony (doublets count once).</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Expected</span></code></p></td>
 <td><p>Expected grid-cell count from the metadata frame (rows per group).</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Vacant</span></code></p></td>
 <td><p>Number of expected grid cells in the group that hold no colony. It is Expected - Filled, floored at 0.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -8121,15 +8125,15 @@ unmatched so the not-evaluated check is loud, not a silent pass:</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ICC_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -9384,31 +9388,31 @@ unaffected.</p></li>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">v</span></code></p></td>
 <td><p>The post-lag phase growth rate.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">s0</span></code></p></td>
 <td><p>The initial size</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lambda</span></code></p></td>
 <td><p>The duration of the lag phase</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alpha</span></code></p></td>
 <td><p>lag phase transition sharpness</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">smax</span></code></p></td>
 <td><p>Carrying capacity used by the model. Either the user-provided scalar or the per-group observed maximum.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">beta</span></code></p></td>
 <td><p>Saturation transition sharpness. Fitted per-group when a saturation shoulder is detected and <code class="docutils literal notranslate"><span class="pre">beta</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> at construction; held at the user-provided scalar (or the module default) when no shoulder is present.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mode</span></code></p></td>
 <td><p>Fit variant selected per-group: ‘fixed_beta’ (beta held at the user-provided or module-default value) or ‘fitted_beta’ (beta fitted as a 5th free parameter when a saturation shoulder is detected).</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -10657,22 +10661,22 @@ unaffected.</p></li>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">v</span></code></p></td>
 <td><p>The post-lag phase growth rate.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 <td><p>The post-lag phase growth rate using the target metric (usually radius)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">s0</span></code></p></td>
 <td><p>The initial value of the target metric</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 <td><p>The initial size</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">lambda</span></code></p></td>
 <td><p>The duration of the lag phase</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 <td></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alpha</span></code></p></td>
 <td><p>lag phase transition sharpness</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-primary sd-bg-text-primary reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 2 · Descriptive trait</span></a></p></td>
 <td></td>
 </tr>
 </tbody>
@@ -11893,31 +11897,31 @@ point, relative to that value.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">r</span></code></p></td>
 <td><p>Intrinsic growth rate r of the fitted logistic curve: its growth rate relative to its current value while it is still far below the carrying capacity K. The curve is N(t) = K / (1 + ((K − N0) / N0)·e^(−r·t)).</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">K</span></code></p></td>
 <td><p>Carrying capacity K of the fitted logistic curve: the value the curve levels off at. It is bounded above by Kmax.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">N0</span></code></p></td>
 <td><p>Value of the fitted logistic curve at time 0. It is bounded between 0 and the group’s smallest measured value (1 if that value is not positive).</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lambda</span></code></p></td>
 <td><p>Regularization weight λ that penalizes a large maximum growth rate (µmax = K·r/4) and a large initial value N0 during fitting.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">beta</span></code></p></td>
 <td><p>Penalty weight β on how far the fitted carrying capacity K lies from the value measured at the last time point, relative to that value.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">µmax</span></code></p></td>
 <td><p>Maximum growth rate of the fitted logistic curve: its slope where the curve reaches half the carrying capacity K. It is calculated as (K*r)/4.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/tier_system.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-success sd-bg-text-success reference internal" href="../../measurements_ref/index.html#measurement-tiers"><span class="std std-ref">Tier 1 · Direct phenotype</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Kmax</span></code></p></td>
 <td><p>Upper bound placed on the carrying capacity K during fitting: the largest value of the fitted measurement in the group, or of the Kmax_label column when one is set. When that column has no value for the group, it is the largest measured value plus 1.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -14287,15 +14291,15 @@ receive <code class="docutils literal notranslate"><span class="pre">metric</spa
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_ZMax_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -15728,15 +15732,15 @@ check adds <code class="docutils literal notranslate"><span class="pre">QC_MAD_M
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_MAD_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -17030,15 +17034,15 @@ check adds <code class="docutils literal notranslate"><span class="pre">QC_SE_Me
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_SE_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>
@@ -18394,15 +18398,15 @@ default <code class="docutils literal notranslate"><span class="pre">min_replica
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_Flag</span></code></p></td>
 <td><p>True when the metric crosses fail_threshold in the bad direction; eligible for curation.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_Metric</span></code></p></td>
 <td><p>Headline metric, a dimensionless ratio, fraction or score (for example MAD / |median|); the bad direction is set by the check’s _HIGHER_IS_BAD flag. Drives Status.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">QC_Tukey_Status</span></code></p></td>
 <td><p>Categorical: pass | warn | fail.</p></td>
-<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/tier_system.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
+<td><p><a class="sd-sphinx-override sd-badge sd-bg-secondary sd-bg-text-secondary reference internal" href="../../measurements_ref/index.html#measurement-classification"><span class="std std-ref">Quality</span></a></p></td>
 </tr>
 </tbody>
 </table>

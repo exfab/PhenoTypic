@@ -7,70 +7,71 @@ Measurements
    :hidden:
 
    Overview <self>
-   Tier System <tier_system>
-   Categories <categories/index>
-   Shared columns <shared/index>
-   Metadata <metadata/index>
+   outputs
+   quality_control
+   metadata
 
-.. toctree::
-   :hidden:
-   :caption: Object measurements
+Every column PhenoTypic writes to ``deliverables/measurements.tsv`` and its companion tables, in three searchable tables. Search by name or meaning, filter, click a row for its full description and the operation that writes it, and copy the exact header to use in your analysis.
 
-   measure/MeasureBounds
-   measure/MeasureColor
-   measure/MeasureDinoEmbedding
-   measure/MeasureGridLinRegStats
-   measure/MeasureGridSpread
-   measure/MeasureIntensity
-   measure/MeasureNeighborDist
-   measure/MeasureOrientationZones
-   measure/MeasureShape
-   measure/MeasureSize
-   measure/MeasureSymZones
-   measure/MeasureTexture
+.. grid:: 1 1 3 3
+   :gutter: 3
 
-.. toctree::
-   :hidden:
-   :caption: Quality control
+   .. grid-item-card:: Measurement outputs
+      :link: outputs
+      :link-type: doc
 
-   qc/ExpectedVsDetectedCount
-   qc/FittingWindow
-   qc/GridOccupancy
-   qc/ICC
-   qc/MaxModifiedZScore
-   qc/RelativeMAD
-   qc/ReplicateAgreement
-   qc/TukeyOutlierFraction
+      **265 columns.** What PhenoTypic measures on each colony (size, shape, colour, texture, zones), the growth models fitted to those measurements, and the identity columns on every row.
 
-.. toctree::
-   :hidden:
-   :caption: Growth models
+   .. grid-item-card:: Quality control
+      :link: quality_control
+      :link-type: doc
 
-   models/LinearCapAndLagModel
-   models/LinearLagModel
-   models/LogGrowthModel
+      **38 columns.** Columns that tell you whether to trust a row or a plate: quality checks, plate (edge) correction, and curation flags.
 
-.. toctree::
-   :hidden:
-   :caption: Plate correction
+   .. grid-item-card:: Metadata
+      :link: metadata
+      :link-type: doc
 
-   correction/EdgeCorrector
+      **70 columns.** Columns that describe the image and the experiment: written by PhenoTypic, or read from your ``--metadata`` table.
 
-PhenoTypic writes its results as tables. This reference documents every column
-that appears in them, grouped by the operation that writes it: one page per
-measurement operation and per analyzer, listed in the sidebar by stage. Each
-column carries a **Type** badge that says how far a single value can be
-trusted; the :doc:`tier_system` page explains the badges.
+Where the columns come from
+---------------------------
+
+.. list-table::
+   :header-rows: 1
+
+   * - Table
+     - Stage
+     - Columns
+   * - :doc:`Measurement outputs <outputs>`
+     - Object measurements
+     - 235
+   * - :doc:`Measurement outputs <outputs>`
+     - Growth models
+     - 25
+   * - :doc:`Measurement outputs <outputs>`
+     - Identity
+     - 5
+   * - :doc:`Quality control <quality_control>`
+     - Quality checks
+     - 34
+   * - :doc:`Quality control <quality_control>`
+     - Plate correction
+     - 2
+   * - :doc:`Quality control <quality_control>`
+     - Curation
+     - 2
+   * - :doc:`Metadata <metadata>`
+     - every group
+     - 70
 
 Reading a measurements table
 ----------------------------
 
-Each row of ``deliverables/measurements.tsv`` describes one detected colony. Its columns come in four blocks, always in this order:
-
-#. **Your experimental metadata**, from the ``--metadata`` file: strain, condition, replicate and the like (``Metadata_Strain``). See :doc:`metadata/index`.
-#. **Measurements**, one block per measurement operation in pipeline order. Every column name starts with its metric family: ``Size_Area`` is in the *Size* family and is written by :doc:`measure/MeasureSize`.
-#. **Image bookkeeping**: the image each colony came from (``Metadata_ImageName``, ``Metadata_BitDepth``).
-#. **Where the colony is**: ``Object_Label``, its bounding box (``Bbox_*``) and, on gridded plates, its well (``Grid_*``). See :doc:`shared/index`.
+.. include:: _overview_prose.md
+   :parser: myst_parser.sphinx_
+   :start-after: <!-- reading:start -->
+   :end-before: <!-- reading:end -->
 
 Where tables are written
 ------------------------
@@ -86,16 +87,16 @@ A CLI run writes these files under its output directory:
    * - ``deliverables/measurements.tsv`` (and ``.parquet``)
      - detected colony
      - every measurement column, with your metadata joined
-   * - ``deliverables/measurements_by_feature/<Operation>.csv``
+   * - ``deliverables/measurements_by_feature/<Operation>.tsv`` (and ``.parquet``)
      - detected colony
      - one measurement operation's columns, plus the metadata and position columns
-   * - ``deliverables/measurements_by_category/<Category>.csv``
+   * - ``deliverables/measurements_by_category/<Category>.tsv`` (and ``.parquet``)
      - detected colony
-     - one :doc:`category <categories/index>`'s columns, plus the metadata and position columns
+     - one category's columns (see :ref:`measurement-categories`), plus the metadata and position columns
    * - ``deliverables/qc/qc.duckdb``
      - one table per quality check
-     - each check's columns; see *Quality control* in the sidebar
-   * - ``deliverables/<Model>.csv`` (and ``.parquet``)
+     - each check's columns; see :doc:`quality_control`
+   * - ``deliverables/<Model>.tsv`` (and ``.parquet``)
      - fitted group
      - the pipeline's growth-model parameters and fit metrics
    * - ``deliverables/qc/curation_labels.parquet``
@@ -104,94 +105,48 @@ A CLI run writes these files under its output directory:
 
 Analyzers you run yourself return the same columns from ``analyze()``.
 
-Reading an operation page
--------------------------
+.. _measurement-classification:
 
-Every operation page has the same parts:
+Tiers
+-----
 
-#. A one-line summary of what the operation measures, and a link to its parameters.
-#. The table's facts: what one row describes, where the table is written, and how many columns the operation adds.
-#. One column table per schema, listing each column exactly as it is written. Where a header embeds the analyzed column, the page shows a placeholder (``<metric>``) and an example.
+.. include:: _overview_prose.md
+   :parser: myst_parser.sphinx_
+   :start-after: <!-- tiers-intro:start -->
+   :end-before: <!-- tiers-intro:end -->
 
-Operations
+.. _measurement-tiers:
+
+.. include:: _overview_prose.md
+   :parser: myst_parser.sphinx_
+   :start-after: <!-- tiers-table:start -->
+   :end-before: <!-- tiers-table:end -->
+
+.. include:: _overview_prose.md
+   :parser: myst_parser.sphinx_
+   :start-after: <!-- tiers-derived:start -->
+   :end-before: <!-- tiers-derived:end -->
+
+.. _measurement-categories:
+
+Categories
 ----------
 
-.. list-table::
-   :header-rows: 1
-   :widths: 30 20 50
+Every measurement column begins with its metric family: ``Size_Area`` is in the **Size** family. A **category** is a separate, curated list of columns for a common task, cutting across families; one column can belong to several. A category tells you where to look first, not how far to trust a single value, which is the job of the tier. Every run that measures objects writes one table per category that has a column in the run, under ``deliverables/measurements_by_category/``, holding the metadata and position columns plus that category's columns.
 
-   * - Operation
-     - Stage
-     - What it writes
-   * - :doc:`MeasureBounds <measure/MeasureBounds>`
-     - Object measurements
-     - Extract bounding box coordinates and centroids of detected colonies.
-   * - :doc:`MeasureColor <measure/MeasureColor>`
-     - Object measurements
-     - Measure robust colorimetric statistics for each colony.
-   * - :doc:`MeasureDinoEmbedding <measure/MeasureDinoEmbedding>`
-     - Object measurements
-     - Embed each colony, or each cell of a fixed grid, with a frozen DINO ViT.
-   * - :doc:`MeasureGridLinRegStats <measure/MeasureGridLinRegStats>`
-     - Object measurements
-     - Evaluate grid alignment quality using row-wise and column-wise linear regression.
-   * - :doc:`MeasureGridSpread <measure/MeasureGridSpread>`
-     - Object measurements
-     - Quantify within-well colony dispersion using pairwise centroid distances.
-   * - :doc:`MeasureIntensity <measure/MeasureIntensity>`
-     - Object measurements
-     - Measure grayscale intensity statistics of detected colonies.
-   * - :doc:`MeasureNeighborDist <measure/MeasureNeighborDist>`
-     - Object measurements
-     - Measure distances to grid neighbours and to the nearest object.
-   * - :doc:`MeasureOrientationZones <measure/MeasureOrientationZones>`
-     - Object measurements
-     - Measure absolute and radial-relative hyphal orientation by growth zone.
-   * - :doc:`MeasureShape <measure/MeasureShape>`
-     - Object measurements
-     - Measure the form of each detected colony.
-   * - :doc:`MeasureSize <measure/MeasureSize>`
-     - Object measurements
-     - Measure the key size magnitudes of each detected colony.
-   * - :doc:`MeasureSymZones <measure/MeasureSymZones>`
-     - Object measurements
-     - Measure colony radial expansion, symmetry, and canonical radial zones.
-   * - :doc:`MeasureTexture <measure/MeasureTexture>`
-     - Object measurements
-     - Measure colony surface texture using Haralick features from gray-level co-occurrence matrices.
-   * - :doc:`ExpectedVsDetectedCount <qc/ExpectedVsDetectedCount>`
-     - Quality control
-     - Flag groups whose detected colony count diverges from metadata.
-   * - :doc:`FittingWindow <qc/FittingWindow>`
-     - Quality control
-     - Propose the frames over which a condition's replicates agree well enough to fit.
-   * - :doc:`GridOccupancy <qc/GridOccupancy>`
-     - Quality control
-     - Flag groups whose grid occupancy (filled cells / expected) is low.
-   * - :doc:`ICC <qc/ICC>`
-     - Quality control
-     - Flag ``groupby`` groups whose replicates have low ICC(2,1) agreement.
-   * - :doc:`MaxModifiedZScore <qc/MaxModifiedZScore>`
-     - Quality control
-     - Flag ``(group, time)`` bins whose worst member is a robust outlier.
-   * - :doc:`RelativeMAD <qc/RelativeMAD>`
-     - Quality control
-     - Flag ``(group, time)`` bins with poor robust agreement across replicates.
-   * - :doc:`ReplicateAgreement <qc/ReplicateAgreement>`
-     - Quality control
-     - Flag ``(group, time)`` bins with poor agreement across replicates.
-   * - :doc:`TukeyOutlierFraction <qc/TukeyOutlierFraction>`
-     - Quality control
-     - Flag ``(group, time)`` bins with a high fraction of Tukey outliers.
-   * - :doc:`LinearCapAndLagModel <models/LinearCapAndLagModel>`
-     - Growth models
-     - Linear-softplus growth fitter with a softplus saturation ceiling.
-   * - :doc:`LinearLagModel <models/LinearLagModel>`
-     - Growth models
-     - Linear-with-softplus lag-phase growth fitter (no saturation).
-   * - :doc:`LogGrowthModel <models/LogGrowthModel>`
-     - Growth models
-     - Logistic-growth model fitter with regularized least-squares objective.
-   * - :doc:`EdgeCorrector <correction/EdgeCorrector>`
-     - Plate correction
-     - Analyzer for detecting and correcting edge effects in arrayed colony growth.
+.. _measurement-category-startingmetrics:
+
+Starting Metrics
+~~~~~~~~~~~~~~~~
+
+Per-colony values to examine first: area and robust mean radius, circularity and eccentricity, mean grayscale intensity, and the CIELAB medoid colour.
+
+8 columns, written to ``deliverables/measurements_by_category/StartingMetrics.tsv`` (and ``.parquet``). `Show them in Measurement outputs <outputs.html#category=StartingMetrics>`__.
+
+Units
+-----
+
+.. include:: _overview_prose.md
+   :parser: myst_parser.sphinx_
+   :start-after: <!-- units:start -->
+   :end-before: <!-- units:end -->

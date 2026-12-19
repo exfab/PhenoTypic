@@ -1,3 +1,6 @@
+
+
+
 phenotypic.enhance.FocusEdgeColorPhase
 ======================================
 
@@ -16,34 +19,10 @@ phenotypic.enhance.FocusEdgeColorPhase
    .. autosummary::
       :nosignatures:
    
-      ~FocusEdgeColorPhase.__init__
       ~FocusEdgeColorPhase.apply
-      ~FocusEdgeColorPhase.construct
-      ~FocusEdgeColorPhase.copy
-      ~FocusEdgeColorPhase.dict
       ~FocusEdgeColorPhase.from_json
-      ~FocusEdgeColorPhase.from_orm
-      ~FocusEdgeColorPhase.json
-      ~FocusEdgeColorPhase.model_construct
-      ~FocusEdgeColorPhase.model_copy
-      ~FocusEdgeColorPhase.model_dump
-      ~FocusEdgeColorPhase.model_dump_json
-      ~FocusEdgeColorPhase.model_json_schema
-      ~FocusEdgeColorPhase.model_parametrized_name
-      ~FocusEdgeColorPhase.model_post_init
-      ~FocusEdgeColorPhase.model_rebuild
-      ~FocusEdgeColorPhase.model_validate
-      ~FocusEdgeColorPhase.model_validate_json
-      ~FocusEdgeColorPhase.model_validate_strings
-      ~FocusEdgeColorPhase.parse_file
-      ~FocusEdgeColorPhase.parse_obj
-      ~FocusEdgeColorPhase.parse_raw
       ~FocusEdgeColorPhase.preflight_requirements
-      ~FocusEdgeColorPhase.schema
-      ~FocusEdgeColorPhase.schema_json
       ~FocusEdgeColorPhase.to_json
-      ~FocusEdgeColorPhase.update_forward_refs
-      ~FocusEdgeColorPhase.validate
       ~FocusEdgeColorPhase.widget
    
    
@@ -54,11 +33,6 @@ phenotypic.enhance.FocusEdgeColorPhase
 
    .. autosummary::
    
-      ~FocusEdgeColorPhase.model_computed_fields
-      ~FocusEdgeColorPhase.model_config
-      ~FocusEdgeColorPhase.model_extra
-      ~FocusEdgeColorPhase.model_fields
-      ~FocusEdgeColorPhase.model_fields_set
       ~FocusEdgeColorPhase.color_space
       ~FocusEdgeColorPhase.fusion
       ~FocusEdgeColorPhase.chroma_weight_1

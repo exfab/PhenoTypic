@@ -1,0 +1,6 @@
+phenotypic.schema.rst\_cell\_text
+=================================
+
+.. currentmodule:: phenotypic.schema
+
+.. autofunction:: rst_cell_text
